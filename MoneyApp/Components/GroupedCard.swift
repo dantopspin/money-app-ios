@@ -1,0 +1,41 @@
+import SwiftUI
+
+extension ContainerValues {
+    /// Where a row's divider starts. Rows with an icon start it after the icon,
+    /// like inset-grouped lists. Set with `.containerValue(\.dividerInset, 0)`.
+    @Entry var dividerInset: Double = 60
+}
+
+/// A bone-coloured rounded card that lays out whatever rows it's given, with
+/// dividers between them, so callers never place dividers by hand.
+/// Shows `empty` when it's given no rows.
+struct GroupedCard<Content: View, Empty: View>: View {
+    @ViewBuilder let content: Content
+    @ViewBuilder let empty: Empty
+
+    var body: some View {
+        Group(subviews: content) { rows in
+            VStack(spacing: 0) {
+                if rows.isEmpty {
+                    empty
+                } else {
+                    ForEach(rows) { row in
+                        row
+                        if row.id != rows.last?.id {
+                            Divider()
+                                .padding(.leading, row.containerValues.dividerInset)
+                        }
+                    }
+                }
+            }
+            .background(Palette.bone, in: .rect(cornerRadius: Metrics.cardRadius))
+        }
+    }
+}
+
+extension GroupedCard where Empty == EmptyView {
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+        self.empty = EmptyView()
+    }
+}

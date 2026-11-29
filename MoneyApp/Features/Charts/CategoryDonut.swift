@@ -5,6 +5,8 @@ struct CategoryDonut: View {
     let slices: [ChartsModel.Slice]
     let currencyCode: String
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColor
+    @Environment(\.colorScheme) private var colorScheme
     @State private var selectedAngle: Int?
 
     var body: some View {
@@ -16,7 +18,10 @@ struct CategoryDonut: View {
                     angularInset: 2
                 )
                 .cornerRadius(4)
-                .foregroundStyle(by: .value("What for", String(localized: slice.category.title)))
+                // Our own colour per category, plus a pattern when colour can't carry it alone.
+                .foregroundStyle(ChartStyle.fill(for: slice.category, withoutColor: withoutColor, scheme: colorScheme))
+                .accessibilityLabel(Text(slice.category.title))
+                .accessibilityValue(Text(money(slice.total)))
                 .opacity(selected == nil || selected == slice ? 1 : 0.4)
             }
             .chartLegend(.hidden)
@@ -36,6 +41,11 @@ struct CategoryDonut: View {
 
             ForEach(slices) { slice in
                 HStack {
+                    // The legend swatch matches the slice, pattern included.
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(ChartStyle.fill(for: slice.category, withoutColor: withoutColor, scheme: colorScheme))
+                        .frame(width: 12, height: 12)
+                        .accessibilityHidden(true)
                     Label(slice.category.title, systemImage: slice.category.systemImage)
                         .font(.rowDetail)
                     Spacer()

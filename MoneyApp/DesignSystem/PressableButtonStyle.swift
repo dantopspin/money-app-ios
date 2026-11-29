@@ -19,10 +19,14 @@ private struct PressableLabel<Label: View>: View {
 
     var body: some View {
         let haptics = hapticsEnabled
+        // Scoped: only the press scale and dim animate. Anything else that changes in
+        // the label at the same moment (a selection colour, a symbol) keeps its own timing.
         return label
-            .scaleEffect(isPressed && !reduceMotion ? pressedScale : 1)
-            .opacity(isPressed && reduceMotion ? 0.6 : 1)
-            .animation(.appPress, value: isPressed)
+            .animation(.appPress) { content in
+                content
+                    .scaleEffect(isPressed && !reduceMotion ? pressedScale : 1)
+                    .opacity(isPressed && reduceMotion ? 0.6 : 1)
+            }
             .hoverEffect(.highlight)
             .sensoryFeedback(.impact(weight: .light), trigger: isPressed) { _, pressed in pressed && haptics }
     }

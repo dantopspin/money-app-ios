@@ -7,6 +7,8 @@ struct DailyBars: View {
     let dailyAllowance: Int
     let currencyCode: String
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColor
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Chart {
@@ -15,8 +17,12 @@ struct DailyBars: View {
                     x: .value("Day", day.day, unit: .day),
                     y: .value("Spent", major(day.total))
                 )
-                .foregroundStyle(day.total > dailyAllowance ? Palette.care : Palette.violet)
+                .foregroundStyle(barFill(isOver: day.total > dailyAllowance))
                 .cornerRadius(4)
+                .accessibilityLabel(Text(day.day, format: .dateTime.weekday(.wide).day().month()))
+                .accessibilityValue(Text(day.total > dailyAllowance
+                    ? "\(money(day.total)), over the daily number"
+                    : "\(money(day.total))"))
             }
             RuleMark(y: .value("Daily number", major(dailyAllowance)))
                 .foregroundStyle(Palette.iron)
@@ -39,6 +45,16 @@ struct DailyBars: View {
         }
         .frame(height: 200)
         .padding(.vertical, 8)
+    }
+
+    /// Over-the-number days are amber; with Differentiate Without Color they're also striped.
+    private func barFill(isOver: Bool) -> AnyShapeStyle {
+        guard isOver else { return AnyShapeStyle(Palette.violet) }
+        return ChartStyle.fill(color: Palette.care, pattern: withoutColor ? .diagonal : .solid, scheme: colorScheme)
+    }
+
+    private func money(_ minor: Int) -> String {
+        Money(minorUnits: minor, currencyCode: currencyCode).formatted(locale: locale)
     }
 
     private func major(_ minor: Int) -> Double {

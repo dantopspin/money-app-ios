@@ -20,9 +20,9 @@ struct MicButton: View {
         .background {
             Circle()
                 .fill(Palette.violet.opacity(0.25))
-                .scaleEffect(reduceMotion ? 1 : 1 + capture.level * 0.6)
-                .opacity(capture.isListening ? 1 : 0)
-                .animation(.appPress, value: capture.level)
+                // Two scopes: the voice level follows fast; showing and hiding fades gently.
+                .animation(.appPress) { $0.scaleEffect(reduceMotion ? 1 : 1 + capture.level * 0.6) }
+                .animation(.appSmooth) { $0.opacity(capture.isListening ? 1 : 0) }
         }
         .accessibilityLabel(capture.isListening ? Text("Stop listening") : Text("Start listening"))
         .haptic(.impact(weight: .medium), trigger: capture.isListening)
