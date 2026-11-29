@@ -1,0 +1,95 @@
+import Foundation
+import Observation
+import StoreKit
+
+/// StoreKit 2 subscriptions. Prices, trial length and eligibility all come from
+/// the App Store (or `Products.storekit` when running from Xcode), never hard-coded.
+@MainActor
+@Observable
+final class PurchaseManager {
+    /// Must match the product IDs in App Store Connect and `Products.storekit`.
+    static let yearlyID = "com.dantopspin.moneyapp.pro.yearly"
+    static let monthlyID = "com.dantopspin.moneyapp.pro.monthly"
+    static let productIDs = [yearlyID, monthlyID]
+
+    enum LoadState: Equatable {
+        case idle, loading, loaded, failed
+    }
+
+    private(set) var products: [Product] = []
+    private(set) var loadState: LoadState = .idle
+    private(set) var isPro = false
+    /// New subscribers get the free week; people who already had it don't.
+    private(set) var isEligibleForTrial = true
+
+    @ObservationIgnored private var updatesTask: Task<Void, Never>?
+
+    init() {
+        // Renewals, refunds, Ask to Buy approvals and purchases made on other devices.
+        updatesTask = Task { [weak self] in
+            for await result in Transaction.updates {
+                await self?.process(result)
+            }
+        }
+    }
+
+    var yearly: Product? { products.first { $0.id == Self.yearlyID } }
+    var monthly: Product? { products.first { $0.id == Self.monthlyID } }
+
+    func product(id: String) -> Product? {
+        products.first { $0.id == id }
+    }
+
+    func load() async {
+        guard loadState != .loading else { return }
+        loadState = .loading
+        do {
+            let loaded = try await Product.products(for: Self.productIDs)
+            products = Self.productIDs.compactMap { id in loaded.first { $0.id == id } }
+            if let subscription = products.first?.subscription {
+                isEligibleForTrial = await subscription.isEligibleForIntroOffer
+            }
+            loadState = products.isEmpty ? .failed : .loaded
+        } catch {
+            loadState = .failed
+        }
+        await refreshEntitlements()
+    }
+
+    /// Handles the result of SwiftUI's `purchase` action. Returns true once Pro is unlocked.
+    func handle(_ result: Product.PurchaseResult) async -> Bool {
+        switch result {
+        case .success(let verification):
+            await process(verification)
+            return isPro
+        case .userCancelled, .pending:
+            return false
+        @unknown default:
+            return false
+        }
+    }
+
+    func restore() async {
+        try? await AppStore.sync()
+        await refreshEntitlements()
+    }
+
+    func refreshEntitlements() async {
+        var hasPro = false
+        for await result in Transaction.currentEntitlements {
+            guard case .verified(let transaction) = result else { continue }
+            if Self.productIDs.contains(transaction.productID), transaction.revocationDate == nil {
+                hasPro = true
+            }
+        }
+        isPro = hasPro
+    }
+
+    /// Only verified transactions unlock anything; every transaction is finished.
+    private func process(_ result: VerificationResult<Transaction>) async {
+        if case .verified(let transaction) = result {
+            await transaction.finish()
+        }
+        await refreshEntitlements()
+    }
+}

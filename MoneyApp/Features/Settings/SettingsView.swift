@@ -63,6 +63,28 @@ struct SettingsView: View {
                     Text("Export opens in Numbers, Excel or Google Sheets. Import skips payments you already have.")
                 }
 
+                SubscriptionSection()
+
+                Section {
+                    LabeledContent("Main currency", value: store.currencyCode)
+                    if let rates = store.rates {
+                        LabeledContent("Rates updated") {
+                            Text(rates.updatedAt, format: .relative(presentation: .named))
+                        }
+                    }
+                    Button("Update rates now", systemImage: "arrow.clockwise") {
+                        Task { await store.refreshRates(force: true) }
+                    }
+                    if let attribution = ExchangeRateService.attributionURL {
+                        Link("Rates by Exchange Rate API", destination: attribution)
+                            .font(.footnote)
+                    }
+                } header: {
+                    Text("Currencies")
+                } footer: {
+                    Text("Cards in other currencies are added at today's rate. Each payment keeps the rate from the day it was saved.")
+                }
+
                 Section("Look and feel") {
                     Picker("Theme", selection: $appearance) {
                         ForEach(AppAppearance.allCases) { option in
@@ -140,4 +162,5 @@ struct SettingsView: View {
 #Preview {
     SettingsView()
         .environment(MoneyStore.sample())
+        .environment(PurchaseManager())
 }

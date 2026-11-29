@@ -5,6 +5,7 @@ struct PlanView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
     @State private var isAddBillPresented = false
+    @State private var isShareSheetPresented = false
 
     var body: some View {
         NavigationStack {
@@ -49,6 +50,16 @@ struct PlanView: View {
                 }
 
                 Section("More") {
+                    Button {
+                        isShareSheetPresented = true
+                    } label: {
+                        LabeledContent {
+                            Text(store.sharing.isActive ? String(localized: "Shared") : String(localized: "Just you"))
+                        } label: {
+                            Label(store.sharing.isActive ? "Shared plan" : "Spend together", systemImage: "person.2.circle")
+                        }
+                    }
+                    .tint(Palette.ink)
                     NavigationLink(value: PlanDestination.netWorth) {
                         LabeledContent {
                             Text(Money(minorUnits: store.netWorth.total, currencyCode: store.currencyCode).formatted(locale: locale))
@@ -78,6 +89,9 @@ struct PlanView: View {
                 case .debts: DebtsView()
                 case .netWorth: NetWorthView()
                 }
+            }
+            .sheet(isPresented: $isShareSheetPresented) {
+                SharePlanSheet()
             }
             .sheet(isPresented: $isAddBillPresented) {
                 AddBillSheet()

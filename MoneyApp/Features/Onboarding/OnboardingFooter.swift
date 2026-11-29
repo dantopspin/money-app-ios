@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 import UserNotifications
 
@@ -5,6 +6,9 @@ import UserNotifications
 struct OnboardingFooter: View {
     let model: OnboardingModel
     let finish: @MainActor () -> Void
+    @Environment(PurchaseManager.self) private var purchases
+    @Environment(\.purchase) private var purchase
+    @State private var purchaseFailed = false
 
     var body: some View {
         VStack(spacing: 4) {
@@ -15,7 +19,7 @@ struct OnboardingFooter: View {
                 EmptyView()
             default:
                 PrimaryActionButton(primaryTitle, action: primaryAction)
-                    .disabled(!model.canContinue)
+                    .disabled(!model.canContinue || model.isPurchasing || (model.step == .trial && selectedProduct == nil))
                     .animation(.appSnappy, value: model.canContinue)
 
                 if let secondaryTitle {
@@ -30,6 +34,11 @@ struct OnboardingFooter: View {
         }
         .padding(.horizontal)
         .padding(.bottom, 8)
+        .alert("The purchase didn't go through", isPresented: $purchaseFailed) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("You haven't been charged. Try again, or tap Not now and subscribe later in Settings.")
+        }
     }
 
     private var primaryTitle: LocalizedStringResource {
@@ -39,7 +48,7 @@ struct OnboardingFooter: View {
         case .bills: model.bills.isEmpty ? "No bills before payday" : "Count my bills"
         case .result: "Looks good"
         case .reminders: "Turn on reminders"
-        case .trial: "Start my free week"
+        case .trial: trialButtonTitle
         case .building: ""
         }
     }
@@ -59,10 +68,36 @@ struct OnboardingFooter: View {
                 model.next()
             }
         case .trial:
-            // StoreKit purchase goes here once products exist.
-            finish()
+            Task { await buy() }
         default:
             model.next()
+        }
+    }
+
+    private var selectedProduct: Product? {
+        purchases.product(id: model.trialProductID)
+    }
+
+    /// "Start my free week" only when the App Store says this person gets a free trial.
+    private var trialButtonTitle: LocalizedStringResource {
+        if let days = selectedProduct?.freeTrialDays, purchases.isEligibleForTrial {
+            days == 7 ? "Start my free week" : "Start my free ^[\(days) day](inflect: true)"
+        } else {
+            "Subscribe"
+        }
+    }
+
+    private func buy() async {
+        guard let product = selectedProduct else { return }
+        model.isPurchasing = true
+        defer { model.isPurchasing = false }
+        do {
+            let result = try await purchase(product)
+            if await purchases.handle(result) {
+                finish()
+            }
+        } catch {
+            purchaseFailed = true
         }
     }
 

@@ -51,6 +51,14 @@ final class AddPaymentModel {
         }
     }
 
+    /// Cards can have their own currency. When the picked card's currency has
+    /// different decimals (JPY vs GBP), start the amount again rather than misread it.
+    func matchCurrency(_ code: String) {
+        let digits = CurrencyInfo.fractionDigits(for: code)
+        guard digits != input.fractionDigits else { return }
+        input = AmountInput(fractionDigits: digits)
+    }
+
     func makePayment(currencyCode: String) -> Payment? {
         guard canSave, let cardID else { return nil }
         let amount = Money(minorUnits: input.minorUnits, currencyCode: currencyCode)

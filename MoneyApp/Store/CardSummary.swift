@@ -7,4 +7,6 @@ struct CardSummary: Identifiable, Hashable, Sendable {
     let balance: Money
     let tint: Card.Tint
     let lastFour: String?
+    /// Overrides "Money you have", e.g. "All cards at today's rate".
+    var caption: String? = nil
 }

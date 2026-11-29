@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		1F3E56FA3903FC4520663A0A /* MoneyWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3258589194685BD5E2DE209B /* MoneyWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		431387EB7262E1CFC79B125E /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -14,11 +18,33 @@
 			remoteGlobalIDString = 3D4C91345015A4DD0A099400;
 			remoteInfo = MoneyApp;
 		};
+		5CED535EB61BE438590BEA85 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E8173D1080A28ECDFD3BF6B2;
+			remoteInfo = MoneyWidgetExtension;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		85FA865CBD15CB82182CDA17 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				1F3E56FA3903FC4520663A0A /* MoneyWidgetExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2C090C541E206D79AB76701F /* MoneyApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MoneyApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5712F26D85A4C414CDC3A9E3 /* MoneyAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MoneyAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		3258589194685BD5E2DE209B /* MoneyWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MoneyWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -26,8 +52,17 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
+				MoneyApp.entitlements,
 			);
 			target = 3D4C91345015A4DD0A099400 /* MoneyApp */;
+		};
+		BD386F72B7CE393EC043B897 /* Exceptions for "MoneyWidget" folder in "MoneyWidgetExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				MoneyWidget.entitlements,
+			);
+			target = E8173D1080A28ECDFD3BF6B2 /* MoneyWidgetExtension */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -38,6 +73,19 @@
 				8A505F5876859C98AABDA569 /* Exceptions for "MoneyApp" folder in "MoneyApp" target */,
 			);
 			path = MoneyApp;
+			sourceTree = "<group>";
+		};
+		330EDCB68D1E74AA6F52B350 /* MoneyWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				BD386F72B7CE393EC043B897 /* Exceptions for "MoneyWidget" folder in "MoneyWidgetExtension" target */,
+			);
+			path = MoneyWidget;
+			sourceTree = "<group>";
+		};
+		D236FE8BF1D4779E8CA80529 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
 			sourceTree = "<group>";
 		};
 		F850DA3429877D0A2E262956 /* MoneyAppTests */ = {
@@ -62,6 +110,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C2B571F11AF4AD9F122E48C3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -69,6 +124,8 @@
 			isa = PBXGroup;
 			children = (
 				CE882751F8B3EE4485706ED4 /* MoneyApp */,
+				D236FE8BF1D4779E8CA80529 /* Shared */,
+				330EDCB68D1E74AA6F52B350 /* MoneyWidget */,
 				F850DA3429877D0A2E262956 /* MoneyAppTests */,
 				86024CAD1E83101D97359D73 /* Products */,
 			);
@@ -79,6 +136,7 @@
 			children = (
 				2C090C541E206D79AB76701F /* MoneyApp.app */,
 				5712F26D85A4C414CDC3A9E3 /* MoneyAppTests.xctest */,
+				3258589194685BD5E2DE209B /* MoneyWidgetExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -93,13 +151,16 @@
 				DA10D9DD089DF2AFEBC5ED5A,
 				0248D6DB510EB0F7E9C05175,
 				82A968CB662751220D4DFE2D,
+				85FA865CBD15CB82182CDA17,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				1092A15F11D97249E271D42E,
 			);
 			fileSystemSynchronizedGroups = (
-				CE882751F8B3EE4485706ED4 /* MoneyApp */,
+				CE882751F8B3EE4485706ED4,
+				D236FE8BF1D4779E8CA80529,
 			);
 			name = MoneyApp;
 			packageProductDependencies = (
@@ -122,7 +183,7 @@
 				E54DEBD65D8142E7785275AA,
 			);
 			fileSystemSynchronizedGroups = (
-				F850DA3429877D0A2E262956 /* MoneyAppTests */,
+				F850DA3429877D0A2E262956,
 			);
 			name = MoneyAppTests;
 			packageProductDependencies = (
@@ -130,6 +191,29 @@
 			productName = MoneyAppTests;
 			productReference = 5712F26D85A4C414CDC3A9E3;
 			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		E8173D1080A28ECDFD3BF6B2 /* MoneyWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E5E361A19AF73B31E4F0D905;
+			buildPhases = (
+				C861C1B2713F1DA729267477,
+				C2B571F11AF4AD9F122E48C3,
+				3EB9B1A63CB0AF905AC09EAB,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				330EDCB68D1E74AA6F52B350,
+				D236FE8BF1D4779E8CA80529,
+			);
+			name = MoneyWidgetExtension;
+			packageProductDependencies = (
+			);
+			productName = MoneyWidgetExtension;
+			productReference = 3258589194685BD5E2DE209B;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -147,6 +231,9 @@
 					DFEE19449146DDDB4DD78AD1 = {
 						CreatedOnToolsVersion = 27.0;
 						TestTargetID = 3D4C91345015A4DD0A099400;
+					};
+					E8173D1080A28ECDFD3BF6B2 = {
+						CreatedOnToolsVersion = 27.0;
 					};
 				};
 			};
@@ -166,6 +253,7 @@
 			targets = (
 				3D4C91345015A4DD0A099400 /* MoneyApp */,
 				DFEE19449146DDDB4DD78AD1 /* MoneyAppTests */,
+				E8173D1080A28ECDFD3BF6B2 /* MoneyWidgetExtension */,
 			);
 		};
 /* End PBXProject section */
@@ -179,6 +267,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		887D9852F7F2A508189160F7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3EB9B1A63CB0AF905AC09EAB /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -202,6 +297,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C861C1B2713F1DA729267477 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -209,6 +311,11 @@
 			isa = PBXTargetDependency;
 			target = 3D4C91345015A4DD0A099400 /* MoneyApp */;
 			targetProxy = 431387EB7262E1CFC79B125E /* PBXContainerItemProxy */;
+		};
+		1092A15F11D97249E271D42E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E8173D1080A28ECDFD3BF6B2 /* MoneyWidgetExtension */;
+			targetProxy = 5CED535EB61BE438590BEA85 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -353,6 +460,48 @@
 			};
 			name = Release;
 		};
+		2D74CA302FF4E1F0293F50B2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = MoneyWidget/MoneyWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MoneyWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Money;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dantopspin.moneyapp.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		999D00FC968E12EBDA6FF541 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = MoneyWidget/MoneyWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MoneyWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Money;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dantopspin.moneyapp.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -379,6 +528,15 @@
 			buildConfigurations = (
 				5AB3A6BF84C2901E813939E6 /* Debug */,
 				54ECD3B736C66C8688F6C25B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E5E361A19AF73B31E4F0D905 /* Build configuration list for PBXNativeTarget "MoneyWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2D74CA302FF4E1F0293F50B2 /* Debug */,
+				999D00FC968E12EBDA6FF541 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

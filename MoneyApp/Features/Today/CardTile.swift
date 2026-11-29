@@ -27,7 +27,7 @@ struct CardTile: View {
                 .contentTransition(.numericText(value: Double(card.balance.minorUnits)))
                 .animation(.appSnappy, value: card.balance)
 
-            Text("Money you have")
+            Text(card.caption ?? String(localized: "Money you have"))
                 .font(.caption)
                 .opacity(0.7)
         }

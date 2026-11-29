@@ -12,6 +12,8 @@ final class MoneyStore {
     var checkItems: [CheckItem]
     var debts: [Debt]
     var things: [OwnedThing]
+    /// Today's exchange rates (cached on disk; refreshed when the app opens).
+    var rates: RateTable?
 
     /// The last saved payment, while its Undo is still offered.
     private(set) var undoablePayment: Payment?
@@ -23,6 +25,8 @@ final class MoneyStore {
     var calendar: Calendar
 
     @ObservationIgnored private var undoTask: Task<Void, Never>?
+    /// The shared plan, when there is one. Observable on its own.
+    @ObservationIgnored let sharing: SharedPlanService
 
     init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current) {
         cards = snapshot.cards
@@ -32,6 +36,8 @@ final class MoneyStore {
         checkItems = snapshot.checkItems
         debts = snapshot.debts
         things = snapshot.things
+        rates = ExchangeRateService.cached()
+        sharing = SharedPlanService()
         self.now = now
         self.calendar = calendar
     }
@@ -106,9 +112,28 @@ final class MoneyStore {
     /// The prototype adds only cards in the plan currency to "All cards";
     /// combined totals at today's rate need an exchange-rate service.
     var cardSummaries: [CardSummary] {
-        let sameCurrency = cards.filter { $0.currencyCode == currencyCode }
-        let total = sameCurrency.reduce(0) { $0 + balance(of: $1).minorUnits }
-        let all = CardSummary(id: .all, name: String(localized: "All cards"), balance: Money(minorUnits: total, currencyCode: currencyCode), tint: .ink, lastFour: nil)
+        var total = 0
+        var convertedAny = false
+        var missing = 0
+        for card in cards {
+            let balance = balance(of: card)
+            if card.currencyCode == currencyCode {
+                total += balance.minorUnits
+            } else if let converted = toPlanCurrency(balance) {
+                total += converted.minorUnits
+                convertedAny = true
+            } else {
+                missing += 1
+            }
+        }
+        let caption: String? = if missing > 0 {
+            inflected("^[\(missing) card](inflect: true) waiting for rates")
+        } else if convertedAny {
+            String(localized: "All cards at today's rate")
+        } else {
+            nil
+        }
+        let all = CardSummary(id: .all, name: String(localized: "All cards"), balance: Money(minorUnits: total, currencyCode: currencyCode), tint: .ink, lastFour: nil, caption: caption)
         return [all] + cards.map { card in
             CardSummary(id: .card(card.id), name: card.name, balance: balance(of: card), tint: card.tint, lastFour: card.lastFour)
         }
@@ -145,6 +170,7 @@ final class MoneyStore {
 
     /// Inserts a new payment or replaces the one with the same id.
     func save(_ payment: Payment) {
+        let payment = withPlanAmount(payment)
         if let index = payments.firstIndex(where: { $0.id == payment.id }) {
             payments[index] = payment
         } else {
@@ -258,6 +284,46 @@ final class MoneyStore {
         persist()
     }
 
+    // MARK: Currencies
+
+    /// Today's rate for combined totals. Same currency passes through.
+    func toPlanCurrency(_ money: Money) -> Money? {
+        money.currencyCode == currencyCode ? money : rates?.convert(money, to: currencyCode)
+    }
+
+    /// Fixes the plan-currency amount at the rate on the day it's saved, so past
+    /// months never change. Keeps an existing rate when only the note changes.
+    func withPlanAmount(_ payment: Payment) -> Payment {
+        var payment = payment
+        guard payment.amount.currencyCode != currencyCode else {
+            payment.planAmount = payment.amount
+            payment.planRate = nil
+            return payment
+        }
+        if let rate = payment.planRate ?? rates?.rate(from: payment.amount.currencyCode, to: currencyCode) {
+            payment.planRate = rate
+            payment.planAmount = Money(major: payment.amount.decimalValue * rate, currencyCode: currencyCode)
+        } else {
+            payment.planAmount = .zero(currencyCode)
+        }
+        return payment
+    }
+
+    var pendingConversionCount: Int {
+        payments.count { $0.isConversionPending(planCurrency: currencyCode) }
+    }
+
+    /// Gets fresh rates (at most every 12 hours) and converts any payments that were waiting.
+    func refreshRates(force: Bool = false) async {
+        if !force, let rates, now.timeIntervalSince(rates.updatedAt) < RateTable.maxAge { return }
+        guard let fresh = try? await ExchangeRateService.fetch() else { return }
+        rates = fresh
+        if pendingConversionCount > 0 {
+            payments = payments.map { $0.isConversionPending(planCurrency: currencyCode) ? withPlanAmount($0) : $0 }
+            persist()
+        }
+    }
+
     // MARK: Cards
 
     /// Adds a new card or replaces the one with the same id.
@@ -317,13 +383,15 @@ final class MoneyStore {
 
     func openDebtsTotal(_ direction: Debt.Direction) -> Money {
         let total = debts
-            .filter { $0.isOpen && $0.direction == direction && $0.amount.currencyCode == currencyCode }
-            .reduce(0) { $0 + $1.amount.minorUnits }
+            .filter { $0.isOpen && $0.direction == direction }
+            .reduce(0) { $0 + (toPlanCurrency($1.amount)?.minorUnits ?? 0) }
         return Money(minorUnits: total, currencyCode: currencyCode)
     }
 
     var netWorth: NetWorth {
-        NetWorth.compute(cardBalances: cards.map(balance(of:)), things: things, debts: debts, currencyCode: currencyCode)
+        NetWorth.compute(cardBalances: cards.map(balance(of:)), things: things, debts: debts, currencyCode: currencyCode) { money in
+            rates?.convert(money, to: currencyCode)
+        }
     }
 
     // MARK: Import
@@ -393,10 +461,14 @@ final class MoneyStore {
         persist()
     }
 
-    private func persist() {
+    func persist() {
         do {
             try snapshot.save()
             saveError = nil
+            publishWidgetSnapshot()
+            if sharing.isActive {
+                Task { await syncSharedPlan() }
+            }
         } catch {
             saveError = error.localizedDescription
         }

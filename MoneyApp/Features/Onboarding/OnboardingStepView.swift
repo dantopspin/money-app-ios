@@ -39,7 +39,7 @@ struct OnboardingStepView: View {
         case .reminders:
             RemindersStep()
         case .trial:
-            TrialStep()
+            TrialStep(model: model)
         }
     }
 }

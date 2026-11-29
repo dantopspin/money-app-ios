@@ -3,8 +3,10 @@ import TipKit
 
 @main
 struct MoneyApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var store = MoneyStore.shared
     @State private var router = AppRouter()
+    @State private var purchases = PurchaseManager()
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -16,6 +18,8 @@ struct MoneyApp: App {
             RootView()
                 .environment(store)
                 .environment(router)
+                .environment(purchases)
+                .task { await purchases.load() }
                 .tint(Palette.violetText)
         }
         .onChange(of: scenePhase) { _, phase in
@@ -23,6 +27,10 @@ struct MoneyApp: App {
             case .active:
                 // A new day means a new daily number.
                 store.now = .now
+                Task {
+                    await store.refreshRates()
+                    await store.syncSharedPlan()
+                }
             default:
                 store.save()
             }

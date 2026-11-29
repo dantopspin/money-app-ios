@@ -72,13 +72,18 @@ struct AddPaymentSheet: View {
                 model.cardID = store.cards.first?.id
             }
         }
+        .onChange(of: model.cardID) {
+            model.matchCurrency(currencyCode)
+        }
         .onChange(of: model.note) {
             model.suggestCategory(from: store.payments)
         }
     }
 
+    /// Amounts are typed in the picked card's currency; the store converts them
+    /// to the plan currency at today's rate when saving.
     private var currencyCode: String {
-        store.currencyCode
+        model.cardID.flatMap { store.card(id: $0)?.currencyCode } ?? store.currencyCode
     }
 
     private func showVoice() {

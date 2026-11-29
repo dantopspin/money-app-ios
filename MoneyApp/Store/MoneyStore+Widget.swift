@@ -1,0 +1,33 @@
+import Foundation
+import WidgetKit
+
+extension MoneyStore {
+    var widgetSnapshot: WidgetSnapshot {
+        let today = allowance
+        let tomorrowStart = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday
+        let tomorrow: Int? = tomorrowStart < plan.end
+            ? AllowanceCalculator.compute(plan: plan, payments: payments, bills: bills, now: tomorrowStart, calendar: calendar).dailyAmount
+            : nil
+        let nextBill = upcomingBills.first
+        return WidgetSnapshot(
+            day: startOfToday,
+            currencyCode: currencyCode,
+            fractionDigits: CurrencyInfo.fractionDigits(for: currencyCode),
+            dailyAmount: today.dailyAmount,
+            remainingToday: today.remainingToday,
+            tomorrowAmount: tomorrow,
+            daysUntilPayday: daysUntilPayday,
+            nextBillName: nextBill?.name,
+            nextBillAmount: nextBill.flatMap { toPlanCurrency($0.amount)?.minorUnits },
+            nextBillDue: nextBill?.dueDate
+        )
+    }
+
+    /// Writes the widget's numbers and asks WidgetKit to redraw, only when they changed.
+    func publishWidgetSnapshot() {
+        let snapshot = widgetSnapshot
+        guard snapshot != WidgetSnapshot.load() else { return }
+        try? snapshot.save()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+}

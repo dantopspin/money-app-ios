@@ -6,11 +6,22 @@ Targets iOS 27 with Swift 6 and Liquid Glass. It has no third-party dependencies
 ## Run it
 
 1. Open `MoneyApp.xcodeproj` in Xcode 27 or later.
-2. Select the **MoneyApp** target, then **Signing & Capabilities**, and pick your team.
+2. Under **Signing & Capabilities**, pick your team for both the **MoneyApp** and **MoneyWidgetExtension** targets. Xcode then registers the capabilities below. If it asks, let it fix them.
+   - **App Groups** (`group.com.dantopspin.moneyapp`) on both targets. The widget reads the daily number through it.
+   - **iCloud → CloudKit** with the container `iCloud.com.dantopspin.moneyapp` on MoneyApp. Shared plans use it.
 3. Run it on your iPhone. The simulator won't give you haptics, real scroll physics or glass refraction.
-4. Run the money-rule tests with ⌘U.
+4. Run the tests with ⌘U.
 
-The project uses synchronized folders, so new files in `MoneyApp/` or `MoneyAppTests/` are picked up automatically.
+Purchases work straight away from Xcode. The shared **MoneyApp** scheme uses `Products.storekit`, which contains a yearly and a monthly plan with a 1-week free trial. If Xcode doesn't pick it up, go to Edit Scheme → Run → Options → StoreKit Configuration → `Products.storekit`. The prices in that file (£29.99 a year, £4.99 a month) are for testing only. The real prices come from App Store Connect.
+
+The project uses synchronized folders, so new files in `MoneyApp/`, `MoneyWidget/`, `Shared/` or `MoneyAppTests/` are picked up automatically. `Shared/` builds into both the app and the widget.
+
+## Before App Store submission
+
+- Create the two subscriptions in App Store Connect with exactly these IDs: `com.dantopspin.moneyapp.pro.yearly` and `com.dantopspin.moneyapp.pro.monthly`. Put them in one group and give each a 1-week free trial as the introductory offer.
+- Decide what Pro unlocks. Right now nothing is locked: `PurchaseManager.isPro` is ready to use for that.
+- Host a privacy policy and put its URL in `LegalLinks.privacy` and in App Store Connect. `PRIVACY.md` is a starting draft.
+- In the CloudKit Console, deploy the schema to Production after you've tested sharing. The record types are `Plan` and `Payment`.
 
 On first launch you go through onboarding. To see the spec's worked example instead, open **Settings** (top-left on Today) and tap **Load the sample month**. It shows a £2,000 plan with £700 spent, rent £550, phone £24 and gym £26, and 13 days left. The daily number is £53.85, and after the £12 lunch the ring shows £41.85.
 
@@ -66,12 +77,20 @@ The number is fixed at the start of the day. Paying a bill that's due today does
 
 ## Not built yet
 
-- StoreKit. The trial screen shows `[PRICE]` placeholders.
-- Exchange rates. "All cards" only adds up cards in the plan currency.
 - Bank-alert catching. Apple Pay works through the Shortcuts automation above.
-- Widget, shared plans, goals and iCloud.
-- Data is saved as a JSON file in Documents. SwiftData and CloudKit come later.
+- Goals.
+- Backup of your own data to iCloud. Only shared plans use iCloud. Everything else is a JSON file in Documents.
+- Rates by payment date. A payment keeps the rate from the day it was saved, which is the right one for payments added on the day. Imported old payments use today's rate.
 - App icon artwork and the final app name. The display name is "Money" and the bundle ID is `com.dantopspin.moneyapp`.
+
+## Shared plans, rates, widget and purchases
+
+| Feature | How it works |
+| --- | --- |
+| **Shared plans** | Plan → Spend together → Invite someone. This uses iCloud zone sharing, so there's no server of ours and no sign-up. Everyone sees the same daily number, and each payment shows who added it. The owner's limit and dates apply to everyone. It syncs when the app opens, after every change, and on Sync now. Your cards stay private. |
+| **Exchange rates** | Daily rates for every currency (KZT and UZS included) from open.er-api.com, cached for offline use. A card in another currency is typed in its own currency and fixed in the plan currency at that day's rate. Without rates, the payment waits and Today says so; it's never counted 1:1. |
+| **Widget** | Home Screen (small, medium) and Lock Screen (circular, rectangular, inline). It shows the bill-aware number and switches to tomorrow's number at midnight without opening the app. The medium widget has an "Add payment" button. |
+| **Purchases** | StoreKit 2. Prices, trial length and eligibility come from the App Store. It handles Restore, Manage subscription, Ask to Buy and renewals, and shows the renewal terms App Review asks for. |
 
 ## Licences
 

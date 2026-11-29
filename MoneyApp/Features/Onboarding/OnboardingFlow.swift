@@ -59,4 +59,5 @@ struct OnboardingFlow: View {
 #Preview {
     OnboardingFlow { }
         .environment(MoneyStore.sample())
+        .environment(PurchaseManager())
 }

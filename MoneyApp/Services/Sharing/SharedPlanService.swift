@@ -1,0 +1,274 @@
+@preconcurrency import CloudKit
+import Foundation
+import Observation
+
+/// A plan shared with other people through iCloud (CloudKit zone sharing).
+///
+/// - The owner keeps a "SharedPlan" zone in their private database and shares
+///   the whole zone. People who accept see it in their shared database.
+/// - Every payment in the plan is a record that keeps who added it.
+/// - The plan's limit and period live in one "plan" record; the owner's is the truth.
+/// - Sync runs when the app opens, after every change, and on "Sync now".
+///   No server of ours is involved: the data stays in the people's own iCloud.
+@MainActor
+@Observable
+final class SharedPlanService {
+    struct State: Codable, Equatable {
+        enum Role: String, Codable {
+            case owner
+            case participant
+        }
+
+        var role: Role
+        var zoneName: String
+        var zoneOwnerName: String
+        var planName: String
+        /// Payments dated before this stay private to this phone.
+        var joinedOn: Date
+        var changeToken: Data?
+        /// What this device last uploaded per payment, so only changes are sent.
+        var uploaded: [UUID: String] = [:]
+        var uploadedPlan: String?
+    }
+
+    struct Changes {
+        var upserts: [Payment] = []
+        var deletions: [UUID] = []
+        var plan: SpendingPlan?
+
+        var isEmpty: Bool { upserts.isEmpty && deletions.isEmpty && plan == nil }
+    }
+
+    enum SharingError: LocalizedError {
+        case notSignedIn
+        case stopped
+
+        var errorDescription: String? {
+            switch self {
+            case .notSignedIn: String(localized: "Sign in to iCloud in Settings to share a plan.")
+            case .stopped: String(localized: "This shared plan was stopped by its owner.")
+            }
+        }
+    }
+
+    static let containerID = "iCloud.com.dantopspin.moneyapp"
+    static let zoneName = "SharedPlan"
+    /// The card other people's payments are filed under (it isn't one of yours).
+    static let remoteCardID = UUID(uuidString: "5A5A5A5A-0000-4000-8000-000000000001") ?? UUID()
+    static let displayNameKey = "sharedPlanDisplayName"
+    private static let stateKey = "sharedPlanState"
+
+    private(set) var state: State?
+    private(set) var share: CKShare?
+    private(set) var isSyncing = false
+    private(set) var lastSynced: Date?
+    var lastError: String?
+
+    let container = CKContainer(identifier: SharedPlanService.containerID)
+
+    init() {
+        state = Self.loadState()
+    }
+
+    var isActive: Bool { state != nil }
+    var isOwner: Bool { state?.role == .owner }
+
+    /// How your payments are labelled for the others.
+    var displayName: String {
+        let saved = UserDefaults.standard.string(forKey: Self.displayNameKey)?.trimmingCharacters(in: .whitespaces) ?? ""
+        return saved.isEmpty ? String(localized: "Me") : saved
+    }
+
+    /// Everyone in the plan except you.
+    var otherParticipants: [CKShare.Participant] {
+        guard let share else { return [] }
+        return share.participants.filter { $0 != share.currentUserParticipant }
+    }
+
+    private var database: CKDatabase {
+        state?.role == .participant ? container.sharedCloudDatabase : container.privateCloudDatabase
+    }
+
+    private var zoneID: CKRecordZone.ID? {
+        state.map { CKRecordZone.ID(zoneName: $0.zoneName, ownerName: $0.zoneOwnerName) }
+    }
+
+    // MARK: Starting and stopping
+
+    /// Owner: creates the zone, the plan record and a zone-wide share (called by the share sheet).
+    func createShare(plan: SpendingPlan, planName: String) async throws -> CKShare {
+        if let share { return share }
+        guard try await container.accountStatus() == .available else { throw SharingError.notSignedIn }
+
+        let zone = CKRecordZone(zoneName: Self.zoneName)
+        _ = try await container.privateCloudDatabase.modifyRecordZones(saving: [zone], deleting: [])
+
+        let newShare = CKShare(recordZoneID: zone.zoneID)
+        newShare[CKShare.SystemFieldKey.title] = planName as CKRecordValue
+        newShare.publicPermission = .none
+        let planRecord = CloudRecords.record(for: plan, name: planName, zoneID: zone.zoneID)
+        let result = try await container.privateCloudDatabase.modifyRecords(saving: [newShare, planRecord], deleting: [], savePolicy: .allKeys)
+        for (_, saved) in result.saveResults { _ = try saved.get() }
+
+        state = State(
+            role: .owner,
+            zoneName: zone.zoneID.zoneName,
+            zoneOwnerName: zone.zoneID.ownerName,
+            planName: planName,
+            joinedOn: plan.start,
+            uploadedPlan: CloudRecords.signature(of: plan)
+        )
+        share = newShare
+        saveState()
+        return newShare
+    }
+
+    /// Participant: called when they tap the invite link.
+    func accept(_ metadata: CKShare.Metadata) async throws {
+        let accepted = try await container.accept(metadata)
+        let zoneID = accepted.recordID.zoneID
+        state = State(
+            role: .participant,
+            zoneName: zoneID.zoneName,
+            zoneOwnerName: zoneID.ownerName,
+            planName: (accepted[CKShare.SystemFieldKey.title] as? String) ?? String(localized: "Shared plan"),
+            joinedOn: .now
+        )
+        share = accepted
+        saveState()
+    }
+
+    /// Owner: deletes the zone, which ends the share for everyone.
+    /// Participant: leaves; the owner's data is untouched.
+    func stop() async throws {
+        guard let state, let zoneID else { return }
+        switch state.role {
+        case .owner:
+            _ = try await container.privateCloudDatabase.modifyRecordZones(saving: [], deleting: [zoneID])
+        case .participant:
+            let shareID = share?.recordID ?? CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
+            _ = try await container.sharedCloudDatabase.modifyRecords(saving: [], deleting: [shareID])
+        }
+        clear()
+    }
+
+    /// Fetches the share so the participant list and "Invite" work after a relaunch.
+    func loadShare() async {
+        guard share == nil, let zoneID else { return }
+        let id = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
+        share = try? await database.record(for: id) as? CKShare
+    }
+
+    // MARK: Sync
+
+    /// Sends this phone's new, changed and deleted payments (and the owner's plan).
+    func upload(payments: [Payment], plan: SpendingPlan) async throws {
+        guard var state, let zoneID else { return }
+        let mine = payments.filter { $0.addedBy == nil && $0.date >= state.joinedOn && plan.contains($0.date) }
+        let changed = mine.filter { state.uploaded[$0.id] != CloudRecords.signature(of: $0) }
+        let mineIDs = Set(mine.map(\.id))
+        let removed = state.uploaded.keys.filter { !mineIDs.contains($0) }
+
+        var records = changed.map { CloudRecords.record(for: $0, addedBy: displayName, zoneID: zoneID) }
+        let planSignature = CloudRecords.signature(of: plan)
+        if state.role == .owner, state.uploadedPlan != planSignature {
+            records.append(CloudRecords.record(for: plan, name: state.planName, zoneID: zoneID))
+        }
+        guard !records.isEmpty || !removed.isEmpty else { return }
+
+        let deletions = removed.map { CKRecord.ID(recordName: $0.uuidString, zoneID: zoneID) }
+        let result = try await database.modifyRecords(saving: records, deleting: deletions, savePolicy: .allKeys)
+
+        for payment in changed where (try? result.saveResults[CKRecord.ID(recordName: payment.id.uuidString, zoneID: zoneID)]?.get()) != nil {
+            state.uploaded[payment.id] = CloudRecords.signature(of: payment)
+        }
+        for id in removed {
+            state.uploaded[id] = nil
+        }
+        if state.role == .owner {
+            state.uploadedPlan = planSignature
+        }
+        self.state = state
+        saveState()
+    }
+
+    /// Everything other people changed since the last sync.
+    func download() async throws -> Changes {
+        guard var state, let zoneID else { return Changes() }
+        var changes = Changes()
+        var token = state.changeToken.flatMap { try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: $0) }
+
+        do {
+            var moreComing = true
+            while moreComing {
+                let batch = try await database.recordZoneChanges(inZoneWith: zoneID, since: token)
+                for (_, result) in batch.modificationResultsByID {
+                    guard let record = try? result.get().record else { continue }
+                    // Your own uploads come back too; you already have them.
+                    let isMine = record.creatorUserRecordID?.recordName == CKCurrentUserDefaultName
+                    if record.recordType == CloudRecords.planType {
+                        if state.role == .participant, let plan = CloudRecords.plan(from: record) { changes.plan = plan }
+                    } else if !isMine, let payment = CloudRecords.payment(from: record, remoteCardID: Self.remoteCardID) {
+                        changes.upserts.append(payment)
+                    }
+                }
+                changes.deletions += batch.deletions
+                    .filter { $0.recordType == CloudRecords.paymentType }
+                    .compactMap { UUID(uuidString: $0.recordID.recordName) }
+                token = batch.changeToken
+                moreComing = batch.moreComing
+            }
+        } catch let error as CKError where [.zoneNotFound, .userDeletedZone, .unknownItem].contains(error.code) {
+            clear()
+            throw SharingError.stopped
+        }
+
+        state.changeToken = token.flatMap { try? NSKeyedArchiver.archivedData(withRootObject: $0, requiringSecureCoding: true) }
+        self.state = state
+        saveState()
+        lastSynced = .now
+        return changes
+    }
+
+    @ObservationIgnored private var needsAnotherPass = false
+
+    /// Prevents overlapping syncs. A request during a sync is remembered and run after it.
+    func beginSync() -> Bool {
+        guard !isSyncing else {
+            needsAnotherPass = true
+            return false
+        }
+        isSyncing = true
+        return true
+    }
+
+    /// Returns true when changes arrived during the sync and another pass is needed.
+    func endSync(error: (any Error)?) -> Bool {
+        isSyncing = false
+        lastError = error?.localizedDescription
+        defer { needsAnotherPass = false }
+        return error == nil && needsAnotherPass
+    }
+
+    func report(_ error: any Error) {
+        lastError = error.localizedDescription
+    }
+
+    // MARK: Persistence
+
+    private func clear() {
+        state = nil
+        share = nil
+        UserDefaults.standard.removeObject(forKey: Self.stateKey)
+    }
+
+    private func saveState() {
+        guard let state, let data = try? JSONEncoder().encode(state) else { return }
+        UserDefaults.standard.set(data, forKey: Self.stateKey)
+    }
+
+    private static func loadState() -> State? {
+        guard let data = UserDefaults.standard.data(forKey: stateKey) else { return nil }
+        return try? JSONDecoder().decode(State.self, from: data)
+    }
+}

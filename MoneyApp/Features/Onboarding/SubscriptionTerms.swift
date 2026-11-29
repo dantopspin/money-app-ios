@@ -1,0 +1,44 @@
+import StoreKit
+import SwiftUI
+
+/// The terms App Review requires next to a subscription button: price, period,
+/// auto-renewal, how to cancel, Restore, Terms and Privacy.
+struct SubscriptionTerms: View {
+    let product: Product?
+    let trialDays: Int?
+    @Environment(PurchaseManager.self) private var purchases
+    @State private var isRestoring = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let product {
+                Text(renewalText(for: product))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 16) {
+                Button("Restore purchases") {
+                    Task {
+                        isRestoring = true
+                        await purchases.restore()
+                        isRestoring = false
+                    }
+                }
+                .disabled(isRestoring)
+                Link("Terms", destination: LegalLinks.terms)
+                Link("Privacy", destination: LegalLinks.privacy)
+            }
+            .font(.caption)
+            .tint(Palette.violetText)
+        }
+    }
+
+    private func renewalText(for product: Product) -> String {
+        if let trialDays {
+            String(localized: "Free for \(inflected("^[\(trialDays) day](inflect: true)")), then \(product.displayPrice) \(product.periodText). Renews automatically until you cancel in Settings › Apple Account › Subscriptions, at least 24 hours before the period ends.")
+        } else {
+            String(localized: "\(product.displayPrice) \(product.periodText). Renews automatically until you cancel in Settings › Apple Account › Subscriptions, at least 24 hours before the period ends.")
+        }
+    }
+}

@@ -31,6 +31,11 @@ struct Payment: Identifiable, Hashable, Codable, Sendable {
     var date: Date
     /// Set when this payment pays a bill.
     var billID: Bill.ID?
+    /// Plan-currency units per 1 unit of `amount`, fixed when the payment was saved.
+    /// `nil` for same-currency payments, or while waiting for rates (see `isConversionPending`).
+    var planRate: Decimal?
+    /// Who added it in a shared plan. `nil` means you.
+    var addedBy: String?
 
     init(
         id: UUID = UUID(),
@@ -52,6 +57,12 @@ struct Payment: Identifiable, Hashable, Codable, Sendable {
         self.note = note
         self.date = date
         self.billID = billID
+    }
+
+    /// Another currency with no rate yet: counted as 0 until rates arrive, and the
+    /// Today screen says so rather than guessing.
+    func isConversionPending(planCurrency: String) -> Bool {
+        amount.currencyCode != planCurrency && planRate == nil
     }
 
     /// Counted spending: money out of any kind, bills included.

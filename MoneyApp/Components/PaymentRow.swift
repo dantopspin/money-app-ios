@@ -44,7 +44,7 @@ struct PaymentRow: View {
 
     private var subtitle: String {
         let category = String(localized: payment.category.title)
-        let cardName = store.card(id: payment.cardID)?.name
+        let cardName = payment.addedBy ?? store.card(id: payment.cardID)?.name
         let time = payment.date.formatted(date: .omitted, time: .shortened)
         return [category, cardName, time].compactMap(\.self).formatted(.list(type: .and, width: .narrow))
     }

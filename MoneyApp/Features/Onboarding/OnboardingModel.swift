@@ -21,6 +21,10 @@ final class OnboardingModel {
     var nextPayday: Date
     var moneyNow: AmountInput
     var bills: Set<BillPreset> = []
+    /// The plan picked on the trial screen.
+    var trialProductID = PurchaseManager.yearlyID
+    /// True while a purchase sheet is up, so the button can't be double-tapped.
+    var isPurchasing = false
 
     /// Main currency, picked on the first screen. Changing it clears the amount typed.
     var currencyCode: String {

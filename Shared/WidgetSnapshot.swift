@@ -1,0 +1,77 @@
+import Foundation
+
+/// What the widget shows, written by the app every time money data changes.
+/// Holds today's number and tomorrow's, so the widget can roll over at midnight
+/// without opening the app.
+struct WidgetSnapshot: Codable, Equatable, Sendable {
+    /// Start of the day these numbers are for.
+    var day: Date
+    var currencyCode: String
+    var fractionDigits: Int
+    /// A: today's daily number.
+    var dailyAmount: Int
+    /// What the ring shows now. Negative means over.
+    var remainingToday: Int
+    /// Tomorrow's daily number if nothing else is spent today. `nil` on the last day.
+    var tomorrowAmount: Int?
+    var daysUntilPayday: Int
+    var nextBillName: String?
+    var nextBillAmount: Int?
+    var nextBillDue: Date?
+
+    static let fileName = "widget.json"
+
+    static var fileURL: URL {
+        SharedContainer.url.appending(path: fileName)
+    }
+
+    static func load() -> WidgetSnapshot? {
+        guard let data = try? Data(contentsOf: fileURL) else { return nil }
+        return try? JSONDecoder().decode(WidgetSnapshot.self, from: data)
+    }
+
+    func save() throws {
+        try JSONEncoder().encode(self).write(to: WidgetSnapshot.fileURL, options: .atomic)
+    }
+
+    var isOver: Bool { remainingToday < 0 }
+
+    var ringProgress: Double {
+        guard dailyAmount > 0 else { return 0 }
+        return min(1, max(0, Double(remainingToday) / Double(dailyAmount)))
+    }
+
+    /// The snapshot as it will look at the start of `date` (for midnight entries).
+    func rolledOver(to date: Date, calendar: Calendar) -> WidgetSnapshot {
+        guard let tomorrowAmount, calendar.startOfDay(for: date) > day else { return self }
+        var next = self
+        next.day = calendar.startOfDay(for: date)
+        next.dailyAmount = tomorrowAmount
+        next.remainingToday = tomorrowAmount
+        next.tomorrowAmount = nil
+        next.daysUntilPayday = max(1, daysUntilPayday - 1)
+        return next
+    }
+
+    func format(_ minorUnits: Int, showsFraction: Bool = true, locale: Locale = .current) -> String {
+        var scale = Decimal(1)
+        for _ in 0..<fractionDigits { scale *= 10 }
+        let value = Decimal(minorUnits) / scale
+        let style = Decimal.FormatStyle.Currency(code: currencyCode, locale: locale)
+            .precision(.fractionLength(showsFraction ? fractionDigits : 0))
+        return value.formatted(style).replacing("\u{FFE5}", with: "\u{00A5}")
+    }
+
+    static let placeholder = WidgetSnapshot(
+        day: .now,
+        currencyCode: "GBP",
+        fractionDigits: 2,
+        dailyAmount: 5_385,
+        remainingToday: 4_185,
+        tomorrowAmount: 5_385,
+        daysUntilPayday: 13,
+        nextBillName: "Rent",
+        nextBillAmount: 55_000,
+        nextBillDue: Calendar.current.date(byAdding: .day, value: 2, to: .now)
+    )
+}

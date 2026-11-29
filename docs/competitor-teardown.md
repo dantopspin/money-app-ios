@@ -52,9 +52,16 @@
 | Charts period | Qalta: ‹ This month › | ‹ › steps through earlier periods. "8% less than the period before" appears only once there's enough data. |
 | Voice language | Qalta: forced in onboarding | It defaults to the phone's language. Settings → Voice language lets you change it. |
 
+## Round 3: the last four gaps closed
+
+| Gap | They have | We now have |
+| --- | --- | --- |
+| Shared budgets | Qalta "Space", Traty shared accounts (need their account system) | iCloud sharing with no sign-up. Invite through Messages or Mail. Everyone sees the same daily number, and each payment shows who added it. |
+| Exchange rates | Qalta "live rates", Traty per-account currency | Every currency, cached offline. Each payment keeps its own rate, and nothing is counted 1:1 while rates are missing. |
+| Widget | Traty | Home Screen and Lock Screen. It shows the bill-aware number and rolls over at midnight. |
+| Real prices | Both, through the App Store | StoreKit 2: local prices, trial eligibility, Restore and Manage, and the App Review terms. |
+
 ## Still behind (next)
 
-- Shared budgets (both apps). Planned for v1.1 in the spec.
 - Goals (savings targets). v1.2.
-- Exchange rates for combining currencies. Today, other currencies are listed but not added to totals, and the screen says so.
-- A Home Screen widget (Traty).
+- Backup of your own data to iCloud. Only shared plans use iCloud so far.

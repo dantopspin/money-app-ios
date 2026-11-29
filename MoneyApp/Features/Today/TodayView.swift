@@ -28,6 +28,16 @@ struct TodayView: View {
                         onEdit: editCard
                     )
 
+                    if store.pendingConversionCount > 0 {
+                        Label("^[\(store.pendingConversionCount) payment](inflect: true) in another currency will count once today's rates load.", systemImage: "arrow.triangle.2.circlepath")
+                            .font(.rowDetail)
+                            .foregroundStyle(Palette.careText)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding()
+                            .background(Palette.bone, in: .rect(cornerRadius: Metrics.cardRadius))
+                            .padding(.horizontal)
+                    }
+
                     if store.payments.isEmpty {
                         SetupGuideCard()
                             .padding(.horizontal)
