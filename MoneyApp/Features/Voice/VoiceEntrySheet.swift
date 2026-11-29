@@ -48,6 +48,7 @@ struct VoiceEntrySheet: View {
                 .padding(.bottom, Metrics.sectionSpacing)
             }
             .scrollDismissesKeyboard(.interactively)
+            .softTopEdge()
             .navigationTitle("Say it")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -72,6 +73,7 @@ struct VoiceEntrySheet: View {
             .haptic(.success, trigger: savedTicks)
             .haptic(.impact(weight: .light), trigger: items.count)
         }
+        .horizontalBarsOnly()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .onDisappear { capture.stop() }

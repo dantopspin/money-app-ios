@@ -13,6 +13,7 @@ struct QuestionScaffold<Content: View>: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(title)
                         .font(.questionTitle)
+                        .lineHeight(.multiple(factor: 1.1))
                         .accessibilityAddTraits(.isHeader)
                     if let subtitle {
                         Text(subtitle)
@@ -27,5 +28,6 @@ struct QuestionScaffold<Content: View>: View {
             .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .softTopEdge()
     }
 }

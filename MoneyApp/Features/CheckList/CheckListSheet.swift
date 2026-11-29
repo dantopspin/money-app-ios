@@ -20,6 +20,7 @@ struct CheckListSheet: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .softTopEdge()
             .overlay {
                 if store.checkItems.isEmpty {
                     ContentUnavailableView(

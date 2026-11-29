@@ -28,6 +28,7 @@ struct WelcomeStep: View {
                 VStack(spacing: 12) {
                     Text("See what you can spend today.")
                         .font(.questionTitle)
+                    .lineHeight(.multiple(factor: 1.1))
                         .multilineTextAlignment(.center)
                         .accessibilityAddTraits(.isHeader)
                     Text("Your bills are counted before they happen, so one number tells you what's safe to spend.")

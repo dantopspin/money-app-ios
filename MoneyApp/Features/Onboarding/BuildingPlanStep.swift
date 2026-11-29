@@ -18,6 +18,7 @@ struct BuildingPlanStep: View {
         VStack(alignment: .leading, spacing: 28) {
             Text("Building your plan…")
                 .font(.questionTitle)
+                    .lineHeight(.multiple(factor: 1.1))
                 .accessibilityAddTraits(.isHeader)
 
             VStack(alignment: .leading, spacing: 18) {

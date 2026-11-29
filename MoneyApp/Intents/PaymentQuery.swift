@@ -1,0 +1,22 @@
+import AppIntents
+import Foundation
+
+/// Finds payments for Siri. Runs in the app process against the live store.
+struct PaymentQuery: EntityQuery {
+    @MainActor
+    func entities(for identifiers: [PaymentEntity.ID]) async throws -> [PaymentEntity] {
+        let wanted = Set(identifiers)
+        return MoneyStore.shared.payments
+            .filter { wanted.contains($0.id) }
+            .map { PaymentEntity(payment: $0) }
+    }
+
+    /// The most recent payments, for pickers in Shortcuts.
+    @MainActor
+    func suggestedEntities() async throws -> [PaymentEntity] {
+        MoneyStore.shared.payments
+            .sorted { $0.date > $1.date }
+            .prefix(10)
+            .map { PaymentEntity(payment: $0) }
+    }
+}

@@ -83,6 +83,7 @@ struct PlanView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .softTopEdge()
             .navigationTitle("Plan")
             .navigationDestination(for: PlanDestination.self) { destination in
                 switch destination {

@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 
 /// Tap: edit. Swipe left: delete. Swipe right: copy. Long press: menu.
@@ -19,6 +20,7 @@ struct HistoryRow: View {
             Button("Copy", systemImage: "plus.square.on.square", action: copy)
                 .tint(Palette.violetText)
         }
+        .appEntityIdentifier(EntityIdentifier(for: PaymentEntity.self, identifier: payment.id))
         .contextMenu {
             Button("Edit", systemImage: "pencil", action: edit)
             Button("Copy", systemImage: "plus.square.on.square", action: copy)

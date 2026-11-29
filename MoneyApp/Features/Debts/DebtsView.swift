@@ -69,6 +69,7 @@ struct DebtsView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .softTopEdge()
         .navigationTitle("Debts")
         .toolbar {
             ToolbarItem(placement: .principal) {

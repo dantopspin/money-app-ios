@@ -8,6 +8,7 @@ struct MoneyNowStep: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("How much money do you have until payday?")
                     .font(.questionTitle)
+                    .lineHeight(.multiple(factor: 1.1))
                     .accessibilityAddTraits(.isHeader)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("Everything in your accounts right now. A rough number is fine.")

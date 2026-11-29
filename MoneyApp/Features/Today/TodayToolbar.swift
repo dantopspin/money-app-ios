@@ -26,5 +26,6 @@ struct TodayToolbar: ToolbarContent {
                 .popoverTip(CheckListTip())
         }
         .badge(checkCount)
+        .visibilityPriority(.high)
     }
 }

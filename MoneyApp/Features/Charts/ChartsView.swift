@@ -43,6 +43,7 @@ struct ChartsView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .softTopEdge()
             .navigationTitle("Charts")
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {

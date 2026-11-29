@@ -32,6 +32,7 @@ struct HistoryView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .softTopEdge()
             .overlay {
                 if sections.isEmpty {
                     if searchText.isEmpty {

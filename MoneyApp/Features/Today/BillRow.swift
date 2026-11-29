@@ -34,6 +34,11 @@ struct BillRow: View {
         .padding(.horizontal)
         .padding(.vertical, 12)
         .frame(minHeight: Metrics.minTapTarget)
+        .background(Palette.bone)
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button("Mark paid", systemImage: "checkmark", action: markPaid)
+                .tint(Palette.ok)
+        }
         .contextMenu {
             Button("Mark paid", systemImage: "checkmark.circle", action: markPaid)
         }

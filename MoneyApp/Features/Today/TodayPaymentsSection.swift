@@ -1,8 +1,10 @@
+import AppIntents
 import SwiftUI
 
 struct TodayPaymentsSection: View {
     let payments: [Payment]
     @Environment(AppRouter.self) private var router
+    @Environment(MoneyStore.self) private var store
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
@@ -24,6 +26,17 @@ struct TodayPaymentsSection: View {
                         PaymentRow(payment: payment)
                             .padding(.horizontal)
                             .padding(.vertical, 10)
+                            .background(Palette.bone)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button("Delete", systemImage: "trash", role: .destructive) {
+                                    withAnimation(.appSmooth) { store.delete(payment) }
+                                }
+                            }
+                            .swipeActions(edge: .leading) {
+                                Button("Copy", systemImage: "plus.square.on.square") { store.duplicate(payment) }
+                                    .tint(Palette.violetText)
+                            }
+                            .appEntityIdentifier(EntityIdentifier(for: PaymentEntity.self, identifier: payment.id))
                         if payment.id != payments.last?.id {
                             Divider().padding(.leading, 60)
                         }

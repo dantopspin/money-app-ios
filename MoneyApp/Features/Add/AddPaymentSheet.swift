@@ -63,6 +63,7 @@ struct AddPaymentSheet: View {
                 VoiceEntrySheet { dismiss() }
             }
         }
+        .horizontalBarsOnly()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .haptic(.impact(weight: .light, intensity: 0.6), trigger: model.keyTicks)

@@ -54,7 +54,9 @@ struct TodayView: View {
                 }
                 .padding(.bottom, Metrics.sectionSpacing)
             }
-            .scrollEdgeEffectStyle(.soft, for: .top)
+            .softTopEdge()
+            // Swipe actions on bill and payment rows outside a List (iOS 27).
+            .swipeActionsContainer()
             .background(Palette.paper)
             .navigationTitle(Text(store.now, format: .dateTime.weekday(.wide).day().month(.wide)))
             .sheet(item: $editingCard) { target in

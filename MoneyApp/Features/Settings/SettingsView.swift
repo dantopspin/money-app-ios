@@ -43,6 +43,7 @@ struct SettingsView: View {
                         }
                         .tint(Palette.ink)
                     }
+                    .reorderable()
                     Button("Add a card", systemImage: "plus") { editingCard = .new }
                 }
 
@@ -131,6 +132,11 @@ struct SettingsView: View {
                     }
                 }
             }
+            .reorderContainer(for: Card.self) { change in
+                change.apply(to: &store.cards)
+                store.save()
+            }
+            .softTopEdge()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $editingCard) { target in
