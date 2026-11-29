@@ -137,6 +137,7 @@ Line and cap heights are measured from the fonts (Medeo Sans 1.3 and 0.71; SF Pr
 | **Widget** | Home Screen (small, medium) and Lock Screen (circular, rectangular, inline). It shows the bill-aware number and switches to tomorrow's number at midnight without opening the app. The medium widget has an "Add payment" button. |
 | **Reminders** | Local notifications, no server. The evening before each unpaid bill, the next morning's number (quiet: no sound), and two days before a free trial ends. Rebuilt whenever the data changes, so they're never stale. Settings → Reminders, which the system's Settings also links to. |
 | **Quick actions** | Touch and hold the app icon: Add a payment, Say payments, Check list. Hidden until onboarding is done. |
+| **Cards** | Tap a card on Today to open your cards as a Wallet-style stack. Tap one and it rises to the top: the cards above tuck behind it, the cards below drop away, and its payments slide up underneath. Built with `visualEffect` offsets, so nothing re-lays out mid-animation. With Reduce Motion on, the other cards fade instead. Adapted from Balaji Venkatesh's Apple Wallet animation. |
 | **Undo** | Saves and deletes both show Undo in the tab bar for a few seconds. Shaking the phone also works ("Undo Delete Coffee"). An undone delete marks its bill paid again. |
 | **Purchases** | StoreKit 2. Prices, trial length and eligibility come from the App Store. It handles Restore, Manage subscription, Ask to Buy and renewals, and shows the renewal terms App Review asks for. |
 

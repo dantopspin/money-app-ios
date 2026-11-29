@@ -7,6 +7,7 @@ struct TodayView: View {
     @Environment(AppRouter.self) private var router
     @State private var cardFilter: CardFilter? = .all
     @State private var editingCard: CardEditorTarget?
+    @State private var wallet: WalletRoute?
 
     var body: some View {
         NavigationStack {
@@ -25,7 +26,8 @@ struct TodayView: View {
                         cards: store.cardSummaries,
                         selection: $cardFilter,
                         onNewCard: { editingCard = .new },
-                        onEdit: editCard
+                        onEdit: editCard,
+                        onOpen: { wallet = WalletRoute(filter: $0) }
                     )
 
                     if store.pendingConversionCount > 0 {
@@ -61,6 +63,9 @@ struct TodayView: View {
             // VoiceOver's two-finger double-tap does the screen's main job: add a payment.
             .accessibilityAction(.magicTap, router.presentAdd)
             .navigationTitle(Text(store.now, format: .dateTime.weekday(.wide).day().month(.wide)))
+            .navigationDestination(item: $wallet) { route in
+                WalletView(selection: route.cardID)
+            }
             .sheet(item: $editingCard) { target in
                 CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode) { card in
                     withAnimation(.appCard) { cardFilter = .card(card.id) }

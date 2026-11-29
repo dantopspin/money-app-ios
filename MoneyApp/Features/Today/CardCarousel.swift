@@ -7,30 +7,36 @@ struct CardCarousel: View {
     @Binding var selection: CardFilter?
     let onNewCard: @MainActor () -> Void
     let onEdit: @MainActor (CardFilter) -> Void
+    /// Tap a card: open the Wallet stack with it raised.
+    let onOpen: @MainActor (CardFilter) -> Void
     @AccessibilityFocusState private var focusedCard: CardFilter?
 
     var body: some View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: Metrics.rowSpacing) {
                 ForEach(cards) { card in
-                    CardTile(card: card)
-                        .containerRelativeFrame(.horizontal, count: 10, span: 8, spacing: Metrics.rowSpacing)
-                        .contextMenu {
-                            if card.id != .all {
-                                Button("Edit card", systemImage: "pencil") { onEdit(card.id) }
-                            }
-                            Button("New card", systemImage: "plus", action: onNewCard)
+                    Button { onOpen(card.id) } label: {
+                        CardTile(card: card)
+                    }
+                    .buttonStyle(.pressable)
+                    .containerRelativeFrame(.horizontal, count: 10, span: 8, spacing: Metrics.rowSpacing)
+                    .contextMenu {
+                        if card.id != .all {
+                            Button("Edit card", systemImage: "pencil") { onEdit(card.id) }
                         }
-                        // VoiceOver: swipe up or down on a card to move to the next one.
-                        .accessibilityElement(children: .combine)
-                        .accessibilityHint(cards.count > 1 ? Text("Swipe up or down to switch cards.") : Text(""))
-                        .accessibilityAdjustableAction(adjust)
-                        .accessibilityFocused($focusedCard, equals: card.id)
-                        .scrollTransition(.interactive, axis: .horizontal) { content, phase in
-                            content
-                                .scaleEffect(phase.isIdentity ? 1 : 0.92)
-                                .opacity(phase.isIdentity ? 1 : 0.6)
-                        }
+                        Button("Show all cards", systemImage: "rectangle.stack") { onOpen(.all) }
+                        Button("New card", systemImage: "plus", action: onNewCard)
+                    }
+                    // VoiceOver: swipe up or down on a card to move to the next one.
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint(cards.count > 1 ? Text("Opens your cards. Swipe up or down to switch.") : Text("Opens your cards."))
+                    .accessibilityAdjustableAction(adjust)
+                    .accessibilityFocused($focusedCard, equals: card.id)
+                    .scrollTransition(.interactive, axis: .horizontal) { content, phase in
+                        content
+                            .scaleEffect(phase.isIdentity ? 1 : 0.92)
+                            .opacity(phase.isIdentity ? 1 : 0.6)
+                    }
                 }
                 NewCardTile(action: onNewCard)
                     .containerRelativeFrame(.horizontal, count: 10, span: 4, spacing: Metrics.rowSpacing)
