@@ -17,8 +17,17 @@ struct TranscriptView: View {
                 Label("\(message) Type it instead?", systemImage: "exclamationmark.bubble")
                     .foregroundStyle(Palette.careText)
             case .idle, .listening:
-                Text(capture.transcript.isEmpty ? placeholder : capture.transcript)
-                    .foregroundStyle(capture.transcript.isEmpty ? .secondary : .primary)
+                VStack(spacing: 8) {
+                    // Live status: shows it's hearing you before any words arrive.
+                    Image(systemName: "waveform")
+                        .font(.title2)
+                        .foregroundStyle(Palette.violetText)
+                        .symbolEffect(.variableColor.iterative.reversing, isActive: capture.isListening)
+                        .opacity(capture.isListening ? 1 : 0)
+                        .accessibilityHidden(true)
+                    Text(capture.transcript.isEmpty ? placeholder : capture.transcript)
+                        .foregroundStyle(capture.transcript.isEmpty ? .secondary : .primary)
+                }
             }
         }
         .font(.rowTitle)

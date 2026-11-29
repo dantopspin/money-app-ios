@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var isDeleteConfirmationShown = false
     @State private var editingCard: CardEditorTarget?
     @State private var isImportPresented = false
+    @State private var isRefreshingRates = false
 
     var body: some View {
         NavigationStack {
@@ -73,9 +74,21 @@ struct SettingsView: View {
                             Text(rates.updatedAt, format: .relative(presentation: .named))
                         }
                     }
-                    Button("Update rates now", systemImage: "arrow.clockwise") {
-                        Task { await store.refreshRates(force: true) }
+                    Button {
+                        Task {
+                            isRefreshingRates = true
+                            await store.refreshRates(force: true)
+                            isRefreshingRates = false
+                        }
+                    } label: {
+                        Label {
+                            Text("Update rates now")
+                        } icon: {
+                            Image(systemName: "arrow.clockwise")
+                                .symbolEffect(.rotate, isActive: isRefreshingRates)
+                        }
                     }
+                    .disabled(isRefreshingRates)
                     if let attribution = ExchangeRateService.attributionURL {
                         Link("Rates by Exchange Rate API", destination: attribution)
                             .font(.footnote)

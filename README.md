@@ -94,6 +94,12 @@ The rules live in `DesignSystem/Motion.swift`; use its tokens and never a raw sp
 - **Animate the thing that changed, not the container.** No list or chart re-animates as a whole.
 - **Reduce Motion:** numbers crossfade instead of rolling, presses dim instead of scaling, and onboarding steps fade instead of sliding. Pointer hover (iPad) uses `hoverEffect`, which never sticks on touch.
 - **Check everything** with Simulator → Debug → Slow Animations, then look again the next day.
+- **SF Symbol effects only where they do a job:**
+  - Live status: the waveform moves while listening, the receipt symbol pulses while reading, and the sync and rates arrows turn while working.
+  - Confirmation: ticks draw themselves in on "Building your plan" and when the Check list is cleared.
+  - A count changing: the Check list tray bounces.
+
+  Frequent taps get none. Symbol effects follow Reduce Motion automatically.
 
 ## Pill geometry
 

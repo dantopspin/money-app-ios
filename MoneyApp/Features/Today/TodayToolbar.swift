@@ -22,6 +22,7 @@ struct TodayToolbar: ToolbarContent {
 
         ToolbarItem(placement: .topBarTrailing) {
             Button("Check list", systemImage: "tray", action: openCheckList)
+                .symbolEffect(.bounce, value: checkCount)
                 .accessibilityValue(Text("\(checkCount) to check"))
                 .popoverTip(CheckListTip())
         }

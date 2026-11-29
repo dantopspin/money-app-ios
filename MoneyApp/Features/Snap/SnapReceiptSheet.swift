@@ -34,9 +34,12 @@ struct SnapReceiptSheet: View {
 
                 if isReading {
                     Section {
-                        HStack(spacing: 12) {
-                            ProgressView()
+                        Label {
                             Text("Reading your receipt…")
+                        } icon: {
+                            Image(systemName: "doc.text.viewfinder")
+                                .foregroundStyle(Palette.violetText)
+                                .symbolEffect(.pulse, isActive: isReading)
                         }
                     }
                 } else if failed {

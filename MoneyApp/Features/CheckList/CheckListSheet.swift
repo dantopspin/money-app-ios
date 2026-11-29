@@ -23,11 +23,16 @@ struct CheckListSheet: View {
             .softTopEdge()
             .overlay {
                 if store.checkItems.isEmpty {
-                    ContentUnavailableView(
-                        "All checked",
-                        systemImage: "checkmark.circle",
-                        description: Text("New payments the app catches will wait here.")
-                    )
+                    ContentUnavailableView {
+                        Label {
+                            Text("All checked")
+                        } icon: {
+                            Image(systemName: "checkmark.circle")
+                                .transition(.symbolEffect(.drawOn))
+                        }
+                    } description: {
+                        Text("New payments the app catches will wait here.")
+                    }
                     .transition(.appRise)
                 }
             }

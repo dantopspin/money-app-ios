@@ -93,11 +93,14 @@ struct SharePlanSheet: View {
                 Task { await store.syncSharedPlan() }
             } label: {
                 HStack {
-                    Label("Sync now", systemImage: "arrow.triangle.2.circlepath")
+                    Label {
+                        Text("Sync now")
+                    } icon: {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                            .symbolEffect(.rotate, isActive: sharing.isSyncing)
+                    }
                     Spacer()
-                    if sharing.isSyncing {
-                        ProgressView()
-                    } else if let synced = sharing.lastSynced {
+                    if let synced = sharing.lastSynced, !sharing.isSyncing {
                         Text(synced, format: .relative(presentation: .named))
                             .foregroundStyle(.secondary)
                     }

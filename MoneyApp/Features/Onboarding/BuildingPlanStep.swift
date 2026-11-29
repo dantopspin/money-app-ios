@@ -28,7 +28,8 @@ struct BuildingPlanStep: View {
                             if index < doneCount {
                                 Image(systemName: "checkmark.circle.fill")
                                     .foregroundStyle(Palette.ok)
-                                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
+                                    // The tick draws itself in, like a pen stroke.
+                                    .transition(.symbolEffect(.drawOn))
                             } else if index == doneCount {
                                 ProgressView()
                             } else {
