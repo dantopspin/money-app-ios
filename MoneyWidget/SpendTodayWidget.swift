@@ -56,18 +56,48 @@ enum WidgetPalette {
     static let over = Color(red: 0.85, green: 0.23, blue: 0.25)
 }
 
+/// Full colour: violet ring, red when over. In the clear (Liquid Glass) and tinted
+/// Home Screen styles and on the Lock Screen, the system recolours the widget: the
+/// ring and the amount join the accent group so they take the tint, the track
+/// drops back to a faint primary, and "Over today" says in words what red said.
 private struct WidgetRing: View {
     let snapshot: WidgetSnapshot
     var lineWidth = 10.0
+    @Environment(\.widgetRenderingMode) private var renderingMode
 
     var body: some View {
         ZStack {
-            Circle().stroke(WidgetPalette.lavender.opacity(0.6), lineWidth: lineWidth)
+            Circle()
+                .stroke(trackColor, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: snapshot.ringProgress)
-                .stroke(snapshot.isOver ? WidgetPalette.over : WidgetPalette.violet, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(progressColor, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+                .widgetAccentable()
         }
+    }
+
+    private var isFullColor: Bool { renderingMode == .fullColor }
+
+    private var trackColor: Color {
+        isFullColor ? WidgetPalette.lavender.opacity(0.6) : Color.primary.opacity(0.18)
+    }
+
+    private var progressColor: Color {
+        guard isFullColor else { return .primary }
+        return snapshot.isOver ? WidgetPalette.over : WidgetPalette.violet
+    }
+}
+
+/// The big amount: red when over in full colour, accent-tinted otherwise.
+private struct WidgetAmount: ViewModifier {
+    let isOver: Bool
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(renderingMode == .fullColor && isOver ? WidgetPalette.over : .primary)
+            .widgetAccentable()
     }
 }
 
@@ -84,7 +114,7 @@ private struct SmallView: View {
                 .foregroundStyle(.secondary)
             Text(snapshot.format(abs(snapshot.remainingToday)))
                 .font(.system(.title, design: .rounded, weight: .semibold))
-                .foregroundStyle(snapshot.isOver ? WidgetPalette.over : .primary)
+                .modifier(WidgetAmount(isOver: snapshot.isOver))
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
                 .contentTransition(.numericText(value: Double(snapshot.remainingToday)))
@@ -105,6 +135,7 @@ private struct MediumView: View {
                 WidgetRing(snapshot: snapshot, lineWidth: 10)
                 Text(snapshot.format(abs(snapshot.remainingToday), showsFraction: false))
                     .font(.system(.headline, design: .rounded, weight: .semibold))
+                    .modifier(WidgetAmount(isOver: snapshot.isOver))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .padding(.horizontal, 14)

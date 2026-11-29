@@ -26,7 +26,7 @@ struct AddPaymentSheet: View {
                 .pickerStyle(.segmented)
 
                 if !model.isEditing {
-                    CaptureModeRow(onSay: showVoice, onSnap: showSnap)
+                    CaptureModeRow(active: captureMode, onSelect: selectCapture)
                 }
 
                 Spacer(minLength: 0)
@@ -86,12 +86,17 @@ struct AddPaymentSheet: View {
         model.cardID.flatMap { store.card(id: $0)?.currencyCode } ?? store.currencyCode
     }
 
-    private func showVoice() {
-        isVoicePresented = true
+    /// The highlight follows whichever sheet is up and returns to Type when it closes.
+    private var captureMode: CaptureMode {
+        if isVoicePresented { .say } else if isSnapPresented { .snap } else { .type }
     }
 
-    private func showSnap() {
-        isSnapPresented = true
+    private func selectCapture(_ mode: CaptureMode) {
+        switch mode {
+        case .type: break
+        case .say: isVoicePresented = true
+        case .snap: isSnapPresented = true
+        }
     }
 
     private func save() {
