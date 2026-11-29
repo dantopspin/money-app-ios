@@ -13,10 +13,7 @@ struct ForecastRow: View {
                     .font(.rowDetail)
                     .foregroundStyle(.secondary)
                 if forecast.isEarlyGuess {
-                    Text("Early guess")
-                        .font(.caption)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
+                    PillLabel("Early guess", size: 13, vertical: 3, horizontal: 6)
                         .background(Palette.lavender, in: .capsule)
                 }
             }

@@ -20,10 +20,7 @@ struct PlanTile: View {
                 }
                 Spacer(minLength: 8)
                 if let perMonth = product.monthlyEquivalent {
-                    Text("\(perMonth) a month")
-                        .font(.caption)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
+                    PillLabel("\(perMonth) a month", size: 13, vertical: 4, horizontal: 6)
                         .background(Palette.lavender, in: .capsule)
                         .foregroundStyle(Palette.violetText)
                 }

@@ -129,10 +129,7 @@ private struct MediumView: View {
                 }
                 Spacer(minLength: 0)
                 Link(destination: URL(string: "moneyapp://add") ?? URL.homeDirectory) {
-                    Label("Add payment", systemImage: "plus")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
+                    PillLabel(system: "Add payment", systemImage: "plus")
                         .background(.fill.secondary, in: .capsule)
                 }
             }

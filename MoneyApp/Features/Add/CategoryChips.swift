@@ -11,12 +11,12 @@ struct CategoryChips: View {
                     Button {
                         selection = category
                     } label: {
-                        Label(category.title, systemImage: category.systemImage)
-                            .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 36)
+                        // 36 pt pill (19.5 pt line + 8.25 pt above and below), 44 pt tap area.
+                        PillLabel(category.title, systemImage: category.systemImage, vertical: 8.25)
                             .foregroundStyle(selection == category ? Palette.inkInverse : Palette.ink)
                             .background(selection == category ? Palette.ink : Palette.bone, in: .capsule)
+                            .frame(minHeight: Metrics.minTapTarget)
+                            .contentShape(.rect)
                     }
                     .buttonStyle(.pressable)
                     .accessibilityAddTraits(selection == category ? .isSelected : [])

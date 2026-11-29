@@ -95,6 +95,16 @@ The rules live in `DesignSystem/Motion.swift`; use its tokens and never a raw sp
 - **Reduce Motion:** numbers crossfade instead of rolling, presses dim instead of scaling, and onboarding steps fade instead of sliding. Pointer hover (iPad) uses `hoverEffect`, which never sticks on touch.
 - **Check everything** with Simulator → Debug → Slow Animations, then look again the next day.
 
+## Pill geometry
+
+Custom pills (category chips, the card picker, badges, the widget's Add button) use `Shared/PillLabel.swift` instead of equal padding:
+
+- **Icon end:** the icon is a square one line high, with the vertical padding on all four sides of it, so it sits concentric with the rounded end.
+- **Text end:** the base padding plus r · (1 − π/4), about 21% of the radius, to make up for the space the rounding takes.
+- **Icon–text gap:** max(py, px − (line height − cap height) / 2), measured to the letters rather than the line box.
+
+Line and cap heights are measured from the fonts (Medeo Sans 1.3 and 0.71; SF Pro 1.193 and 0.705) and scale with Dynamic Type. Leading and trailing flip for right-to-left languages. System controls (bordered "Mark paid", Liquid Glass buttons) keep Apple's own geometry, and centred labels need no correction.
+
 ## Shared plans, rates, widget and purchases
 
 | Feature | How it works |

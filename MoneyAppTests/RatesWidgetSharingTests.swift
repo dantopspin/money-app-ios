@@ -139,3 +139,12 @@ struct CloudRecordsTests {
         #expect(CloudRecords.signature(of: payment) != first)
     }
 }
+
+struct PillGeometryTests {
+    @Test("Text end gets r · (1 − π/4) extra: about 4.7 pt on a 44 pt pill")
+    func roundedEndCorrection() {
+        let inset = PillLabel.textInset(height: 44, base: 12)
+        #expect(abs(inset - (12 + 22 * (1 - Double.pi / 4))) < 0.0001)
+        #expect(abs(inset - 16.72) < 0.01)
+    }
+}

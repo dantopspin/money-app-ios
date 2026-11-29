@@ -17,11 +17,8 @@ struct PaymentDetailsRow: View {
                 Divider()
                 Button("New card", systemImage: "plus") { isNewCardPresented = true }
             } label: {
-                Label(selectedCardName, systemImage: "creditcard")
-                    .font(.rowDetail)
-                    .lineLimit(1)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: Metrics.minTapTarget)
+                // 44 pt pill: 19.5 pt line + 12.25 pt above and below.
+                PillLabel(verbatim: selectedCardName, systemImage: "creditcard", weight: .regular, vertical: 12.25)
                     .background(Palette.bone, in: .capsule)
             }
             .tint(Palette.ink)
@@ -32,7 +29,7 @@ struct PaymentDetailsRow: View {
             TextField("Note", text: $model.note)
                 .font(.rowDetail)
                 .submitLabel(.done)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, PillLabel.textInset(height: Metrics.minTapTarget))
                 .frame(minHeight: Metrics.minTapTarget)
                 .background(Palette.bone, in: .capsule)
         }
