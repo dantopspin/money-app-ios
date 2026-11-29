@@ -26,6 +26,15 @@ struct WelcomeStep: View {
                 .padding(.top, 32)
 
                 VStack(spacing: 12) {
+                    // The questions the one number answers, typed one by one.
+                    TypewriterText(lines: [
+                        "How much can I spend today?",
+                        "Is rent already covered?",
+                        "Can I afford dinner out?",
+                        "Will it last till payday?",
+                    ])
+                    .frame(maxWidth: .infinity)
+
                     Text("See what you can spend today.")
                         .font(.questionTitle)
                     .lineHeight(.multiple(factor: 1.1))

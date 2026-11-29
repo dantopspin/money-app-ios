@@ -117,6 +117,7 @@ The rules live in `DesignSystem/Motion.swift`; use its tokens and never a raw sp
   - A count changing: the Check list tray bounces.
 
   Frequent taps get none. Symbol effects follow Reduce Motion automatically.
+- **One exception: the typewriter line on Welcome.** It types the questions the daily number answers (`TypewriterText`): letters land one at a time with a short pause each, so it reads as typing, not a wipe. It's decorative and hidden from VoiceOver, has no haptics, stops in the background, and stands still under Reduce Motion.
 
 ## Pill geometry
 
