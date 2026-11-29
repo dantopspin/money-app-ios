@@ -26,4 +26,6 @@ extension Font {
     static let caption = medeo(13, weight: .medium, relativeTo: .footnote)
     static let buttonLabel = medeo(17, weight: .semibold, relativeTo: .headline)
     static let questionTitle = medeo(30, weight: .semibold, relativeTo: .largeTitle)
+    /// The big mic and other hero SF Symbols. Scales with Dynamic Type.
+    static let heroSymbol = Font.system(.largeTitle, weight: .semibold)
 }

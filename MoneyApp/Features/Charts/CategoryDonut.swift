@@ -17,7 +17,7 @@ struct CategoryDonut: View {
                     innerRadius: .ratio(0.62),
                     angularInset: 2
                 )
-                .cornerRadius(4)
+                .cornerRadius(Metrics.chartMarkRadius)
                 // Our own colour per category, plus a pattern when colour can't carry it alone.
                 .foregroundStyle(ChartStyle.fill(for: slice.category, withoutColor: withoutColor, scheme: colorScheme))
                 .accessibilityLabel(Text(slice.category.title))
@@ -42,7 +42,7 @@ struct CategoryDonut: View {
             ForEach(slices) { slice in
                 HStack {
                     // The legend swatch matches the slice, pattern included.
-                    RoundedRectangle(cornerRadius: 3)
+                    RoundedRectangle(cornerRadius: Metrics.swatchRadius)
                         .fill(ChartStyle.fill(for: slice.category, withoutColor: withoutColor, scheme: colorScheme))
                         .frame(width: 12, height: 12)
                         .accessibilityHidden(true)

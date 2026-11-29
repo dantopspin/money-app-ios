@@ -1,0 +1,14 @@
+name: Design lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  design-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the design system
+        run: python3 Scripts/design_lint.py

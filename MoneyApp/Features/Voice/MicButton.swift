@@ -10,7 +10,7 @@ struct MicButton: View {
             Task { await capture.toggle() }
         } label: {
             Image(systemName: capture.isListening ? "stop.fill" : "mic.fill")
-                .font(.system(size: 34, weight: .semibold))
+                .font(.heroSymbol)
                 .foregroundStyle(capture.isListening ? Palette.inkInverse : Palette.ink)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 96, height: 96)

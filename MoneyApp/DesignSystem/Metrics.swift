@@ -11,6 +11,10 @@ enum Metrics {
     static let cardRadius = 22.0
     /// Corner radius for small tiles and keypad keys.
     static let tileRadius = 16.0
+    /// Colour swatches in legends and lists.
+    static let swatchRadius = 3.0
+    /// Bars and slices in charts.
+    static let chartMarkRadius = 4.0
     /// The Today ring never grows past this, whatever the screen width.
     static let ringMaxSize = 300.0
     static let ringLineWidth = 18.0

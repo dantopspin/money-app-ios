@@ -18,7 +18,7 @@ struct DailyBars: View {
                     y: .value("Spent", major(day.total))
                 )
                 .foregroundStyle(barFill(isOver: day.total > dailyAllowance))
-                .cornerRadius(4)
+                .cornerRadius(Metrics.chartMarkRadius)
                 .accessibilityLabel(Text(day.day, format: .dateTime.weekday(.wide).day().month()))
                 .accessibilityValue(Text(day.total > dailyAllowance
                     ? "\(money(day.total)), over the daily number"

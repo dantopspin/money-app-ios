@@ -83,6 +83,23 @@ The number is fixed at the start of the day. Paying a bill that's due today does
 - Rates by payment date. A payment keeps the rate from the day it was saved, which is the right one for payments added on the day. Imported old payments use today's rate.
 - App icon artwork and the final app name. The display name is "Money" and the bundle ID is `com.dantopspin.moneyapp`.
 
+## Design lint
+
+Run `python3 Scripts/design_lint.py` before you commit; GitHub runs it on every push. It keeps the code on the design system, and each error says how to fix it. The idea comes from [outtrue](https://github.com/jakubkrehel/outtrue), which does the same for React and Tailwind.
+
+| Rule | Catches | Use instead |
+| --- | --- | --- |
+| `no-raw-colors` | `Color(red:)`, `.red`, `UIColor` | `Palette` / `Card.Tint` |
+| `no-raw-animation` | `.spring(`, `.easeIn…`, default `withAnimation {}` | Motion tokens |
+| `no-raw-haptics` | `.sensoryFeedback(` | `.haptic(_:trigger:)`, which follows the Haptics setting |
+| `no-raw-font-sizes` | `.system(size:)`, `.custom(` | Typography tokens (they scale with Dynamic Type) |
+| `no-raw-radii` | `cornerRadius: 12` | `Metrics.*Radius` |
+| `no-deprecated` | `foregroundColor`, `NavigationView`, `tabItem`, GCD… | modern API |
+| `no-tap-gesture-buttons` | `.onTapGesture {` | `Button` |
+| `icon-button-label` | a Button whose label is only an Image | a titled button or `.accessibilityLabel` |
+
+`python3 Scripts/design_lint.py --list` prints the rules. To allow one line, end it with `// design-lint: ignore` and say why.
+
 ## Motion rules
 
 The rules live in `DesignSystem/Motion.swift`; use its tokens and never a raw spring.

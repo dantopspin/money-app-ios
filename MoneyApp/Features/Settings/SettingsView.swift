@@ -36,7 +36,7 @@ struct SettingsView: View {
                                 Label {
                                     Text(card.name)
                                 } icon: {
-                                    RoundedRectangle(cornerRadius: 4)
+                                    RoundedRectangle(cornerRadius: Metrics.swatchRadius)
                                         .fill(card.tint.background)
                                         .frame(width: 24, height: 16)
                                 }
