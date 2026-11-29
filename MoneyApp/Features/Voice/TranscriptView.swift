@@ -19,13 +19,11 @@ struct TranscriptView: View {
             case .idle, .listening:
                 Text(capture.transcript.isEmpty ? placeholder : capture.transcript)
                     .foregroundStyle(capture.transcript.isEmpty ? .secondary : .primary)
-                    .contentTransition(.opacity)
             }
         }
         .font(.rowTitle)
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
-        .animation(.appSmooth, value: capture.transcript)
     }
 
     private var placeholder: String {

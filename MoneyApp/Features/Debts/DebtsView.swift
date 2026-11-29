@@ -19,8 +19,7 @@ struct DebtsView: View {
                         .font(.medeo(40, weight: .semibold, relativeTo: .largeTitle))
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
-                        .contentTransition(.numericText(value: Double(store.openDebtsTotal(direction).minorUnits)))
-                        .animation(.appSnappy, value: store.openDebtsTotal(direction))
+                        .rollingNumber(store.openDebtsTotal(direction).minorUnits)
                     if let next = nextDue {
                         Text("Next due \(next.dueDate ?? .now, format: .relative(presentation: .named)) · \(next.person)")
                             .font(.rowDetail)
@@ -52,7 +51,9 @@ struct DebtsView: View {
                                     .tint(Palette.ok)
                             }
                             .swipeActions(edge: .trailing) {
-                                Button("Delete", systemImage: "trash", role: .destructive) { store.deleteDebt(debt) }
+                                Button("Delete", systemImage: "trash", role: .destructive) {
+                                    withAnimation(.appSmooth) { store.deleteDebt(debt) }
+                                }
                             }
                     }
                 }
@@ -68,7 +69,6 @@ struct DebtsView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .animation(.appSmooth, value: store.debts)
         .navigationTitle("Debts")
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -112,7 +112,7 @@ struct DebtsView: View {
     }
 
     private func settle(_ debt: Debt) {
-        store.settle(debt)
+        withAnimation(.appSmooth) { store.settle(debt) }
         settledTicks += 1
     }
 }

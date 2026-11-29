@@ -17,15 +17,14 @@ struct AmountDisplay: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .opacity(expressionText == nil ? 0 : 1)
-                .animation(.appSnappy, value: expressionText)
 
             Text(resultText)
                 .font(.entryAmount)
                 .foregroundStyle(input.isEmpty ? Palette.ash : (kind == .moneyIn ? Palette.ok : Palette.ink))
                 .lineLimit(1)
                 .minimumScaleFactor(0.3)
-                .contentTransition(.numericText(value: Double(input.minorUnits)))
-                .animation(.appSnappy, value: input.minorUnits)
+                // Typed by you, many times a day: instant, no roll.
+                .rollingNumber(input.minorUnits, animated: false)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)

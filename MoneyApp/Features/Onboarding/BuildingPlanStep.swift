@@ -27,7 +27,7 @@ struct BuildingPlanStep: View {
                             if index < doneCount {
                                 Image(systemName: "checkmark.circle.fill")
                                     .foregroundStyle(Palette.ok)
-                                    .transition(.scale.combined(with: .opacity))
+                                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
                             } else if index == doneCount {
                                 ProgressView()
                             } else {
@@ -54,13 +54,13 @@ struct BuildingPlanStep: View {
     }
 
     private func run() async {
-        let pause: Duration = reduceMotion ? .milliseconds(250) : .milliseconds(650)
+        let pause: Duration = reduceMotion ? .milliseconds(250) : .milliseconds(450)
         for _ in steps {
             try? await Task.sleep(for: pause)
             guard !Task.isCancelled else { return }
-            withAnimation(.appBouncy) { doneCount += 1 }
+            withAnimation(.appSnappy) { doneCount += 1 }
         }
-        try? await Task.sleep(for: .milliseconds(400))
+        try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
         next()
     }

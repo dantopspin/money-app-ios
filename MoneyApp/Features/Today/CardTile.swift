@@ -24,8 +24,7 @@ struct CardTile: View {
                 .font(.medeo(28, weight: .semibold, relativeTo: .title))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                .contentTransition(.numericText(value: Double(card.balance.minorUnits)))
-                .animation(.appSnappy, value: card.balance)
+                .rollingNumber(card.balance.minorUnits)
 
             Text(card.caption ?? String(localized: "Money you have"))
                 .font(.caption)

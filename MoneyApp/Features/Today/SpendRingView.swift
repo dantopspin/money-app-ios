@@ -22,16 +22,19 @@ struct SpendRingView: View {
                 Text(allowance.isOver ? "You're over today" : "You can spend today")
                     .font(.rowDetail)
                     .foregroundStyle(.secondary)
+                    // Two states blend into one morph instead of a hard swap.
+                    .id(allowance.isOver)
+                    .transition(.blurReplace)
 
                 Text(amountText)
                     .font(.heroAmount)
                     .foregroundStyle(allowance.isOver ? Palette.over : Palette.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.35)
-                    .contentTransition(.numericText(value: Double(allowance.remainingToday)))
-                    .animation(.appSnappy, value: allowance.remainingToday)
+                    .rollingNumber(allowance.remainingToday)
             }
             .padding(.horizontal, Metrics.ringLineWidth + 20)
+            .animation(.appSmooth, value: allowance.isOver)
         }
         .frame(maxWidth: Metrics.ringMaxSize)
         .aspectRatio(1, contentMode: .fit)

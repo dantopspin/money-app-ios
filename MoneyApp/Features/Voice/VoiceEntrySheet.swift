@@ -33,7 +33,7 @@ struct VoiceEntrySheet: View {
                                 }
                             }
                         }
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        .transition(.appRise)
                     }
 
                     TextField("Or type it: coffee 4.50, taxi 12", text: $typed, axis: .vertical)
@@ -62,7 +62,7 @@ struct VoiceEntrySheet: View {
                         .padding(.bottom, 8)
                 }
             }
-            .animation(.appSmooth, value: items)
+            .animation(.appSmooth, value: items.isEmpty)
             .onChange(of: capture.transcript) { _, transcript in
                 parse(transcript)
             }

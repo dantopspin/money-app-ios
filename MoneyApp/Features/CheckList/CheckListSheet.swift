@@ -27,10 +27,9 @@ struct CheckListSheet: View {
                         systemImage: "checkmark.circle",
                         description: Text("New payments the app catches will wait here.")
                     )
-                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                    .transition(.appRise)
                 }
             }
-            .animation(.appSmooth, value: store.checkItems)
             .navigationTitle("Check list")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -51,16 +50,16 @@ struct CheckListSheet: View {
     }
 
     private func confirm(_ item: CheckItem) {
-        store.confirm(item)
+        withAnimation(.appSmooth) { store.confirm(item) }
         confirmedTicks += 1
     }
 
     private func reject(_ item: CheckItem) {
-        store.reject(item)
+        withAnimation(.appSmooth) { store.reject(item) }
     }
 
     private func confirmAll() {
-        store.confirmAll()
+        withAnimation(.appSmooth) { store.confirmAll() }
         confirmedTicks += 1
     }
 

@@ -8,13 +8,17 @@ struct AllowanceCaption: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        Group {
+        ZStack {
+            // Two states blend into one morph (blur crossfade) instead of a hard swap.
             if allowance.isOver, let tomorrow = allowance.tomorrowAmount {
                 Text("Tomorrow you can spend \(format(tomorrow)).")
+                    .transition(.blurReplace)
             } else {
                 Text("\(format(allowance.dailyAmount)) a day until payday · Payday in ^[\(daysUntilPayday) day](inflect: true)")
+                    .transition(.blurReplace)
             }
         }
+        .animation(.appSmooth, value: allowance.isOver)
         .font(.rowDetail)
         .foregroundStyle(.secondary)
         .multilineTextAlignment(.center)

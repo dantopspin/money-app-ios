@@ -47,7 +47,7 @@ struct WelcomeStep: View {
             if reduceMotion {
                 ringProgress = 0.72
             } else {
-                withAnimation(.spring(duration: 1.2, bounce: 0.1).delay(0.2)) {
+                withAnimation(.appHero.delay(0.1)) {
                     ringProgress = 0.72
                 }
             }

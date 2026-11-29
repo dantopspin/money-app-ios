@@ -15,7 +15,7 @@ struct PeriodSummary: View {
                 .font(.medeo(36, weight: .semibold, relativeTo: .largeTitle))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                .contentTransition(.numericText(value: Double(model.totalSpent)))
+                .rollingNumber(model.totalSpent, animated: false)
             if let comparison {
                 Label(comparison.text, systemImage: comparison.isLess ? "arrow.down.right" : "arrow.up.right")
                     .font(.rowDetail)

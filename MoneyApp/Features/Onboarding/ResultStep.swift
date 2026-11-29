@@ -45,7 +45,7 @@ struct ResultStep: View {
                                 .foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, 40)
-                        .scaleEffect(isShown || reduceMotion ? 1 : 0.9)
+                        .scaleEffect(isShown || reduceMotion ? 1 : 0.95)
                         .opacity(isShown ? 1 : 0)
                     }
                     .frame(maxWidth: Metrics.ringMaxSize)
@@ -69,7 +69,7 @@ struct ResultStep: View {
         .scrollBounceBehavior(.basedOnSize)
         .haptic(.success, trigger: isShown)
         .task {
-            withAnimation(.spring(duration: 1.0, bounce: 0.2)) {
+            withAnimation(reduceMotion ? .appSmooth : .appHero) {
                 isShown = true
             }
         }

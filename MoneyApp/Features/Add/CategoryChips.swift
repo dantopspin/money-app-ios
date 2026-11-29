@@ -9,7 +9,7 @@ struct CategoryChips: View {
             HStack(spacing: 8) {
                 ForEach(SpendCategory.spending) { category in
                     Button {
-                        withAnimation(.appSnappy) { selection = category }
+                        selection = category
                     } label: {
                         Label(category.title, systemImage: category.systemImage)
                             .font(.medeo(15, weight: .medium, relativeTo: .subheadline))

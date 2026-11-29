@@ -23,7 +23,7 @@ struct OnboardingStepView: View {
                         .font(.rowTitle)
                         .padding()
                         .background(Palette.bone, in: .rect(cornerRadius: Metrics.tileRadius))
-                        .transition(.opacity.combined(with: .move(edge: .top)))
+                        .transition(.appRise)
                 }
             }
         case .moneyNow:

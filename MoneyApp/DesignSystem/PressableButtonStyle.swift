@@ -22,7 +22,8 @@ private struct PressableLabel<Label: View>: View {
         return label
             .scaleEffect(isPressed && !reduceMotion ? pressedScale : 1)
             .opacity(isPressed && reduceMotion ? 0.6 : 1)
-            .animation(.appSnappy, value: isPressed)
+            .animation(.appPress, value: isPressed)
+            .hoverEffect(.highlight)
             .sensoryFeedback(.impact(weight: .light), trigger: isPressed) { _, pressed in pressed && haptics }
     }
 }

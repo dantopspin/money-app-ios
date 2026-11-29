@@ -83,6 +83,18 @@ The number is fixed at the start of the day. Paying a bill that's due today does
 - Rates by payment date. A payment keeps the rate from the day it was saved, which is the right one for payments added on the day. Imported old payments use today's rate.
 - App icon artwork and the final app name. The display name is "Money" and the bundle ID is `com.dantopspin.moneyapp`.
 
+## Motion rules
+
+The rules live in `DesignSystem/Motion.swift`; use its tokens and never a raw spring.
+
+- **Frequency decides motion.** Typing an amount, picking a category and stepping chart periods change instantly. The 0.97 press scale and the haptic are the feedback. Live dictation shows words as they arrive, without animating them.
+- **Every animation stays under 300 ms:** press 0.15 s, small changes 0.22 s, things appearing 0.3 s, card follow-through 0.35 s. Only the once-per-install onboarding reveals take 0.7 s.
+- **Springs only, never ease-in.** They start fast like a strong ease-out and keep their speed when you interrupt them. There are no keyframes.
+- **Nothing grows from zero.** Elements enter at 0.95–0.98 scale with an 8 pt rise (`.appRise`). State swaps ("can spend" ↔ "over") use a blurred crossfade.
+- **Animate the thing that changed, not the container.** No list or chart re-animates as a whole.
+- **Reduce Motion:** numbers crossfade instead of rolling, presses dim instead of scaling, and onboarding steps fade instead of sliding. Pointer hover (iPad) uses `hoverEffect`, which never sticks on touch.
+- **Check everything** with Simulator → Debug → Slow Animations, then look again the next day.
+
 ## Shared plans, rates, widget and purchases
 
 | Feature | How it works |

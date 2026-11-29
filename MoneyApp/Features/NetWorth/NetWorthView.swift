@@ -21,8 +21,7 @@ struct NetWorthView: View {
                         .foregroundStyle(worth.total < 0 ? Palette.over : Palette.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.4)
-                        .contentTransition(.numericText(value: Double(worth.total)))
-                        .animation(.appSnappy, value: worth.total)
+                        .rollingNumber(worth.total)
                     if worth.skippedOtherCurrency > 0 {
                         Label("^[\(worth.skippedOtherCurrency) item](inflect: true) in other currencies not counted yet", systemImage: "info.circle")
                             .font(.caption)

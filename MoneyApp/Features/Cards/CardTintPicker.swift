@@ -20,7 +20,7 @@ struct CardTintPicker: View {
                                     .font(.footnote.bold())
                                     .foregroundStyle(tint.foreground)
                                     .opacity(selection == tint ? 1 : 0)
-                                    .scaleEffect(selection == tint ? 1 : 0.5)
+                                    .scaleEffect(selection == tint ? 1 : 0.95)
                             }
                             .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
                     }

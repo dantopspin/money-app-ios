@@ -43,7 +43,6 @@ struct ChartsView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .animation(.appSmooth, value: offset)
             .navigationTitle("Charts")
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {

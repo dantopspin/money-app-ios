@@ -28,7 +28,7 @@ struct CategoryDonut: View {
                         .foregroundStyle(.secondary)
                     Text(money(selected?.total ?? total))
                         .font(.rowValue)
-                        .contentTransition(.numericText())
+                        .contentTransition(.opacity)
                 }
             }
             .frame(height: 220)
