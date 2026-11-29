@@ -7,6 +7,7 @@ struct CardCarousel: View {
     @Binding var selection: CardFilter?
     let onNewCard: @MainActor () -> Void
     let onEdit: @MainActor (CardFilter) -> Void
+    @AccessibilityFocusState private var focusedCard: CardFilter?
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -20,6 +21,11 @@ struct CardCarousel: View {
                             }
                             Button("New card", systemImage: "plus", action: onNewCard)
                         }
+                        // VoiceOver: swipe up or down on a card to move to the next one.
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint(cards.count > 1 ? Text("Swipe up or down to switch cards.") : Text(""))
+                        .accessibilityAdjustableAction(adjust)
+                        .accessibilityFocused($focusedCard, equals: card.id)
                         .scrollTransition(.interactive, axis: .horizontal) { content, phase in
                             content
                                 .scaleEffect(phase.isIdentity ? 1 : 0.92)
@@ -36,5 +42,19 @@ struct CardCarousel: View {
         .scrollIndicators(.hidden)
         .safeAreaPadding(.horizontal)
         .haptic(.selection, trigger: selection)
+    }
+
+    private func adjust(_ direction: AccessibilityAdjustmentDirection) {
+        let ids = cards.map(\.id)
+        guard let current = ids.firstIndex(of: selection ?? .all) else { return }
+        let next: Int
+        switch direction {
+        case .increment: next = min(current + 1, ids.count - 1)
+        case .decrement: next = max(current - 1, 0)
+        @unknown default: return
+        }
+        guard next != current else { return }
+        withAnimation(.appSnappy) { selection = ids[next] }
+        focusedCard = ids[next]
     }
 }

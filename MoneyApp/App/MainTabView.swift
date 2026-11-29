@@ -6,6 +6,7 @@ import SwiftUI
 struct MainTabView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
+    @Environment(\.undoManager) private var undoManager
 
     var body: some View {
         @Bindable var router = router
@@ -28,12 +29,26 @@ struct MainTabView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory(isEnabled: store.undoablePayment != nil) {
+        .tabViewBottomAccessory(isEnabled: store.lastChange != nil) {
             UndoAccessory()
+        }
+        .onChange(of: store.lastChange) { _, change in
+            registerShakeToUndo(change)
         }
         .onChange(of: router.selectedTab) { oldValue, newValue in
             interceptAddTab(from: oldValue, to: newValue)
         }
+    }
+
+    /// Shake to undo, with the system's "Undo Delete Coffee" alert.
+    private func registerShakeToUndo(_ change: UndoableChange?) {
+        guard let undoManager else { return }
+        undoManager.removeAllActions(withTarget: store)
+        guard let change else { return }
+        undoManager.registerUndo(withTarget: store) { store in
+            MainActor.assumeIsolated { store.undoLastChange() }
+        }
+        undoManager.setActionName(change.actionName)
     }
 
     private func interceptAddTab(from oldValue: AppTab, to newValue: AppTab) {

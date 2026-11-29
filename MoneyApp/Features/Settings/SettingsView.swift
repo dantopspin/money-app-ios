@@ -99,6 +99,8 @@ struct SettingsView: View {
                     Text("Cards in other currencies are added at today's rate. Each payment keeps the rate from the day it was saved.")
                 }
 
+                RemindersSection()
+
                 Section("Look and feel") {
                     Picker("Theme", selection: $appearance) {
                         ForEach(AppAppearance.allCases) { option in

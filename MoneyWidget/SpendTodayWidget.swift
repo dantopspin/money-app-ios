@@ -6,7 +6,7 @@ import WidgetKit
 /// bill-aware number.
 struct SpendTodayWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "SpendToday", provider: SpendTodayProvider()) { entry in
+        StaticConfiguration(kind: WidgetSnapshot.widgetKind, provider: SpendTodayProvider()) { entry in
             SpendTodayWidgetView(entry: entry)
                 .containerBackground(.background, for: .widget)
                 .widgetURL(URL(string: "moneyapp://today"))

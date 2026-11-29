@@ -13,10 +13,13 @@ struct TodayToolbar: ToolbarContent {
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             Button("Settings", systemImage: "person.crop.circle", action: openSettings)
+                // Voice Control: say what the icon looks like, not only its name.
+                .accessibilityInputLabels([Text("Settings"), Text("Profile"), Text("Account")])
         }
 
         ToolbarItem(placement: .topBarTrailing) {
             Button("Say it", systemImage: "mic", action: openVoice)
+                .accessibilityInputLabels([Text("Say it"), Text("Voice"), Text("Microphone")])
                 .popoverTip(VoiceTip())
         }
 
@@ -24,6 +27,7 @@ struct TodayToolbar: ToolbarContent {
             Button("Check list", systemImage: "tray", action: openCheckList)
                 .symbolEffect(.bounce, value: checkCount)
                 .accessibilityValue(Text("\(checkCount) to check"))
+                .accessibilityInputLabels([Text("Check list"), Text("Inbox"), Text("Tray")])
                 .popoverTip(CheckListTip())
         }
         .badge(checkCount)

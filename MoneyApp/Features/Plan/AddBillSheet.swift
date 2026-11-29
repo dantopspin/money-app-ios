@@ -9,13 +9,18 @@ struct AddBillSheet: View {
     @State private var dueDate = Date.now
     @State private var repeats: Bill.Repeat = .monthly
 
+    @FocusState private var isNameFocused: Bool
+    @FocusState private var isAmountFocused: Bool
+
     var body: some View {
         NavigationStack {
             Form {
                 TextField("Name, like Rent", text: $name)
+                    .focused($isNameFocused)
                     .textInputAutocapitalization(.words)
                 TextField("Amount", value: $amount, format: .number)
                     .keyboardType(.decimalPad)
+                    .focused($isAmountFocused)
                 DatePicker("Next due", selection: $dueDate, displayedComponents: .date)
                 Picker("Repeats", selection: $repeats) {
                     Text("Every week").tag(Bill.Repeat.weekly)
@@ -26,6 +31,7 @@ struct AddBillSheet: View {
                 }
             }
             .navigationTitle("New bill")
+            .keyboardDoneButton { isNameFocused = false; isAmountFocused = false }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

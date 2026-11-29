@@ -4,6 +4,9 @@ import Foundation
 /// Holds today's number and tomorrow's, so the widget can roll over at midnight
 /// without opening the app.
 struct WidgetSnapshot: Codable, Equatable, Sendable {
+    /// The widget's `kind`, shared so the app reloads only this timeline.
+    static let widgetKind = "SpendToday"
+
     /// Start of the day these numbers are for.
     var day: Date
     var currencyCode: String

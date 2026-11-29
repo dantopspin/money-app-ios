@@ -58,6 +58,8 @@ struct TodayView: View {
             // Swipe actions on bill and payment rows outside a List (iOS 27).
             .swipeActionsContainer()
             .background(Palette.paper)
+            // VoiceOver's two-finger double-tap does the screen's main job: add a payment.
+            .accessibilityAction(.magicTap, router.presentAdd)
             .navigationTitle(Text(store.now, format: .dateTime.weekday(.wide).day().month(.wide)))
             .sheet(item: $editingCard) { target in
                 CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode) { card in

@@ -18,6 +18,9 @@ struct SnapReceiptSheet: View {
     @State private var failed = false
     @State private var savedTicks = 0
 
+    @FocusState private var isMerchantFocused: Bool
+    @FocusState private var isTotalFocused: Bool
+
     var body: some View {
         NavigationStack {
             Form {
@@ -50,9 +53,11 @@ struct SnapReceiptSheet: View {
                 } else if let reading {
                     Section("What we read") {
                         TextField("Shop", text: $merchant)
+                            .focused($isMerchantFocused)
                         HStack {
                             TextField("Total", value: $total, format: .number)
                                 .keyboardType(.decimalPad)
+                                .focused($isTotalFocused)
                             if !reading.isTotalConfident {
                                 Text("Check this")
                                     .font(.caption)
@@ -69,6 +74,7 @@ struct SnapReceiptSheet: View {
                 }
             }
             .navigationTitle("Snap it")
+            .keyboardDoneButton { isMerchantFocused = false; isTotalFocused = false }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

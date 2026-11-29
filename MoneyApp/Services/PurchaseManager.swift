@@ -76,13 +76,21 @@ final class PurchaseManager {
 
     func refreshEntitlements() async {
         var hasPro = false
+        var trialEnds: Date?
+        var trialProductName = ""
         for await result in Transaction.currentEntitlements {
             guard case .verified(let transaction) = result else { continue }
             if Self.productIDs.contains(transaction.productID), transaction.revocationDate == nil {
                 hasPro = true
+                if transaction.offer?.type == .introductory {
+                    trialEnds = transaction.expirationDate
+                    trialProductName = product(id: transaction.productID)?.displayName ?? String(localized: "Money Pro")
+                }
             }
         }
         isPro = hasPro
+        // The trial screen promises a reminder before the first charge.
+        await Reminders.scheduleTrialEnding(on: trialEnds, productName: trialProductName)
     }
 
     /// Only verified transactions unlock anything; every transaction is finished.

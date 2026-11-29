@@ -15,6 +15,9 @@ struct CardEditorSheet: View {
         self.onSaved = onSaved
     }
 
+    @FocusState private var isBalanceFocused: Bool
+    @FocusState private var isLastFourFocused: Bool
+
     var body: some View {
         @Bindable var model = model
 
@@ -38,10 +41,12 @@ struct CardEditorSheet: View {
                 Section {
                     TextField("Money on it now", value: $model.openingBalance, format: .number)
                         .keyboardType(.decimalPad)
+                        .focused($isBalanceFocused)
                     CurrencyPicker(currencyCode: $model.currencyCode)
                         .disabled(hasPayments)
                     TextField("Last 4 digits (optional)", text: $model.lastFour)
                         .keyboardType(.numberPad)
+                        .focused($isLastFourFocused)
                 } footer: {
                     if hasPayments {
                         Text("The currency is locked because this card has payments.")
@@ -69,6 +74,7 @@ struct CardEditorSheet: View {
                 }
             }
             .navigationTitle(model.isEditing ? "Edit card" : "New card")
+            .keyboardDoneButton { isNameFocused = false; isBalanceFocused = false; isLastFourFocused = false }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

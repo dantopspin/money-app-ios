@@ -10,6 +10,8 @@ struct OwnedThingEditorSheet: View {
         _draft = State(initialValue: draft)
     }
 
+    @FocusState private var isValueFocused: Bool
+
     var body: some View {
         NavigationStack {
             Form {
@@ -18,9 +20,11 @@ struct OwnedThingEditorSheet: View {
                     .textInputAutocapitalization(.sentences)
                 TextField("What it's worth", value: $draft.value, format: .number)
                     .keyboardType(.decimalPad)
+                    .focused($isValueFocused)
                 CurrencyPicker(currencyCode: $draft.currencyCode)
             }
             .navigationTitle(draft.isNew ? "Something you own" : "Edit")
+            .keyboardDoneButton { isNameFocused = false; isValueFocused = false }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

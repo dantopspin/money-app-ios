@@ -135,7 +135,20 @@ Line and cap heights are measured from the fonts (Medeo Sans 1.3 and 0.71; SF Pr
 | **Shared plans** | Plan → Spend together → Invite someone. This uses iCloud zone sharing, so there's no server of ours and no sign-up. Everyone sees the same daily number, and each payment shows who added it. The owner's limit and dates apply to everyone. It syncs when the app opens, after every change, and on Sync now. Your cards stay private. |
 | **Exchange rates** | Daily rates for every currency (KZT and UZS included) from open.er-api.com, cached for offline use. A card in another currency is typed in its own currency and fixed in the plan currency at that day's rate. Without rates, the payment waits and Today says so; it's never counted 1:1. |
 | **Widget** | Home Screen (small, medium) and Lock Screen (circular, rectangular, inline). It shows the bill-aware number and switches to tomorrow's number at midnight without opening the app. The medium widget has an "Add payment" button. |
+| **Reminders** | Local notifications, no server. The evening before each unpaid bill, the next morning's number (quiet: no sound), and two days before a free trial ends. Rebuilt whenever the data changes, so they're never stale. Settings → Reminders, which the system's Settings also links to. |
+| **Quick actions** | Touch and hold the app icon: Add a payment, Say payments, Check list. Hidden until onboarding is done. |
+| **Undo** | Saves and deletes both show Undo in the tab bar for a few seconds. Shaking the phone also works ("Undo Delete Coffee"). An undone delete marks its bill paid again. |
 | **Purchases** | StoreKit 2. Prices, trial length and eligibility come from the App Store. It handles Restore, Manage subscription, Ask to Buy and renewals, and shows the renewal terms App Review asks for. |
+
+## Accessibility
+
+- VoiceOver reads a payment as "Coffee, spent £4.50". Card, time and who added it are under More Content.
+- After a save or delete, VoiceOver says how much is left today.
+- On Today, Magic Tap (two-finger double-tap) opens Add payment.
+- In the card carousel, swipe up or down to move between cards.
+- Voice Control understands "Profile", "Inbox" and "Microphone" for the toolbar icons.
+- At accessibility text sizes, payment rows and day headers stack instead of truncating.
+- Decimal pads have a Done button, because they have no return key.
 
 ## Licences
 

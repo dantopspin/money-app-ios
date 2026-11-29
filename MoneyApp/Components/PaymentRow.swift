@@ -1,27 +1,40 @@
+import Accessibility
 import SwiftUI
 
 /// One payment: what for, note, card, amount. Long notes truncate; amounts never do.
+/// At accessibility text sizes the amount moves under the title and nothing truncates.
+/// VoiceOver hears "Coffee, spent £4.50"; the rest is one swipe down (More Content).
 struct PaymentRow: View {
     let payment: Payment
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: Metrics.rowSpacing) {
-            CategoryIcon(systemImage: payment.category.systemImage)
+        let isLarge = dynamicTypeSize.isAccessibilitySize
+        let layout = isLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: Metrics.rowSpacing))
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(payment.displayTitle)
-                    .font(.rowTitle)
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
-                Text(subtitle)
-                    .font(.rowDetail)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+        layout {
+            HStack(spacing: Metrics.rowSpacing) {
+                CategoryIcon(systemImage: payment.category.systemImage)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(payment.displayTitle)
+                        .font(.rowTitle)
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(isLarge ? 3 : 1)
+                    Text(subtitle)
+                        .font(.rowDetail)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(isLarge ? 3 : 1)
+                }
             }
 
-            Spacer(minLength: 8)
+            if !isLarge {
+                Spacer(minLength: 8)
+            }
 
             Text(amountText)
                 .font(.rowValue)
@@ -30,22 +43,43 @@ struct PaymentRow: View {
                 .layoutPriority(1)
         }
         .frame(minHeight: Metrics.minTapTarget)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(payment.displayTitle), \(spokenAmount)"))
+        .accessibilityCustomContent("What for", Text(payment.category.title), importance: .high)
+        .accessibilityCustomContent("Card", cardName.map { Text($0) })
+        .accessibilityCustomContent("Time", Text(payment.date, format: .dateTime.hour().minute()))
+        .accessibilityCustomContent("Added by", payment.addedBy.map { Text($0) })
+    }
+
+    private var formattedAmount: String {
+        payment.amount.formatted(locale: locale)
     }
 
     private var amountText: String {
-        let formatted = payment.amount.formatted(locale: locale)
-        return switch payment.kind {
-        case .moneyIn: "+\(formatted)"
-        case .moneyOut: "−\(formatted)"
-        case .move: formatted
+        switch payment.kind {
+        case .moneyIn: "+\(formattedAmount)"
+        case .moneyOut: "−\(formattedAmount)"
+        case .move: formattedAmount
         }
+    }
+
+    /// Words, not a minus sign: "spent £4.50", "received £1,200".
+    private var spokenAmount: String {
+        switch payment.kind {
+        case .moneyIn: String(localized: "received \(formattedAmount)")
+        case .moneyOut: String(localized: "spent \(formattedAmount)")
+        case .move: String(localized: "moved \(formattedAmount)")
+        }
+    }
+
+    private var cardName: String? {
+        store.card(id: payment.cardID)?.name
     }
 
     private var subtitle: String {
         let category = String(localized: payment.category.title)
-        let cardName = payment.addedBy ?? store.card(id: payment.cardID)?.name
+        let source = payment.addedBy ?? cardName
         let time = payment.date.formatted(date: .omitted, time: .shortened)
-        return [category, cardName, time].compactMap(\.self).formatted(.list(type: .and, width: .narrow))
+        return [category, source, time].compactMap(\.self).formatted(.list(type: .and, width: .narrow))
     }
 }

@@ -5,7 +5,7 @@ import TipKit
 struct MoneyApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var store = MoneyStore.shared
-    @State private var router = AppRouter()
+    @State private var router = AppRouter.shared
     @State private var purchases = PurchaseManager()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -30,7 +30,11 @@ struct MoneyApp: App {
                 Task {
                     await store.refreshRates()
                     await store.syncSharedPlan()
+                    await Reminders.reschedule(for: store)
                 }
+            case .background:
+                store.save()
+                QuickAction.install(isReady: UserDefaults.standard.bool(forKey: "hasFinishedOnboarding"))
             default:
                 store.save()
             }

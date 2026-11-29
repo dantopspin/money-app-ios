@@ -6,13 +6,14 @@ struct HistoryView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
     @State private var searchText = ""
+    @State private var tokens: [HistoryToken] = []
     @State private var filter: HistoryFilter = .all
     @State private var editingPayment: Payment?
     @State private var deletedCount = 0
     @State private var isImportPresented = false
 
     var body: some View {
-        let sections = store.daySections(matching: searchText, filter: filter)
+        let sections = store.daySections(matching: searchText, tokens: tokens, filter: filter)
 
         NavigationStack {
             List {
@@ -35,7 +36,7 @@ struct HistoryView: View {
             .softTopEdge()
             .overlay {
                 if sections.isEmpty {
-                    if searchText.isEmpty {
+                    if searchText.isEmpty && tokens.isEmpty {
                         ContentUnavailableView {
                             Label("No payments yet", systemImage: "list.bullet")
                         } description: {
@@ -50,7 +51,14 @@ struct HistoryView: View {
                     }
                 }
             }
-            .searchable(text: $searchText, prompt: Text("Note, shop, amount or what for"))
+            .searchable(
+                text: $searchText,
+                tokens: $tokens,
+                suggestedTokens: .constant(store.suggestedHistoryTokens(excluding: tokens)),
+                prompt: Text("Note, shop, card or amount")
+            ) { token in
+                Label(token.title, systemImage: token.systemImage)
+            }
             .navigationTitle("History")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

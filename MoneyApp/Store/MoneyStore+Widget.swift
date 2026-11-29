@@ -28,6 +28,7 @@ extension MoneyStore {
         let snapshot = widgetSnapshot
         guard snapshot != WidgetSnapshot.load() else { return }
         try? snapshot.save()
-        WidgetCenter.shared.reloadAllTimelines()
+        // Only our widget's timeline: cheaper on WidgetKit's reload budget.
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.widgetKind)
     }
 }

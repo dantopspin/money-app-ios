@@ -1,0 +1,56 @@
+import SwiftUI
+import UIKit
+
+/// The two reminders onboarding offers, each switchable. If notifications are
+/// off for the app, says so and links straight to the system switch.
+struct RemindersSection: View {
+    @Environment(MoneyStore.self) private var store
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(Reminders.billsKey) private var remindBills = true
+    @AppStorage(Reminders.morningKey) private var remindMorning = true
+    @State private var isAllowed: Bool?
+
+    var body: some View {
+        Section {
+            if isAllowed == false {
+                Button("Turn on notifications", systemImage: "bell.badge") {
+                    Task { await turnOn() }
+                }
+            }
+            Toggle("Bills due tomorrow", systemImage: "calendar.badge.clock", isOn: $remindBills)
+            Toggle("Morning number", systemImage: "sun.max", isOn: $remindMorning)
+        } header: {
+            Text("Reminders")
+        } footer: {
+            Text(footer)
+        }
+        .disabled(isAllowed == nil)
+        .onChange(of: remindBills) { reschedule() }
+        .onChange(of: remindMorning) { reschedule() }
+        // Back from the system's Settings with notifications turned on.
+        .task(id: scenePhase) { isAllowed = await Reminders.isAllowed() }
+    }
+
+    private var footer: LocalizedStringResource {
+        if isAllowed == false {
+            "Notifications are off for Money, so these won't arrive."
+        } else {
+            "The evening before a bill, and your number at 8 in the morning. Never ads."
+        }
+    }
+
+    /// Asks once; after a "Don't Allow", iOS only lets the person change it in Settings.
+    private func turnOn() async {
+        if await Reminders.requestPermission() {
+            isAllowed = true
+            await Reminders.reschedule(for: store)
+        } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+            openURL(url)
+        }
+    }
+
+    private func reschedule() {
+        Task { await Reminders.reschedule(for: store) }
+    }
+}

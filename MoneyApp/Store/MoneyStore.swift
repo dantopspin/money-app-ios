@@ -15,8 +15,8 @@ final class MoneyStore {
     /// Today's exchange rates (cached on disk; refreshed when the app opens).
     var rates: RateTable?
 
-    /// The last saved payment, while its Undo is still offered.
-    private(set) var undoablePayment: Payment?
+    /// The last save or delete, while its Undo is still offered.
+    private(set) var lastChange: UndoableChange?
     /// Set when saving to disk fails, so the UI can say so.
     var saveError: String?
 
@@ -144,14 +144,15 @@ final class MoneyStore {
     }
 
     /// History grouped by day, newest first, filtered by search text and kind.
-    func daySections(matching search: String, filter: HistoryFilter) -> [DaySection] {
+    func daySections(matching search: String, tokens: [HistoryToken] = [], filter: HistoryFilter) -> [DaySection] {
         let query = search.trimmingCharacters(in: .whitespaces)
         let matching = payments.filter { payment in
-            guard filter.includes(payment) else { return false }
+            guard filter.includes(payment), HistoryToken.matches(payment, all: tokens) else { return false }
             guard !query.isEmpty else { return true }
             return payment.note.localizedStandardContains(query)
                 || String(localized: payment.category.title).localizedStandardContains(query)
                 || payment.amount.decimalValue.description.localizedStandardContains(query)
+                || (card(id: payment.cardID)?.name.localizedStandardContains(query) ?? false)
         }
         let grouped = Dictionary(grouping: matching) { calendar.startOfDay(for: $0.date) }
         return grouped.keys.sorted(by: >).map { day in
@@ -159,6 +160,16 @@ final class MoneyStore {
             let out = items.filter(\.isSpending).sum
             return DaySection(day: day, payments: items, totalOut: Money(minorUnits: out, currencyCode: currencyCode))
         }
+    }
+
+    /// Shown as soon as History's search opens: the most-used categories this
+    /// period, then each card when there's more than one. Often the search ends here.
+    func suggestedHistoryTokens(excluding chosen: [HistoryToken]) -> [HistoryToken] {
+        let counts = Dictionary(grouping: payments.filter { plan.contains($0.date) && $0.isSpending }, by: \.category)
+            .mapValues(\.count)
+        let categories = counts.sorted { $0.value > $1.value }.prefix(4).map { HistoryToken.category($0.key) }
+        let cardTokens = cards.count > 1 ? cards.map { HistoryToken.card($0.id, name: $0.name) } : []
+        return (categories + cardTokens).filter { !chosen.contains($0) }
     }
 
     /// Days with at least one payment this period, for chart thresholds.
@@ -175,15 +186,21 @@ final class MoneyStore {
             payments[index] = payment
         } else {
             payments.append(payment)
-            offerUndo(for: payment)
+            offerUndo(.saved(payment))
         }
         persist()
     }
 
-    func delete(_ payment: Payment) {
+    /// Removes a payment. Offers Undo unless the delete is itself an undo.
+    func delete(_ payment: Payment, offersUndo: Bool = true) {
         payments.removeAll { $0.id == payment.id }
+        var billPaidOn: Date?
         if let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID }) {
+            billPaidOn = bills[index].paidOn
             bills[index].paidOn = nil
+        }
+        if offersUndo {
+            offerUndo(.deleted(payment, billPaidOn: billPaidOn))
         }
         persist()
     }
@@ -202,11 +219,21 @@ final class MoneyStore {
         save(copy)
     }
 
-    func undoLastSave() {
-        guard let payment = undoablePayment else { return }
-        delete(payment)
-        undoablePayment = nil
+    /// Reverses the last save or delete: from the tab bar's Undo, or a shake.
+    func undoLastChange() {
+        guard let change = lastChange else { return }
+        lastChange = nil
         undoTask?.cancel()
+        switch change {
+        case .saved(let payment):
+            delete(payment, offersUndo: false)
+        case .deleted(let payment, let billPaidOn):
+            payments.append(payment)
+            if let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID }) {
+                bills[index].paidOn = billPaidOn
+            }
+            persist()
+        }
     }
 
     /// "Mark paid": records the bill's payment and marks it paid today.
@@ -466,6 +493,10 @@ final class MoneyStore {
             try snapshot.save()
             saveError = nil
             publishWidgetSnapshot()
+            if self === MoneyStore.shared {
+                // A paid bill or a new payment changes tomorrow's reminders.
+                Task { await Reminders.reschedule(for: self) }
+            }
             if sharing.isActive {
                 Task { await syncSharedPlan() }
             }
@@ -484,13 +515,13 @@ final class MoneyStore {
         things = snapshot.things
     }
 
-    private func offerUndo(for payment: Payment) {
-        undoablePayment = payment
+    private func offerUndo(_ change: UndoableChange) {
+        lastChange = change
         undoTask?.cancel()
         undoTask = Task { [weak self] in
             try? await Task.sleep(for: Metrics.undoWindow)
             guard !Task.isCancelled else { return }
-            self?.undoablePayment = nil
+            self?.lastChange = nil
         }
     }
 }

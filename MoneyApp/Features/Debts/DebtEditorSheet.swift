@@ -10,6 +10,9 @@ struct DebtEditorSheet: View {
         _draft = State(initialValue: draft)
     }
 
+    @FocusState private var isAmountFocused: Bool
+    @FocusState private var isNoteFocused: Bool
+
     var body: some View {
         NavigationStack {
             Form {
@@ -30,7 +33,9 @@ struct DebtEditorSheet: View {
                         .focused($isPersonFocused)
                     TextField("Amount", value: $draft.amount, format: .number)
                         .keyboardType(.decimalPad)
+                        .focused($isAmountFocused)
                     TextField("What for (optional)", text: $draft.note)
+                        .focused($isNoteFocused)
                 }
 
                 Section {
@@ -43,6 +48,7 @@ struct DebtEditorSheet: View {
                 }
             }
             .navigationTitle(draft.isNew ? "New debt" : "Edit debt")
+            .keyboardDoneButton { isPersonFocused = false; isAmountFocused = false; isNoteFocused = false }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

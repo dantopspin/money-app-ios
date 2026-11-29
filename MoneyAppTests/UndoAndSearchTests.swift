@@ -1,0 +1,67 @@
+import Foundation
+import Testing
+@testable import MoneyApp
+
+@MainActor
+struct UndoTests {
+    @Test("Undo after a save removes the payment")
+    func undoSave() throws {
+        let store = MoneyStore.sample()
+        let cardID = try #require(store.cards.first?.id)
+        let payment = Payment(amount: Money(minorUnits: 450, currencyCode: store.currencyCode), category: .eatingOut, cardID: cardID, note: "Coffee")
+        store.save(payment)
+        #expect(store.lastChange == .saved(store.payments.first { $0.id == payment.id }!))
+        store.undoLastChange()
+        #expect(!store.payments.contains { $0.id == payment.id })
+        #expect(store.lastChange == nil)
+    }
+
+    @Test("Undo after a delete puts the payment back and marks its bill paid again")
+    func undoDelete() throws {
+        let store = MoneyStore.sample()
+        let bill = try #require(store.bills.first { !$0.isPaid })
+        store.markPaid(bill)
+        let payment = try #require(store.payments.first { $0.billID == bill.id })
+        let countBefore = store.payments.count
+
+        store.delete(payment)
+        #expect(store.bills.first { $0.id == bill.id }?.isPaid == false)
+        #expect(store.payments.count == countBefore - 1)
+
+        store.undoLastChange()
+        #expect(store.payments.count == countBefore)
+        #expect(store.bills.first { $0.id == bill.id }?.isPaid == true)
+    }
+
+    @Test("Undoing a save doesn't itself offer Undo")
+    func undoIsNotUndoable() throws {
+        let store = MoneyStore.sample()
+        let cardID = try #require(store.cards.first?.id)
+        store.save(Payment(amount: Money(minorUnits: 100, currencyCode: store.currencyCode), category: .groceries, cardID: cardID))
+        store.undoLastChange()
+        #expect(store.lastChange == nil)
+    }
+}
+
+struct HistoryTokenTests {
+    let cardA = UUID()
+    let cardB = UUID()
+
+    func payment(_ category: SpendCategory, card: UUID) -> Payment {
+        Payment(amount: Money(minorUnits: 100, currencyCode: "GBP"), category: category, cardID: card)
+    }
+
+    @Test("Same-kind tokens widen, different kinds narrow")
+    func matching() {
+        let tokens: [HistoryToken] = [.category(.groceries), .category(.eatingOut), .card(cardA, name: "Everyday")]
+        #expect(HistoryToken.matches(payment(.groceries, card: cardA), all: tokens))
+        #expect(HistoryToken.matches(payment(.eatingOut, card: cardA), all: tokens))
+        #expect(!HistoryToken.matches(payment(.groceries, card: cardB), all: tokens))
+        #expect(!HistoryToken.matches(payment(.transport, card: cardA), all: tokens))
+    }
+
+    @Test("No tokens matches everything")
+    func empty() {
+        #expect(HistoryToken.matches(payment(.transport, card: cardB), all: []))
+    }
+}

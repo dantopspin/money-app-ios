@@ -1,12 +1,12 @@
 import StoreKit
 import SwiftUI
-import UserNotifications
 
 /// The bottom bar: one main button per screen, plus a quiet secondary link where needed.
 struct OnboardingFooter: View {
     let model: OnboardingModel
     let finish: @MainActor () -> Void
     @Environment(PurchaseManager.self) private var purchases
+    @Environment(MoneyStore.self) private var store
     @Environment(\.purchase) private var purchase
     @State private var purchaseFailed = false
 
@@ -64,7 +64,9 @@ struct OnboardingFooter: View {
         switch model.step {
         case .reminders:
             Task {
-                _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
+                if await Reminders.requestPermission() {
+                    await Reminders.reschedule(for: store)
+                }
                 model.next()
             }
         case .trial:

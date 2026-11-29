@@ -32,18 +32,9 @@ struct RootView: View {
         .sheet(isPresented: $router.isSettingsPresented) {
             SettingsView()
         }
-        .onOpenURL(perform: open)
+        .onOpenURL(perform: router.open)
         .environment(\.hapticsEnabled, hapticsEnabled)
         .preferredColorScheme(appearance.colorScheme)
-    }
-
-    /// Links from the widget: moneyapp://today and moneyapp://add.
-    private func open(_ url: URL) {
-        guard url.scheme == "moneyapp", hasFinishedOnboarding else { return }
-        router.selectedTab = .today
-        if url.host() == "add" {
-            router.presentAdd()
-        }
     }
 
     private func finishOnboarding() {
