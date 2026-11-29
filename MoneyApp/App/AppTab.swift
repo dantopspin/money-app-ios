@@ -5,4 +5,5 @@ enum AppTab: Hashable {
     case history
     case plan
     case charts
+    case search
 }

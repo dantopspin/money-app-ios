@@ -31,7 +31,7 @@ The feel that the HTML mockups couldn't reach comes from using system components
 
 | What | How |
 | --- | --- |
-| Tab bar | System `TabView` with Liquid Glass. It shrinks on scroll and gets the vertical bar on iPhone Duo. Tabs only navigate; Add is the tinted toolbar button on Today and History, as the HIG asks. |
+| Tab bar | System `TabView` with Liquid Glass. It shrinks on scroll and gets the vertical bar on iPhone Duo. Tabs only navigate; Add is the tinted toolbar button on Today and History, as the HIG asks. Search is the system search tab (`Tab(role: .search)`), its own glass circle, with category and card suggestions. |
 | Scrolling | Real `ScrollView` and `List` physics, soft scroll-edge effects, and a paging card stack (`scrollTargetBehavior(.viewAligned)`). |
 | Lists | Inset-grouped `List` with system spacing, swipe actions, context menus with previews, and `searchable`. |
 | Sheets | System sheets with detents and a grabber. The main button sits in `safeAreaBar` and stays reachable. |

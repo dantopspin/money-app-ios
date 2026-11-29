@@ -25,6 +25,10 @@ struct MainTabView: View {
             Tab("Charts", systemImage: "chart.pie", value: AppTab.charts) {
                 ChartsView()
             }
+            // Its own glass circle at the trailing end of the bar.
+            Tab(value: AppTab.search, role: .search) {
+                SearchView()
+            }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .tabViewBottomAccessory(isEnabled: store.lastChange != nil) {
