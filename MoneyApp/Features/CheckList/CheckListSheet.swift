@@ -45,7 +45,7 @@ struct CheckListSheet: View {
             .sheet(item: $fixingItem, onDismiss: resolveFixed) { item in
                 AddPaymentSheet(editing: item.asPayment)
             }
-            .sensoryFeedback(.success, trigger: confirmedTicks)
+            .haptic(.success, trigger: confirmedTicks)
         }
         .presentationDetents([.medium, .large])
     }

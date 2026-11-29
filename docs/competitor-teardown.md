@@ -1,0 +1,50 @@
+# Competitor teardown: Traty and Qalta (screen recordings, 29 Nov 2026)
+
+## What they do well
+
+**Traty**
+- The first screen asks for language and currency.
+- Cards sit in a deck, and the Add sheet has a calculator keypad.
+- The Analytics tab has a limit donut and "Left for today".
+
+**Qalta**
+- Voice is the first thing it offers, with a "What can you say?" sheet of examples.
+- It scans receipts and has an Apple Pay automation.
+- It has an insights grid, period steppers and CSV import.
+
+## Where they fall down
+
+| Problem | Seen in | What we do instead |
+| --- | --- | --- |
+| A tutorial of 8 coach-mark overlays, each with Skip | Traty, 0:08–1:00 | Three TipKit tips on the real screen. Each shows once and dismisses itself. |
+| Expenses figure under the card clipped ("5 200" cut by the segment control) | Traty, 0:56+ | Amounts shrink to fit and are never clipped. |
+| "$250,0..." truncated in insight tiles | Qalta, 1:40 | Tiles scale the number down; there is no ellipsis. |
+| "100% weekend spending" after one payment | Qalta, 1:40 | Biggest day and weekend share wait for 7 days and 10 payments. Before that, a "More soon" tile shows progress. |
+| "Left for today" = limit ÷ days, so it ignores bills | Traty, 0:58 | Bills are counted before they're due (A = (L − S − B) ÷ D), so the number is safe to spend. |
+| Must sign in with Apple or Google before using it | Qalta, 0:46 | No account needed. |
+| Stats with citations shown before the app gives you anything | Qalta, 0:14–0:28 | The person's own daily number, worked out from their answers. |
+| Voice failed with "Voice input unavailable. Please try again." | Qalta, 1:08 | The same sentence can be typed into the same parser, and the error message suggests typing it. |
+| "Ask ChatGPT" sends you out of the app | Qalta, 1:38 | Siri answers "How much can I spend today?" in the app. |
+| Defaults to "Uncategorized" | Both | "What for" is guessed from the note and from past payments. |
+
+## What we added to beat them
+
+1. **Calculator keypad (+ − × ÷).** It shows the sum above the live result, never goes below zero, and lets yen be multiplied by decimals. Covered by tests.
+2. **Say it.** It uses on-device speech, and the mic level animates. "Coffee 4.50, taxi 12 and Netflix 10.99 every month" becomes 3 cards to check, and repeating items also become bills. Typing the same sentence works too. Covered by tests.
+3. **Snap it.** The camera or a photo is read on the phone with Vision. The parser finds the shop and the TOTAL line and skips subtotal and VAT. When it isn't sure, the amount is orange with "Check this". Covered by tests.
+4. **Siri and Shortcuts.**
+   - "How much can I spend today", "Log a payment" (it understands whole sentences).
+   - "Catch an Apple Pay payment" for the Wallet transaction automation. Caught payments land in the Check list and are flagged when they may be a copy.
+5. **TipKit.** It replaces a blocking tutorial.
+6. **First screen.** Pick your main currency: the region's own first, then common ones, then all ISO currencies.
+7. **Insight tiles.** Daily average (over tracked days), biggest buy, biggest day and weekend share, with thresholds.
+8. **Settings.** Theme (System / Light / Dark) and a Haptics toggle that every haptic respects.
+
+## Still behind (next)
+
+- Debts (Traty, Qalta). Planned for v1.2 in the spec.
+- Net worth (Traty). v1.2.
+- Shared budgets (both). v1.1.
+- Import from another app or CSV (Qalta, Traty "beta").
+- Choosing the period on Charts (This month ‹ › in Qalta).
+- A choice of language for voice. We use the phone's language.

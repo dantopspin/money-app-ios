@@ -4,6 +4,16 @@ import Foundation
 struct Bill: Identifiable, Hashable, Codable, Sendable {
     enum Repeat: String, CaseIterable, Codable, Hashable, Sendable {
         case weekly, everyTwoWeeks, monthly, everyThreeMonths, yearly
+
+        var title: LocalizedStringResource {
+            switch self {
+            case .weekly: "Every week"
+            case .everyTwoWeeks: "Every 2 weeks"
+            case .monthly: "Every month"
+            case .everyThreeMonths: "Every 3 months"
+            case .yearly: "Every year"
+            }
+        }
     }
 
     let id: UUID

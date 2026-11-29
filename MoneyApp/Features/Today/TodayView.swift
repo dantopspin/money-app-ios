@@ -1,4 +1,5 @@
 import SwiftUI
+import TipKit
 
 /// "How much can I spend today?"
 struct TodayView: View {
@@ -13,6 +14,9 @@ struct TodayView: View {
                     VStack(spacing: 16) {
                         SpendRingView(allowance: store.allowance, currencyCode: store.currencyCode)
                         AllowanceCaption(allowance: store.allowance, currencyCode: store.currencyCode, daysUntilPayday: store.daysUntilPayday)
+                        TipView(DailyNumberTip())
+                            .tipBackground(Palette.lavender)
+                            .padding(.horizontal)
                     }
                     .padding(.top, 8)
 
@@ -41,10 +45,21 @@ struct TodayView: View {
                 TodayToolbar(
                     checkCount: store.checkItems.count,
                     openSettings: router.presentSettings,
-                    openCheckList: router.presentCheckList
+                    openVoice: openVoice,
+                    openCheckList: openCheckList
                 )
             }
         }
+    }
+
+    private func openVoice() {
+        VoiceTip().invalidate(reason: .actionPerformed)
+        router.presentVoice()
+    }
+
+    private func openCheckList() {
+        CheckListTip().invalidate(reason: .actionPerformed)
+        router.presentCheckList()
     }
 }
 

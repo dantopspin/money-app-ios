@@ -29,6 +29,19 @@ The feel that the HTML mockups couldn't reach comes from using system components
 | Haptics | `sensoryFeedback` on keys, saves, selection, mark paid, the Check list and onboarding steps. |
 | Type | Medeo Sans for content, with every size tied to a text style for Dynamic Type. System chrome (nav titles, tab bar, alerts) stays in SF. |
 
+## Beyond the competition
+
+See `docs/competitor-teardown.md` for the Traty and Qalta comparison. Added since then:
+
+- **Calculator keypad:** + − × ÷, with the sum shown above the result.
+- **Say it:** on-device speech. "Coffee 4.50, taxi 12, Netflix 10.99 every month" becomes 3 cards, and repeating items become bills. You can also type the same sentence.
+- **Snap it:** a receipt photo is read on device with Vision. It finds the shop and the TOTAL line and flags a total it isn't sure of.
+- **Siri and Shortcuts:** "How much can I spend today", "Log a payment", and "Catch an Apple Pay payment" for the Wallet transaction automation, which feeds the Check list.
+- **TipKit tips** instead of a blocking tutorial.
+- **Main currency** is picked on the first screen.
+- **Charts:** insight tiles with honest thresholds.
+- **Settings:** theme and a Haptics toggle.
+
 ## Layout
 
 ```
@@ -53,10 +66,10 @@ The number is fixed at the start of the day. Paying a bill that's due today does
 
 ## Not built yet
 
-- Say it (speech) and Snap it (receipt reading). Both buttons show "coming next build".
 - StoreKit. The trial screen shows `[PRICE]` placeholders.
 - Exchange rates. "All cards" only adds up cards in the plan currency.
-- Caught payments from Apple Pay or bank alerts. The Check list uses sample items.
+- Bank-alert catching. Apple Pay works through the Shortcuts automation above.
+- Debts, net worth, CSV import and a choice of chart period.
 - Widget, Shortcuts, shared plans, goals, import and iCloud.
 - Data is saved as a JSON file in Documents. SwiftData and CloudKit come later.
 - App icon artwork and the final app name. The display name is "Money" and the bundle ID is `com.dantopspin.moneyapp`.

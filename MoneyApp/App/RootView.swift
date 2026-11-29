@@ -4,6 +4,8 @@ struct RootView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
     @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
+    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @AppStorage("appearance") private var appearance: AppAppearance = .system
 
     var body: some View {
         @Bindable var router = router
@@ -21,12 +23,17 @@ struct RootView: View {
         .sheet(isPresented: $router.isAddPresented) {
             AddPaymentSheet()
         }
+        .sheet(isPresented: $router.isVoicePresented) {
+            VoiceEntrySheet { }
+        }
         .sheet(isPresented: $router.isCheckListPresented) {
             CheckListSheet()
         }
         .sheet(isPresented: $router.isSettingsPresented) {
             SettingsView()
         }
+        .environment(\.hapticsEnabled, hapticsEnabled)
+        .preferredColorScheme(appearance.colorScheme)
     }
 
     private func finishOnboarding() {

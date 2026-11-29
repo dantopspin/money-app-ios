@@ -25,6 +25,6 @@ struct CardCarousel: View {
         .scrollPosition(id: $selection)
         .scrollIndicators(.hidden)
         .safeAreaPadding(.horizontal)
-        .sensoryFeedback(.selection, trigger: selection)
+        .haptic(.selection, trigger: selection)
     }
 }

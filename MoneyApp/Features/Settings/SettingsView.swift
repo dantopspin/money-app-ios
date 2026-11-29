@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 
 /// Rare changes. A plain Form, as in Settings.app.
@@ -6,6 +7,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
+    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @AppStorage("appearance") private var appearance: AppAppearance = .system
     @State private var isDeleteConfirmationShown = false
 
     var body: some View {
@@ -23,6 +26,24 @@ struct SettingsView: View {
                     ForEach(store.cards) { card in
                         LabeledContent(card.name, value: store.balance(of: card).formatted(locale: locale))
                     }
+                }
+
+                Section("Look and feel") {
+                    Picker("Theme", selection: $appearance) {
+                        ForEach(AppAppearance.allCases) { option in
+                            Text(option.title).tag(option)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    Toggle("Haptics", isOn: $hapticsEnabled)
+                }
+
+                Section {
+                    ShortcutsLink()
+                } header: {
+                    Text("Siri and Shortcuts")
+                } footer: {
+                    Text("Say \"How much can I spend today\" or \"Log a payment\". To catch Apple Pay: Shortcuts → Automation → Transaction, then add \"Catch an Apple Pay payment\" with Amount and Merchant.")
                 }
 
                 Section {

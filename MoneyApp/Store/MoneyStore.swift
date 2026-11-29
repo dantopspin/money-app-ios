@@ -32,6 +32,10 @@ final class MoneyStore {
         self.calendar = calendar
     }
 
+    /// The app's one store. Siri and Shortcuts intents run in the app process
+    /// and use the same instance, so the screen updates as they save.
+    static let shared = MoneyStore.launch()
+
     /// Saved data if there is any, otherwise the sample month.
     static func launch() -> MoneyStore {
         if let saved = MoneySnapshot.load() {
@@ -182,6 +186,40 @@ final class MoneyStore {
         bills[index].paidOn = now
         let payment = Payment(amount: bill.amount, category: .bills, cardID: cardID, note: bill.name, date: now, billID: bill.id)
         payments.append(payment)
+        persist()
+    }
+
+    /// "Save all": payments said out loud. Repeating ones also become bills,
+    /// next due one period from now.
+    func saveSpoken(_ items: [SpokenPayment], cardID: Card.ID) {
+        for item in items {
+            let amount = Money(minorUnits: item.minorUnits, currencyCode: currencyCode)
+            payments.append(Payment(kind: item.kind, amount: amount, category: item.category, cardID: cardID, note: item.note, date: now))
+            if let repeats = item.repeats, item.kind == .moneyOut {
+                bills.append(Bill(name: item.note, amount: amount, dueDate: nextDueDate(after: now, repeats: repeats), repeats: repeats, systemImage: item.category.systemImage))
+            }
+        }
+        persist()
+    }
+
+    func nextDueDate(after date: Date, repeats: Bill.Repeat) -> Date {
+        let components: DateComponents = switch repeats {
+        case .weekly: DateComponents(day: 7)
+        case .everyTwoWeeks: DateComponents(day: 14)
+        case .monthly: DateComponents(month: 1)
+        case .everyThreeMonths: DateComponents(month: 3)
+        case .yearly: DateComponents(year: 1)
+        }
+        return calendar.date(byAdding: components, to: date) ?? date
+    }
+
+    /// Siri / Shortcuts: a payment caught from Apple Pay waits in the Check list.
+    func catchPayment(amount: Money, merchant: String) {
+        guard let cardID = cards.first?.id else { return }
+        let category = SpokenPaymentParser.guessCategory(for: merchant.lowercased())
+        let duplicate = checkItems.contains { $0.amount == amount && $0.merchant == merchant }
+            || payments.contains { $0.amount == amount && $0.note == merchant && calendar.isDate($0.date, inSameDayAs: now) }
+        checkItems.append(CheckItem(amount: amount, merchant: merchant, source: .applePay, suggestedCategory: category, suggestedCardID: cardID, date: now, isMaybeDuplicate: duplicate))
         persist()
     }
 

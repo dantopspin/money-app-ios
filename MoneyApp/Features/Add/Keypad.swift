@@ -1,27 +1,44 @@
 import SwiftUI
 
-/// Big number keypad. Keys stretch to the space available (44 pt minimum),
-/// so it fits an iPhone SE and fills an iPhone Pro Max.
+/// Big number keypad with an optional calculator column (+ − × ÷).
+/// Keys stretch to the space available (44 pt minimum), so it fits an
+/// iPhone SE and fills an iPhone Pro Max.
 struct Keypad: View {
     let allowsDecimal: Bool
+    var showsOperators = true
     let onKey: @MainActor (AmountInput.Key) -> Void
     @Environment(\.locale) private var locale
 
-    private let rows: [[AmountInput.Key]] = [
+    private let digitRows: [[AmountInput.Key]] = [
         [.digit(1), .digit(2), .digit(3)],
         [.digit(4), .digit(5), .digit(6)],
         [.digit(7), .digit(8), .digit(9)],
         [.decimal, .digit(0), .delete],
     ]
 
+    private let operators: [AmountInput.Key] = [
+        .operation(.add), .operation(.subtract), .operation(.multiply), .operation(.divide),
+    ]
+
     var body: some View {
         Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-            ForEach(rows.indices, id: \.self) { row in
+            ForEach(digitRows.indices, id: \.self) { row in
                 GridRow {
-                    ForEach(rows[row], id: \.self) { key in
-                        KeypadKeyButton(key: key, decimalSeparator: decimalSeparator, isEnabled: key != .decimal || allowsDecimal) {
+                    ForEach(digitRows[row], id: \.self) { key in
+                        KeypadKeyButton(
+                            key: key,
+                            decimalSeparator: decimalSeparator,
+                            isEnabled: key != .decimal || allowsDecimal,
+                            style: .digit
+                        ) {
                             onKey(key)
                         }
+                    }
+                    if showsOperators {
+                        KeypadKeyButton(key: operators[row], decimalSeparator: decimalSeparator, isEnabled: true, style: .operation) {
+                            onKey(operators[row])
+                        }
+                        .gridColumnAlignment(.trailing)
                     }
                 }
             }
@@ -34,21 +51,25 @@ struct Keypad: View {
 }
 
 private struct KeypadKeyButton: View {
+    enum Style { case digit, operation }
+
     let key: AmountInput.Key
     let decimalSeparator: String
     let isEnabled: Bool
+    let style: Style
     let action: @MainActor () -> Void
 
     var body: some View {
         Button(action: action) {
             label
-                .font(.medeo(28, weight: .medium, relativeTo: .title))
-                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, maxHeight: 64)
-                .background(Palette.bone, in: .rect(cornerRadius: Metrics.tileRadius))
+                .font(style == .digit ? .medeo(28, weight: .medium, relativeTo: .title) : .medeo(24, weight: .medium, relativeTo: .title2))
+                .frame(maxWidth: style == .digit ? .infinity : 64, minHeight: Metrics.minTapTarget, maxHeight: 64)
+                .frame(minWidth: style == .operation ? Metrics.minTapTarget : nil)
+                .background(style == .digit ? Palette.bone : Palette.lavender, in: .rect(cornerRadius: Metrics.tileRadius))
                 .contentShape(.rect(cornerRadius: Metrics.tileRadius))
         }
         .buttonStyle(PressableButtonStyle(pressedScale: 0.94))
-        .foregroundStyle(Palette.ink)
+        .foregroundStyle(style == .digit ? Palette.ink : Palette.violetText)
         .disabled(!isEnabled)
         .opacity(isEnabled ? 1 : 0)
         .buttonRepeatBehavior(key == .delete ? .enabled : .disabled)
@@ -65,6 +86,20 @@ private struct KeypadKeyButton: View {
         case .delete:
             Label("Delete", systemImage: "delete.left")
                 .labelStyle(.iconOnly)
+        case .operation(let op):
+            Text(verbatim: op.symbol)
+                .accessibilityLabel(Text(op.accessibilityName))
+        }
+    }
+}
+
+private extension AmountInput.Operator {
+    var accessibilityName: LocalizedStringResource {
+        switch self {
+        case .add: "Plus"
+        case .subtract: "Minus"
+        case .multiply: "Times"
+        case .divide: "Divided by"
         }
     }
 }

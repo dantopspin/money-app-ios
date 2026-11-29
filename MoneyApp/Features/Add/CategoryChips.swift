@@ -27,6 +27,6 @@ struct CategoryChips: View {
         .scrollIndicators(.hidden)
         .contentMargins(.horizontal, 16, for: .scrollContent)
         .padding(.horizontal, -16)
-        .sensoryFeedback(.selection, trigger: selection)
+        .haptic(.selection, trigger: selection)
     }
 }

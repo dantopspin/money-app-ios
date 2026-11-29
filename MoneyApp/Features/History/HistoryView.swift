@@ -63,7 +63,7 @@ struct HistoryView: View {
             .sheet(item: $editingPayment) { payment in
                 AddPaymentSheet(editing: payment)
             }
-            .sensoryFeedback(.impact(weight: .medium), trigger: deletedCount)
+            .haptic(.impact(weight: .medium), trigger: deletedCount)
         }
     }
 

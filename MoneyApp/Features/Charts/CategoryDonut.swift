@@ -32,7 +32,7 @@ struct CategoryDonut: View {
                 }
             }
             .frame(height: 220)
-            .sensoryFeedback(.selection, trigger: selected)
+            .haptic(.selection, trigger: selected)
 
             ForEach(slices) { slice in
                 HStack {

@@ -1,0 +1,110 @@
+import SwiftUI
+
+/// Say it: "Coffee 4.50, taxi 12, Netflix 10.99 every month" becomes three
+/// cards to check, then "Save all 3". Typing the same sentence works too,
+/// so it's useful without a mic, in the simulator and in a quiet office.
+struct VoiceEntrySheet: View {
+    let onFinish: @MainActor () -> Void
+    @Environment(MoneyStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var capture = SpeechCapture()
+    @State private var typed = ""
+    @State private var items: [SpokenPayment] = []
+    @State private var savedTicks = 0
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
+                    MicButton(capture: capture)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 8)
+
+                    TranscriptView(capture: capture)
+
+                    if items.isEmpty {
+                        VoiceExamples()
+                    } else {
+                        VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
+                            SectionHeader(title: "Check these")
+                            ForEach($items) { $item in
+                                SpokenPaymentRow(item: $item, currencyCode: store.currencyCode) {
+                                    withAnimation(.appSmooth) { items.removeAll { $0.id == item.id } }
+                                }
+                            }
+                        }
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    }
+
+                    TextField("Or type it: coffee 4.50, taxi 12", text: $typed, axis: .vertical)
+                        .font(.rowDetail)
+                        .lineLimit(1...3)
+                        .submitLabel(.done)
+                        .padding(14)
+                        .background(Palette.bone, in: .rect(cornerRadius: Metrics.tileRadius))
+                        .onSubmit(parseTyped)
+                }
+                .padding(.horizontal)
+                .padding(.bottom, Metrics.sectionSpacing)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Say it")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", role: .cancel, action: close)
+                }
+            }
+            .safeAreaBar(edge: .bottom) {
+                if !items.isEmpty {
+                    PrimaryActionButton(saveTitle, action: saveAll)
+                        .padding(.horizontal)
+                        .padding(.bottom, 8)
+                }
+            }
+            .animation(.appSmooth, value: items)
+            .onChange(of: capture.transcript) { _, transcript in
+                parse(transcript)
+            }
+            .onChange(of: typed) { _, text in
+                parse(text)
+            }
+            .haptic(.success, trigger: savedTicks)
+            .haptic(.impact(weight: .light), trigger: items.count)
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .onDisappear { capture.stop() }
+    }
+
+    private var saveTitle: LocalizedStringResource {
+        items.count == 1 ? "Save payment" : "Save all \(items.count)"
+    }
+
+    private func parseTyped() {
+        parse(typed)
+    }
+
+    private func parse(_ text: String) {
+        items = SpokenPaymentParser.parse(text, fractionDigits: CurrencyInfo.fractionDigits(for: store.currencyCode))
+    }
+
+    private func saveAll() {
+        guard let cardID = store.cards.first?.id else { return }
+        capture.stop()
+        store.saveSpoken(items, cardID: cardID)
+        savedTicks += 1
+        dismiss()
+        onFinish()
+    }
+
+    private func close() {
+        capture.stop()
+        dismiss()
+    }
+}
+
+#Preview {
+    VoiceEntrySheet { }
+        .environment(MoneyStore.sample())
+}

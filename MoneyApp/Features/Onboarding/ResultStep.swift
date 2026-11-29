@@ -67,7 +67,7 @@ struct ResultStep: View {
             .padding(.horizontal)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .sensoryFeedback(.success, trigger: isShown)
+        .haptic(.success, trigger: isShown)
         .task {
             withAnimation(.spring(duration: 1.0, bounce: 0.2)) {
                 isShown = true

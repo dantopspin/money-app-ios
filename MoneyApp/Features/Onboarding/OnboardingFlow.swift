@@ -39,7 +39,7 @@ struct OnboardingFlow: View {
             }
         }
         .animation(.appSmooth, value: model.step)
-        .sensoryFeedback(.impact(weight: .light), trigger: model.step)
+        .haptic(.impact(weight: .light), trigger: model.step)
     }
 
     private var stepTransition: AnyTransition {

@@ -19,6 +19,9 @@ struct ChartsModel {
     let dailyTotals: [DayTotal]
     let trackedDays: Int
     let paymentCount: Int
+    /// Everyday spending ÷ days actually tracked (never calendar days).
+    let dailyAverage: Int
+    let biggestPayment: Payment?
 
     init(store: MoneyStore) {
         let calendar = store.calendar
@@ -34,6 +37,8 @@ struct ChartsModel {
 
         trackedDays = store.forecast.trackedDays
         paymentCount = store.trackedPaymentCount
+        dailyAverage = store.forecast.everydayPace
+        biggestPayment = everyday.max { $0.planAmount.minorUnits < $1.planAmount.minorUnits }
     }
 
     var hasEnoughForInsights: Bool {

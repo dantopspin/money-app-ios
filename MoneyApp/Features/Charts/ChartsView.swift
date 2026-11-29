@@ -27,13 +27,9 @@ struct ChartsView: View {
                     }
 
                     Section("Highlights") {
-                        if model.hasEnoughForInsights {
-                            InsightRows(model: model, currencyCode: store.currencyCode)
-                        } else {
-                            Label("Early guess: highlights show after 7 days and 10 payments.", systemImage: "hourglass")
-                                .font(.rowDetail)
-                                .foregroundStyle(.secondary)
-                        }
+                        InsightGrid(model: model, currencyCode: store.currencyCode)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
                     }
                 }
             }

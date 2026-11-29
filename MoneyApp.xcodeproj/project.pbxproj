@@ -275,6 +275,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MoneyApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Money;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Snap a receipt to add it as a payment. Photos are read on your iPhone.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Say what you spent, like \"coffee 4.50, taxi 12\".";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Turns what you say into payments. On-device when your iPhone supports it.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -301,6 +304,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MoneyApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Money;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Snap a receipt to add it as a payment. Photos are read on your iPhone.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Say what you spent, like \"coffee 4.50, taxi 12\".";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Turns what you say into payments. On-device when your iPhone supports it.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

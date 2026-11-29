@@ -1,0 +1,164 @@
+import AVFoundation
+import Observation
+import Speech
+
+/// Live speech-to-text with Apple's recogniser, on device when supported.
+/// Audio and recognition callbacks run off the main actor, so they're created
+/// in `nonisolated` helpers and hop back with `Task { @MainActor in }`.
+@MainActor
+@Observable
+final class SpeechCapture {
+    enum Status: Equatable {
+        case idle
+        case listening
+        case denied
+        case unavailable
+        case failed(String)
+    }
+
+    private(set) var transcript = ""
+    private(set) var status: Status = .idle
+    /// 0...1, for the mic animation.
+    private(set) var level: Double = 0
+
+    private let engine = AVAudioEngine()
+    @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
+    @ObservationIgnored private var task: SFSpeechRecognitionTask?
+    private let recognizer: SFSpeechRecognizer?
+
+    init(locale: Locale = .current) {
+        recognizer = SFSpeechRecognizer(locale: locale) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-GB"))
+    }
+
+    var isListening: Bool { status == .listening }
+
+    func toggle() async {
+        if isListening {
+            stop()
+        } else {
+            await start()
+        }
+    }
+
+    func start() async {
+        guard let recognizer, recognizer.isAvailable else {
+            status = .unavailable
+            return
+        }
+        guard await SpeechCapture.requestSpeechPermission() else {
+            status = .denied
+            return
+        }
+        guard await AVAudioApplication.requestRecordPermission() else {
+            status = .denied
+            return
+        }
+
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.record, mode: .measurement, options: .duckOthers)
+            try session.setActive(true, options: .notifyOthersOnDeactivation)
+
+            let request = SFSpeechAudioBufferRecognitionRequest()
+            request.shouldReportPartialResults = true
+            request.addsPunctuation = true
+            if recognizer.supportsOnDeviceRecognition {
+                request.requiresOnDeviceRecognition = true
+            }
+            self.request = request
+
+            SpeechCapture.installTap(on: engine.inputNode, request: request) { [weak self] level in
+                Task { @MainActor in self?.level = level }
+            }
+            engine.prepare()
+            try engine.start()
+
+            transcript = ""
+            status = .listening
+            task = SpeechCapture.recognize(with: recognizer, request: request) { [weak self] text, isFinal, failed in
+                Task { @MainActor in
+                    self?.handle(text: text, isFinal: isFinal, failed: failed)
+                }
+            }
+        } catch {
+            status = .failed(error.localizedDescription)
+            teardown()
+        }
+    }
+
+    func stop() {
+        request?.endAudio()
+        teardown()
+        if status == .listening {
+            status = .idle
+        }
+    }
+
+    private func handle(text: String?, isFinal: Bool, failed: Bool) {
+        if let text, !text.isEmpty {
+            transcript = text
+        }
+        if isFinal || failed {
+            teardown()
+            if status == .listening {
+                status = failed && transcript.isEmpty ? .failed(String(localized: "I didn't catch that.")) : .idle
+            }
+        }
+    }
+
+    private func teardown() {
+        if engine.isRunning {
+            engine.stop()
+            engine.inputNode.removeTap(onBus: 0)
+        }
+        task?.cancel()
+        task = nil
+        request = nil
+        level = 0
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    // MARK: Off-main helpers
+
+    private nonisolated static func requestSpeechPermission() async -> Bool {
+        await withCheckedContinuation { continuation in
+            SFSpeechRecognizer.requestAuthorization { status in
+                continuation.resume(returning: status == .authorized)
+            }
+        }
+    }
+
+    private nonisolated static func installTap(
+        on input: AVAudioInputNode,
+        request: SFSpeechAudioBufferRecognitionRequest,
+        onLevel: @escaping @Sendable (Double) -> Void
+    ) {
+        let format = input.outputFormat(forBus: 0)
+        // The request is only appended to from the audio thread while it's live.
+        nonisolated(unsafe) let request = request
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+            request.append(buffer)
+            onLevel(SpeechCapture.rmsLevel(of: buffer))
+        }
+    }
+
+    private nonisolated static func recognize(
+        with recognizer: SFSpeechRecognizer,
+        request: SFSpeechAudioBufferRecognitionRequest,
+        onUpdate: @escaping @Sendable (String?, Bool, Bool) -> Void
+    ) -> SFSpeechRecognitionTask {
+        recognizer.recognitionTask(with: request) { result, error in
+            onUpdate(result?.bestTranscription.formattedString, result?.isFinal ?? false, error != nil)
+        }
+    }
+
+    private nonisolated static func rmsLevel(of buffer: AVAudioPCMBuffer) -> Double {
+        guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
+        var sum: Float = 0
+        for index in 0..<Int(buffer.frameLength) {
+            sum += channel[index] * channel[index]
+        }
+        let rms = sqrt(sum / Float(buffer.frameLength))
+        return Double(min(1, rms * 12))
+    }
+}

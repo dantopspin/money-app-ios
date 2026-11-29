@@ -16,7 +16,7 @@ struct ChoiceList<Option: ChoiceOption>: View {
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: tapCount)
+        .haptic(.selection, trigger: tapCount)
     }
 }
 

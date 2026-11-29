@@ -49,7 +49,7 @@ struct BuildingPlanStep: View {
         .padding(.horizontal)
         .padding(.top, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .sensoryFeedback(.impact(weight: .light), trigger: doneCount)
+        .haptic(.impact(weight: .light), trigger: doneCount)
         .task(run)
     }
 

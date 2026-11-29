@@ -1,11 +1,13 @@
 import SwiftUI
+import TipKit
 
 /// Add in seconds: the keypad is already open, the main button is always in reach.
 struct AddPaymentSheet: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var model: AddPaymentModel
-    @State private var isCaptureAlertPresented = false
+    @State private var isSnapPresented = false
+    @State private var isVoicePresented = false
 
     init(editing payment: Payment? = nil) {
         _model = State(initialValue: AddPaymentModel(editing: payment, currencyCode: payment?.amount.currencyCode ?? "GBP"))
@@ -24,7 +26,7 @@ struct AddPaymentSheet: View {
                 .pickerStyle(.segmented)
 
                 if !model.isEditing {
-                    CaptureModeRow(onUnavailable: showCaptureAlert)
+                    CaptureModeRow(onSay: showVoice, onSnap: showSnap)
                 }
 
                 Spacer(minLength: 0)
@@ -54,16 +56,17 @@ struct AddPaymentSheet: View {
                     .padding(.horizontal)
                     .padding(.bottom, 8)
             }
-            .alert("Coming in the next build", isPresented: $isCaptureAlertPresented) {
-                Button("Type it instead", role: .cancel) { }
-            } message: {
-                Text("Say it and Snap it need speech and receipt reading, which aren't wired up yet.")
+            .sheet(isPresented: $isSnapPresented) {
+                SnapReceiptSheet { dismiss() }
+            }
+            .sheet(isPresented: $isVoicePresented) {
+                VoiceEntrySheet { dismiss() }
             }
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: model.keyTicks)
-        .sensoryFeedback(.error, trigger: model.refusedTicks)
+        .haptic(.impact(weight: .light, intensity: 0.6), trigger: model.keyTicks)
+        .haptic(.error, trigger: model.refusedTicks)
         .task {
             if model.cardID == nil {
                 model.cardID = store.cards.first?.id
@@ -78,13 +81,18 @@ struct AddPaymentSheet: View {
         store.currencyCode
     }
 
-    private func showCaptureAlert() {
-        isCaptureAlertPresented = true
+    private func showVoice() {
+        isVoicePresented = true
+    }
+
+    private func showSnap() {
+        isSnapPresented = true
     }
 
     private func save() {
         guard let payment = model.makePayment(currencyCode: currencyCode) else { return }
         store.save(payment)
+        Task { await VoiceTip.paymentSaved.donate() }
         dismiss()
     }
 }

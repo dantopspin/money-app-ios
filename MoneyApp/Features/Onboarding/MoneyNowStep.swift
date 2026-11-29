@@ -21,13 +21,13 @@ struct MoneyNowStep: View {
 
             Spacer(minLength: 8)
 
-            Keypad(allowsDecimal: model.moneyNow.fractionDigits > 0) { key in
+            Keypad(allowsDecimal: model.moneyNow.fractionDigits > 0, showsOperators: false) { key in
                 _ = model.moneyNow.press(key)
             }
         }
         .padding(.horizontal)
         .padding(.top, 12)
         .padding(.bottom, 8)
-        .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: model.moneyNow)
+        .haptic(.impact(weight: .light, intensity: 0.6), trigger: model.moneyNow)
     }
 }

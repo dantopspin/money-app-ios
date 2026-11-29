@@ -15,13 +15,15 @@ private struct PressableLabel<Label: View>: View {
     let isPressed: Bool
     let pressedScale: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.hapticsEnabled) private var hapticsEnabled
 
     var body: some View {
-        label
+        let haptics = hapticsEnabled
+        return label
             .scaleEffect(isPressed && !reduceMotion ? pressedScale : 1)
             .opacity(isPressed && reduceMotion ? 0.6 : 1)
             .animation(.appSnappy, value: isPressed)
-            .sensoryFeedback(.impact(weight: .light), trigger: isPressed) { _, pressed in pressed }
+            .sensoryFeedback(.impact(weight: .light), trigger: isPressed) { _, pressed in pressed && haptics }
     }
 }
 

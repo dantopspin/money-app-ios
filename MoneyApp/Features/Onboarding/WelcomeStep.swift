@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Promise on the first screen: "See what you can spend today."
 struct WelcomeStep: View {
+    @Bindable var model: OnboardingModel
     @State private var ringProgress = 0.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -35,6 +36,9 @@ struct WelcomeStep: View {
                         .multilineTextAlignment(.center)
                 }
                 .padding(.horizontal, 24)
+
+                CurrencyPickerRow(currencyCode: $model.currencyCode)
+                    .padding(.horizontal)
             }
             .frame(maxWidth: .infinity)
         }

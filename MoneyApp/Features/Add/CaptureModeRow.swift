@@ -3,14 +3,15 @@ import SwiftUI
 /// Type it · Say it · Snap it. Type is the default (the keypad below is already open).
 /// These are controls, so they're Liquid Glass and merge inside one container.
 struct CaptureModeRow: View {
-    let onUnavailable: @MainActor () -> Void
+    let onSay: @MainActor () -> Void
+    let onSnap: @MainActor () -> Void
 
     var body: some View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 CaptureModeButton(title: "Type it", systemImage: "keyboard", isSelected: true) { }
-                CaptureModeButton(title: "Say it", systemImage: "mic", isSelected: false, action: onUnavailable)
-                CaptureModeButton(title: "Snap it", systemImage: "camera", isSelected: false, action: onUnavailable)
+                CaptureModeButton(title: "Say it", systemImage: "mic", isSelected: false, action: onSay)
+                CaptureModeButton(title: "Snap it", systemImage: "camera", isSelected: false, action: onSnap)
             }
         }
     }

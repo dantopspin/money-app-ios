@@ -1,0 +1,48 @@
+import Testing
+@testable import MoneyApp
+
+struct SpokenPaymentParserTests {
+    @Test("Three payments in one sentence, one repeating")
+    func threeAtOnce() {
+        let items = SpokenPaymentParser.parse("Coffee 4.50, taxi 12 and Netflix 10.99 every month", fractionDigits: 2)
+        #expect(items.map(\.note) == ["Coffee", "Taxi", "Netflix"])
+        #expect(items.map(\.minorUnits) == [450, 1_200, 1_099])
+        #expect(items.map(\.category) == [.eatingOut, .transport, .fun])
+        #expect(items[2].repeats == .monthly)
+        #expect(items.allSatisfy { $0.kind == .moneyOut })
+    }
+
+    @Test("Salary is money in")
+    func income() {
+        let items = SpokenPaymentParser.parse("Salary 2000", fractionDigits: 2)
+        #expect(items.count == 1)
+        #expect(items[0].kind == .moneyIn)
+        #expect(items[0].minorUnits == 200_000)
+        #expect(items[0].category == .income)
+    }
+
+    @Test("Currency symbols and filler words are dropped from the note")
+    func filler() {
+        let items = SpokenPaymentParser.parse("I spent £9.80 on lunch; parking 3", fractionDigits: 2)
+        #expect(items.map(\.note) == ["Lunch", "Parking"])
+        #expect(items.map(\.minorUnits) == [980, 300])
+    }
+
+    @Test("Decimal comma and thousands groups")
+    func separators() {
+        #expect(SpokenPaymentParser.parse("Kofe 4,50", fractionDigits: 2).first?.minorUnits == 450)
+        #expect(SpokenPaymentParser.parse("Rent 10,500", fractionDigits: 2).first?.minorUnits == 1_050_000)
+        #expect(SpokenPaymentParser.parse("Rent 1 200", fractionDigits: 2).first?.minorUnits == 120_000)
+    }
+
+    @Test("Chunks without a number are ignored")
+    func noNumber() {
+        #expect(SpokenPaymentParser.parse("um, coffee 3, thanks", fractionDigits: 2).count == 1)
+        #expect(SpokenPaymentParser.parse("hello there", fractionDigits: 2).isEmpty)
+    }
+
+    @Test("Yen has no decimals")
+    func yen() {
+        #expect(SpokenPaymentParser.parse("Ramen 1200", fractionDigits: 0).first?.minorUnits == 1_200)
+    }
+}

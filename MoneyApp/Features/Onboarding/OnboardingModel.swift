@@ -22,7 +22,14 @@ final class OnboardingModel {
     var moneyNow: AmountInput
     var bills: Set<BillPreset> = []
 
-    let currencyCode: String
+    /// Main currency, picked on the first screen. Changing it clears the amount typed.
+    var currencyCode: String {
+        didSet {
+            if currencyCode != oldValue {
+                moneyNow = AmountInput(fractionDigits: CurrencyInfo.fractionDigits(for: currencyCode))
+            }
+        }
+    }
     let now: Date
     let calendar: Calendar
 

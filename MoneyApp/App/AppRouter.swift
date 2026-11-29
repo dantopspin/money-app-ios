@@ -7,11 +7,16 @@ import Observation
 final class AppRouter {
     var selectedTab: AppTab = .today
     var isAddPresented = false
+    var isVoicePresented = false
     var isCheckListPresented = false
     var isSettingsPresented = false
 
     func presentAdd() {
         isAddPresented = true
+    }
+
+    func presentVoice() {
+        isVoicePresented = true
     }
 
     func presentCheckList() {

@@ -20,7 +20,7 @@ struct TrialStep: View {
                     }
                 }
             }
-            .sensoryFeedback(.selection, trigger: choice)
+            .haptic(.selection, trigger: choice)
         }
     }
 }

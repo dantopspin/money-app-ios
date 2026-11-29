@@ -37,7 +37,7 @@ struct BillRow: View {
         .contextMenu {
             Button("Mark paid", systemImage: "checkmark.circle", action: markPaid)
         }
-        .sensoryFeedback(.success, trigger: paidTrigger)
+        .haptic(.success, trigger: paidTrigger)
     }
 
     private func markPaid() {

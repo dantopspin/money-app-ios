@@ -6,7 +6,7 @@ struct OnboardingStepView: View {
     var body: some View {
         switch model.step {
         case .welcome:
-            WelcomeStep()
+            WelcomeStep(model: model)
         case .goal:
             QuestionScaffold(title: "What do you want most?", subtitle: "Pick up to 2.") {
                 ChoiceList(options: OnboardingGoal.allCases, isSelected: { model.goals.contains($0) }, toggle: model.toggleGoal)
