@@ -1,0 +1,82 @@
+import SwiftUI
+
+/// Every payment, grouped by day with day totals. Native List: inset grouped
+/// spacing, swipe actions, context menus and search all come from the system.
+struct HistoryView: View {
+    @Environment(MoneyStore.self) private var store
+    @Environment(AppRouter.self) private var router
+    @State private var searchText = ""
+    @State private var filter: HistoryFilter = .all
+    @State private var editingPayment: Payment?
+    @State private var deletedCount = 0
+
+    var body: some View {
+        let sections = store.daySections(matching: searchText, filter: filter)
+
+        NavigationStack {
+            List {
+                ForEach(sections) { section in
+                    Section {
+                        ForEach(section.payments) { payment in
+                            HistoryRow(
+                                payment: payment,
+                                edit: { editingPayment = payment },
+                                copy: { store.duplicate(payment) },
+                                delete: { delete(payment) }
+                            )
+                        }
+                    } header: {
+                        DayHeader(day: section.day, total: section.totalOut)
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .overlay {
+                if sections.isEmpty {
+                    if searchText.isEmpty {
+                        ContentUnavailableView {
+                            Label("No payments yet", systemImage: "list.bullet")
+                        } description: {
+                            Text("Add your first one.")
+                        } actions: {
+                            Button("Add payment", action: router.presentAdd)
+                                .buttonStyle(.glassProminent)
+                        }
+                    } else {
+                        ContentUnavailableView.search
+                    }
+                }
+            }
+            .searchable(text: $searchText, prompt: Text("Note, shop, amount or what for"))
+            .navigationTitle("History")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu("Show", systemImage: "line.3.horizontal.decrease") {
+                        Picker("Show", selection: $filter) {
+                            ForEach(HistoryFilter.allCases) { option in
+                                Text(option.title).tag(option)
+                            }
+                        }
+                    }
+                }
+            }
+            .sheet(item: $editingPayment) { payment in
+                AddPaymentSheet(editing: payment)
+            }
+            .sensoryFeedback(.impact(weight: .medium), trigger: deletedCount)
+        }
+    }
+
+    private func delete(_ payment: Payment) {
+        withAnimation(.appSmooth) {
+            store.delete(payment)
+        }
+        deletedCount += 1
+    }
+}
+
+#Preview {
+    HistoryView()
+        .environment(MoneyStore.sample())
+        .environment(AppRouter())
+}

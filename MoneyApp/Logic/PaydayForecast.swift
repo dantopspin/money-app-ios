@@ -1,0 +1,53 @@
+import Foundation
+
+/// "By payday you'll have £X" and the plan's pace.
+struct PaydayForecast: Equatable, Sendable {
+    /// Plan left at payday if you keep your current pace. Negative means over.
+    let projectedLeft: Int
+    /// Everyday spending per tracked day.
+    let everydayPace: Int
+    let trackedDays: Int
+    /// Fewer than 7 tracked days: the UI says "Early guess".
+    var isEarlyGuess: Bool { trackedDays < PaydayForecast.minimumTrackedDays }
+    var isOnTrack: Bool { projectedLeft >= 0 }
+
+    static let minimumTrackedDays = 7
+    /// Biggest day, weekday share and comparisons need this many payments too.
+    static let minimumPaymentsForInsights = 10
+
+    /// Projected spending = spending so far + unpaid bills + everyday pace × days left after today.
+    /// Everyday pace = everyday spending ÷ days tracked, from the later of period start
+    /// and your first payment, bills excluded.
+    static func compute(
+        plan: SpendingPlan,
+        payments: [Payment],
+        bills: [Bill],
+        now: Date,
+        calendar: Calendar
+    ) -> PaydayForecast {
+        let today = calendar.startOfDay(for: now)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today
+        let spending = payments.filter { plan.contains($0.date) && $0.isSpending && $0.date < tomorrow }
+        let spentSoFar = spending.sum
+
+        let unpaid = bills
+            .filter { !$0.isPaid && $0.dueDate >= today && $0.dueDate < plan.end }
+            .reduce(0) { $0 + $1.amount.minorUnits }
+
+        let firstPayment = payments.filter { plan.contains($0.date) }.map(\.date).min()
+        let trackingStart = calendar.startOfDay(for: max(plan.start, firstPayment ?? today))
+        let trackedDays = max(1, (calendar.dateComponents([.day], from: trackingStart, to: today).day ?? 0) + 1)
+
+        let everyday = spending.filter(\.isEveryday).sum
+        let pace = AllowanceCalculator.divideRounded(everyday, by: trackedDays)
+        let daysAfterToday = AllowanceCalculator.daysLeft(from: today, to: plan.end, calendar: calendar) - 1
+
+        let projected = spentSoFar + unpaid + pace * max(0, daysAfterToday)
+        let hasAnyPayment = firstPayment != nil
+        return PaydayForecast(
+            projectedLeft: plan.limit.minorUnits - projected,
+            everydayPace: pace,
+            trackedDays: hasAnyPayment ? trackedDays : 0
+        )
+    }
+}

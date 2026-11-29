@@ -1,0 +1,92 @@
+import Foundation
+
+/// The binding money rules from the spec ("You can spend today").
+///
+///     A = (L − S_before − B_unpaid) ÷ D
+///
+/// - L: this period's plan.
+/// - S_before: counted spending dated before today.
+/// - B_unpaid: bills due from today to period end that were unpaid at the start of
+///   today, including every bill due today. Paying a bill due today doesn't lower
+///   the number, because it was already in B_unpaid.
+/// - D: days left, including today.
+///
+/// You can spend today = A − today's everyday spending.
+enum AllowanceCalculator {
+    static func compute(
+        plan: SpendingPlan,
+        payments: [Payment],
+        bills: [Bill],
+        now: Date,
+        calendar: Calendar
+    ) -> DailyAllowance {
+        let today = calendar.startOfDay(for: now)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today
+        let inPlan = payments.filter { plan.contains($0.date) && $0.isSpending }
+
+        let spentBefore = inPlan.filter { $0.date < today }.sum
+        let unpaidAtStartOfDay = bills
+            .filter { $0.dueDate >= today && $0.dueDate < plan.end }
+            .filter { bill in
+                guard let paidOn = bill.paidOn else { return true }
+                return paidOn >= today
+            }
+            .reduce(0) { $0 + $1.amount.minorUnits }
+        let days = daysLeft(from: today, to: plan.end, calendar: calendar)
+
+        let daily = dailyAmount(
+            limit: plan.limit.minorUnits,
+            spentBefore: spentBefore,
+            unpaidBills: unpaidAtStartOfDay,
+            daysLeft: days
+        )
+
+        let todays = inPlan.filter { $0.date >= today && $0.date < tomorrow }
+        let everydayToday = todays.filter(\.isEveryday).sum
+
+        var tomorrowAmount: Int?
+        if daily - everydayToday < 0, days > 1 {
+            let spentThroughToday = spentBefore + todays.sum
+            let stillUnpaid = bills
+                .filter { !$0.isPaid && $0.dueDate >= today && $0.dueDate < plan.end }
+                .reduce(0) { $0 + $1.amount.minorUnits }
+            tomorrowAmount = dailyAmount(
+                limit: plan.limit.minorUnits,
+                spentBefore: spentThroughToday,
+                unpaidBills: stillUnpaid,
+                daysLeft: days - 1
+            )
+        }
+
+        return DailyAllowance(dailyAmount: daily, spentToday: everydayToday, daysLeft: days, tomorrowAmount: tomorrowAmount)
+    }
+
+    /// A, rounded half away from zero to the nearest minor unit
+    /// (the spec's worked example: £700 ÷ 13 = £53.85).
+    static func dailyAmount(limit: Int, spentBefore: Int, unpaidBills: Int, daysLeft: Int) -> Int {
+        divideRounded(limit - spentBefore - unpaidBills, by: max(1, daysLeft))
+    }
+
+    /// Days from `today` up to `end` (exclusive), counting today. Never below 1.
+    static func daysLeft(from today: Date, to end: Date, calendar: Calendar) -> Int {
+        let endDay = calendar.startOfDay(for: end)
+        let days = calendar.dateComponents([.day], from: today, to: endDay).day ?? 1
+        return max(1, days)
+    }
+
+    /// Integer division rounded half away from zero.
+    static func divideRounded(_ numerator: Int, by denominator: Int) -> Int {
+        precondition(denominator > 0, "Divide by a positive number of days")
+        let quotient = numerator / denominator
+        let remainder = numerator % denominator
+        guard abs(remainder) * 2 >= denominator else { return quotient }
+        return quotient + (numerator < 0 ? -1 : 1)
+    }
+}
+
+extension Sequence where Element == Payment {
+    /// Sum of plan-currency amounts.
+    var sum: Int {
+        reduce(0) { $0 + $1.planAmount.minorUnits }
+    }
+}

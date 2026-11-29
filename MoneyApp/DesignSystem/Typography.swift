@@ -1,0 +1,29 @@
+import SwiftUI
+
+/// Medeo Sans (variable, SIL OFL) for content. System chrome (navigation titles,
+/// tab bar, toolbars, alerts) stays in SF so it matches the rest of iOS.
+///
+/// Every size is tied to a text style so it scales with Dynamic Type.
+/// Medeo has no tabular figures, so amounts animate with `.numericText`
+/// instead of relying on fixed-width digits.
+extension Font {
+    static func medeo(
+        _ size: Double,
+        weight: Font.Weight = .regular,
+        relativeTo style: Font.TextStyle = .body
+    ) -> Font {
+        .custom("Medeo Sans", size: size, relativeTo: style).weight(weight)
+    }
+
+    /// The big number inside the Today ring. Shrinks to fit via `minimumScaleFactor`.
+    static let heroAmount = medeo(76, weight: .semibold, relativeTo: .largeTitle)
+    /// The amount on the Add sheet and the onboarding result.
+    static let entryAmount = medeo(64, weight: .semibold, relativeTo: .largeTitle)
+    static let sectionTitle = medeo(20, weight: .semibold, relativeTo: .title3)
+    static let rowTitle = medeo(17, weight: .medium, relativeTo: .body)
+    static let rowValue = medeo(17, weight: .semibold, relativeTo: .body)
+    static let rowDetail = medeo(15, relativeTo: .subheadline)
+    static let caption = medeo(13, weight: .medium, relativeTo: .footnote)
+    static let buttonLabel = medeo(17, weight: .semibold, relativeTo: .headline)
+    static let questionTitle = medeo(30, weight: .semibold, relativeTo: .largeTitle)
+}

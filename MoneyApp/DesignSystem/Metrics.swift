@@ -1,0 +1,23 @@
+import Foundation
+
+/// Shared layout constants. Horizontal page margins come from the system
+/// (`.padding(.horizontal)` and list insets, 16 pt on iPhone), not from here.
+enum Metrics {
+    /// Gap between the big blocks on a scrolling page.
+    static let sectionSpacing = 28.0
+    /// Gap between rows inside a block.
+    static let rowSpacing = 12.0
+    /// Corner radius for content cards and tiles.
+    static let cardRadius = 22.0
+    /// Corner radius for small tiles and keypad keys.
+    static let tileRadius = 16.0
+    /// The Today ring never grows past this, whatever the screen width.
+    static let ringMaxSize = 300.0
+    static let ringLineWidth = 18.0
+    /// Main buttons are 56 pt tall (spec rule 1).
+    static let primaryButtonHeight = 56.0
+    /// Apple's minimum tap target.
+    static let minTapTarget = 44.0
+    /// How long the Undo accessory stays after a save.
+    static let undoWindow = Duration.seconds(5)
+}

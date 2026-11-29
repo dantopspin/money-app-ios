@@ -1,0 +1,55 @@
+import SwiftUI
+
+/// "How much can I spend today?"
+struct TodayView: View {
+    @Environment(MoneyStore.self) private var store
+    @Environment(AppRouter.self) private var router
+    @State private var cardFilter: CardFilter? = .all
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: Metrics.sectionSpacing) {
+                    VStack(spacing: 16) {
+                        SpendRingView(allowance: store.allowance, currencyCode: store.currencyCode)
+                        AllowanceCaption(allowance: store.allowance, currencyCode: store.currencyCode, daysUntilPayday: store.daysUntilPayday)
+                    }
+                    .padding(.top, 8)
+
+                    CardCarousel(cards: store.cardSummaries, selection: $cardFilter)
+
+                    if store.payments.isEmpty {
+                        SetupGuideCard()
+                            .padding(.horizontal)
+                    }
+
+                    BillsComingUpSection(bills: store.upcomingBills)
+                        .padding(.horizontal)
+
+                    TodayPaymentsSection(payments: store.todaysPayments(for: cardFilter ?? .all))
+                        .padding(.horizontal)
+
+                    TipCard()
+                        .padding(.horizontal)
+                }
+                .padding(.bottom, Metrics.sectionSpacing)
+            }
+            .scrollEdgeEffectStyle(.soft, for: .top)
+            .background(Palette.paper)
+            .navigationTitle(Text(store.now, format: .dateTime.weekday(.wide).day().month(.wide)))
+            .toolbar {
+                TodayToolbar(
+                    checkCount: store.checkItems.count,
+                    openSettings: router.presentSettings,
+                    openCheckList: router.presentCheckList
+                )
+            }
+        }
+    }
+}
+
+#Preview {
+    TodayView()
+        .environment(MoneyStore.sample())
+        .environment(AppRouter())
+}

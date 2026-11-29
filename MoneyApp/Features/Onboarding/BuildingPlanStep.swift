@@ -1,0 +1,67 @@
+import SwiftUI
+
+/// "Building your plan…" with 4 steps. The maths has already run; this is a short,
+/// honest beat so the result lands. Each step ticks with a haptic.
+struct BuildingPlanStep: View {
+    let next: @MainActor () -> Void
+    @State private var doneCount = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private let steps: [LocalizedStringResource] = [
+        "Adding up your money",
+        "Counting your bills",
+        "Finding payday",
+        "Working out your daily number",
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 28) {
+            Text("Building your plan…")
+                .font(.questionTitle)
+                .accessibilityAddTraits(.isHeader)
+
+            VStack(alignment: .leading, spacing: 18) {
+                ForEach(steps.indices, id: \.self) { index in
+                    HStack(spacing: 14) {
+                        ZStack {
+                            if index < doneCount {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(Palette.ok)
+                                    .transition(.scale.combined(with: .opacity))
+                            } else if index == doneCount {
+                                ProgressView()
+                            } else {
+                                Image(systemName: "circle")
+                                    .foregroundStyle(Palette.ash)
+                            }
+                        }
+                        .font(.title3)
+                        .frame(width: 28, height: 28)
+
+                        Text(steps[index])
+                            .font(.rowTitle)
+                            .foregroundStyle(index <= doneCount ? Palette.ink : Palette.iron)
+                    }
+                }
+            }
+            Spacer()
+        }
+        .padding(.horizontal)
+        .padding(.top, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sensoryFeedback(.impact(weight: .light), trigger: doneCount)
+        .task(run)
+    }
+
+    private func run() async {
+        let pause: Duration = reduceMotion ? .milliseconds(250) : .milliseconds(650)
+        for _ in steps {
+            try? await Task.sleep(for: pause)
+            guard !Task.isCancelled else { return }
+            withAnimation(.appBouncy) { doneCount += 1 }
+        }
+        try? await Task.sleep(for: .milliseconds(400))
+        guard !Task.isCancelled else { return }
+        next()
+    }
+}
