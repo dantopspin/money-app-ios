@@ -57,6 +57,12 @@ struct TodayView: View {
                 .padding(.bottom, Metrics.sectionSpacing)
             }
             .softTopEdge()
+            // Pull down: fresh exchange rates and the shared plan. The system
+            // refresh control, not a custom one (see README › Not adopted).
+            .refreshable {
+                await store.refreshRates(force: true)
+                await store.syncSharedPlan()
+            }
             // Swipe actions on bill and payment rows outside a List (iOS 27).
             .swipeActionsContainer()
             .background(Palette.paper)

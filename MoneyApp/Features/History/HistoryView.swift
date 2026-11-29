@@ -11,76 +11,113 @@ struct HistoryView: View {
     @State private var editingPayment: Payment?
     @State private var deletedCount = 0
     @State private var isImportPresented = false
+    @State private var jumpedDay: Date?
 
     var body: some View {
         let sections = store.daySections(matching: searchText, tokens: tokens, filter: filter)
 
         NavigationStack {
-            List {
-                ForEach(sections) { section in
-                    Section {
-                        ForEach(section.payments) { payment in
-                            HistoryRow(
-                                payment: payment,
-                                edit: { editingPayment = payment },
-                                copy: { store.duplicate(payment) },
-                                delete: { delete(payment) }
-                            )
+            ScrollViewReader { proxy in
+                List {
+                    ForEach(sections) { section in
+                        Section {
+                            ForEach(section.payments) { payment in
+                                HistoryRow(
+                                    payment: payment,
+                                    edit: { editingPayment = payment },
+                                    copy: { store.duplicate(payment) },
+                                    delete: { delete(payment) }
+                                )
+                            }
+                        } header: {
+                            DayHeader(day: section.day, total: section.totalOut)
                         }
-                    } header: {
-                        DayHeader(day: section.day, total: section.totalOut)
+                        .id(section.day)
                     }
                 }
-            }
-            .listStyle(.insetGrouped)
-            .softTopEdge()
-            .overlay {
-                if sections.isEmpty {
-                    if searchText.isEmpty && tokens.isEmpty {
-                        ContentUnavailableView {
-                            Label("No payments yet", systemImage: "list.bullet")
-                        } description: {
-                            Text("Add your first one.")
-                        } actions: {
-                            Button("Add payment", action: router.presentAdd)
-                                .buttonStyle(.glass)
-                            Button("Import from a bank or another app") { isImportPresented = true }
+                .listStyle(.insetGrouped)
+                // A week of days pinned under the title, with the scroll-edge effect.
+                .safeAreaBar(edge: .top) {
+                    if showsWeekStrip {
+                        WeekStrip(
+                            spentByDay: spentByDay,
+                            earliest: store.payments.map(\.date).min() ?? store.now,
+                            today: store.startOfToday,
+                            selection: jumpedDay
+                        ) { day in
+                            jump(to: day, in: sections, proxy: proxy)
                         }
-                    } else {
-                        ContentUnavailableView.search
                     }
                 }
-            }
-            .searchable(
-                text: $searchText,
-                tokens: $tokens,
-                suggestedTokens: .constant(store.suggestedHistoryTokens(excluding: tokens)),
-                prompt: Text("Note, shop, card or amount")
-            ) { token in
-                Label(token.title, systemImage: token.systemImage)
-            }
-            .navigationTitle("History")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu("Show", systemImage: "line.3.horizontal.decrease") {
-                        Picker("Show", selection: $filter) {
-                            ForEach(HistoryFilter.allCases) { option in
-                                Text(option.title).tag(option)
+                .softTopEdge()
+                .overlay {
+                    if sections.isEmpty {
+                        if searchText.isEmpty && tokens.isEmpty {
+                            ContentUnavailableView {
+                                Label("No payments yet", systemImage: "list.bullet")
+                            } description: {
+                                Text("Add your first one.")
+                            } actions: {
+                                Button("Add payment", action: router.presentAdd)
+                                    .buttonStyle(.glass)
+                                Button("Import from a bank or another app") { isImportPresented = true }
+                            }
+                        } else {
+                            ContentUnavailableView.search
+                        }
+                    }
+                }
+                .searchable(
+                    text: $searchText,
+                    tokens: $tokens,
+                    suggestedTokens: .constant(store.suggestedHistoryTokens(excluding: tokens)),
+                    prompt: Text("Note, shop, card or amount")
+                ) { token in
+                    Label(token.title, systemImage: token.systemImage)
+                }
+                .navigationTitle("History")
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu("Show", systemImage: "line.3.horizontal.decrease") {
+                            Picker("Show", selection: $filter) {
+                                ForEach(HistoryFilter.allCases) { option in
+                                    Text(option.title).tag(option)
+                                }
                             }
                         }
                     }
+                    ToolbarItem(placement: .topBarPinnedTrailing) {
+                        AddPaymentToolbarButton(action: router.presentAdd)
+                    }
                 }
-                ToolbarItem(placement: .topBarPinnedTrailing) {
-                    AddPaymentToolbarButton(action: router.presentAdd)
+                .sheet(isPresented: $isImportPresented) {
+                    ImportSheet()
                 }
+                .sheet(item: $editingPayment) { payment in
+                    AddPaymentSheet(editing: payment)
+                }
+                .haptic(.impact(weight: .medium), trigger: deletedCount)
+                .haptic(.selection, trigger: jumpedDay)
             }
-            .sheet(isPresented: $isImportPresented) {
-                ImportSheet()
-            }
-            .sheet(item: $editingPayment) { payment in
-                AddPaymentSheet(editing: payment)
-            }
-            .haptic(.impact(weight: .medium), trigger: deletedCount)
+        }
+    }
+
+    private var showsWeekStrip: Bool {
+        searchText.isEmpty && tokens.isEmpty && filter == .all && !store.payments.isEmpty
+    }
+
+    private var spentByDay: [Date: Money] {
+        let spending = store.payments.filter(\.isSpending)
+        let grouped = Dictionary(grouping: spending) { store.calendar.startOfDay(for: $0.date) }
+        return grouped.mapValues { Money(minorUnits: $0.sum, currencyCode: store.currencyCode) }
+    }
+
+    /// Scrolls to that day, or to the nearest earlier day with payments.
+    private func jump(to day: Date, in sections: [DaySection], proxy: ScrollViewProxy) {
+        jumpedDay = day
+        guard let target = sections.first(where: { $0.day <= day }) ?? sections.last else { return }
+        withAnimation(.appSmooth) {
+            proxy.scrollTo(target.day, anchor: .top)
         }
     }
 

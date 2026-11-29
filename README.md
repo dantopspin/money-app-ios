@@ -139,6 +139,8 @@ Line and cap heights are measured from the fonts (Medeo Sans 1.3 and 0.71; SF Pr
 | **Reminders** | Local notifications, no server. The evening before each unpaid bill, the next morning's number (quiet: no sound), and two days before a free trial ends. Rebuilt whenever the data changes, so they're never stale. Settings → Reminders, which the system's Settings also links to. |
 | **Quick actions** | Touch and hold the app icon: Add a payment, Say payments, Check list. Hidden until onboarding is done. |
 | **Cards** | Tap a card on Today to open your cards as a Wallet-style stack. Tap one and it rises to the top: the cards above tuck behind it, the cards below drop away, and its payments slide up underneath. Built with `visualEffect` offsets, so nothing re-lays out mid-animation. With Reduce Motion on, the other cards fade instead. Adapted from Balaji Venkatesh's Apple Wallet animation. |
+| **History week strip** | A week of days pinned above History: swipe back through weeks, tap a day to jump to it. Dots mark days with spending; future days are dimmed. Hidden while searching or filtering. Adapted from Balaji Venkatesh's horizontal calendar, without its endless-scroll trick: weeks run from your first payment to this week. |
+| **Pull to refresh** | On Today: fresh exchange rates and the shared plan, with the system refresh control. |
 | **Undo** | Saves and deletes both show Undo in the tab bar for a few seconds. Shaking the phone also works ("Undo Delete Coffee"). An undone delete marks its bill paid again. |
 | **Purchases** | StoreKit 2. Prices, trial length and eligibility come from the App Store. It handles Restore, Manage subscription, Ask to Buy and renewals, and shows the renewal terms App Review asks for. |
 
@@ -153,6 +155,13 @@ Line and cap heights are measured from the fonts (Medeo Sans 1.3 and 0.71; SF Pr
 - Decimal pads have a Done button, because they have no return key.
 - Every text colour passes 4.5:1 on the page and on cards, in light and dark. With Increase Contrast on, text colours reach 7:1 and hairlines and the ring 3:1.
 - Light and dark follow the system setting only. There's no in-app theme switch; the HIG advises against one.
+
+## Not adopted
+
+Samples reviewed and left out, so nobody re-adds them:
+
+- **Custom tab bars** (iOS 26 recreation, X-style, Instagram-style, prominent-button). Each hides the system tab bar and redraws it, several by reaching into `UISegmentedControl`'s private subviews. The system `TabView` already gives Liquid Glass, drag between tabs, the search tab, minimise on scroll, VoiceOver, Dynamic Type and iPhone Duo's side bar. The HIG code audit flags hand-built bars.
+- **Gooey Dynamic Island pull-to-refresh.** It finds the `UIScrollView` by walking superviews, guesses the island from safe-area numbers and needs a Metal shader. It breaks on devices without an island and on iPhone Duo. The system refresh control is used instead.
 
 ## Licences
 
