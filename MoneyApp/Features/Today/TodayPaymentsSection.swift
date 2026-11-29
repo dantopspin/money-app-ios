@@ -3,7 +3,6 @@ import SwiftUI
 
 struct TodayPaymentsSection: View {
     let payments: [Payment]
-    @Environment(AppRouter.self) private var router
     @Environment(MoneyStore.self) private var store
 
     var body: some View {
@@ -31,10 +30,7 @@ struct TodayPaymentsSection: View {
                 ContentUnavailableView {
                     Label("No payments yet", systemImage: "sparkles")
                 } description: {
-                    Text("Add your first one.")
-                } actions: {
-                    Button("Add payment", action: router.presentAdd)
-                        .buttonStyle(.glassProminent)
+                    Text("Tap + to add your first one.")
                 }
                 .padding(.vertical, 8)
             }

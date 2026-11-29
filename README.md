@@ -31,7 +31,7 @@ The feel that the HTML mockups couldn't reach comes from using system components
 
 | What | How |
 | --- | --- |
-| Tab bar | System `TabView` with Liquid Glass. It shrinks on scroll and gets the vertical bar on iPhone Duo. "Add" is a tab that opens the sheet. |
+| Tab bar | System `TabView` with Liquid Glass. It shrinks on scroll and gets the vertical bar on iPhone Duo. Tabs only navigate; Add is the tinted toolbar button on Today and History, as the HIG asks. |
 | Scrolling | Real `ScrollView` and `List` physics, soft scroll-edge effects, and a paging card stack (`scrollTargetBehavior(.viewAligned)`). |
 | Lists | Inset-grouped `List` with system spacing, swipe actions, context menus with previews, and `searchable`. |
 | Sheets | System sheets with detents and a grabber. The main button sits in `safeAreaBar` and stays reachable. |
@@ -51,7 +51,7 @@ See `docs/competitor-teardown.md` for the Traty and Qalta comparison. Added sinc
 - **TipKit tips** instead of a blocking tutorial.
 - **Main currency** is picked on the first screen.
 - **Charts:** insight tiles with honest thresholds.
-- **Settings:** theme and a Haptics toggle.
+- **Settings:** reminders, a Haptics toggle and voice language.
 
 ## Layout
 
@@ -149,6 +149,8 @@ Line and cap heights are measured from the fonts (Medeo Sans 1.3 and 0.71; SF Pr
 - Voice Control understands "Profile", "Inbox" and "Microphone" for the toolbar icons.
 - At accessibility text sizes, payment rows and day headers stack instead of truncating.
 - Decimal pads have a Done button, because they have no return key.
+- Every text colour passes 4.5:1 on the page and on cards, in light and dark. With Increase Contrast on, text colours reach 7:1 and hairlines and the ring 3:1.
+- Light and dark follow the system setting only. There's no in-app theme switch; the HIG advises against one.
 
 ## Licences
 

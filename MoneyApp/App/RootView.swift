@@ -5,7 +5,6 @@ struct RootView: View {
     @Environment(AppRouter.self) private var router
     @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
-    @AppStorage("appearance") private var appearance: AppAppearance = .system
 
     var body: some View {
         @Bindable var router = router
@@ -34,7 +33,6 @@ struct RootView: View {
         }
         .onOpenURL(perform: router.open)
         .environment(\.hapticsEnabled, hapticsEnabled)
-        .preferredColorScheme(appearance.colorScheme)
     }
 
     private func finishOnboarding() {

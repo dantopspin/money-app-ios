@@ -32,8 +32,9 @@ struct SetupGuideCard: View {
                 }
             }
 
+            // Plain glass: the toolbar's Add is the screen's one tinted action.
             Button("Add a payment", action: router.presentAdd)
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.glass)
         }
         .padding()
         .background(Palette.bone, in: .rect(cornerRadius: Metrics.cardRadius))

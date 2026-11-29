@@ -8,7 +8,6 @@ struct SettingsView: View {
     @Environment(\.locale) private var locale
     @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
-    @AppStorage("appearance") private var appearance: AppAppearance = .system
     @State private var isDeleteConfirmationShown = false
     @State private var editingCard: CardEditorTarget?
     @State private var isImportPresented = false
@@ -101,13 +100,7 @@ struct SettingsView: View {
 
                 RemindersSection()
 
-                Section("Look and feel") {
-                    Picker("Theme", selection: $appearance) {
-                        ForEach(AppAppearance.allCases) { option in
-                            Text(option.title).tag(option)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+                Section("Haptics and voice") {
                     Toggle("Haptics", isOn: $hapticsEnabled)
                     VoiceLanguagePicker()
                 }

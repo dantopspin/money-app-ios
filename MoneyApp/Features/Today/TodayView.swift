@@ -70,6 +70,7 @@ struct TodayView: View {
                 TodayToolbar(
                     checkCount: store.checkItems.count,
                     openSettings: router.presentSettings,
+                    openAdd: router.presentAdd,
                     openVoice: openVoice,
                     openCheckList: openCheckList
                 )

@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The system TabView gives us the real Liquid Glass tab bar: native scroll-edge
 /// effects, minimise-on-scroll, VoiceOver, Dynamic Type and iPhone Duo's vertical bar.
-/// The middle "Add" tab opens the Add sheet instead of switching screens.
+/// Tabs only navigate (HIG: tab bars aren't for actions). Adding a payment is
+/// the prominent toolbar button on Today and History.
 struct MainTabView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
@@ -18,9 +19,6 @@ struct MainTabView: View {
             Tab("History", systemImage: "list.bullet", value: AppTab.history) {
                 HistoryView()
             }
-            Tab("Add", systemImage: "plus", value: AppTab.add) {
-                Color.clear
-            }
             Tab("Plan", systemImage: "calendar", value: AppTab.plan) {
                 PlanView()
             }
@@ -35,9 +33,6 @@ struct MainTabView: View {
         .onChange(of: store.lastChange) { _, change in
             registerShakeToUndo(change)
         }
-        .onChange(of: router.selectedTab) { oldValue, newValue in
-            interceptAddTab(from: oldValue, to: newValue)
-        }
     }
 
     /// Shake to undo, with the system's "Undo Delete Coffee" alert.
@@ -49,11 +44,5 @@ struct MainTabView: View {
             MainActor.assumeIsolated { store.undoLastChange() }
         }
         undoManager.setActionName(change.actionName)
-    }
-
-    private func interceptAddTab(from oldValue: AppTab, to newValue: AppTab) {
-        guard newValue == .add else { return }
-        router.selectedTab = oldValue
-        router.presentAdd()
     }
 }

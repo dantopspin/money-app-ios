@@ -43,7 +43,7 @@ struct HistoryView: View {
                             Text("Add your first one.")
                         } actions: {
                             Button("Add payment", action: router.presentAdd)
-                                .buttonStyle(.glassProminent)
+                                .buttonStyle(.glass)
                             Button("Import from a bank or another app") { isImportPresented = true }
                         }
                     } else {
@@ -69,6 +69,9 @@ struct HistoryView: View {
                             }
                         }
                     }
+                }
+                ToolbarItem(placement: .topBarPinnedTrailing) {
+                    AddPaymentToolbarButton(action: router.presentAdd)
                 }
             }
             .sheet(isPresented: $isImportPresented) {

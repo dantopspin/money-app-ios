@@ -3,7 +3,6 @@
 enum AppTab: Hashable {
     case today
     case history
-    case add
     case plan
     case charts
 }
