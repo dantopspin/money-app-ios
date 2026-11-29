@@ -38,19 +38,6 @@ struct CardTile: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var background: Color {
-        switch card.tint {
-        case .violet: Palette.violet
-        case .ink: Palette.obsidian
-        case .lavender: Palette.lavender
-        case .bone: Palette.bone
-        }
-    }
-
-    private var foreground: Color {
-        switch card.tint {
-        case .ink: .white
-        case .violet, .lavender, .bone: Palette.ink
-        }
-    }
+    private var background: Color { card.tint.background }
+    private var foreground: Color { card.tint.foreground }
 }

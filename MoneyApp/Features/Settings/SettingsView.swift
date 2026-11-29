@@ -10,6 +10,8 @@ struct SettingsView: View {
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @AppStorage("appearance") private var appearance: AppAppearance = .system
     @State private var isDeleteConfirmationShown = false
+    @State private var editingCard: CardEditorTarget?
+    @State private var isImportPresented = false
 
     var body: some View {
         NavigationStack {
@@ -24,8 +26,41 @@ struct SettingsView: View {
 
                 Section("Cards") {
                     ForEach(store.cards) { card in
-                        LabeledContent(card.name, value: store.balance(of: card).formatted(locale: locale))
+                        Button {
+                            editingCard = .edit(card)
+                        } label: {
+                            LabeledContent {
+                                Text(store.balance(of: card).formatted(locale: locale))
+                            } label: {
+                                Label {
+                                    Text(card.name)
+                                } icon: {
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(card.tint.background)
+                                        .frame(width: 24, height: 16)
+                                }
+                            }
+                        }
+                        .tint(Palette.ink)
                     }
+                    Button("Add a card", systemImage: "plus") { editingCard = .new }
+                }
+
+                Section {
+                    ShareLink(
+                        item: PaymentsCSVFile(payments: store.payments, cards: store.cards),
+                        preview: SharePreview("Payments.csv", image: Image(systemName: "tablecells"))
+                    ) {
+                        Label("Export payments (CSV)", systemImage: "square.and.arrow.up")
+                    }
+                    .disabled(store.payments.isEmpty)
+                    Button("Import from a bank or another app", systemImage: "square.and.arrow.down") {
+                        isImportPresented = true
+                    }
+                } header: {
+                    Text("Your data")
+                } footer: {
+                    Text("Export opens in Numbers, Excel or Google Sheets. Import skips payments you already have.")
                 }
 
                 Section("Look and feel") {
@@ -36,6 +71,7 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
                     Toggle("Haptics", isOn: $hapticsEnabled)
+                    VoiceLanguagePicker()
                 }
 
                 Section {
@@ -75,6 +111,12 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(item: $editingCard) { target in
+                CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode)
+            }
+            .sheet(isPresented: $isImportPresented) {
+                ImportSheet()
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", role: .confirm) { dismiss() }

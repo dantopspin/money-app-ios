@@ -3,7 +3,7 @@ import Foundation
 /// Any place money sits: bank, credit card, cash, savings, e-wallet.
 struct Card: Identifiable, Hashable, Codable, Sendable {
     enum Tint: String, CaseIterable, Codable, Hashable, Sendable {
-        case violet, ink, lavender, bone
+        case violet, ink, lavender, bone, mint, ocean, sun, berry
     }
 
     let id: UUID

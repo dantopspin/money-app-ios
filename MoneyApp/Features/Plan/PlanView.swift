@@ -3,6 +3,7 @@ import SwiftUI
 /// Spending plan, limits, bills and the payday forecast.
 struct PlanView: View {
     @Environment(MoneyStore.self) private var store
+    @Environment(\.locale) private var locale
     @State private var isAddBillPresented = false
 
     var body: some View {
@@ -48,18 +49,50 @@ struct PlanView: View {
                 }
 
                 Section("More") {
-                    LabeledContent("Goals", value: "Coming in 1.2")
-                    LabeledContent("Money I owe", value: "Coming in 1.2")
-                    LabeledContent("Your total", value: "Coming in 1.2")
+                    NavigationLink(value: PlanDestination.netWorth) {
+                        LabeledContent {
+                            Text(Money(minorUnits: store.netWorth.total, currencyCode: store.currencyCode).formatted(locale: locale))
+                        } label: {
+                            Label("Your total", systemImage: "sum")
+                        }
+                    }
+                    NavigationLink(value: PlanDestination.debts) {
+                        LabeledContent {
+                            Text(debtSummary)
+                        } label: {
+                            Label("Debts", systemImage: "person.2")
+                        }
+                    }
+                    LabeledContent {
+                        Text("Coming in 1.2")
+                    } label: {
+                        Label("Goals", systemImage: "star")
+                    }
+                    .foregroundStyle(.secondary)
                 }
-                .foregroundStyle(.secondary)
             }
             .listStyle(.insetGrouped)
             .navigationTitle("Plan")
+            .navigationDestination(for: PlanDestination.self) { destination in
+                switch destination {
+                case .debts: DebtsView()
+                case .netWorth: NetWorthView()
+                }
+            }
             .sheet(isPresented: $isAddBillPresented) {
                 AddBillSheet()
             }
         }
+    }
+
+    /// "£40 owed to you · £25 you owe", or "None" when there are no open debts.
+    private var debtSummary: String {
+        let owed = store.openDebtsTotal(.owedToMe)
+        let owe = store.openDebtsTotal(.iOwe)
+        var parts: [String] = []
+        if owed.minorUnits > 0 { parts.append(String(localized: "+\(owed.formatted(locale: locale, showsFraction: false))")) }
+        if owe.minorUnits > 0 { parts.append(String(localized: "−\(owe.formatted(locale: locale, showsFraction: false))")) }
+        return parts.isEmpty ? String(localized: "None") : parts.joined(separator: " · ")
     }
 
     private var limitRows: [CategoryLimit] {

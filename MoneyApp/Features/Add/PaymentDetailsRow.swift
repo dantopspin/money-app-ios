@@ -4,6 +4,7 @@ import SwiftUI
 struct PaymentDetailsRow: View {
     @Bindable var model: AddPaymentModel
     @Environment(MoneyStore.self) private var store
+    @State private var isNewCardPresented = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -13,6 +14,8 @@ struct PaymentDetailsRow: View {
                         Text(card.name).tag(Optional(card.id))
                     }
                 }
+                Divider()
+                Button("New card", systemImage: "plus") { isNewCardPresented = true }
             } label: {
                 Label(selectedCardName, systemImage: "creditcard")
                     .font(.rowDetail)
@@ -32,6 +35,11 @@ struct PaymentDetailsRow: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: Metrics.minTapTarget)
                 .background(Palette.bone, in: .capsule)
+        }
+        .sheet(isPresented: $isNewCardPresented) {
+            CardEditorSheet(defaultCurrency: store.currencyCode) { card in
+                model.cardID = card.id
+            }
         }
     }
 

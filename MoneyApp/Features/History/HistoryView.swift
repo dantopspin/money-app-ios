@@ -9,6 +9,7 @@ struct HistoryView: View {
     @State private var filter: HistoryFilter = .all
     @State private var editingPayment: Payment?
     @State private var deletedCount = 0
+    @State private var isImportPresented = false
 
     var body: some View {
         let sections = store.daySections(matching: searchText, filter: filter)
@@ -41,6 +42,7 @@ struct HistoryView: View {
                         } actions: {
                             Button("Add payment", action: router.presentAdd)
                                 .buttonStyle(.glassProminent)
+                            Button("Import from a bank or another app") { isImportPresented = true }
                         }
                     } else {
                         ContentUnavailableView.search
@@ -59,6 +61,9 @@ struct HistoryView: View {
                         }
                     }
                 }
+            }
+            .sheet(isPresented: $isImportPresented) {
+                ImportSheet()
             }
             .sheet(item: $editingPayment) { payment in
                 AddPaymentSheet(editing: payment)

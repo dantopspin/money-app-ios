@@ -40,11 +40,21 @@
 7. **Insight tiles.** Daily average (over tracked days), biggest buy, biggest day and weekend share, with thresholds.
 8. **Settings.** Theme (System / Light / Dark) and a Haptics toggle that every haptic respects.
 
+## Round 2: the remaining gaps closed
+
+| Gap | They have | We now have |
+| --- | --- | --- |
+| Creating cards | Traty: 6 coach marks (name, colour, icon, balance) | One screen where the card updates live as you type. 8 colours. Long-press a card for Edit or New, or use the dashed "New card" tile at the end of the stack or "New card" in the Add sheet's card menu. |
+| Debts | Traty and Qalta: "Owed to me" / "I owe" | Plan → Debts: two-way switch, due dates, overdue in amber, swipe for "Paid back". Never changes the daily number (covered by a test). |
+| Net worth | Traty: manual snapshot each month | Plan → Your total: cards + things you own + owed to you − you owe. Updates on its own, with no snapshots to remember. |
+| Import | Traty and Qalta: beta | Bank and app CSVs: comma, semicolon or tab; signed amounts or paid in/out; English and Russian headers; the whole file decides between US and UK dates; copies are skipped. Also reachable from empty History. Covered by tests. |
+| Export | Traty and Qalta: CSV | Settings → Your data → Export. Opens in Numbers or Excel and reads back through our importer (round-trip test). |
+| Charts period | Qalta: ‹ This month › | ‹ › steps through earlier periods. "8% less than the period before" appears only once there's enough data. |
+| Voice language | Qalta: forced in onboarding | It defaults to the phone's language. Settings → Voice language lets you change it. |
+
 ## Still behind (next)
 
-- Debts (Traty, Qalta). Planned for v1.2 in the spec.
-- Net worth (Traty). v1.2.
-- Shared budgets (both). v1.1.
-- Import from another app or CSV (Qalta, Traty "beta").
-- Choosing the period on Charts (This month ‹ › in Qalta).
-- A choice of language for voice. We use the phone's language.
+- Shared budgets (both apps). Planned for v1.1 in the spec.
+- Goals (savings targets). v1.2.
+- Exchange rates for combining currencies. Today, other currencies are listed but not added to totals, and the screen says so.
+- A Home Screen widget (Traty).

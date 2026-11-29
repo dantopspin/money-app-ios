@@ -1,0 +1,219 @@
+import Foundation
+
+/// Reads payments from CSV exports of banks and other money apps.
+///
+/// - Delimiter: comma, semicolon or tab, whichever the header uses most.
+/// - Columns are found by header name (English and Russian), in any order:
+///   date; amount, or separate debit/credit (paid out/paid in); description;
+///   category; type (expense/income).
+/// - Amounts: "£1,234.56", "1 234,56 ₸", "-12.50", "(12.50)".
+/// - Dates: ISO, dd/MM/yyyy, MM/dd/yyyy, dd.MM.yyyy. The first format that reads
+///   every row wins, so 03/04 is decided by the whole file, not guessed per row.
+enum CSVImporter {
+    struct Result: Sendable {
+        var rows: [ImportedRow]
+        /// Lines that couldn't be read (no date or no amount).
+        var skippedLines: Int
+    }
+
+    enum ImportError: Error, Equatable {
+        case empty
+        case noDateColumn
+        case noAmountColumn
+        case unreadableDates
+    }
+
+    static func parse(_ text: String, fractionDigits: Int) throws(ImportError) -> Result {
+        let lines = text
+            .replacing("\r\n", with: "\n")
+            .split(separator: "\n", omittingEmptySubsequences: true)
+            .map(String.init)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        guard let headerLine = lines.first, lines.count > 1 else { throw .empty }
+
+        let delimiter = detectDelimiter(headerLine)
+        let header = fields(of: headerLine, delimiter: delimiter).map { $0.lowercased().trimmingCharacters(in: .whitespaces) }
+        let columns = Columns(header: header)
+        guard let dateColumn = columns.date else { throw .noDateColumn }
+        guard columns.amount != nil || columns.debit != nil || columns.credit != nil else { throw .noAmountColumn }
+
+        let records = lines.dropFirst().map { fields(of: $0, delimiter: delimiter) }
+        let rawDates = records.map { $0[safe: dateColumn] ?? "" }
+        guard let dateFormat = chooseDateFormat(for: rawDates.filter { !$0.isEmpty }) else { throw .unreadableDates }
+
+        let dateFormatter = makeFormatter(dateFormat)
+        var rows: [ImportedRow] = []
+        var skipped = 0
+        for record in records {
+            guard
+                let date = dateFormatter.date(from: (record[safe: dateColumn] ?? "").trimmingCharacters(in: .whitespaces)),
+                let signed = signedAmount(record, columns: columns, fractionDigits: fractionDigits),
+                signed != 0
+            else {
+                skipped += 1
+                continue
+            }
+            let note = columns.note.flatMap { record[safe: $0] }?.trimmingCharacters(in: .whitespaces) ?? ""
+            let categoryText = columns.category.flatMap { record[safe: $0] }?.lowercased() ?? ""
+            let isIn = signed > 0
+            let category: SpendCategory = isIn ? .income : SpokenPaymentParser.guessCategory(for: (categoryText + " " + note).lowercased())
+            rows.append(ImportedRow(date: date, minorUnits: abs(signed), isMoneyIn: isIn, note: note, category: category))
+        }
+        return Result(rows: rows, skippedLines: skipped)
+    }
+
+    // MARK: Columns
+
+    struct Columns {
+        var date: Int?
+        var amount: Int?
+        var debit: Int?
+        var credit: Int?
+        var note: Int?
+        var category: Int?
+        var type: Int?
+
+        init(header: [String]) {
+            func find(_ names: [String]) -> Int? {
+                header.firstIndex { field in names.contains(field) }
+                    ?? header.firstIndex { field in names.contains { field.contains($0) } }
+            }
+            date = find(["date", "transaction date", "completed date", "started date", "posted", "posting date", "дата", "дата операции"])
+            debit = find(["debit", "paid out", "money out", "withdrawal", "расход", "списание"])
+            credit = find(["credit", "paid in", "money in", "deposit", "приход", "зачисление"])
+            amount = find(["amount", "sum", "value", "сумма"])
+            note = find(["description", "merchant", "payee", "name", "note", "details", "reference", "memo", "описание", "назначение"])
+            category = find(["category", "категория"])
+            type = find(["type", "тип"])
+        }
+    }
+
+    /// Money out is negative, money in positive.
+    static func signedAmount(_ record: [String], columns: Columns, fractionDigits: Int) -> Int? {
+        if let debitIndex = columns.debit, let debit = parseAmount(record[safe: debitIndex] ?? "", fractionDigits: fractionDigits), debit != 0 {
+            return -abs(debit)
+        }
+        if let creditIndex = columns.credit, let credit = parseAmount(record[safe: creditIndex] ?? "", fractionDigits: fractionDigits), credit != 0 {
+            return abs(credit)
+        }
+        guard let amountIndex = columns.amount, let amount = parseAmount(record[safe: amountIndex] ?? "", fractionDigits: fractionDigits) else {
+            return nil
+        }
+        if let typeIndex = columns.type {
+            let type = (record[safe: typeIndex] ?? "").lowercased()
+            if ["expense", "out", "debit", "spending", "расход"].contains(where: { type.contains($0) }) { return -abs(amount) }
+            if ["income", "in", "credit", "доход"].contains(where: { type.contains($0) }) { return abs(amount) }
+        }
+        return amount
+    }
+
+    // MARK: Amounts
+
+    /// Minor units, signed. "(12.50)" is negative.
+    static func parseAmount(_ raw: String, fractionDigits: Int) -> Int? {
+        let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        let isNegative = trimmed.hasPrefix("-") || trimmed.hasPrefix("−") || (trimmed.hasPrefix("(") && trimmed.hasSuffix(")"))
+        let kept = trimmed.filter { $0.isNumber || $0 == "," || $0 == "." }
+        guard kept.contains(where: \.isNumber) else { return nil }
+
+        var wholePart = kept
+        var fractionPart = ""
+        let lastComma = kept.lastIndex(of: ",")
+        let lastDot = kept.lastIndex(of: ".")
+        let separator: String.Index? = switch (lastComma, lastDot) {
+        case let (comma?, dot?): max(comma, dot)
+        case let (comma?, nil): kept.distance(from: comma, to: kept.endIndex) - 1 == 3 && fractionDigits != 3 ? nil : comma
+        case let (nil, dot?): kept.distance(from: dot, to: kept.endIndex) - 1 == 3 && fractionDigits != 3 && kept.filter({ $0 == "." }).count > 1 ? nil : dot
+        case (nil, nil): nil
+        }
+        if let separator {
+            wholePart = String(kept[..<separator])
+            fractionPart = String(kept[kept.index(after: separator)...])
+        }
+        let wholeDigits = wholePart.filter(\.isNumber)
+        guard let whole = Int(wholeDigits.isEmpty ? "0" : wholeDigits) else { return nil }
+        var fraction = String(fractionPart.filter(\.isNumber).prefix(fractionDigits))
+        while fraction.count < fractionDigits { fraction += "0" }
+        var scale = 1
+        for _ in 0..<fractionDigits { scale *= 10 }
+        let minor = whole * scale + (Int(fraction) ?? 0)
+        return isNegative ? -minor : minor
+    }
+
+    // MARK: Dates
+
+    static let dateFormats = [
+        "yyyy-MM-dd'T'HH:mm:ssXXXXX", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd",
+        "dd/MM/yyyy HH:mm", "dd/MM/yyyy", "MM/dd/yyyy", "dd.MM.yyyy HH:mm", "dd.MM.yyyy", "dd-MM-yyyy", "d MMM yyyy",
+    ]
+
+    static func chooseDateFormat(for samples: [String]) -> String? {
+        guard !samples.isEmpty else { return nil }
+        return dateFormats.first { format in
+            let formatter = makeFormatter(format)
+            return samples.allSatisfy { formatter.date(from: $0.trimmingCharacters(in: .whitespaces)) != nil }
+        }
+    }
+
+    static func parseDate(_ raw: String, format: String) -> Date? {
+        makeFormatter(format).date(from: raw.trimmingCharacters(in: .whitespaces))
+    }
+
+    /// Fixed formats for reading files, so en_US_POSIX on purpose.
+    static func makeFormatter(_ format: String) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = format
+        formatter.isLenient = false
+        return formatter
+    }
+
+    // MARK: Fields
+
+    static func detectDelimiter(_ header: String) -> Character {
+        let candidates: [Character] = [",", ";", "\t"]
+        return candidates.max { lhs, rhs in
+            header.count { $0 == lhs } < header.count { $0 == rhs }
+        } ?? ","
+    }
+
+    /// Splits one line, honouring double quotes ("Coffee, large" stays one field).
+    static func fields(of line: String, delimiter: Character) -> [String] {
+        var result: [String] = []
+        var current = ""
+        var inQuotes = false
+        var iterator = line.makeIterator()
+        while let character = iterator.next() {
+            if character == "\"" {
+                if inQuotes, let next = iterator.next() {
+                    if next == "\"" {
+                        current.append("\"")
+                    } else {
+                        inQuotes = false
+                        if next == delimiter {
+                            result.append(current)
+                            current = ""
+                        } else {
+                            current.append(next)
+                        }
+                    }
+                } else {
+                    inQuotes.toggle()
+                }
+            } else if character == delimiter, !inQuotes {
+                result.append(current)
+                current = ""
+            } else {
+                current.append(character)
+            }
+        }
+        result.append(current)
+        return result.map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+}
+
+extension Array {
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
+    }
+}

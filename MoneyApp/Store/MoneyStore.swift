@@ -10,6 +10,8 @@ final class MoneyStore {
     var bills: [Bill]
     var plan: SpendingPlan
     var checkItems: [CheckItem]
+    var debts: [Debt]
+    var things: [OwnedThing]
 
     /// The last saved payment, while its Undo is still offered.
     private(set) var undoablePayment: Payment?
@@ -28,6 +30,8 @@ final class MoneyStore {
         bills = snapshot.bills
         plan = snapshot.plan
         checkItems = snapshot.checkItems
+        debts = snapshot.debts
+        things = snapshot.things
         self.now = now
         self.calendar = calendar
     }
@@ -254,6 +258,106 @@ final class MoneyStore {
         persist()
     }
 
+    // MARK: Cards
+
+    /// Adds a new card or replaces the one with the same id.
+    func upsertCard(_ card: Card) {
+        if let index = cards.firstIndex(where: { $0.id == card.id }) {
+            cards[index] = card
+        } else {
+            cards.append(card)
+        }
+        persist()
+    }
+
+    /// Deletes a card and its payments. The last card can't be deleted.
+    func deleteCard(id: Card.ID) {
+        guard cards.count > 1 else { return }
+        cards.removeAll { $0.id == id }
+        payments.removeAll { $0.cardID == id }
+        checkItems.removeAll { $0.suggestedCardID == id }
+        persist()
+    }
+
+    // MARK: Debts and your total
+
+    func upsertDebt(_ debt: Debt) {
+        if let index = debts.firstIndex(where: { $0.id == debt.id }) {
+            debts[index] = debt
+        } else {
+            debts.append(debt)
+        }
+        persist()
+    }
+
+    func settle(_ debt: Debt) {
+        guard let index = debts.firstIndex(where: { $0.id == debt.id }) else { return }
+        debts[index].settledOn = now
+        persist()
+    }
+
+    func deleteDebt(_ debt: Debt) {
+        debts.removeAll { $0.id == debt.id }
+        persist()
+    }
+
+    func upsertThing(_ thing: OwnedThing) {
+        if let index = things.firstIndex(where: { $0.id == thing.id }) {
+            things[index] = thing
+        } else {
+            things.append(thing)
+        }
+        persist()
+    }
+
+    func deleteThing(_ thing: OwnedThing) {
+        things.removeAll { $0.id == thing.id }
+        persist()
+    }
+
+    func openDebtsTotal(_ direction: Debt.Direction) -> Money {
+        let total = debts
+            .filter { $0.isOpen && $0.direction == direction && $0.amount.currencyCode == currencyCode }
+            .reduce(0) { $0 + $1.amount.minorUnits }
+        return Money(minorUnits: total, currencyCode: currencyCode)
+    }
+
+    var netWorth: NetWorth {
+        NetWorth.compute(cardBalances: cards.map(balance(of:)), things: things, debts: debts, currencyCode: currencyCode)
+    }
+
+    // MARK: Import
+
+    /// Adds imported payments to a card, skipping ones that look like copies
+    /// (same day, amount and note). Returns how many were added.
+    @discardableResult
+    func importPayments(_ rows: [ImportedRow], into cardID: Card.ID) -> Int {
+        var added = 0
+        for row in rows where !isLikelyCopy(row) {
+            let money = Money(minorUnits: row.minorUnits, currencyCode: currencyCode)
+            let kind: Payment.Kind = row.isMoneyIn ? .moneyIn : .moneyOut
+            payments.append(Payment(
+                kind: kind,
+                amount: money,
+                category: kind == .moneyIn ? .income : row.category,
+                cardID: cardID,
+                note: row.note,
+                date: row.date
+            ))
+            added += 1
+        }
+        persist()
+        return added
+    }
+
+    func isLikelyCopy(_ row: ImportedRow) -> Bool {
+        payments.contains { payment in
+            calendar.isDate(payment.date, inSameDayAs: row.date)
+                && payment.amount.minorUnits == row.minorUnits
+                && payment.note.localizedCaseInsensitiveCompare(row.note) == .orderedSame
+        }
+    }
+
     // MARK: Setup
 
     /// Replaces everything with the plan built in onboarding.
@@ -263,6 +367,8 @@ final class MoneyStore {
         cards = [card]
         payments = []
         checkItems = []
+        debts = []
+        things = []
         persist()
     }
 
@@ -280,7 +386,7 @@ final class MoneyStore {
     // MARK: Persistence
 
     var snapshot: MoneySnapshot {
-        MoneySnapshot(cards: cards, payments: payments, bills: bills, plan: plan, checkItems: checkItems)
+        MoneySnapshot(cards: cards, payments: payments, bills: bills, plan: plan, checkItems: checkItems, debts: debts, things: things)
     }
 
     func save() {
@@ -302,6 +408,8 @@ final class MoneyStore {
         bills = snapshot.bills
         plan = snapshot.plan
         checkItems = snapshot.checkItems
+        debts = snapshot.debts
+        things = snapshot.things
     }
 
     private func offerUndo(for payment: Payment) {

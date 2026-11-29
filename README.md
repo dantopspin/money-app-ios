@@ -69,8 +69,7 @@ The number is fixed at the start of the day. Paying a bill that's due today does
 - StoreKit. The trial screen shows `[PRICE]` placeholders.
 - Exchange rates. "All cards" only adds up cards in the plan currency.
 - Bank-alert catching. Apple Pay works through the Shortcuts automation above.
-- Debts, net worth, CSV import and a choice of chart period.
-- Widget, Shortcuts, shared plans, goals, import and iCloud.
+- Widget, shared plans, goals and iCloud.
 - Data is saved as a JSON file in Documents. SwiftData and CloudKit come later.
 - App icon artwork and the final app name. The display name is "Money" and the bundle ID is `com.dantopspin.moneyapp`.
 

@@ -26,7 +26,13 @@ final class SpeechCapture {
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
     private let recognizer: SFSpeechRecognizer?
 
-    init(locale: Locale = .current) {
+    /// The language chosen in Settings → Voice language, or the phone's language.
+    static var preferredLocale: Locale {
+        let saved = UserDefaults.standard.string(forKey: VoiceLanguage.storageKey) ?? ""
+        return saved.isEmpty ? .current : Locale(identifier: saved)
+    }
+
+    init(locale: Locale = SpeechCapture.preferredLocale) {
         recognizer = SFSpeechRecognizer(locale: locale) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-GB"))
     }
 

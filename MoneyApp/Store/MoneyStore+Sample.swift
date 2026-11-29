@@ -68,6 +68,12 @@ extension MoneyStore {
             CheckItem(amount: gbp(1_899), merchant: "Bookshop", source: .bankAlert, suggestedCategory: .shopping, suggestedCardID: credit.id, date: day(-1, hour: 18), isMaybeDuplicate: true),
         ]
 
-        return MoneySnapshot(cards: [main, credit, cash], payments: payments, bills: bills, plan: plan, checkItems: checkItems)
+        let debts = [
+            Debt(person: "Aisha", amount: gbp(4_000), direction: .owedToMe, dueDate: day(6), note: "Concert ticket", createdOn: day(-4)),
+            Debt(person: "Tom", amount: gbp(2_500), direction: .iOwe, note: "Dinner", createdOn: day(-2)),
+        ]
+        let things = [OwnedThing(name: "Savings pot", value: gbp(250_000), updatedOn: day(-10))]
+
+        return MoneySnapshot(cards: [main, credit, cash], payments: payments, bills: bills, plan: plan, checkItems: checkItems, debts: debts, things: things)
     }
 }

@@ -7,6 +7,42 @@ struct MoneySnapshot: Codable, Sendable {
     var bills: [Bill]
     var plan: SpendingPlan
     var checkItems: [CheckItem]
+    var debts: [Debt]
+    var things: [OwnedThing]
+
+    init(
+        cards: [Card],
+        payments: [Payment],
+        bills: [Bill],
+        plan: SpendingPlan,
+        checkItems: [CheckItem],
+        debts: [Debt] = [],
+        things: [OwnedThing] = []
+    ) {
+        self.cards = cards
+        self.payments = payments
+        self.bills = bills
+        self.plan = plan
+        self.checkItems = checkItems
+        self.debts = debts
+        self.things = things
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case cards, payments, bills, plan, checkItems, debts, things
+    }
+
+    /// Files saved before debts and owned things existed still open.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        cards = try container.decode([Card].self, forKey: .cards)
+        payments = try container.decode([Payment].self, forKey: .payments)
+        bills = try container.decode([Bill].self, forKey: .bills)
+        plan = try container.decode(SpendingPlan.self, forKey: .plan)
+        checkItems = try container.decodeIfPresent([CheckItem].self, forKey: .checkItems) ?? []
+        debts = try container.decodeIfPresent([Debt].self, forKey: .debts) ?? []
+        things = try container.decodeIfPresent([OwnedThing].self, forKey: .things) ?? []
+    }
 
     private static var fileURL: URL {
         URL.documentsDirectory.appending(path: "money.json")

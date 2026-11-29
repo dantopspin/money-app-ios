@@ -6,6 +6,7 @@ struct TodayView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
     @State private var cardFilter: CardFilter? = .all
+    @State private var editingCard: CardEditorTarget?
 
     var body: some View {
         NavigationStack {
@@ -20,7 +21,12 @@ struct TodayView: View {
                     }
                     .padding(.top, 8)
 
-                    CardCarousel(cards: store.cardSummaries, selection: $cardFilter)
+                    CardCarousel(
+                        cards: store.cardSummaries,
+                        selection: $cardFilter,
+                        onNewCard: { editingCard = .new },
+                        onEdit: editCard
+                    )
 
                     if store.payments.isEmpty {
                         SetupGuideCard()
@@ -41,6 +47,11 @@ struct TodayView: View {
             .scrollEdgeEffectStyle(.soft, for: .top)
             .background(Palette.paper)
             .navigationTitle(Text(store.now, format: .dateTime.weekday(.wide).day().month(.wide)))
+            .sheet(item: $editingCard) { target in
+                CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode) { card in
+                    withAnimation(.appCard) { cardFilter = .card(card.id) }
+                }
+            }
             .toolbar {
                 TodayToolbar(
                     checkCount: store.checkItems.count,
@@ -60,6 +71,11 @@ struct TodayView: View {
     private func openCheckList() {
         CheckListTip().invalidate(reason: .actionPerformed)
         router.presentCheckList()
+    }
+
+    private func editCard(_ filter: CardFilter) {
+        guard case .card(let id) = filter, let card = store.card(id: id) else { return }
+        editingCard = .edit(card)
     }
 }
 

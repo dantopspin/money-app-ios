@@ -1,0 +1,106 @@
+import SwiftUI
+
+/// Create or edit a card in one screen, with the card itself updating live on top.
+/// (Traty walks you through 6 coach marks for the same thing.)
+struct CardEditorSheet: View {
+    @Environment(MoneyStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var model: CardEditorModel
+    @State private var isDeleteConfirmationShown = false
+    @FocusState private var isNameFocused: Bool
+    private let onSaved: (@MainActor (Card) -> Void)?
+
+    init(card: Card? = nil, defaultCurrency: String, onSaved: (@MainActor (Card) -> Void)? = nil) {
+        _model = State(initialValue: CardEditorModel(card: card, defaultCurrency: defaultCurrency))
+        self.onSaved = onSaved
+    }
+
+    var body: some View {
+        @Bindable var model = model
+
+        NavigationStack {
+            Form {
+                Section {
+                    CardTile(card: model.preview(balance: store.balance(of: model.makeCard())))
+                        .animation(.appSnappy, value: model.tint)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+
+                Section {
+                    TextField("Name, like Everyday or Cash", text: $model.name)
+                        .focused($isNameFocused)
+                        .textInputAutocapitalization(.words)
+                        .submitLabel(.done)
+                    CardTintPicker(selection: $model.tint)
+                }
+
+                Section {
+                    TextField("Money on it now", value: $model.openingBalance, format: .number)
+                        .keyboardType(.decimalPad)
+                    CurrencyPicker(currencyCode: $model.currencyCode)
+                        .disabled(hasPayments)
+                    TextField("Last 4 digits (optional)", text: $model.lastFour)
+                        .keyboardType(.numberPad)
+                } footer: {
+                    if hasPayments {
+                        Text("The currency is locked because this card has payments.")
+                    } else {
+                        Text("The starting money is never counted as money in.")
+                    }
+                }
+
+                if model.isEditing {
+                    Section {
+                        Button("Delete card", role: .destructive) {
+                            isDeleteConfirmationShown = true
+                        }
+                        .disabled(store.cards.count < 2)
+                        .confirmationDialog("Delete this card?", isPresented: $isDeleteConfirmationShown, titleVisibility: .visible) {
+                            Button("Delete card and its payments", role: .destructive, action: delete)
+                        } message: {
+                            Text("Its payments are deleted too. This can't be undone.")
+                        }
+                    } footer: {
+                        if store.cards.count < 2 {
+                            Text("You need at least one card.")
+                        }
+                    }
+                }
+            }
+            .navigationTitle(model.isEditing ? "Edit card" : "New card")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", role: .cancel) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(model.isEditing ? "Save" : "Add card", action: save)
+                        .disabled(!model.canSave)
+                }
+            }
+            .task {
+                if !model.isEditing { isNameFocused = true }
+            }
+        }
+        .presentationDetents([.large])
+    }
+
+    private var hasPayments: Bool {
+        guard let id = model.editingID else { return false }
+        return store.payments.contains { $0.cardID == id }
+    }
+
+    private func save() {
+        let card = model.makeCard()
+        store.upsertCard(card)
+        onSaved?(card)
+        dismiss()
+    }
+
+    private func delete() {
+        guard let id = model.editingID else { return }
+        store.deleteCard(id: id)
+        dismiss()
+    }
+}
