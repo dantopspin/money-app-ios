@@ -59,10 +59,10 @@ struct TodayCardStack: View {
                 Group {
                     if raised == nil {
                         Label { Text("Card") } icon: { Image.app("plus") }
-                            .transition(reduceMotion ? .opacity : .blurReplace)
+                            .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
                     } else {
                         Text("Done")
-                            .transition(reduceMotion ? .opacity : .blurReplace)
+                            .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
                     }
                 }
                 .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
