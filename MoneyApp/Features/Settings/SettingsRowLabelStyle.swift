@@ -1,21 +1,63 @@
 import SwiftUI
 
-/// Settings rows: the icon on a small bone tile, then the title, as in the canvas.
+/// Settings rows: the icon on a small tile, then the title, as on the board.
 struct SettingsRowLabelStyle: LabelStyle {
-    @ScaledMetric(relativeTo: .body) private var tile: CGFloat = 32
+    var tile: Color = Palette.bone
+    var tint: Color = Palette.ink
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 36
 
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 12) {
             configuration.icon
-                .foregroundStyle(Palette.ink)
-                .frame(width: tile, height: tile)
-                .background(Palette.bone, in: .rect(cornerRadius: Metrics.chipRadius))
+                .foregroundStyle(tint)
+                .frame(width: size, height: size)
+                .background(tile, in: .rect(cornerRadius: Metrics.chipRadius + 2))
                 .accessibilityHidden(true)
             configuration.title
+                .font(.medeo(17, relativeTo: .body))
         }
     }
 }
 
 extension LabelStyle where Self == SettingsRowLabelStyle {
     static var settingsRow: SettingsRowLabelStyle { SettingsRowLabelStyle() }
+}
+
+/// A row with an icon tile, a title and its value in grey on the right.
+struct SettingsValueRow: View {
+    let icon: String
+    let title: LocalizedStringResource
+    let value: String
+
+    var body: some View {
+        HStack {
+            Label { Text(title) } icon: { Image.app(icon) }
+                .labelStyle(.settingsRow)
+            Spacer(minLength: 8)
+            Text(value)
+                .font(.medeo(17, relativeTo: .body))
+                .foregroundStyle(Palette.iron)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The board's section titles: 20 pt, ink, sentence case.
+struct SettingsHeader: View {
+    let title: LocalizedStringResource
+
+    init(_ title: LocalizedStringResource) {
+        self.title = title
+    }
+
+    var body: some View {
+        Text(title)
+            .font(.sectionTitle)
+            .foregroundStyle(Palette.ink)
+            .textCase(nil)
+            .padding(.leading, -8)
+            .accessibilityAddTraits(.isHeader)
+    }
 }

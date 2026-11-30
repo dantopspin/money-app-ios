@@ -6,6 +6,7 @@ struct RootView: View {
     @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @AppStorage("hasSeenTour") private var hasSeenTour = false
+    @AppStorage(Appearance.storageKey) private var appearance: Appearance = .auto
     @AppStorage("importAfterOnboarding") private var importAfterOnboarding = false
 
     var body: some View {
@@ -43,6 +44,7 @@ struct RootView: View {
         }
         .onOpenURL(perform: router.open)
         .environment(\.hapticsEnabled, hapticsEnabled)
+        .preferredColorScheme(appearance.colorScheme)
     }
 
     /// A finished onboarding (first run or a re-run from Settings) is followed by the tour.

@@ -30,7 +30,7 @@ struct SubscriptionSection: View {
             }
             .disabled(isRestoring)
         } header: {
-            Text("Subscription")
+            SettingsHeader("Subscription")
         }
         .manageSubscriptionsSheet(isPresented: $isManagePresented)
     }

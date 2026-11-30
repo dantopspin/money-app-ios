@@ -1,4 +1,5 @@
 import AppIntents
+import StoreKit
 import SwiftUI
 
 /// Rare changes. Cards first (the thing you edit most here), then catching Apple Pay,
@@ -14,6 +15,8 @@ struct SettingsView: View {
     /// The one sheet Settings shows over itself, if any.
     @State private var sheet: SettingsSheet?
     @State private var isRefreshingRates = false
+    @AppStorage(Appearance.storageKey) private var appearance: Appearance = .auto
+    @Environment(\.requestReview) private var requestReview
 
     var body: some View {
         NavigationStack {
@@ -32,7 +35,7 @@ struct SettingsView: View {
                     }
                 } header: {
                     HStack {
-                        Text("Cards")
+                        SettingsHeader("Cards")
                         Spacer()
                         Button { sheet = .card(.new) } label: {
                             Label { Text("Card") } icon: { Image.app("plus") }
@@ -54,25 +57,11 @@ struct SettingsView: View {
                 .listRowInsets(EdgeInsets())
 
                 Section {
-                    LabeledContent {
-                        Text(store.plan.limit.formatted(locale: locale))
-                    } label: {
-                        Label { Text("This period") } icon: { Image.app("banknote") }
-                    }
-                    LabeledContent {
-                        Text(store.plan.end, format: .dateTime.weekday(.wide).day().month())
-                    } label: {
-                        Label { Text("Payday") } icon: { Image.app("calendar") }
-                    }
-                    LabeledContent {
-                        Text(store.currencyCode)
-                    } label: {
-                        Label { Text("Main currency") } icon: { Image.app("dollarsign.circle") }
-                    }
+                    SettingsValueRow(icon: "calendar", title: "Payday", value: store.plan.end.formatted(.dateTime.weekday(.wide).day().month()))
+                    SettingsValueRow(icon: "banknote", title: "This period", value: store.plan.limit.formatted(locale: locale))
+                    SettingsValueRow(icon: "dollarsign.circle", title: "Main currency", value: Locale.current.localizedString(forCurrencyCode: store.currencyCode) ?? store.currencyCode)
                     if let rates = store.rates {
-                        LabeledContent("Rates updated") {
-                            Text(rates.updatedAt, format: .relative(presentation: .named))
-                        }
+                        SettingsValueRow(icon: "clock", title: "Rates updated", value: rates.updatedAt.formatted(.relative(presentation: .named)))
                     }
                     Button {
                         Task {
@@ -94,7 +83,7 @@ struct SettingsView: View {
                             .font(.footnote)
                     }
                 } header: {
-                    Text("Your plan")
+                    SettingsHeader("Your plan")
                 } footer: {
                     Text("Cards in other currencies are added at today's rate. Each payment keeps the rate from the day it was saved.")
                 }
@@ -102,13 +91,26 @@ struct SettingsView: View {
 
                 RemindersSection()
 
-                Section("Feel") {
+                Section {
+                    HStack {
+                        Label { Text("Appearance") } icon: { Image.app("circle.lefthalf.filled") }
+                        Spacer(minLength: 8)
+                        Picker("Appearance", selection: $appearance) {
+                            ForEach(Appearance.allCases) { option in
+                                Text(option.title).tag(option)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .fixedSize()
+                        .labelsHidden()
+                    }
                     Toggle(isOn: $hapticsEnabled) {
                         Label { Text("Haptics") } icon: { Image.app("iphone.radiowaves.left.and.right") }
                     }
                     VoiceLanguagePicker()
+                } header: {
+                    SettingsHeader("Feel")
                 }
-                .labelStyle(.settingsRow)
 
                 Section {
                     ShortcutsLink()
@@ -125,7 +127,7 @@ struct SettingsView: View {
                         Label { Text("Import from a bank or another app") } icon: { Image.app("square.and.arrow.down") }
                     }
                 } header: {
-                    Text("Shortcuts and data")
+                    SettingsHeader("Shortcuts and data")
                 } footer: {
                     Text("Export opens in Numbers, Excel or Google Sheets. Import skips payments you already have.")
                 }
@@ -141,26 +143,44 @@ struct SettingsView: View {
                     } label: {
                         Label { Text("Show the app tour again") } icon: { Image.app("sparkles") }
                     }
+                    Button { requestReview() } label: {
+                        Label { Text("Rate Money") } icon: { Image.app("star") }
+                    }
+                    if let privacy = URL(string: "https://github.com/dantopspin/money-app-ios/blob/main/PRIVACY.md") {
+                        Link(destination: privacy) {
+                            Label { Text("Privacy") } icon: { Image.app("lock") }
+                        }
+                    }
                 }
+                .tint(Palette.ink)
 
                 Section {
                     Button("Load the sample month", action: store.loadSample)
                     Button("Run onboarding again", action: restartOnboarding)
                 } header: {
-                    Text("Prototype")
+                    SettingsHeader("Prototype")
                 } footer: {
                     Text("The sample month is the spec's worked example: £2,000 plan, £700 spent, 3 bills, 13 days left.")
                 }
 
                 Section {
-                    Button("Delete all data", role: .destructive) {
+                    Button(role: .destructive) {
                         isDeleteConfirmationShown = true
+                    } label: {
+                        Label { Text("Delete all data") } icon: { Image.app("trash") }
+                            .labelStyle(SettingsRowLabelStyle(tile: Palette.over.opacity(0.12), tint: Palette.over))
                     }
                     .holdToConfirm(.deleteAllData, isPresented: $isDeleteConfirmationShown) {
                         try store.deleteAll()
                     } onFinish: {
                         finishDeleteAll()
                     }
+                }
+
+                Section {
+                } footer: {
+                    Text(versionText)
+                        .frame(maxWidth: .infinity)
                 }
 
                 if let error = store.saveError {
@@ -174,9 +194,12 @@ struct SettingsView: View {
                 change.apply(to: &store.cards)
                 store.save()
             }
+            .labelStyle(.settingsRow)
+            .scrollContentBackground(.hidden)
+            .background(Palette.bone)
             .softTopEdge()
             .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
             .sheet(item: $sheet) { sheet in
                 switch sheet {
                 case .card(let target):
@@ -186,11 +209,19 @@ struct SettingsView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", role: .confirm) { dismiss() }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Close", systemImage: "xmark", role: .close) { dismiss() }
                 }
             }
         }
+    }
+
+    /// "Money 1.0 (27)"
+    private var versionText: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? ""
+        let build = info?["CFBundleVersion"] as? String ?? ""
+        return "Money \(version) (\(build))"
     }
 
     private func restartOnboarding() {

@@ -21,7 +21,7 @@ struct RemindersSection: View {
             Toggle("Bills due tomorrow", systemImage: "calendar.badge.clock", isOn: $remindBills)
             Toggle("Morning number", systemImage: "sun.max", isOn: $remindMorning)
         } header: {
-            Text("Reminders")
+            SettingsHeader("Reminders")
         } footer: {
             Text(footer)
         }
