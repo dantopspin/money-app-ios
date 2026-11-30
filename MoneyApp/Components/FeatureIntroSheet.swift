@@ -27,7 +27,7 @@ struct FeatureIntroSheet<Footer: View>: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Image(systemName: systemImage)
+                    Image.app(systemImage)
                         .font(.heroSymbol)
                         .foregroundStyle(Palette.inkInverse)
                         .frame(width: 96, height: 96)
@@ -80,7 +80,7 @@ struct FeatureIntroSheet<Footer: View>: View {
 
     private func pointRow(_ point: Point) -> some View {
         HStack(alignment: .top, spacing: 14) {
-            Image(systemName: point.systemImage)
+            Image.app(point.systemImage)
                 .font(.title2)
                 .symbolVariant(.fill)
                 .foregroundStyle(Palette.violetText)

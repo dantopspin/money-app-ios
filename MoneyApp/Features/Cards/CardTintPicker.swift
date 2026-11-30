@@ -16,7 +16,7 @@ struct CardTintPicker: View {
                                 Circle().strokeBorder(Palette.ash.opacity(tint == .bone ? 1 : 0), lineWidth: 1)
                             }
                             .overlay {
-                                Image(systemName: "checkmark")
+                                Image.app("checkmark")
                                     .font(.footnote.bold())
                                     .foregroundStyle(tint.foreground)
                                     .opacity(selection == tint ? 1 : 0)

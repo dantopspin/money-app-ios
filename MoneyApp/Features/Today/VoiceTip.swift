@@ -7,7 +7,7 @@ struct VoiceTip: Tip {
 
     var title: Text { Text("Say a few at once") }
     var message: Text? { Text("\"Coffee 4.50, taxi 12\" adds both. Or ask Siri to log a payment.") }
-    var image: Image? { Image(systemName: "mic") }
+    var image: Image? { Image.app("mic") }
 
     var rules: [Rule] {
         [

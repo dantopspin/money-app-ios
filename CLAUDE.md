@@ -37,3 +37,9 @@ The app's state machines, so you can find them:
 - `PurchaseManager.LoadState`, `SpeechCapture.Status`: loading and listening.
 
 Async work in a view: after `Task.sleep`, stop if cancelled (`do { try await Task.sleep(...) } catch { return }`), so a cancelled task never changes state.
+
+## Icons
+
+Use `Image.app("symbol.name")` (and `Label { Text(...) } icon: { Image.app(...) }`), not `Image(systemName:)`. It shows our drawn icon when one exists (`AppIcons`), Apple's symbol otherwise. `AppIcons.usesDrawnIcons = false` switches the whole app back to Apple's.
+
+New or changed drawn icons: edit `Design/Icons/source`, run the draw-icons build, then `python3 Scripts/make_symbols.py` to rebuild the custom SF Symbols in Assets › Icons.

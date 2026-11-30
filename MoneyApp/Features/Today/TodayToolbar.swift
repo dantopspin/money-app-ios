@@ -18,7 +18,7 @@ struct TodayToolbar: ToolbarContent {
         }
 
         ToolbarItem(placement: .topBarTrailing) {
-            Button("Say it", systemImage: "mic", action: openVoice)
+            Button(action: openVoice) { Label { Text("Say it") } icon: { Image.app("mic") } }
                 .accessibilityInputLabels([Text("Say it"), Text("Voice"), Text("Microphone")])
                 .popoverTip(VoiceTip())
         }

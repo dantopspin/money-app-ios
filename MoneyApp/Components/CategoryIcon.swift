@@ -6,7 +6,7 @@ struct CategoryIcon: View {
     var tint: Color = Palette.violetText
 
     var body: some View {
-        Image(systemName: systemImage)
+        Image.app(systemImage)
             .font(.body)
             .foregroundStyle(tint)
             .frame(width: 36, height: 36)

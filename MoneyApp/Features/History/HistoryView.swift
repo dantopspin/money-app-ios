@@ -74,7 +74,7 @@ struct HistoryView: View {
                     suggestedTokens: .constant(store.suggestedHistoryTokens(excluding: tokens)),
                     prompt: Text("Note, shop, card or amount")
                 ) { token in
-                    Label(token.title, systemImage: token.systemImage)
+                    Label { Text(token.title) } icon: { Image.app(token.systemImage) }
                 }
                 .navigationTitle("History")
                 // With dates picked, say which and what went out in them.

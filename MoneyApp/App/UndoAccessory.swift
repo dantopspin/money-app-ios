@@ -13,7 +13,7 @@ struct UndoAccessory: View {
                     .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
                     .lineLimit(1)
             } icon: {
-                Image(systemName: isDelete ? "trash.circle.fill" : "checkmark.circle.fill")
+                Image.app(isDelete ? "trash.circle.fill" : "checkmark.circle.fill")
                     .foregroundStyle(isDelete ? Palette.over : Palette.ok)
                     .contentTransition(.symbolEffect(.replace))
             }

@@ -45,7 +45,7 @@ struct SharePlanSheet: View {
     private func introSections(_ sharing: SharedPlanService) -> some View {
         Section {
             Label("Everyone sees the same daily number", systemImage: "circle.dashed")
-            Label("Each payment shows who added it", systemImage: "person.2")
+            Label { Text("Each payment shows who added it") } icon: { Image.app("person.2") }
             Label("Kept in your iCloud. We can't see it.", systemImage: "lock.icloud")
         }
         .font(.rowDetail)
@@ -61,7 +61,7 @@ struct SharePlanSheet: View {
         Section {
             ShareLink(
                 item: SharedPlanInvite(service: sharing, container: sharing.container, existingShare: nil, plan: store.plan, planName: planName),
-                preview: SharePreview(planName, image: Image(systemName: "person.2.circle"))
+                preview: SharePreview(planName, image: Image.app("person.2.circle"))
             ) {
                 Label("Invite someone", systemImage: "person.badge.plus")
                     .font(.buttonLabel)
@@ -80,7 +80,7 @@ struct SharePlanSheet: View {
             if sharing.isOwner, let share = sharing.share {
                 ShareLink(
                     item: SharedPlanInvite(service: sharing, container: sharing.container, existingShare: share, plan: store.plan, planName: sharing.state?.planName ?? planName),
-                    preview: SharePreview(sharing.state?.planName ?? planName, image: Image(systemName: "person.2.circle"))
+                    preview: SharePreview(sharing.state?.planName ?? planName, image: Image.app("person.2.circle"))
                 ) {
                     Label("Invite someone else", systemImage: "person.badge.plus")
                 }
@@ -96,7 +96,7 @@ struct SharePlanSheet: View {
                     Label {
                         Text("Sync now")
                     } icon: {
-                        Image(systemName: "arrow.triangle.2.circlepath")
+                        Image.app("arrow.triangle.2.circlepath")
                             .symbolEffect(.rotate, isActive: sharing.isSyncing)
                     }
                     Spacer()

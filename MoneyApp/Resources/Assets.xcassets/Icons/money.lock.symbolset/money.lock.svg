@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3300" height="2200">
+<!--template writer version: "Money Scripts/make_symbols.py"-->
+<g id="Notes"/>
+<g id="Guides">
+ <g id="H-reference" style="fill:#27AAE1;stroke:none;" transform="matrix(1 0 0 1 339 696)">
+  <path d="M0.993654 0L3.63775 0L29.3281-67.1323L30.0303-67.1323L30.0303-70.459L28.1226-70.459ZM11.6885-24.4799L46.9815-24.4799L46.2315-26.7285L12.4385-26.7285ZM55.1196 0L57.7637 0L30.6382-70.459L29.4258-70.459L29.4258-67.1323Z"/>
+ </g>
+  <line id="Baseline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="696.0" y2="696.0"/>
+ <line id="Capline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="625.541" y2="625.541"/>
+ <line id="Baseline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1126.0" y2="1126.0"/>
+ <line id="Capline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1055.541" y2="1055.541"/>
+ <line id="Baseline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1556.0" y2="1556.0"/>
+ <line id="Capline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1485.541" y2="1485.541"/>
+ <line id="left-margin-Regular-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1500.0" x2="1500.0" y1="1030" y2="1150"/>
+ <line id="right-margin-Regular-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1640.400" x2="1640.400" y1="1030" y2="1150"/>
+</g>
+<g id="Symbols">
+ <g id="Regular-M" transform="matrix(1 0 0 1 1500.0 1126.0)">
+   <path d="M99.45,-52.048 Q122.119,-52.048 122.119,-29.38 L122.119,-0.13 Q122.119,22.539 99.45,22.539 L40.95,22.539 Q31.561,22.539 24.921,15.899 Q18.281,9.26 18.281,-0.13 L18.281,-29.38 Q18.281,-52.048 40.95,-52.048 L99.45,-52.048 Z M40.95,-41.811 Q28.519,-41.811 28.519,-29.38 L28.519,-0.13 Q28.519,5.018 32.157,8.663 Q35.802,12.302 40.95,12.302 L99.45,12.302 Q111.881,12.302 111.881,-0.13 L111.881,-29.38 Q111.881,-41.811 99.45,-41.811 L40.95,-41.811 Z"/>
+   <path d="M41.681,-46.929 L41.681,-64.479 Q41.681,-76.291 50.035,-84.644 Q58.389,-92.998 70.2,-92.998 Q82.011,-92.998 90.365,-84.644 Q98.719,-76.291 98.719,-64.479 L98.719,-46.929 Q98.719,-44.812 97.221,-43.308 Q95.718,-41.811 93.6,-41.811 Q91.482,-41.811 89.979,-43.308 Q88.481,-44.812 88.481,-46.929 L88.481,-64.479 Q88.481,-82.761 70.2,-82.761 Q51.919,-82.761 51.919,-64.479 L51.919,-46.929 Q51.919,-44.812 50.421,-43.308 Q48.918,-41.811 46.8,-41.811 Q44.682,-41.811 43.179,-43.308 Q41.681,-44.812 41.681,-46.929 Z"/>
+ </g>
+</g>
+</svg>

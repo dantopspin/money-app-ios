@@ -13,7 +13,7 @@ struct NoticeAccessory: View {
                     .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
                     .lineLimit(1)
             } icon: {
-                Image(systemName: notice.systemImage)
+                Image.app(notice.systemImage)
                     .foregroundStyle(Palette.careText)
             }
 

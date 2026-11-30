@@ -8,7 +8,7 @@ struct InsightTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(title, systemImage: systemImage)
+            Label { Text(title) } icon: { Image.app(systemImage) }
                 .font(.rowDetail)
                 .foregroundStyle(Palette.iron)
                 .lineLimit(1)

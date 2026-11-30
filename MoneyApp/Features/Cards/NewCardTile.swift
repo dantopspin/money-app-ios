@@ -7,7 +7,7 @@ struct NewCardTile: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 8) {
-                Image(systemName: "plus")
+                Image.app("plus")
                     .font(.title2)
                 Text("New card")
                     .font(.rowDetail)

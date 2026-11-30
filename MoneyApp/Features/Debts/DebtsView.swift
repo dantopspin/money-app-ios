@@ -32,7 +32,7 @@ struct DebtsView: View {
             Section {
                 if open.isEmpty {
                     ContentUnavailableView {
-                        Label(direction == .owedToMe ? "Nobody owes you" : "You don't owe anyone", systemImage: "person.2")
+                        Label { direction == .owedToMe ? Text("Nobody owes you") : Text("You don't owe anyone") } icon: { Image.app("person.2") }
                     } description: {
                         Text("Write down who, how much and until when. It won't change your daily number.")
                     } actions: {
@@ -51,8 +51,10 @@ struct DebtsView: View {
                                     .tint(Palette.ok)
                             }
                             .swipeActions(edge: .trailing) {
-                                Button("Delete", systemImage: "trash", role: .destructive) {
+                                Button(role: .destructive) {
                                     withAnimation(.appSmooth) { store.deleteDebt(debt) }
+                                } label: {
+                                    Label { Text("Delete") } icon: { Image.app("trash") }
                                 }
                             }
                     }

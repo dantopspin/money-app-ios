@@ -29,7 +29,7 @@ struct SharedPlanWelcomeSheet: View {
                     .font(.caption)
                     .foregroundStyle(Palette.iron)
             } icon: {
-                Image(systemName: "icloud")
+                Image.app("icloud")
                     .foregroundStyle(Palette.violetText)
             }
         } onContinue: {

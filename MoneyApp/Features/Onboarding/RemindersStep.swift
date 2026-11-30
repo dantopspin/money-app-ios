@@ -90,7 +90,7 @@ private struct ReminderBubble: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "circle.dashed")
+            Image.app("circle.dashed")
                 .font(.rowTitle)
                 .foregroundStyle(Palette.inkInverse)
                 .frame(width: 38, height: 38)

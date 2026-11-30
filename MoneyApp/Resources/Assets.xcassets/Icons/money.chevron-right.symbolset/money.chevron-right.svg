@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3300" height="2200">
+<!--template writer version: "Money Scripts/make_symbols.py"-->
+<g id="Notes"/>
+<g id="Guides">
+ <g id="H-reference" style="fill:#27AAE1;stroke:none;" transform="matrix(1 0 0 1 339 696)">
+  <path d="M0.993654 0L3.63775 0L29.3281-67.1323L30.0303-67.1323L30.0303-70.459L28.1226-70.459ZM11.6885-24.4799L46.9815-24.4799L46.2315-26.7285L12.4385-26.7285ZM55.1196 0L57.7637 0L30.6382-70.459L29.4258-70.459L29.4258-67.1323Z"/>
+ </g>
+  <line id="Baseline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="696.0" y2="696.0"/>
+ <line id="Capline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="625.541" y2="625.541"/>
+ <line id="Baseline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1126.0" y2="1126.0"/>
+ <line id="Capline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1055.541" y2="1055.541"/>
+ <line id="Baseline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1556.0" y2="1556.0"/>
+ <line id="Capline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1485.541" y2="1485.541"/>
+ <line id="left-margin-Regular-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1500.0" x2="1500.0" y1="1030" y2="1150"/>
+ <line id="right-margin-Regular-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="1640.400" x2="1640.400" y1="1030" y2="1150"/>
+</g>
+<g id="Symbols">
+ <g id="Regular-M" transform="matrix(1 0 0 1 1500.0 1126.0)">
+   <path d="M49.029,-3.751 L80.514,-35.229 L49.029,-66.708 Q47.531,-68.212 47.531,-70.329 Q47.531,-72.447 49.029,-73.951 Q50.532,-75.448 52.65,-75.448 Q54.768,-75.448 56.271,-73.951 L91.371,-38.851 Q92.869,-37.347 92.869,-35.229 Q92.869,-33.112 91.371,-31.608 L56.271,3.492 Q54.768,4.989 52.65,4.989 Q50.532,4.989 49.029,3.492 Q47.531,1.988 47.531,-0.13 Q47.531,-2.247 49.029,-3.751 Z"/>
+ </g>
+</g>
+</svg>

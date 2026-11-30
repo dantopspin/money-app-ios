@@ -105,7 +105,7 @@ struct BillsStep: View {
                         Label {
                             Text(preset.title)
                         } icon: {
-                            Image(systemName: "plus")
+                            Image.app("plus")
                         }
                         .font(.rowDetail.weight(.semibold))
                         .foregroundStyle(Palette.violetText)

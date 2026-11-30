@@ -38,7 +38,7 @@ struct SearchView: View {
                             Button {
                                 withAnimation(.appSnappy) { tokens.append(token) }
                             } label: {
-                                Label(token.title, systemImage: token.systemImage)
+                                Label { Text(token.title) } icon: { Image.app(token.systemImage) }
                             }
                             .tint(Palette.ink)
                         }
@@ -59,7 +59,7 @@ struct SearchView: View {
                 suggestedTokens: .constant(suggestions),
                 prompt: Text("Note, shop, card or amount")
             ) { token in
-                Label(token.title, systemImage: token.systemImage)
+                Label { Text(token.title) } icon: { Image.app(token.systemImage) }
             }
             .navigationTitle("Search")
             .sheet(item: $editingPayment) { payment in

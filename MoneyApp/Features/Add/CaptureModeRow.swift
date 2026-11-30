@@ -33,7 +33,7 @@ private struct CaptureModeButton: View {
 
     var body: some View {
         Button(action: action) {
-            Label(mode.title, systemImage: mode.systemImage)
+            Label { Text(mode.title) } icon: { Image.app(mode.systemImage) }
                 .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
                 .labelStyle(.titleAndIcon)
                 .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)

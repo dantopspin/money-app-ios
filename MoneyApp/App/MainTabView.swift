@@ -21,8 +21,10 @@ struct MainTabView: View {
             Tab("History", systemImage: "list.bullet", value: AppTab.history) {
                 HistoryView()
             }
-            Tab("Plan", systemImage: "calendar", value: AppTab.plan) {
+            Tab(value: AppTab.plan) {
                 PlanView()
+            } label: {
+                Label { Text("Plan") } icon: { Image.app("calendar") }
             }
             Tab("Charts", systemImage: "chart.pie", value: AppTab.charts) {
                 ChartsView()

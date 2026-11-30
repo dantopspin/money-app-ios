@@ -25,7 +25,7 @@ struct SetupGuideCard: View {
                             .strikethrough(step.isDone)
                             .foregroundStyle(step.isDone ? Palette.iron : Palette.ink)
                     } icon: {
-                        Image(systemName: step.isDone ? "checkmark.circle.fill" : "circle")
+                        Image.app(step.isDone ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(step.isDone ? Palette.ok : Palette.ash)
                             .contentTransition(.symbolEffect(.replace))
                     }

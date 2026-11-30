@@ -12,7 +12,7 @@ struct TipCard: View {
                     .foregroundStyle(Palette.iron)
             }
         } icon: {
-            Image(systemName: "lightbulb")
+            Image.app("lightbulb")
                 .foregroundStyle(Palette.violetText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

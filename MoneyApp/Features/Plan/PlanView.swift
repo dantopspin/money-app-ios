@@ -71,13 +71,13 @@ struct PlanView: View {
                         LabeledContent {
                             Text(debtSummary)
                         } label: {
-                            Label("Debts", systemImage: "person.2")
+                            Label { Text("Debts") } icon: { Image.app("person.2") }
                         }
                     }
                     LabeledContent {
                         Text("Coming in 1.2")
                     } label: {
-                        Label("Goals", systemImage: "star")
+                        Label { Text("Goals") } icon: { Image.app("star") }
                     }
                     .foregroundStyle(Palette.iron)
                 }

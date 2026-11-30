@@ -21,7 +21,7 @@ struct VoiceExamples: View {
         Label {
             Text(text).italic()
         } icon: {
-            Image(systemName: systemImage)
+            Image.app(systemImage)
                 .foregroundStyle(Palette.violetText)
         }
         .font(.rowDetail)

@@ -19,7 +19,7 @@ struct TranscriptView: View {
             case .idle, .listening:
                 VStack(spacing: 8) {
                     // Live status: shows it's hearing you before any words arrive.
-                    Image(systemName: "waveform")
+                    Image.app("waveform")
                         .font(.title2)
                         .foregroundStyle(Palette.violetText)
                         .symbolEffect(.variableColor.iterative.reversing, isActive: capture.isListening)

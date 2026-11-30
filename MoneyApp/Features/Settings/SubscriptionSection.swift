@@ -18,7 +18,7 @@ struct SubscriptionSection: View {
                 NavigationLink {
                     ProPlansView()
                 } label: {
-                    Label("See Pro plans", systemImage: "sparkles")
+                    Label { Text("See Pro plans") } icon: { Image.app("sparkles") }
                 }
             }
             Button("Restore purchases") {

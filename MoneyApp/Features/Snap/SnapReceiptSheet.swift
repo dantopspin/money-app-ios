@@ -26,7 +26,7 @@ struct SnapReceiptSheet: View {
             Form {
                 Section {
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                        Button("Take a photo", systemImage: "camera") { isCameraPresented = true }
+                        Button { isCameraPresented = true } label: { Label { Text("Take a photo") } icon: { Image.app("camera") } }
                     }
                     PhotosPicker(selection: $photoItem, matching: .images) {
                         Label("Choose a photo or screenshot", systemImage: "photo")
@@ -40,7 +40,7 @@ struct SnapReceiptSheet: View {
                         Label {
                             Text("Reading your receipt…")
                         } icon: {
-                            Image(systemName: "doc.text.viewfinder")
+                            Image.app("doc.text.viewfinder")
                                 .foregroundStyle(Palette.violetText)
                                 .symbolEffect(.pulse, isActive: isReading)
                         }

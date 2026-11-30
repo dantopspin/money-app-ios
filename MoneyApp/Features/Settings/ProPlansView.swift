@@ -58,7 +58,7 @@ private struct ProMarketing: View {
                             .font(.rowTitle)
                             .foregroundStyle(Palette.ink)
                     } icon: {
-                        Image(systemName: points[index].symbol)
+                        Image.app(points[index].symbol)
                             .foregroundStyle(Palette.violetText)
                             .symbolVariant(.fill)
                     }

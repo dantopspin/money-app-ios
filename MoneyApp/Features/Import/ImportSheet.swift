@@ -56,7 +56,7 @@ struct ImportSheet: View {
                     }
                 } else {
                     ContentUnavailableView {
-                        Label("Import payments", systemImage: "square.and.arrow.down")
+                        Label { Text("Import payments") } icon: { Image.app("square.and.arrow.down") }
                     } description: {
                         Text("A CSV from your bank or another money app. It needs a date and an amount column.")
                     } actions: {

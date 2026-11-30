@@ -14,7 +14,7 @@ struct HistoryRow: View {
         }
         .tint(Palette.ink)
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+            Button(role: .destructive, action: delete) { Label { Text("Delete") } icon: { Image.app("trash") } }
         }
         .swipeActions(edge: .leading) {
             Button("Copy", systemImage: "plus.square.on.square", action: copy)
@@ -25,7 +25,7 @@ struct HistoryRow: View {
             Button("Edit", systemImage: "pencil", action: edit)
             Button("Copy", systemImage: "plus.square.on.square", action: copy)
             Divider()
-            Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+            Button(role: .destructive, action: delete) { Label { Text("Delete") } icon: { Image.app("trash") } }
         } preview: {
             PaymentRow(payment: payment)
                 .padding()

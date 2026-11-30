@@ -19,7 +19,7 @@ struct CheckItemRow: View {
                     Text(item.merchant)
                         .font(.rowTitle)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
-                    Label(item.source.title, systemImage: item.source.systemImage)
+                    Label { Text(item.source.title) } icon: { Image.app(item.source.systemImage) }
                         .font(.rowDetail)
                         .foregroundStyle(Palette.iron)
                 }

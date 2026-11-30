@@ -51,13 +51,15 @@ struct SettingsView: View {
                 Section {
                     ShareLink(
                         item: PaymentsCSVFile(payments: store.payments, cards: store.cards),
-                        preview: SharePreview("Payments.csv", image: Image(systemName: "tablecells"))
+                        preview: SharePreview("Payments.csv", image: Image.app("tablecells"))
                     ) {
                         Label("Export payments (CSV)", systemImage: "square.and.arrow.up")
                     }
                     .disabled(store.payments.isEmpty)
-                    Button("Import from a bank or another app", systemImage: "square.and.arrow.down") {
+                    Button {
                         sheet = .importFile
+                    } label: {
+                        Label { Text("Import from a bank or another app") } icon: { Image.app("square.and.arrow.down") }
                     }
                 } header: {
                     Text("Your data")
@@ -84,7 +86,7 @@ struct SettingsView: View {
                         Label {
                             Text("Update rates now")
                         } icon: {
-                            Image(systemName: "arrow.clockwise")
+                            Image.app("arrow.clockwise")
                                 .symbolEffect(.rotate, isActive: isRefreshingRates)
                         }
                     }
@@ -115,9 +117,11 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Button("Show the app tour again", systemImage: "sparkles") {
+                    Button {
                         hasSeenTour = false
                         dismiss()
+                    } label: {
+                        Label { Text("Show the app tour again") } icon: { Image.app("sparkles") }
                     }
                 }
 

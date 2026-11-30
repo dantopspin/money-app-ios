@@ -140,7 +140,7 @@ private struct HoldToConfirmSheet: View {
                 .stroke(Palette.over.opacity(0.3), lineWidth: 2)
                 .scaleEffect(phase == .holding && !reduceMotion ? 1.35 : 1)
                 .opacity(phase == .holding && !reduceMotion ? 0 : 1)
-            Image(systemName: phase == .done ? "checkmark" : confirm.symbol)
+            Image.app(phase == .done ? "checkmark" : confirm.symbol)
                 .font(.heroSymbol)
                 .foregroundStyle(tint)
                 .contentTransition(.symbolEffect(.replace))
@@ -156,7 +156,7 @@ private struct HoldToConfirmSheet: View {
                 ProgressView()
                     .tint(Palette.inkInverse)
             } else {
-                Image(systemName: phase == .done ? "checkmark" : confirm.symbol)
+                Image.app(phase == .done ? "checkmark" : confirm.symbol)
             }
             Text(buttonLabel)
         }

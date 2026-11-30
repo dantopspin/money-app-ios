@@ -47,7 +47,7 @@ struct NetWorthView: View {
                     }
                     .tint(Palette.ink)
                     .swipeActions {
-                            Button("Delete", systemImage: "trash", role: .destructive) { store.deleteThing(thing) }
+                            Button(role: .destructive) { store.deleteThing(thing) } label: { Label { Text("Delete") } icon: { Image.app("trash") } }
                         }
                 }
                 Button("Add something you own", systemImage: "plus") {

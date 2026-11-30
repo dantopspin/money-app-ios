@@ -16,8 +16,10 @@ struct TodayPaymentsSection: View {
                         .padding(.vertical, 10)
                         .background(Palette.bone)
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            Button("Delete", systemImage: "trash", role: .destructive) {
+                            Button(role: .destructive) {
                                 withAnimation(.appSmooth) { store.delete(payment) }
+                            } label: {
+                                Label { Text("Delete") } icon: { Image.app("trash") }
                             }
                         }
                         .swipeActions(edge: .leading) {
@@ -28,7 +30,7 @@ struct TodayPaymentsSection: View {
                 }
             } empty: {
                 ContentUnavailableView {
-                    Label("No payments yet", systemImage: "sparkles")
+                    Label { Text("No payments yet") } icon: { Image.app("sparkles") }
                 } description: {
                     Text("Tap + to add your first one.")
                 }

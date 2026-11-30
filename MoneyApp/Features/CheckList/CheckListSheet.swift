@@ -27,7 +27,7 @@ struct CheckListSheet: View {
                         Label {
                             Text("All checked")
                         } icon: {
-                            Image(systemName: "checkmark.circle")
+                            Image.app("checkmark.circle")
                                 .transition(.symbolEffect(.drawOn))
                         }
                     } description: {
