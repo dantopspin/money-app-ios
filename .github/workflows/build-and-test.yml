@@ -19,13 +19,18 @@ jobs:
 
       - name: Pick the newest Xcode
         run: |
-          ls -d /Applications/Xcode*.app
-          XCODE=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
-          if [ -z "$XCODE" ]; then
-            echo "::error::No Xcode 27 on this runner. The app targets iOS 27."
-            exit 1
-          fi
-          sudo xcode-select -s "$XCODE"
+          BEST=""; BEST_V="0"
+          for app in /Applications/Xcode*.app; do
+            v=$(defaults read "$app/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo 0)
+            echo "$app $v"
+            if [ "$(printf '%s\n%s\n' "$BEST_V" "$v" | sort -V | tail -1)" = "$v" ]; then BEST="$app"; BEST_V="$v"; fi
+          done
+          echo "Newest: $BEST ($BEST_V)"
+          case "$BEST_V" in
+            2[7-9]*|[3-9][0-9]*) ;;
+            *) echo "::error::Newest Xcode here is $BEST_V. The app targets iOS 27, which needs Xcode 27."; exit 1 ;;
+          esac
+          sudo xcode-select -s "$BEST"
           xcodebuild -version
 
       - name: Pick an iPhone simulator
