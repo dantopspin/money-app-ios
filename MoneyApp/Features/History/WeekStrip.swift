@@ -48,6 +48,8 @@ struct WeekStrip: View {
             .scrollIndicators(.hidden)
             .scrollPosition(id: $visibleWeek)
             .defaultScrollAnchor(.trailing)
+            // A horizontal scroll view takes all the height it's offered; a week is one row.
+            .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 8)
     }

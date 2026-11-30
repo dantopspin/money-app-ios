@@ -61,7 +61,8 @@ struct AddPaymentSheet: View {
                     PrimaryActionButton(saveTitle, action: save)
                         .disabled(!model.canSave)
 
-                    Keypad(allowsDecimal: model.input.fractionDigits > 0, onKey: model.press)
+                    // Three columns, as on the board: no calculator keys here.
+                    Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, onKey: model.press)
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 8)
@@ -72,13 +73,7 @@ struct AddPaymentSheet: View {
                     Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .principal) {
-                    Picker(model.isEditing ? "Edit payment" : "Add payment", selection: $model.kind) {
-                        ForEach(Payment.Kind.allCases) { kind in
-                            Text(kind.title).tag(kind)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
+                    KindSwitch(kind: $model.kind)
                 }
                 ToolbarItem(placement: .primaryAction) {
                     moreMenu
@@ -170,6 +165,9 @@ struct AddPaymentSheet: View {
                     Label { Text(CaptureMode.snap.title) } icon: { Image.app(CaptureMode.snap.systemImage) }
                 }
                 Divider()
+            }
+            Button { model.kind = .move } label: {
+                Label { Text("Move between cards") } icon: { Image.app("arrow.left.arrow.right") }
             }
             Button { sheet = .newCard } label: {
                 Label { Text("New card") } icon: { Image.app("plus") }
@@ -303,4 +301,47 @@ private enum AddSheet: String, Identifiable {
             AddPaymentSheet()
         }
         .environment(MoneyStore.sample())
+}
+
+/// Expense or Income: the board's pill switch at the top of Add. A move between
+/// your own cards (from the … menu) shows as its own third pill until switched back.
+private struct KindSwitch: View {
+    @Binding var kind: Payment.Kind
+
+    var body: some View {
+        HStack(spacing: 0) {
+            option(.moneyOut, title: "Expense", selectedText: Palette.ink)
+            option(.moneyIn, title: "Income", selectedText: Palette.ok)
+            if kind == .move {
+                option(.move, title: "Move", selectedText: Palette.violetText)
+            }
+        }
+        .padding(3)
+        .background(Palette.ink.opacity(0.07), in: .capsule)
+        .animation(.appSnappy, value: kind)
+        .haptic(.selection, trigger: kind)
+    }
+
+    private func option(_ value: Payment.Kind, title: LocalizedStringResource, selectedText: Color) -> some View {
+        let isSelected = kind == value
+        return Button {
+            kind = value
+        } label: {
+            Text(title)
+                .font(.medeo(17, weight: .semibold, relativeTo: .body))
+                .foregroundStyle(isSelected ? selectedText : Palette.iron)
+                .padding(.horizontal, 22)
+                .frame(minHeight: 38)
+                .background {
+                    if isSelected {
+                        Capsule()
+                            .fill(Palette.paper)
+                            .shadow(color: Palette.ink.opacity(0.12), radius: 2, y: 1)
+                    }
+                }
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
+    }
 }
