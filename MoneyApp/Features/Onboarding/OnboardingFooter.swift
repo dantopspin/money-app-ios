@@ -17,6 +17,8 @@ struct OnboardingFooter: View {
     @State private var notifications: UNAuthorizationStatus = .notDetermined
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
+    /// "I already use another app": RootView opens Import once setup is done.
+    @AppStorage("importAfterOnboarding") private var importAfterOnboarding = false
 
     var body: some View {
         VStack(spacing: 4) {
@@ -76,6 +78,7 @@ struct OnboardingFooter: View {
 
     private var secondaryTitle: LocalizedStringResource? {
         switch model.step {
+        case .welcome: "I already use another app"
         case .firstPayment where model.firstPayment == nil: "Skip for now"
         case .reminders: "Not now"
         case .trial: "Keep the free version"
@@ -146,6 +149,11 @@ struct OnboardingFooter: View {
     private func secondaryAction() {
         switch model.step {
         case .trial: finish()
+        case .welcome:
+            // Setup still comes first: the number needs a card, payday and bills.
+            // Import follows, into the card you just made.
+            importAfterOnboarding = true
+            model.next()
         default: model.next()
         }
     }

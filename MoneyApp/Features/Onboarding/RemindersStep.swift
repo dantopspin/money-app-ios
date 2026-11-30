@@ -12,8 +12,8 @@ struct RemindersStep: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 StepHeader(
-                    title: "A nudge when it matters",
-                    subtitle: "Your number each morning, and a heads-up the day before a bill. Nothing else, never ads."
+                    title: "One nudge a day",
+                    subtitle: "Your number each morning, and a heads-up the day before a bill. Nothing else."
                 )
                 lockScreen
             }

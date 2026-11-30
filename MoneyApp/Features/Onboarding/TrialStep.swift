@@ -9,16 +9,17 @@ struct TrialStep: View {
     @State private var shownPoints = 0
 
     private let points: [(symbol: String, title: LocalizedStringResource, detail: LocalizedStringResource)] = [
-        ("person.2", "Spend together", "A shared plan with your partner."),
-        ("creditcard", "Every card, one total", "Any bank, cash, any currency."),
-        ("square.grid.2x2", "The Home Screen widget", "Today's number without opening the app."),
+        ("wave.3.right", "Apple Pay logs itself", "Every tap lands in Check. No typing."),
+        ("camera", "Snap receipts", "Amount and shop filled in for you."),
+        ("person.2", "Spend together", "One daily number for two people."),
+        ("creditcard", "All your cards", "Any bank, cash, any currency."),
     ]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Your plan is set.\nMake it go further.")
+                    Text("Your plan is set.\nMake it run itself.")
                         .font(.displayTitle)
                         .lineHeight(.multiple(factor: 1.05))
                         .foregroundStyle(Palette.ink)

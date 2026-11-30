@@ -105,6 +105,7 @@ enum AppSheet: Identifiable, Hashable {
     case add(source: String?)
     case voice
     case snap
+    case importFile
     case checkList
     case settings
 
@@ -113,6 +114,7 @@ enum AppSheet: Identifiable, Hashable {
         case .add: "add"
         case .voice: "voice"
         case .snap: "snap"
+        case .importFile: "import"
         case .checkList: "checkList"
         case .settings: "settings"
         }

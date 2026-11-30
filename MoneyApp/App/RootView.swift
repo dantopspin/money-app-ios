@@ -6,6 +6,7 @@ struct RootView: View {
     @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @AppStorage("hasSeenTour") private var hasSeenTour = false
+    @AppStorage("importAfterOnboarding") private var importAfterOnboarding = false
 
     var body: some View {
         @Bindable var router = router
@@ -29,6 +30,8 @@ struct RootView: View {
                 VoiceEntrySheet { }
             case .snap:
                 SnapReceiptSheet { }
+            case .importFile:
+                ImportSheet()
             case .checkList:
                 CheckListSheet()
             case .settings:
@@ -46,6 +49,11 @@ struct RootView: View {
     private func finishOnboarding() {
         hasSeenTour = false
         hasFinishedOnboarding = true
+        // Chose "I already use another app" on Welcome. The tour waits for this sheet.
+        if importAfterOnboarding {
+            importAfterOnboarding = false
+            router.sheet = .importFile
+        }
     }
 }
 
