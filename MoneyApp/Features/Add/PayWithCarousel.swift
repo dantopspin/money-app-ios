@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Pay with: swipe between cards, or tap one. The card in the middle is the one
 /// the payment goes on. Page dots show where you are in the deck.
-struct CardCarousel<Face: View>: View {
+struct PayWithCarousel<Face: View>: View {
     let cards: [Card]
     @Binding var selection: Card.ID?
     @ViewBuilder let face: (Card, Bool) -> Face

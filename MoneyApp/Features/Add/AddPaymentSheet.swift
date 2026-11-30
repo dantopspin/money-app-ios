@@ -30,7 +30,7 @@ struct AddPaymentSheet: View {
                     NewCardTile { sheet = .newCard }
                         .padding(.horizontal)
                 } else {
-                    CardCarousel(cards: store.cards, selection: $model.cardID) { card, isSelected in
+                    PayWithCarousel(cards: store.cards, selection: $model.cardID) { card, isSelected in
                         PaymentCardFace(
                             card: card,
                             balance: balanceBefore(card),
