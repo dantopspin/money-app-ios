@@ -38,7 +38,8 @@ struct AmountInputTests {
 
     @Test func noDecimalForYen() {
         var input = AmountInput(fractionDigits: 0)
-        #expect(!input.press(.decimal))
+        let accepted = input.press(.decimal)
+        #expect(!accepted)
         input.press(.digit(5))
         #expect(input.minorUnits == 5)
     }
