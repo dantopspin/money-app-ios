@@ -43,3 +43,11 @@ Async work in a view: after `Task.sleep`, stop if cancelled (`do { try await Tas
 Use `Image.app("symbol.name")` (and `Label { Text(...) } icon: { Image.app(...) }`), not `Image(systemName:)`. It shows our drawn icon when one exists (`AppIcons`), Apple's symbol otherwise. `AppIcons.usesDrawnIcons = false` switches the whole app back to Apple's.
 
 New or changed drawn icons: edit `Design/Icons/source`, run the draw-icons build, then `python3 Scripts/make_symbols.py` to rebuild the custom SF Symbols in Assets › Icons.
+
+## Liquid Glass
+
+- Controls and navigation only, never content. System bars, sheets and `.buttonStyle(.glass)` already have it.
+- `.regular` glass by default: it blurs and adapts its foreground to whatever is behind it. `.clear` only over photos or video, with a dimming layer if text or symbols sit on it.
+- Custom glass shapes that sit together go in one `GlassEffectContainer`. They merge into one piece at about twice the gap, so set `spacing` on purpose: equal to the gap keeps them apart, larger lets them join.
+- Glass morphs only flow between shapes within the container's spacing; farther apart they fade in place. To slide a selection between buttons, move one view with `matchedGeometryEffect` (see `CaptureModeRow`).
+- The canvas Add menu (a vertical bar growing out of +) will need one container around the + and its three buttons, with spacing large enough that the bar grows out of the button rather than fading in.

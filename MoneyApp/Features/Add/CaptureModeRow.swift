@@ -1,22 +1,34 @@
 import SwiftUI
 
-/// Type it · Say it · Snap it. One dark glass "selection" moves between the
-/// three: tap Say it and it flows over while the voice sheet comes up, then
-/// flows back to Type it when the sheet closes. The other buttons are plain
-/// interactive glass. All of them share one container so the shapes can merge.
+/// Type it · Say it · Snap it. One dark glass "selection" slides between the
+/// three: tap Say it and it moves over while the voice sheet comes up, then back
+/// to Type it when the sheet closes. The other buttons are plain interactive glass.
+///
+/// The selection is one view that follows the active button with
+/// `matchedGeometryEffect`. Glass morphing (`glassEffectID`) only flows between
+/// shapes within the container's spacing; past that it fades in place, so at this
+/// row's gaps the selection would blink rather than slide. Spacing 8 with 8-point
+/// gaps keeps the three buttons as separate pieces of glass (they merge at about
+/// twice the gap).
 struct CaptureModeRow: View {
     let active: CaptureMode
     let onSelect: @MainActor (CaptureMode) -> Void
-    @Namespace private var glass
+    @Namespace private var selection
 
     var body: some View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 ForEach(CaptureMode.allCases) { mode in
-                    CaptureModeButton(mode: mode, isActive: active == mode, namespace: glass) {
+                    CaptureModeButton(mode: mode, isActive: active == mode) {
                         onSelect(mode)
                     }
+                    .matchedGeometryEffect(id: mode, in: selection)
                 }
+            }
+            .background {
+                Color.clear
+                    .glassEffect(.regular.tint(Palette.ink).interactive(), in: .capsule)
+                    .matchedGeometryEffect(id: active, in: selection, isSource: false)
             }
         }
         // A state change on screen: ≤ 300 ms, no bounce, interruptible.
@@ -28,7 +40,6 @@ struct CaptureModeRow: View {
 private struct CaptureModeButton: View {
     let mode: CaptureMode
     let isActive: Bool
-    let namespace: Namespace.ID
     let action: @MainActor () -> Void
 
     var body: some View {
@@ -40,17 +51,8 @@ private struct CaptureModeButton: View {
         }
         .buttonStyle(.pressable)
         .foregroundStyle(isActive ? Palette.inkInverse : Palette.ink)
-        .background {
-            if isActive {
-                // The same ID on whichever button is active, so the glass morphs across.
-                Color.clear
-                    .glassEffect(.regular.tint(Palette.ink).interactive(), in: .capsule)
-                    .glassEffectID("selection", in: namespace)
-            }
-        }
-        // The active button's own glass steps aside so the dark one isn't washed out.
+        // The active button's own glass steps aside so the dark selection isn't washed out.
         .glassEffect(isActive ? .identity : .regular.interactive(), in: .capsule)
-        .glassEffectID(mode, in: namespace)
         .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 }
