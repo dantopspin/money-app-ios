@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(\.locale) private var locale
     @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @AppStorage("hasSeenTour") private var hasSeenTour = false
     @State private var isDeleteConfirmationShown = false
     @State private var editingCard: CardEditorTarget?
     @State private var isImportPresented = false
@@ -111,6 +112,13 @@ struct SettingsView: View {
                     Text("Siri and Shortcuts")
                 } footer: {
                     Text("Say \"How much can I spend today\" or \"Log a payment\". To catch Apple Pay: Shortcuts → Automation → Transaction, then add \"Catch an Apple Pay payment\" with Amount and Merchant.")
+                }
+
+                Section {
+                    Button("Show the app tour again", systemImage: "sparkles") {
+                        hasSeenTour = false
+                        dismiss()
+                    }
                 }
 
                 Section {

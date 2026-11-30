@@ -28,7 +28,7 @@ struct TodayToolbar: ToolbarContent {
                 .symbolEffect(.bounce, value: checkCount)
                 .accessibilityValue(Text("\(checkCount) to check"))
                 .accessibilityInputLabels([Text("Check list"), Text("Inbox"), Text("Tray")])
-                .popoverTip(CheckListTip())
+                .tourStop(.checkList)
                 // The badge goes on the item's content, not on the ToolbarItem.
                 .badge(checkCount)
         }
@@ -37,6 +37,7 @@ struct TodayToolbar: ToolbarContent {
         // The screen's one primary action: tinted, last, never pushed into overflow.
         ToolbarItem(placement: .topBarPinnedTrailing) {
             AddPaymentToolbarButton(sourceID: "add.today")
+                .tourStop(.addPayment)
         }
     }
 }
