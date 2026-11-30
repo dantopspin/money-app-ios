@@ -132,6 +132,8 @@ struct MoneyAllocationCard: View {
             }
         }
         .frame(height: 56)
+        // The track, as under Today's number: an empty bar still reads as a bar.
+        .background(Palette.lavender)
         .clipShape(.rect(cornerRadius: Metrics.tileRadius))
         .overlay(alignment: .bottomLeading) {
             if free > 0 {

@@ -74,6 +74,17 @@ final class OnboardingModel {
         if let name = UserDefaults.standard.string(forKey: "screenshotOnboardingStep"),
            let jump = OnboardingStep.allCases.first(where: { "\($0)" == name }) {
             step = jump
+            // Steps after Card need a balance and bills to show anything real: without
+            // them the reveal can only be photographed as "bills are more than your money".
+            if jump > .card {
+                let unit = minorUnitScale
+                balance = AmountInput(money: money(1_240 * unit))
+                for (preset, whole) in zip(presetsNotAdded, [550, 45]) {
+                    var bill = draft(for: preset)
+                    bill.amount = whole * unit
+                    save(bill)
+                }
+            }
         }
         #endif
     }
