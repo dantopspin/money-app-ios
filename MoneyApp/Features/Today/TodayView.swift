@@ -5,35 +5,38 @@ import TipKit
 struct TodayView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
-    @State private var cardFilter: CardFilter? = .all
+    /// The card raised in the stack, if any.
+    @State private var raisedCard: CardFilter?
     @State private var editingCard: CardEditorTarget?
-    @State private var wallet: WalletRoute?
     @State private var isChartsShown = false
     @State private var tour = TourModel()
     @State private var isTourShown = false
     @State private var visibleFrame: CGRect = .zero
     @AppStorage("hasSeenTour") private var hasSeenTour = false
-    @Namespace private var walletZoom
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Metrics.sectionSpacing) {
-                    VStack(spacing: 16) {
-                        SpendRingView(allowance: store.allowance, currencyCode: store.currencyCode)
-                            .tourStop(.todaysMoney)
-                        AllowanceCaption(allowance: store.allowance, currencyCode: store.currencyCode, daysUntilPayday: store.daysUntilPayday)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(dateLine)
+                            .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
+                            .foregroundStyle(Palette.iron)
+                        VStack(alignment: .leading, spacing: 10) {
+                            TodayAmountView(allowance: store.allowance, currencyCode: store.currencyCode)
+                            AllowanceCaption(allowance: store.allowance, currencyCode: store.currencyCode, daysUntilPayday: store.daysUntilPayday)
+                        }
+                        .tourStop(.todaysMoney)
                     }
-                    .padding(.top, 8)
+                    .padding(.horizontal, 20)
 
-                    CardCarousel(
+                    TodayCardStack(
                         cards: store.cardSummaries,
-                        selection: $cardFilter,
+                        raised: $raisedCard,
                         onNewCard: { editingCard = .new },
-                        onEdit: editCard,
-                        onOpen: { wallet = WalletRoute(filter: $0) },
-                        zoomNamespace: walletZoom
+                        onEdit: editCard
                     )
+                    .padding(.horizontal, 16)
                     .tourStop(.cards)
 
                     if store.pendingConversionCount > 0 {
@@ -54,7 +57,7 @@ struct TodayView: View {
                     BillsComingUpSection(bills: store.upcomingBills)
                         .padding(.horizontal)
 
-                    TodayPaymentsSection(payments: store.todaysPayments(for: cardFilter ?? .all))
+                    TodayPaymentsSection(payments: store.todaysPayments(for: .all))
                         .padding(.horizontal)
 
                     TipCard()
@@ -70,22 +73,19 @@ struct TodayView: View {
             }
             // Swipe actions on bill and payment rows outside a List (iOS 27).
             .swipeActionsContainer()
-            .background(Palette.paper)
+            .background(Palette.bone)
             // VoiceOver's two-finger double-tap does the screen's main job: add a payment.
             .accessibilityAction(.magicTap, router.presentAdd)
-            .navigationTitle(Text(store.now, format: .dateTime.weekday(.wide).day().month(.wide)))
-            // The one fact the number depends on, under the date.
-            .navigationSubtitle(paydaySubtitle)
+            // "Today" names the back button on Charts; the bar itself shows no title,
+            // as on the board: the date line leads the screen instead.
+            .navigationTitle("Today")
+            .toolbarTitleDisplayMode(.inline)
             .navigationDestination(isPresented: $isChartsShown) {
                 ChartsView()
             }
-            .navigationDestination(item: $wallet) { route in
-                WalletView(selection: route.cardID)
-                    .navigationTransition(.zoom(sourceID: route.source, in: walletZoom))
-            }
             .sheet(item: $editingCard) { target in
                 CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode) { card in
-                    withAnimation(.appCard) { cardFilter = .card(card.id) }
+                    withAnimation(.appCard) { raisedCard = .card(card.id) }
                 }
             }
             .toolbar {
@@ -117,7 +117,7 @@ struct TodayView: View {
             && !isTourShown
             && router.sheet == nil
             && router.selectedTab == .today
-            && wallet == nil
+            && raisedCard == nil
             && !isChartsShown
             && editingCard == nil
             && tour.hasStops
@@ -132,11 +132,13 @@ struct TodayView: View {
         editingCard = .edit(card)
     }
 
-    private var paydaySubtitle: Text {
+    /// "Monday, 30 November · 13 days to payday": the date and the one fact the number depends on.
+    private var dateLine: String {
+        let date = store.now.formatted(.dateTime.weekday(.wide).day().month(.wide))
         switch store.daysUntilPayday {
-        case ...0: Text("Payday today")
-        case 1: Text("Payday tomorrow")
-        default: Text("^[\(store.daysUntilPayday) day](inflect: true) to payday")
+        case ...0: return String(localized: "\(date) · Payday today")
+        case 1: return String(localized: "\(date) · Payday tomorrow")
+        default: return String(localized: "\(date) · \(store.daysUntilPayday) days to payday")
         }
     }
 

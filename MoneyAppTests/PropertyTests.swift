@@ -180,7 +180,7 @@ struct PropertyTests {
             let limit = Int.random(in: 1...5_000_000, using: &rng)
             let bills = Int.random(in: 0...limit, using: &rng)
             let upper = Int.random(in: 0...max(0, limit - bills), using: &rng)
-            let step = PlanSplit.step(currencyCode: "GBP")
+            let step = PlanSplit.step(limit: limit, currencyCode: "GBP")
             let width = CGFloat.random(in: 100...500, using: &rng)
             let x1 = CGFloat.random(in: -50...600, using: &rng)
             let x2 = x1 + CGFloat.random(in: 0...200, using: &rng)
@@ -251,6 +251,13 @@ struct PropertyTests {
         """
         let imported = try CSVImporter.parse(csv, fractionDigits: 2)
         #expect(imported.rows.count == 2)
+    }
+
+    /// Fixed: a flat ₸10 step on a ₸660,000 plan made the split lag and stick.
+    @Test func splitStepScalesWithThePlan() {
+        #expect(PlanSplit.step(limit: 660_000, currencyCode: "KZT") == 5_000)
+        #expect(PlanSplit.step(limit: 200_000, currencyCode: "GBP") == 2_000)
+        #expect(PlanSplit.step(limit: 50, currencyCode: "GBP") == 100)
     }
 
     // MARK: Generators

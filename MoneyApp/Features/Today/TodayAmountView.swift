@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// The big ring: how much of today's money is left, with the amount inside.
+/// Today's number as on the design board: "You can spend today", the amount
+/// big, a bar of how much of today's money is left, and the caption under it.
 /// The amount rolls digit by digit (`numericText`) and shrinks to fit any width.
 ///
 /// Once per app open, the amount rolls from the figure you last saw to today's,
 /// so a new day or a payment caught while you were away is visible as a change.
 /// If nothing changed it rolls up from zero. Not on tab switches or closing a
 /// sheet, and not with Reduce Motion.
-struct SpendRingView: View {
+struct TodayAmountView: View {
     let allowance: DailyAllowance
     let currencyCode: String
     @Environment(\.locale) private var locale
@@ -17,37 +18,27 @@ struct SpendRingView: View {
     @State private var openingAmount: Int?
 
     var body: some View {
-        ZStack {
-            Circle()
-                .stroke(Palette.lavender, lineWidth: Metrics.ringLineWidth)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(allowance.isOver ? "You're over today" : "You can spend today")
+                .font(.rowTitle)
+                .foregroundStyle(Palette.ink)
+                .id(allowance.isOver)
+                .transition(.blurReplace)
 
-            Circle()
-                .trim(from: 0, to: allowance.ringProgress)
-                .stroke(ringColor, style: StrokeStyle(lineWidth: Metrics.ringLineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+            Text(amountText)
+                .font(.heroAmount)
+                .foregroundStyle(allowance.isOver ? Palette.over : Palette.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+                .rollingNumber(shownAmount)
+
+            ProgressView(value: allowance.ringProgress)
+                .progressViewStyle(TodayBarStyle(tint: allowance.isOver ? Palette.over : Palette.violet))
                 .animation(.appSmooth, value: allowance.ringProgress)
-
-            VStack(spacing: 4) {
-                Text(allowance.isOver ? "You're over today" : "You can spend today")
-                    .font(.rowDetail)
-                    .foregroundStyle(Palette.iron)
-                    // Two states blend into one morph instead of a hard swap.
-                    .id(allowance.isOver)
-                    .transition(.blurReplace)
-
-                Text(amountText)
-                    .font(.heroAmount)
-                    .foregroundStyle(allowance.isOver ? Palette.over : Palette.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.35)
-                    .rollingNumber(shownAmount)
-            }
-            .padding(.horizontal, Metrics.ringLineWidth + 20)
-            .animation(.appSmooth, value: allowance.isOver)
+                .padding(.top, 6)
         }
-        .frame(maxWidth: Metrics.ringMaxSize)
-        .aspectRatio(1, contentMode: .fit)
-        .padding(.horizontal, 44)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(.appSmooth, value: allowance.isOver)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(allowance.isOver ? Text("Over today by \(realAmountText)") : Text("You can spend \(realAmountText) today"))
         .onAppear(perform: rollForOpen)
@@ -92,12 +83,28 @@ struct SpendRingView: View {
         }
     }
 
-    private var ringColor: Color {
-        allowance.isOver ? Palette.over : Palette.violet
+}
+
+/// A 10 pt bar: lavender track, violet fill for what's left today.
+private struct TodayBarStyle: ProgressViewStyle {
+    let tint: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        Capsule()
+            .fill(Palette.lavender)
+            .frame(height: 10)
+            .overlay(alignment: .leading) {
+                GeometryReader { proxy in
+                    Capsule()
+                        .fill(tint)
+                        .frame(width: proxy.size.width * (configuration.fractionCompleted ?? 0))
+                }
+            }
+            .clipShape(.capsule)
     }
 }
 
 #Preview {
-    SpendRingView(allowance: DailyAllowance(dailyAmount: 5_385, spentToday: 1_200, daysLeft: 13, tomorrowAmount: nil), currencyCode: "GBP")
+    TodayAmountView(allowance: DailyAllowance(dailyAmount: 5_385, spentToday: 1_200, daysLeft: 13, tomorrowAmount: nil), currencyCode: "GBP")
         .environment(AppRouter())
 }

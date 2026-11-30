@@ -7,8 +7,7 @@ extension TourStop {
         order: 0,
         title: "Today's money",
         message: "What you can spend today. Bills before payday are already taken out, and it updates every morning.",
-        shape: .circle,
-        inset: 8
+        inset: 10
     ) }
     static var cards: TourStop { TourStop(
         order: 1,

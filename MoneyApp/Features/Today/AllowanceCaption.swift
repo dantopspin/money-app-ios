@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "£53.85 a day until payday · Payday in 13 days", or the over-budget message.
+/// "£53.85 a day until payday · £12.00 spent today", or the over-budget message.
 struct AllowanceCaption: View {
     let allowance: DailyAllowance
     let currencyCode: String
@@ -14,15 +14,15 @@ struct AllowanceCaption: View {
                 Text("Tomorrow you can spend \(format(tomorrow)).")
                     .transition(.blurReplace)
             } else {
-                Text("\(format(allowance.dailyAmount)) a day until payday · Payday in ^[\(daysUntilPayday) day](inflect: true)")
+                Text("\(format(allowance.dailyAmount)) a day until payday · \(format(allowance.spentToday)) spent today")
                     .transition(.blurReplace)
             }
         }
         .animation(.appSmooth, value: allowance.isOver)
         .font(.rowDetail)
         .foregroundStyle(Palette.iron)
-        .multilineTextAlignment(.center)
-        .padding(.horizontal)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func format(_ minorUnits: Int) -> String {

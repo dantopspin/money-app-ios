@@ -10,6 +10,10 @@ struct TodayToolbar: ToolbarContent {
     let openCheckList: @MainActor () -> Void
 
     var body: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
+        }
+
         ToolbarItem(placement: .topBarLeading) {
             Button("Settings", systemImage: "person.crop.circle", action: openSettings)
                 // Voice Control: say what the icon looks like, not only its name.

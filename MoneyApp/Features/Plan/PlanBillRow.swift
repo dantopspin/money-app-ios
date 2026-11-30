@@ -1,36 +1,67 @@
 import SwiftUI
 
+/// One bill before payday: an orange dot, its name, when it's due, the amount.
+/// Due tomorrow reads in orange. Long-press (or VoiceOver's action) marks it paid.
 struct PlanBillRow: View {
     let bill: Bill
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
 
     var body: some View {
-        HStack(spacing: Metrics.rowSpacing) {
-            CategoryIcon(systemImage: bill.systemImage, tint: bill.isPaid ? Palette.ok : Palette.violetText)
+        HStack(spacing: 12) {
+            Circle()
+                .fill(bill.isPaid ? Palette.ok : Palette.care)
+                .frame(width: 8, height: 8)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(bill.name)
                     .font(.rowTitle)
-                (bill.isPaid ? Text("Paid") : Text(bill.dueDate, format: .dateTime.day().month()))
-                    .font(.rowDetail)
-                    .foregroundStyle(Palette.iron)
+                Text(whenText)
+                    .font(.medeo(15, weight: isTomorrow ? .semibold : .regular, relativeTo: .subheadline))
+                    .foregroundStyle(isTomorrow ? Palette.careText : Palette.iron)
             }
 
-            Spacer()
+            Spacer(minLength: 8)
 
             Text(bill.amount.formatted(locale: locale))
                 .font(.rowValue)
+                .monospacedDigit()
                 .strikethrough(bill.isPaid)
                 .foregroundStyle(bill.isPaid ? Palette.iron : Palette.ink)
         }
-        .swipeActions(edge: .leading) {
+        .frame(minHeight: 58)
+        .contentShape(.rect)
+        .contextMenu {
             if !bill.isPaid {
-                Button("Mark paid", systemImage: "checkmark") {
-                    withAnimation(.appSmooth) { store.markPaid(bill) }
+                Button { markPaid() } label: {
+                    Label { Text("Mark paid") } icon: { Image.app("checkmark") }
                 }
-                .tint(Palette.ok)
             }
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAction(named: Text("Mark paid")) { markPaid() }
+    }
+
+    private var days: Int {
+        store.calendar.dateComponents([.day], from: store.startOfToday, to: store.calendar.startOfDay(for: bill.dueDate)).day ?? 0
+    }
+
+    private var isTomorrow: Bool { !bill.isPaid && days == 1 }
+
+    /// "Tomorrow · Tue 1 Dec", "Mon 7 Dec · in 7 days", "Today", or "Paid".
+    private var whenText: String {
+        if bill.isPaid { return String(localized: "Paid") }
+        let date = bill.dueDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        switch days {
+        case ..<1: return String(localized: "Today · \(date)")
+        case 1: return String(localized: "Tomorrow · \(date)")
+        default: return String(localized: "\(date) · in \(days) days")
+        }
+    }
+
+    private func markPaid() {
+        guard !bill.isPaid else { return }
+        withAnimation(.appSmooth) { store.markPaid(bill) }
     }
 }

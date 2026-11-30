@@ -1,6 +1,9 @@
 import SwiftUI
 
-/// Spending plan, limits, bills and the payday forecast.
+/// Plan, as on the design board: the day's number, the period's money split into
+/// Bills | Put aside | Free to spend, the bills before payday, then More.
+/// A scroll view of cards rather than a grouped list, so it looks like the board
+/// and the split's drag only redraws what it changes.
 struct PlanView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
@@ -11,9 +14,11 @@ struct PlanView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    hero
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    header
+                    PlanHero(daily: previewDaily, days: store.daysUntilPayday, currencyCode: store.currencyCode)
+
                     VStack(alignment: .leading, spacing: 10) {
                         PlanSplitBar(
                             limit: store.plan.limit.minorUnits,
@@ -27,80 +32,31 @@ struct PlanView: View {
                             .font(.rowDetail)
                             .foregroundStyle(Palette.iron)
                             .lineSpacing(4)
+                            .padding(.horizontal, 4)
                     }
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
-                .listRowSeparator(.hidden)
 
-                if !store.plan.categoryLimits.isEmpty {
-                    Section("What for limits") {
-                        ForEach(limitRows) { row in
-                            CategoryLimitRow(row: row)
-                        }
-                    }
-                }
+                    billsSection
 
-                Section {
-                    if store.billsThisPeriod.isEmpty {
-                        ContentUnavailableView {
-                            Label("No bills yet", systemImage: "doc.text")
-                        } description: {
-                            Text("Add rent, phone and the rest so they're counted before they happen.")
-                        } actions: {
-                            Button("Add a bill") { sheet = .addBill }
+                    if !limitRows.isEmpty {
+                        sectionTitle("What for limits")
+                        card {
+                            ForEach(limitRows) { row in
+                                CategoryLimitRow(row: row)
+                                    .padding(.vertical, 8)
+                                if row.id != limitRows.last?.id { divider }
+                            }
                         }
-                    } else {
-                        ForEach(store.billsThisPeriod) { bill in
-                            PlanBillRow(bill: bill)
-                        }
-                        Button("Add a bill", systemImage: "plus") { sheet = .addBill }
                     }
-                } header: {
-                    Text("Bills before payday")
-                }
 
-                Section {
-                    ForecastRow(forecast: store.forecast, currencyCode: store.currencyCode)
+                    moreSection
                 }
-
-                Section("More") {
-                    Button {
-                        sheet = .share
-                    } label: {
-                        LabeledContent {
-                            Text(store.sharing.isActive ? String(localized: "Shared") : String(localized: "Just you"))
-                        } label: {
-                            Label(store.sharing.isActive ? "Shared plan" : "Spend together", systemImage: "person.2.circle")
-                        }
-                    }
-                    .tint(Palette.ink)
-                    NavigationLink(value: PlanDestination.netWorth) {
-                        LabeledContent {
-                            Text(Money(minorUnits: store.netWorth.total, currencyCode: store.currencyCode).formatted(locale: locale))
-                        } label: {
-                            Label("Your total", systemImage: "sum")
-                        }
-                    }
-                    NavigationLink(value: PlanDestination.debts) {
-                        LabeledContent {
-                            Text(debtSummary)
-                        } label: {
-                            Label { Text("Debts") } icon: { Image.app("person.2") }
-                        }
-                    }
-                    LabeledContent {
-                        Text("Coming in 1.2")
-                    } label: {
-                        Label { Text("Goals") } icon: { Image.app("star") }
-                    }
-                    .foregroundStyle(Palette.iron)
-                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 32)
             }
-            .listStyle(.insetGrouped)
-            .softTopEdge()
+            .background(Palette.bone)
+            .scrollIndicators(.hidden)
+            .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationTitle("Plan")
-            .navigationSubtitle(Text("Payday \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))"))
             .navigationDestination(for: PlanDestination.self) { destination in
                 switch destination {
                 case .debts: DebtsView()
@@ -116,21 +72,137 @@ struct PlanView: View {
         }
     }
 
-    /// The day's number for the rest of the period, following the split as you drag.
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(Money(minorUnits: previewDaily, currencyCode: store.currencyCode).formatted(locale: locale))
-                .font(.entryAmount)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .contentTransition(.numericText(value: Double(previewDaily)))
-                .animation(.appSnappy, value: previewDaily)
-            Text("a day for the next ^[\(store.daysUntilPayday) day](inflect: true)")
-                .font(.medeo(17, relativeTo: .body))
-                .foregroundStyle(Palette.iron)
+    // MARK: Pieces
+
+    private var header: some View {
+        HStack(alignment: .center) {
+            Text("Plan")
+                .font(.displayTitle)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Label {
+                Text("Payday \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
+            } icon: {
+                Image.app("calendar").foregroundStyle(Palette.violetText)
+            }
+            .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+            .padding(.horizontal, 12)
+            .frame(minHeight: 36)
+            .background(Palette.paper, in: .capsule)
         }
-        .accessibilityElement(children: .combine)
+        .padding(.horizontal, 4)
+        .padding(.top, 8)
     }
+
+    private var billsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Bills before payday")
+                    .font(.sectionTitle)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button { sheet = .addBill } label: {
+                    Label { Text("Bill") } icon: { Image.app("plus") }
+                        .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+                        .foregroundStyle(Palette.violetText)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 34)
+                        .background(Palette.lavender, in: .capsule)
+                        .frame(minHeight: Metrics.minTapTarget)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(Text("Add a bill"))
+            }
+            .padding(.horizontal, 4)
+
+            card {
+                if store.billsThisPeriod.isEmpty {
+                    Text("No bills before payday. Add rent, phone and the rest so they're counted before they happen.")
+                        .font(.rowDetail)
+                        .foregroundStyle(Palette.iron)
+                        .lineSpacing(4)
+                        .padding(.vertical, 16)
+                } else {
+                    ForEach(store.billsThisPeriod) { bill in
+                        PlanBillRow(bill: bill)
+                        if bill.id != store.billsThisPeriod.last?.id { divider }
+                    }
+                }
+            }
+        }
+    }
+
+    private var moreSection: some View {
+        card {
+            moreRow(icon: "person.2", tint: Palette.violetText, fill: Palette.lavender, title: "Spend together", value: store.sharing.isActive ? String(localized: "On") : String(localized: "Off")) {
+                sheet = .share
+            }
+            divider
+            NavigationLink(value: PlanDestination.debts) {
+                moreRowLabel(icon: "arrow.left.arrow.right", tint: Palette.careText, fill: Palette.care.opacity(0.18), title: "Debts", value: debtSummary)
+            }
+            .buttonStyle(.plain)
+            divider
+            NavigationLink(value: PlanDestination.netWorth) {
+                moreRowLabel(icon: "sum", tint: Palette.ok, fill: Palette.ok.opacity(0.15), title: "Your total", value: Money(minorUnits: store.netWorth.total, currencyCode: store.currencyCode).formatted(locale: locale, showsFraction: false))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func moreRow(icon: String, tint: Color, fill: Color, title: LocalizedStringResource, value: String, action: @escaping @MainActor () -> Void) -> some View {
+        Button(action: action) {
+            moreRowLabel(icon: icon, tint: tint, fill: fill, title: title, value: value)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func moreRowLabel(icon: String, tint: Color, fill: Color, title: LocalizedStringResource, value: String) -> some View {
+        HStack(spacing: 12) {
+            Image.app(icon)
+                .foregroundStyle(tint)
+                .frame(width: 32, height: 32)
+                .background(fill, in: .rect(cornerRadius: Metrics.chipRadius))
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.rowTitle)
+                .foregroundStyle(Palette.ink)
+            Spacer(minLength: 8)
+            Text(value)
+                .font(.rowDetail)
+                .foregroundStyle(Palette.iron)
+                .lineLimit(1)
+            Image.app("chevron.forward")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Palette.ash)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: 56)
+        .contentShape(.rect)
+    }
+
+    private func sectionTitle(_ title: LocalizedStringResource) -> some View {
+        Text(title)
+            .font(.sectionTitle)
+            .padding(.horizontal, 4)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// White card, the board's 22 pt corners.
+    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(spacing: 0) { content() }
+            .padding(.horizontal, 16)
+            .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(Palette.ink.opacity(0.08))
+            .frame(height: 0.5)
+    }
+
+    // MARK: Numbers
 
     /// Today's daily amount, moved by however much the handle is being dragged.
     private var previewDaily: Int {
@@ -147,13 +219,13 @@ struct PlanView: View {
         return "Payday arrives with \(amount) put aside. Drag left to spend more."
     }
 
-    /// "£40 owed to you · £25 you owe", or "None" when there are no open debts.
+    /// "+£40 · −£25", or "None" when there are no open debts.
     private var debtSummary: String {
         let owed = store.openDebtsTotal(.owedToMe)
         let owe = store.openDebtsTotal(.iOwe)
         var parts: [String] = []
         if owed.minorUnits > 0 { parts.append(String(localized: "+\(owed.formatted(locale: locale, showsFraction: false))")) }
-        if owe.minorUnits > 0 { parts.append(String(localized: "−\(owe.formatted(locale: locale, showsFraction: false))")) }
+        if owe.minorUnits > 0 { parts.append(String(localized: "You owe \(owe.formatted(locale: locale, showsFraction: false))")) }
         return parts.isEmpty ? String(localized: "None") : parts.joined(separator: " · ")
     }
 
@@ -161,6 +233,30 @@ struct PlanView: View {
         store.plan.categoryLimits
             .map { CategoryLimit(category: $0.key, limit: $0.value, spent: store.spent(on: $0.key), currencyCode: store.currencyCode) }
             .sorted { $0.fraction > $1.fraction }
+    }
+}
+
+/// The day's number, big, with how many days it's for. Its own view so a drag
+/// on the split redraws only this and the bar.
+private struct PlanHero: View {
+    let daily: Int
+    let days: Int
+    let currencyCode: String
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(Money(minorUnits: daily, currencyCode: currencyCode).formatted(locale: locale))
+                .font(.entryAmount)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+            Text("a day for the next ^[\(days) day](inflect: true)")
+                .font(.medeo(17, relativeTo: .body))
+                .foregroundStyle(Palette.iron)
+        }
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .combine)
     }
 }
 

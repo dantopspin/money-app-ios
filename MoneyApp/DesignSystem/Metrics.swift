@@ -19,9 +19,6 @@ enum Metrics {
     static let swatchRadius = 3.0
     /// Bars and slices in charts.
     static let chartMarkRadius = 4.0
-    /// The Today ring never grows past this, whatever the screen width.
-    static let ringMaxSize = 300.0
-    static let ringLineWidth = 18.0
     /// Main buttons are 56 pt tall (spec rule 1).
     static let primaryButtonHeight = 56.0
     /// Apple's minimum tap target.

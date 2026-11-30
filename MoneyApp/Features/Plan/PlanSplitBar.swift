@@ -19,7 +19,7 @@ struct PlanSplitBar: View {
     @Environment(\.locale) private var locale
     @State private var width: CGFloat = 0
 
-    private let height: CGFloat = 200
+    private let height: CGFloat = 240
     private let gap: CGFloat = 3
 
     var body: some View {
@@ -27,9 +27,9 @@ struct PlanSplitBar: View {
         let free = max(0, limit - bills - saved)
 
         HStack(spacing: gap) {
-            segment(title: "Bills", amount: bills, fill: Palette.care.opacity(0.25), text: Palette.careText, share: bills)
+            segment(title: "Bills", amount: bills, fill: Palette.care.opacity(0.18), text: Palette.careText, share: bills)
             segment(title: "Put aside", amount: saved, fill: Palette.ok.opacity(0.2), text: Palette.ok, share: saved)
-            segment(title: "Free to spend", amount: free, fill: Palette.violet, text: Palette.ink, share: nil)
+            segment(title: "Free to spend", amount: free, fill: Palette.violetText, text: Palette.inkInverse, share: nil)
         }
         .frame(height: height)
         .clipShape(.rect(cornerRadius: Metrics.cardRadius))
@@ -43,7 +43,8 @@ struct PlanSplitBar: View {
                 .offset(x: handleX(saved) - Metrics.minTapTarget / 2)
         }
         .coordinateSpace(.named(SplitSpace.bar))
-        .haptic(.selection, trigger: saved)
+        // One tick per tenth of the plan, not per step: a fast drag stays smooth.
+        .haptic(.selection, trigger: limit > 0 ? saved * 10 / limit : 0)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Put aside before payday"))
         .accessibilityValue(Text("\(money(saved)). \(money(free)) free to spend"))
@@ -129,9 +130,9 @@ struct PlanSplitBar: View {
         segmentWidth(bills) + gap + segmentWidth(saved) + (saved > 0 ? gap : 0)
     }
 
-    /// One drag step: 10 in the currency's main unit (£10, ¥10).
+    /// One drag step: about 1% of the plan, rounded to 1, 2 or 5 of a power of ten.
     private var step: Int {
-        PlanSplit.step(currencyCode: currencyCode)
+        PlanSplit.step(limit: limit, currencyCode: currencyCode)
     }
 
     private func money(_ minorUnits: Int) -> String {
@@ -145,11 +146,19 @@ private enum SplitSpace {
 
 /// The split's arithmetic, kept out of the view so it can be tested.
 enum PlanSplit {
-    /// 10 in the currency's main unit.
-    static func step(currencyCode: String) -> Int {
-        var step = 10
-        for _ in 0..<CurrencyInfo.fractionDigits(for: currencyCode) { step *= 10 }
-        return step
+    /// About 1% of the plan, rounded to 1, 2 or 5 × a power of ten, and never less
+    /// than one main unit: £20 steps on a £2,000 plan, ₸5,000 on ₸660,000. (Fixed:
+    /// a flat 10-unit step meant 66,000 steps for tenge, and the drag lagged and stuck.)
+    static func step(limit: Int, currencyCode: String) -> Int {
+        var unit = 1
+        for _ in 0..<CurrencyInfo.fractionDigits(for: currencyCode) { unit *= 10 }
+        let target = max(unit, limit / 100)
+        var power = 1
+        while power * 10 <= target { power *= 10 }
+        for multiple in [5, 2, 1] where power * multiple <= target {
+            return power * multiple
+        }
+        return power
     }
 
     /// The amount put aside when the handle sits at `x` in a bar `width` wide:
