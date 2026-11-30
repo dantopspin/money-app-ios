@@ -56,6 +56,10 @@ struct RootView: View {
 
     /// A finished onboarding (first run or a re-run from Settings) is followed by the tour.
     private func finishOnboarding() {
+        // Arrival on Today: the number is the one onboarding ended on, so it doesn't
+        // roll up again; the card stack rises into place, as the Card step built it.
+        TodayAmountView.markSeen(store.allowance.remainingToday, currencyCode: store.currencyCode)
+        router.isArrivingFromOnboarding = true
         hasSeenTour = false
         hasFinishedOnboarding = true
         // Chose "I already use another app" on Welcome. The tour waits for this sheet.

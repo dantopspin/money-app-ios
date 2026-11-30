@@ -1,11 +1,30 @@
 import SwiftUI
 
+/// "When do you get paid next?"
+///
+/// Motion: your card shrinks to the top of the screen (`OnboardingHero.money`), so the
+/// money the date is about stays in view. The calendar arrives as the calendar icon:
+/// a tile that opens out into the date picker (`matchedGeometryEffect`), once per
+/// onboarding. After that, every date change bounces the icon by the summary line.
 struct PaydayStep: View {
     @Bindable var model: OnboardingModel
+    /// The tile has opened into the calendar.
+    @State private var isCalendarOpen = false
+    @Namespace private var calendar
+    @Environment(\.heroNamespace) private var heroes
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                OnboardingMiniCard(
+                    name: model.cardName,
+                    balance: model.formatted(model.balance.minorUnits, locale: locale),
+                    tint: model.cardTint,
+                    hero: heroes?.hero(OnboardingHero.money)
+                )
+
                 StepHeader(title: "When do you get paid next?", subtitle: "Your money has to last until then.")
 
                 ScrollView(.horizontal) {
@@ -19,13 +38,15 @@ struct PaydayStep: View {
                 }
                 .scrollIndicators(.hidden)
 
-                DatePicker("Next payday", selection: $model.nextPayday, in: model.tomorrow..., displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .tint(Palette.violetText)
-                    .padding(8)
-                    .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
+                calendarArea
 
                 HStack(spacing: 6) {
+                    Image.app("calendar")
+                        .font(.rowValue)
+                        .foregroundStyle(Palette.violetText)
+                        .symbolEffect(.bounce, options: .nonRepeating, value: model.nextPayday)
+                        .symbolEffectsRemoved(reduceMotion)
+                        .accessibilityHidden(true)
                     Text(model.nextPayday, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
                         .font(.rowValue)
                     Text("· ^[\(model.daysToPayday) day](inflect: true) from today")
@@ -42,5 +63,44 @@ struct PaydayStep: View {
         .scrollBounceBehavior(.basedOnSize)
         .softTopEdge()
         .haptic(.selection, trigger: model.nextPayday)
+        .task {
+            guard !isCalendarOpen else { return }
+            guard model.isFirstVisit(.payday), !reduceMotion else {
+                isCalendarOpen = true
+                return
+            }
+            // Opens as the step finishes arriving, so the tile is seen, then becomes the calendar.
+            await Animation.appExpand.delay(0.3).run { isCalendarOpen = true }
+        }
+    }
+
+    /// The calendar tile, then the calendar it opens into. The paper background is the
+    /// shared element; the picker fades in on it as it grows.
+    @ViewBuilder
+    private var calendarArea: some View {
+        if isCalendarOpen {
+            DatePicker("Next payday", selection: $model.nextPayday, in: model.tomorrow..., displayedComponents: .date)
+                .datePickerStyle(.graphical)
+                .tint(Palette.violetText)
+                .padding(8)
+                .background {
+                    RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                        .fill(Palette.paper)
+                        .matchedGeometryEffect(id: "calendar", in: calendar)
+                }
+                .transition(.opacity)
+        } else {
+            RoundedRectangle(cornerRadius: Metrics.iconTileRadius)
+                .fill(Palette.paper)
+                .overlay {
+                    Image.app("calendar")
+                        .font(.heroSymbol)
+                        .foregroundStyle(Palette.violetText)
+                }
+                .frame(width: 72, height: 72)
+                .matchedGeometryEffect(id: "calendar", in: calendar)
+                .transition(.opacity)
+                .accessibilityHidden(true)
+        }
     }
 }

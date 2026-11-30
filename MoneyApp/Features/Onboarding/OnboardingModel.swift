@@ -122,6 +122,15 @@ final class OnboardingModel {
         return true
     }
 
+    /// Steps whose arrival motion has played (Card's stack rising, Payday's calendar
+    /// opening). Going back shows them settled: an introduction plays once.
+    @ObservationIgnored private var introduced: Set<OnboardingStep> = []
+
+    /// True the first time it's asked for `step`, false after.
+    func isFirstVisit(_ step: OnboardingStep) -> Bool {
+        introduced.insert(step).inserted
+    }
+
     /// From the number screen when bills are more than the money.
     func goToBills() {
         isMovingBack = true

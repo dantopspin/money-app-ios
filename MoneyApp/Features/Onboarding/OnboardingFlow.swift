@@ -1,13 +1,17 @@
 import SwiftUI
 
-/// The first-run flow. Each step pushes in from the trailing edge (back pops the
-/// other way); the main button sits in a bottom safe-area bar on every screen.
-/// Welcome and Pro are dark; the setup steps show four progress dots.
+/// The first-run flow. One continuous space, not a stack of pushed pages: the
+/// things that persist between steps (your card, your money, today's number) fly
+/// from one step to the next (`OnboardingHero`), while each step's words and
+/// controls hand over with a short directional blend. The main button sits in a
+/// bottom safe-area bar on every screen. Welcome and Pro are dark; the setup steps
+/// show four progress dots. With Reduce Motion nothing flies; steps crossfade.
 struct OnboardingFlow: View {
     let onFinish: @MainActor () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @State private var model = OnboardingModel()
+    @Namespace private var heroes
 
     var body: some View {
         NavigationStack {
@@ -15,6 +19,7 @@ struct OnboardingFlow: View {
                 OnboardingStepView(model: model)
                     .id(model.step)
                     .transition(stepTransition)
+                    .environment(\.heroNamespace, reduceMotion ? nil : heroes)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(model.step.isDark ? Palette.obsidian : Palette.bone)
@@ -36,16 +41,21 @@ struct OnboardingFlow: View {
             }
         }
         .environment(\.colorScheme, model.step.isDark ? .dark : colorScheme)
-        .animation(.appSmooth, value: model.step)
+        .animation(reduceMotion ? .appSmooth : .appStep, value: model.step)
         .haptic(.impact(weight: .light), trigger: model.step)
     }
 
+    /// A 28 pt drift says which way you went; the heroes carry the real movement.
+    /// (Was a full-width push, which slid the heroes off with the page and broke them.)
     private var stepTransition: AnyTransition {
         if reduceMotion {
-            .opacity
-        } else {
-            .push(from: model.isMovingBack ? .leading : .trailing)
+            return .opacity
         }
+        let drift: CGFloat = model.isMovingBack ? -28 : 28
+        return .asymmetric(
+            insertion: .opacity.combined(with: .offset(x: drift)),
+            removal: .opacity.combined(with: .offset(x: -drift))
+        )
     }
 }
 

@@ -2,10 +2,15 @@ import SwiftUI
 
 /// The aha moment, done for real: one tap logs a payment and the daily number drops.
 /// The mic opens the real voice entry, so the main feature is tried in the first minute.
+///
+/// Motion: today's number is the reveal's figure card, carried over
+/// (`OnboardingHero.figure`), so the payment visibly lands on the number you were just
+/// given: the digits roll down, the bar shortens and the payment row rises in.
 struct FirstPaymentStep: View {
     let model: OnboardingModel
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
+    @Environment(\.heroNamespace) private var heroes
     @State private var isVoiceShown = false
 
     var body: some View {
@@ -53,15 +58,13 @@ struct FirstPaymentStep: View {
 
     private var leftToday: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Left today")
-                .font(.rowDetail)
-                .foregroundStyle(Palette.iron)
-            Text(Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode).formatted(locale: locale, showsFraction: false))
-                .font(.entryAmount)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .foregroundStyle(model.firstPayment == nil ? Palette.ink : Palette.violetText)
-                .rollingNumber(store.allowance.remainingToday)
+            OnboardingFigure(
+                title: Text("You can spend today"),
+                amount: Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode).formatted(locale: locale),
+                value: store.allowance.remainingToday,
+                progress: store.allowance.ringProgress
+            )
+            .animation(.appSmooth, value: store.allowance.remainingToday)
             if let payment = model.firstPayment {
                 Divider()
                     .padding(.vertical, 6)
@@ -82,9 +85,10 @@ struct FirstPaymentStep: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        .padding(18)
+        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
+        .hero(heroes?.hero(OnboardingHero.figure))
         .animation(.appCard, value: model.firstPayment)
     }
 
