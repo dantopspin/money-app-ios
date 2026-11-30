@@ -28,7 +28,8 @@ A view shows at most one sheet: hold it as an optional enum and use `.sheet(item
 
 The app's state machines, so you can find them:
 
-- `AppRouter.sheet: AppSheet?`: the window-level sheet (Add, Voice, Check list, Settings).
+- `AppRouter.sheet: AppSheet?`: the window-level sheet (Add, Voice, Snap, Check list, Settings).
+- `MainTabView.isAddMenuOpen`: the + menu. The + tab never becomes `selectedTab`; picking it toggles the menu. Any sheet opening closes it.
 - `AppRouter.opens`: 1 at launch, +1 per return from the background. Today's number rolls once per open (`rolledForOpen`), from the last figure seen.
 - `OnboardingModel.step: OnboardingStep`: welcome → card → payday → bills → reveal → first payment → reminders → trial. `next()`/`back()` ignore a second tap within 350 ms. The plan is saved (`commit`) when leaving reveal.
 - `TourModel`: idle → playing (`begin` freezes a playlist) → idle (`end`). Present the tour only when `begin` returns true.
@@ -51,4 +52,4 @@ New or changed drawn icons: edit `Design/Icons/source`, run the draw-icons build
 - `.regular` glass by default: it blurs and adapts its foreground to whatever is behind it. `.clear` only over photos or video, with a dimming layer if text or symbols sit on it.
 - Custom glass shapes that sit together go in one `GlassEffectContainer`. They merge into one piece at about twice the gap, so set `spacing` on purpose: equal to the gap keeps them apart, larger lets them join.
 - Glass morphs only flow between shapes within the container's spacing; farther apart they fade in place. To slide a selection between buttons, move one view with `matchedGeometryEffect`.
-- The canvas Add menu (a vertical bar growing out of +) will need one container around the + and its three buttons, with spacing large enough that the bar grows out of the button rather than fading in.
+- `AddMenu`: one container; the three icons are one piece of glass (`glassEffectUnion`), labels are separate pills.

@@ -1,8 +1,8 @@
 import SwiftUI
 import TipKit
 
-/// Profile (Settings) on the leading side; Say it, the Check list (with its count)
-/// and the prominent Add on the trailing side. System toolbar items get Liquid Glass and adapt to
+/// Profile (Settings) on the leading side; Say it and the Check list (with its count)
+/// on the trailing side. Add is the + in the tab bar. System toolbar items get Liquid Glass and adapt to
 /// iPhone Duo's vertical bar.
 struct TodayToolbar: ToolbarContent {
     let checkCount: Int
@@ -33,11 +33,5 @@ struct TodayToolbar: ToolbarContent {
                 .badge(checkCount)
         }
         .visibilityPriority(.high)
-
-        // The screen's one primary action: tinted, last, never pushed into overflow.
-        ToolbarItem(placement: .topBarPinnedTrailing) {
-            AddPaymentToolbarButton(sourceID: "add.today")
-                .tourStop(.addPayment)
-        }
     }
 }

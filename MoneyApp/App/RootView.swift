@@ -6,7 +6,6 @@ struct RootView: View {
     @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @AppStorage("hasSeenTour") private var hasSeenTour = false
-    @Namespace private var sheetZoom
 
     var body: some View {
         @Bindable var router = router
@@ -24,11 +23,12 @@ struct RootView: View {
         .animation(.appSmooth, value: hasFinishedOnboarding)
         .sheet(item: $router.sheet) { sheet in
             switch sheet {
-            case .add(let source):
+            case .add:
                 AddPaymentSheet()
-                    .zoomsFrom(source, in: sheetZoom)
             case .voice:
                 VoiceEntrySheet { }
+            case .snap:
+                SnapReceiptSheet { }
             case .checkList:
                 CheckListSheet()
             case .settings:
@@ -40,7 +40,6 @@ struct RootView: View {
         }
         .onOpenURL(perform: router.open)
         .environment(\.hapticsEnabled, hapticsEnabled)
-        .environment(\.sheetZoomNamespace, sheetZoom)
     }
 
     /// A finished onboarding (first run or a re-run from Settings) is followed by the tour.

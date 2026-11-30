@@ -31,7 +31,7 @@ The feel that the HTML mockups couldn't reach comes from using system components
 
 | What | How |
 | --- | --- |
-| Tab bar | System `TabView` with Liquid Glass. It shrinks on scroll and gets the vertical bar on iPhone Duo. Tabs only navigate; Add is the tinted toolbar button on Today and History, as the HIG asks. Search is the system search tab (`Tab(role: .search)`), its own glass circle, with category and card suggestions. |
+| Tab bar | System `TabView` with Liquid Glass. It shrinks on scroll and gets the vertical bar on iPhone Duo. Its trailing circle is + (`AppTab.add`): it never becomes the selected tab, it opens `AddMenu`, a glass bar that grows up out of it with Type it, Say it and Snap it. Search lives in History (`.searchable` with category and card suggestions). |
 | Scrolling | Real `ScrollView` and `List` physics, soft scroll-edge effects, and a paging card stack (`scrollTargetBehavior(.viewAligned)`). |
 | Lists | Inset-grouped `List` with system spacing, swipe actions, context menus with previews, and `searchable`. |
 | Sheets | System sheets with detents and a grabber. The main button sits in `safeAreaBar` and stays reachable. |
@@ -175,7 +175,6 @@ Line and cap heights are measured from the fonts (Medeo Sans 1.3 and 0.71; SF Pr
 | **Notices** | If pull to refresh can't update rates or sync the shared plan, the bottom accessory says so with Try again, and VoiceOver reads it. Background retries stay silent. |
 | **Pro plans** | Settings → See Pro plans uses Apple's `SubscriptionStoreView`: price, length, trial eligibility, renewal terms, Restore, Terms and Privacy, all from StoreKit. |
 | **Welcome sheets** | `FeatureIntroSheet`: Apple's "Welcome to…" layout (icon, title, three points, privacy note, Continue), revealed in order with a short rise. Shown once after joining a shared plan ("Welcome to Alex's plan"); reuse it for What's new from 1.1. Adapted from Balaji Venkatesh's Apple-style onboarding. |
-| **Add zoom** | The Add sheet grows out of the toolbar's + (system zoom transition, `sheetZoomSource` / `zoomsFrom`), and shrinks back into it. From a widget, link or shortcut it slides up as usual. The technique from the MMenu sample, without its menu: a menu in front of Add would cost a tap on the app's most frequent action. |
 | **Undo** | Saves and deletes both show Undo in the tab bar for a few seconds. Shaking the phone also works ("Undo Delete Coffee"). An undone delete marks its bill paid again. |
 | **Purchases** | StoreKit 2. Prices, trial length and eligibility come from the App Store. It handles Restore, Manage subscription, Ask to Buy and renewals, and shows the renewal terms App Review asks for. |
 

@@ -50,6 +50,10 @@ final class AppRouter {
         sheet = .voice
     }
 
+    func presentSnap() {
+        sheet = .snap
+    }
+
     func presentCheckList() {
         sheet = .checkList
     }
@@ -100,6 +104,7 @@ final class AppRouter {
 enum AppSheet: Identifiable, Hashable {
     case add(source: String?)
     case voice
+    case snap
     case checkList
     case settings
 
@@ -107,6 +112,7 @@ enum AppSheet: Identifiable, Hashable {
         switch self {
         case .add: "add"
         case .voice: "voice"
+        case .snap: "snap"
         case .checkList: "checkList"
         case .settings: "settings"
         }

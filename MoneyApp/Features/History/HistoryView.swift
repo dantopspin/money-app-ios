@@ -92,9 +92,6 @@ struct HistoryView: View {
                             }
                         }
                     }
-                    ToolbarItem(placement: .topBarPinnedTrailing) {
-                        AddPaymentToolbarButton(sourceID: "add.history")
-                    }
                 }
                 .sheet(isPresented: $isImportPresented) {
                     ImportSheet()

@@ -5,5 +5,6 @@ enum AppTab: Hashable {
     case history
     case plan
     case charts
-    case search
+    /// The + circle at the trailing end. Selecting it opens the Add menu.
+    case add
 }
