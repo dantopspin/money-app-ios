@@ -11,6 +11,23 @@ final class AppRouter {
     static let shared = AppRouter()
 
     var selectedTab: AppTab = .today
+    /// App opens this run: the cold launch is 1, each return from the background adds one.
+    /// Pulling down Notification or Control Center (inactive → active) isn't an open.
+    private(set) var opens = 1
+    @ObservationIgnored private var wasInBackground = false
+    /// The open that Today's number last rolled for, so it rolls once per open.
+    @ObservationIgnored var rolledForOpen = 0
+
+    func sceneDidEnterBackground() {
+        wasInBackground = true
+    }
+
+    func sceneDidBecomeActive() {
+        guard wasInBackground else { return }
+        wasInBackground = false
+        opens += 1
+    }
+
     /// The one window-level sheet that's up, if any. One value instead of a flag per
     /// sheet, so two can never be "open" at once and a new request replaces the old.
     var sheet: AppSheet?

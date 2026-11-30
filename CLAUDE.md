@@ -29,6 +29,7 @@ A view shows at most one sheet: hold it as an optional enum and use `.sheet(item
 The app's state machines, so you can find them:
 
 - `AppRouter.sheet: AppSheet?`: the window-level sheet (Add, Voice, Check list, Settings).
+- `AppRouter.opens`: 1 at launch, +1 per return from the background. Today's number rolls once per open (`rolledForOpen`), from the last figure seen.
 - `OnboardingModel.step: OnboardingStep`: welcome → card → payday → bills → reveal → first payment → reminders → trial. `next()`/`back()` ignore a second tap within 350 ms. The plan is saved (`commit`) when leaving reveal.
 - `TourModel`: idle → playing (`begin` freezes a playlist) → idle (`end`). Present the tour only when `begin` returns true.
 - `HoldToConfirmSheet.Phase`: idle → holding → working → done | failed. The action throws on failure; `onFinish` runs only after success, once the sheet is gone.

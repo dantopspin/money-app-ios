@@ -25,6 +25,7 @@ struct MoneyApp: App {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
+                router.sceneDidBecomeActive()
                 // A new day means a new daily number.
                 store.now = .now
                 ReviewMoments.recordActiveDay(.now)
@@ -34,6 +35,7 @@ struct MoneyApp: App {
                     await Reminders.reschedule(for: store)
                 }
             case .background:
+                router.sceneDidEnterBackground()
                 store.save()
                 QuickAction.install(isReady: UserDefaults.standard.bool(forKey: "hasFinishedOnboarding"))
             default:

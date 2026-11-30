@@ -17,6 +17,16 @@ struct StateMachineTests {
         #expect(router.addSourceID == nil)
     }
 
+    @Test func onlyAReturnFromTheBackgroundCountsAsAnOpen() {
+        let router = AppRouter()
+        #expect(router.opens == 1)
+        router.sceneDidBecomeActive()
+        #expect(router.opens == 1)
+        router.sceneDidEnterBackground()
+        router.sceneDidBecomeActive()
+        #expect(router.opens == 2)
+    }
+
     @Test func onboardingIgnoresADoubleTap() {
         let model = OnboardingModel(region: Locale.Region("KZ"), currencyCode: "KZT")
         model.next()
