@@ -11,6 +11,8 @@ enum Metrics {
     static let cardRadius = 22.0
     /// Corner radius for small tiles and keypad keys.
     static let tileRadius = 16.0
+    /// Small labels on a card face, like the currency code. Concentric with a card's 22 at a ~14 pt inset.
+    static let chipRadius = 8.0
     /// Colour swatches in legends and lists.
     static let swatchRadius = 3.0
     /// Bars and slices in charts.

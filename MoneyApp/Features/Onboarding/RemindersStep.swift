@@ -1,53 +1,101 @@
 import SwiftUI
 
-/// Permission priming: show what the reminders will look like, then the system
-/// prompt from the footer button. The two examples arrive one after the other,
-/// the way they would on the Lock Screen.
+/// Permission priming: a lock screen with the person's real reminders drops in on a
+/// loop (after Kavsoft's NotificationPermission sample), before iOS asks.
 struct RemindersStep: View {
+    @Environment(MoneyStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
     @State private var shown = 0
 
     var body: some View {
-        QuestionScaffold(title: "Want a nudge before bills are due?", subtitle: "One reminder the day before. Never ads.") {
-            VStack(alignment: .leading, spacing: 10) {
-                if shown >= 1 {
-                    ReminderExample(time: "6:00 PM", title: "Rent is due tomorrow", detail: "£550 is already counted in your daily number.")
-                        .transition(reduceMotion ? .opacity : .appRise)
-                }
-                if shown >= 2 {
-                    ReminderExample(time: "8:00 AM", title: "Good morning", detail: "You can spend £53 today.")
-                        .transition(reduceMotion ? .opacity : .appRise)
-                }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                StepHeader(
+                    title: "A nudge when it matters",
+                    subtitle: "Your number each morning, and a heads-up the day before a bill. Nothing else, never ads."
+                )
+                lockScreen
             }
-            // Room for both, so nothing below jumps as they arrive.
-            .frame(minHeight: 170, alignment: .top)
+            .padding(.horizontal)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .softTopEdge()
         .haptic(.impact(flexibility: .soft, intensity: 0.5), trigger: shown)
-        .task {
-            guard shown == 0 else { return }
-            for step in 1...2 {
-                try? await Task.sleep(for: .seconds(step == 1 ? 0.35 : 0.7))
-                withAnimation(.appCard) { shown = step }
+        .task { await play() }
+    }
+
+    private var lockScreen: some View {
+        VStack(spacing: 10) {
+            Text("8:00")
+                .font(.medeo(56, weight: .semibold, relativeTo: .largeTitle))
+                .foregroundStyle(Palette.ink)
+                .padding(.vertical, 8)
+            if shown >= 1 {
+                ReminderBubble(
+                    title: "Good morning",
+                    time: "now",
+                    detail: "You can spend \(amount(store.allowance.dailyAmount)) today."
+                )
+                .transition(reduceMotion ? .opacity : .appRise)
             }
+            if shown >= 2, let bill = store.bills.first {
+                ReminderBubble(
+                    title: "\(bill.name) is due tomorrow",
+                    time: "yesterday",
+                    detail: "\(amount(bill.amount.minorUnits)) is already counted in your daily number."
+                )
+                .transition(reduceMotion ? .opacity : .appRise)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, minHeight: 320, alignment: .top)
+        .background(
+            LinearGradient(colors: [Palette.violetText, Palette.obsidian], startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: .rect(cornerRadius: Metrics.cardRadius)
+        )
+        .environment(\.colorScheme, .dark)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("Example reminders"))
+    }
+
+    private func amount(_ minorUnits: Int) -> String {
+        Money(minorUnits: minorUnits, currencyCode: store.currencyCode).formatted(locale: locale, showsFraction: false)
+    }
+
+    private func play() async {
+        if reduceMotion {
+            shown = 2
+            return
+        }
+        while !Task.isCancelled {
+            for stage in 1...2 {
+                try? await Task.sleep(for: .milliseconds(stage == 1 ? 500 : 800))
+                guard !Task.isCancelled else { return }
+                withAnimation(.appCard) { shown = stage }
+            }
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            withAnimation(.appSmooth) { shown = 0 }
         }
     }
 }
 
-/// Looks like a notification banner: app glyph, name, time, title, body.
-private struct ReminderExample: View {
-    let time: LocalizedStringResource
-    let title: LocalizedStringResource
-    let detail: LocalizedStringResource
+private struct ReminderBubble: View {
+    let title: LocalizedStringKey
+    let time: LocalizedStringKey
+    let detail: LocalizedStringKey
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "circle.dashed")
-                .font(.headline)
+                .font(.rowTitle)
                 .foregroundStyle(Palette.inkInverse)
                 .frame(width: 38, height: 38)
-                .background(Palette.violet, in: .rect(cornerRadius: Metrics.tileRadius))
+                .background(Palette.violetText, in: .rect(cornerRadius: Metrics.chipRadius))
                 .accessibilityHidden(true)
-
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(title)
@@ -60,11 +108,10 @@ private struct ReminderExample: View {
                 Text(detail)
                     .font(.rowDetail)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(12)
         .background(.regularMaterial, in: .rect(cornerRadius: Metrics.cardRadius))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("Example reminder: \(title). \(detail)"))
     }
 }

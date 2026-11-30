@@ -2,10 +2,11 @@ import SwiftUI
 
 /// The first-run flow. Each step pushes in from the trailing edge (back pops the
 /// other way); the main button sits in a bottom safe-area bar on every screen.
+/// Welcome and Pro are dark; the setup steps show four progress dots.
 struct OnboardingFlow: View {
     let onFinish: @MainActor () -> Void
-    @Environment(MoneyStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @State private var model = OnboardingModel()
 
     var body: some View {
@@ -16,7 +17,7 @@ struct OnboardingFlow: View {
                     .transition(stepTransition)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(Palette.paper)
+            .background(model.step.isDark ? Palette.obsidian : Palette.bone)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if model.canGoBack {
@@ -24,20 +25,17 @@ struct OnboardingFlow: View {
                         Button("Back", systemImage: "chevron.backward", action: model.back)
                     }
                 }
-                if let number = model.step.questionNumber {
+                if let index = model.step.setupIndex {
                     ToolbarItem(placement: .principal) {
-                        ProgressView(value: Double(number), total: Double(OnboardingStep.questionCount))
-                            .tint(Palette.violet)
-                            .frame(width: 140)
-                            .animation(.appSmooth, value: number)
-                            .accessibilityLabel(Text("Question \(number) of \(OnboardingStep.questionCount)"))
+                        SetupDots(index: index, count: OnboardingStep.setupCount)
                     }
                 }
             }
             .safeAreaBar(edge: .bottom) {
-                OnboardingFooter(model: model, finish: finish)
+                OnboardingFooter(model: model, finish: onFinish)
             }
         }
+        .environment(\.colorScheme, model.step.isDark ? .dark : colorScheme)
         .animation(.appSmooth, value: model.step)
         .haptic(.impact(weight: .light), trigger: model.step)
     }
@@ -48,11 +46,6 @@ struct OnboardingFlow: View {
         } else {
             .push(from: model.isMovingBack ? .leading : .trailing)
         }
-    }
-
-    private func finish() {
-        store.start(with: model.plan, bills: model.plannedBills, card: model.startingCard)
-        onFinish()
     }
 }
 

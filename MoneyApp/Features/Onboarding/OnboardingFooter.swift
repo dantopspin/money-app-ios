@@ -18,13 +18,8 @@ struct OnboardingFooter: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            switch model.step {
-            case .building:
-                EmptyView()
-            case .result where model.billsExceedMoney:
-                EmptyView()
-            default:
-                PrimaryActionButton(primaryTitle, action: primaryAction)
+            if showsButtons {
+                OnboardingButton(title: primaryTitle, isDark: model.step.isDark, action: primaryAction)
                     .disabled(!model.canContinue || model.isPurchasing || (model.step == .trial && selectedProduct == nil))
                     .animation(.appSnappy, value: model.canContinue)
 
@@ -34,7 +29,7 @@ struct OnboardingFooter: View {
                             .font(.rowDetail)
                             .frame(minHeight: Metrics.minTapTarget)
                     }
-                    .tint(Palette.iron)
+                    .tint(model.step.isDark ? Palette.ash : Palette.iron)
                 }
             }
         }
@@ -44,7 +39,6 @@ struct OnboardingFooter: View {
             guard model.step == .reminders else { return }
             notifications = await Reminders.authorizationStatus()
         }
-        // Back from Settings with reminders switched on.
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, model.step == .reminders else { return }
             Task { notifications = await Reminders.authorizationStatus() }
@@ -52,38 +46,47 @@ struct OnboardingFooter: View {
         .alert("The purchase didn't go through", isPresented: $purchaseFailed) {
             Button("OK", role: .cancel) { }
         } message: {
-            Text("You haven't been charged. Try again, or tap Not now and subscribe later in Settings.")
+            Text("You haven't been charged. Try again, or keep the free version and subscribe later in Settings.")
         }
+    }
+
+    /// The number screen hides the buttons when bills are more than the money: its own "Change bills" leads.
+    private var showsButtons: Bool {
+        !(model.step == .reveal && model.billsExceedMoney)
     }
 
     private var primaryTitle: LocalizedStringResource {
         switch model.step {
-        case .welcome: "Start my plan"
-        case .moneyNow, .goal, .pain, .payRhythm: "Continue"
-        case .bills: model.bills.isEmpty ? "No bills before payday" : "Count my bills"
-        case .result: "Looks good"
+        case .welcome: "Set up in a minute"
+        case .card, .payday: "Next"
+        case .bills: model.bills.isEmpty ? "No bills before payday" : "Next"
+        case .reveal: "Log a payment"
+        case .firstPayment: model.firstPayment == nil ? "Next" : "Nice. Next"
         case .reminders:
             switch notifications {
-            case .authorized, .provisional, .ephemeral: "Continue"
+            case .authorized, .provisional, .ephemeral: "Next"
             case .denied: "Open Settings"
             default: "Turn on reminders"
             }
         case .trial: trialButtonTitle
-        case .building: ""
         }
     }
 
     private var secondaryTitle: LocalizedStringResource? {
         switch model.step {
-        case .reminders, .trial: "Not now"
+        case .firstPayment where model.firstPayment == nil: "Skip for now"
+        case .reminders: "Not now"
+        case .trial: "Keep the free version"
         default: nil
         }
     }
 
     private func primaryAction() {
         switch model.step {
+        case .reveal:
+            model.commit(to: store)
+            model.next()
         case .reminders where notifications == .denied:
-            // iOS won't ask twice. Send them to the switch, and let them carry on.
             if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
                 openURL(url)
             }

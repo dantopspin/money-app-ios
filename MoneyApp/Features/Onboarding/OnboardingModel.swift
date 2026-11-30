@@ -8,61 +8,86 @@ final class OnboardingModel {
     /// Drives the push direction of the step transition.
     private(set) var isMovingBack = false
 
-    var goals: Set<OnboardingGoal> = []
-    var pain: OnboardingPain?
-    /// Picking a rhythm suggests the next payday; the date picker can then change it.
-    var rhythm: PayRhythm? {
+    // MARK: Card
+
+    /// Card names for the phone's region, then Cash.
+    let banks: [BankSuggestion]
+    var cardName: String
+    var cardTint: Card.Tint
+    var balance: AmountInput
+    /// Starts from the phone's region. Changing it clears the amounts typed in the old one.
+    var currencyCode: String {
         didSet {
-            if let rhythm, rhythm != oldValue {
-                nextPayday = calendar.date(byAdding: .day, value: rhythm.defaultDaysToPayday, to: today) ?? nextPayday
-            }
+            guard currencyCode != oldValue else { return }
+            balance = AmountInput(fractionDigits: CurrencyInfo.fractionDigits(for: currencyCode))
+            bills.removeAll()
+        }
+    }
+    /// Kept across going back, so the first payment stays on the same card.
+    let cardID = UUID()
+
+    // MARK: Payday
+
+    /// Picking a rhythm suggests the next payday; the calendar can then change it.
+    var rhythm: PayRhythm = .monthly {
+        didSet {
+            guard rhythm != oldValue else { return }
+            nextPayday = calendar.date(byAdding: .day, value: rhythm.defaultDaysToPayday, to: today) ?? nextPayday
         }
     }
     var nextPayday: Date
-    var moneyNow: AmountInput
-    var bills: Set<BillPreset> = []
-    /// The plan picked on the trial screen.
+
+    // MARK: Bills
+
+    private(set) var bills: [BillDraft] = []
+
+    // MARK: First payment and Pro
+
+    private(set) var firstPayment: ExamplePayment?
+    private var firstPaymentID: Payment.ID?
+    /// The plan picked on the Pro screen.
     var trialProductID = PurchaseManager.yearlyID
     /// True while a purchase sheet is up, so the button can't be double-tapped.
     var isPurchasing = false
 
-    /// Main currency, picked on the first screen. Changing it clears the amount typed.
-    var currencyCode: String {
-        didSet {
-            if currencyCode != oldValue {
-                moneyNow = AmountInput(fractionDigits: CurrencyInfo.fractionDigits(for: currencyCode))
-            }
-        }
-    }
     let now: Date
     let calendar: Calendar
 
-    init(now: Date = .now, calendar: Calendar = .current, currencyCode: String = Locale.current.currency?.identifier ?? "GBP") {
+    init(
+        now: Date = .now,
+        calendar: Calendar = .current,
+        region: Locale.Region? = Locale.current.region,
+        currencyCode: String = Locale.current.currency?.identifier ?? "USD"
+    ) {
         self.now = now
         self.calendar = calendar
         self.currencyCode = currencyCode
+        let banks = BankSuggestion.suggestions(for: region)
+        self.banks = banks
+        cardName = banks.first?.name ?? String(localized: "Everyday")
+        cardTint = banks.first?.tint ?? .violet
+        balance = AmountInput(fractionDigits: CurrencyInfo.fractionDigits(for: currencyCode))
         let start = calendar.startOfDay(for: now)
-        nextPayday = calendar.date(byAdding: .day, value: 14, to: start) ?? start
-        moneyNow = AmountInput(fractionDigits: CurrencyInfo.fractionDigits(for: currencyCode))
+        nextPayday = calendar.date(byAdding: .day, value: PayRhythm.monthly.defaultDaysToPayday, to: start) ?? start
     }
 
-    private var today: Date { calendar.startOfDay(for: now) }
+    var today: Date { calendar.startOfDay(for: now) }
+
+    var tomorrow: Date { calendar.date(byAdding: .day, value: 1, to: today) ?? today }
 
     // MARK: Navigation
 
     var canGoBack: Bool {
         switch step {
-        case .welcome, .building, .result: false
+        case .welcome, .firstPayment: false
         default: step.previous != nil
         }
     }
 
     var canContinue: Bool {
         switch step {
-        case .goal: !goals.isEmpty
-        case .pain: pain != nil
-        case .payRhythm: rhythm != nil
-        case .moneyNow: !moneyNow.isEmpty
+        case .card: !balance.isEmpty
+        case .reveal: !billsExceedMoney
         default: true
         }
     }
@@ -79,51 +104,76 @@ final class OnboardingModel {
         step = previous
     }
 
-    /// From the result screen when bills are more than money.
-    func changeAnswers() {
+    /// From the number screen when bills are more than the money.
+    func goToBills() {
         isMovingBack = true
-        step = .moneyNow
+        step = .bills
     }
 
-    func toggleGoal(_ goal: OnboardingGoal) {
-        if goals.contains(goal) {
-            goals.remove(goal)
-        } else if goals.count < 2 {
-            goals.insert(goal)
-        }
+    func pickBank(_ bank: BankSuggestion) {
+        cardName = bank.name
+        cardTint = bank.tint
     }
 
-    func toggleBill(_ bill: BillPreset) {
-        if bills.contains(bill) {
-            bills.remove(bill)
+    // MARK: Bills
+
+    /// The bill already added for this preset, or a new one with a suggested date.
+    func draft(for preset: BillPreset) -> BillDraft {
+        bills.first { $0.preset == preset }
+            ?? BillDraft(id: UUID(), preset: preset, amount: 0, dueDate: suggestedDueDate(for: preset))
+    }
+
+    func save(_ draft: BillDraft) {
+        if let index = bills.firstIndex(where: { $0.id == draft.id }) {
+            bills[index] = draft
         } else {
-            bills.insert(bill)
+            bills.append(draft)
         }
+        bills.sort { $0.dueDate < $1.dueDate }
+    }
+
+    func remove(_ draft: BillDraft) {
+        bills.removeAll { $0.id == draft.id }
+    }
+
+    func isAdded(_ draft: BillDraft) -> Bool {
+        bills.contains { $0.id == draft.id }
+    }
+
+    var presetsNotAdded: [BillPreset] {
+        BillPreset.allCases.filter { preset in !bills.contains { $0.preset == preset } }
+    }
+
+    /// Bills are due before payday, so the last possible date is the day before it.
+    var lastDayBeforePayday: Date {
+        max(today, calendar.date(byAdding: .day, value: -1, to: plan.end) ?? today)
+    }
+
+    private func suggestedDueDate(for preset: BillPreset) -> Date {
+        let proposed = calendar.date(byAdding: .day, value: preset.dueOffsetDays, to: today) ?? today
+        return min(proposed, lastDayBeforePayday)
     }
 
     // MARK: The real calculation
 
     var plan: SpendingPlan {
-        let end = max(calendar.startOfDay(for: nextPayday), calendar.date(byAdding: .day, value: 1, to: today) ?? today)
-        return SpendingPlan(limit: Money(minorUnits: moneyNow.minorUnits, currencyCode: currencyCode), start: today, end: end)
+        let end = max(calendar.startOfDay(for: nextPayday), tomorrow)
+        return SpendingPlan(limit: money(balance.minorUnits), start: today, end: end)
     }
 
     var plannedBills: [Bill] {
-        let end = plan.end
-        return bills.sorted { $0.dueOffsetDays < $1.dueOffsetDays }.map { preset in
-            let proposed = calendar.date(byAdding: .day, value: preset.dueOffsetDays, to: today) ?? today
-            let lastDay = calendar.date(byAdding: .day, value: -1, to: end) ?? today
-            return Bill(
-                name: String(localized: preset.title),
-                amount: Money(minorUnits: guess(for: preset), currencyCode: currencyCode),
-                dueDate: min(proposed, max(today, lastDay)),
-                systemImage: preset.systemImage
+        bills.map { draft in
+            Bill(
+                name: String(localized: draft.preset.title),
+                amount: money(draft.amount),
+                dueDate: min(max(draft.dueDate, today), lastDayBeforePayday),
+                systemImage: draft.preset.systemImage
             )
         }
     }
 
-    var billsTotal: Money {
-        Money(minorUnits: plannedBills.reduce(0) { $0 + $1.amount.minorUnits }, currencyCode: currencyCode)
+    var billsTotal: Int {
+        bills.reduce(0) { $0 + $1.amount }
     }
 
     var allowance: DailyAllowance {
@@ -138,19 +188,60 @@ final class OnboardingModel {
         allowance.dailyAmount <= 0
     }
 
-    /// Bill guesses are in GBP pence; scale them for currencies with other minor units.
-    private func guess(for preset: BillPreset) -> Int {
-        let digits = CurrencyInfo.fractionDigits(for: currencyCode)
-        switch digits {
-        case 0: return preset.guessMinorUnits / 100
-        case 3: return preset.guessMinorUnits * 10
-        default: return preset.guessMinorUnits
+    func money(_ minorUnits: Int) -> Money {
+        Money(minorUnits: minorUnits, currencyCode: currencyCode)
+    }
+
+    /// Whole amounts without ".00"; cents only when there are some.
+    func formatted(_ minorUnits: Int, locale: Locale = .current) -> String {
+        money(minorUnits).formatted(locale: locale, showsFraction: minorUnits % minorUnitScale != 0)
+    }
+
+    private var minorUnitScale: Int {
+        Int(pow(10, Double(CurrencyInfo.fractionDigits(for: currencyCode))))
+    }
+
+    // MARK: First payment
+
+    /// Coffee, a taxi and lunch, sized to this person's own daily number.
+    var examples: [ExamplePayment] {
+        let daily = max(allowance.dailyAmount, 0)
+        return [
+            ExamplePayment(id: 0, note: String(localized: "Coffee"), category: .eatingOut, amount: rounded(daily * 6 / 100)),
+            ExamplePayment(id: 1, note: String(localized: "Taxi home"), category: .transport, amount: rounded(daily * 9 / 100)),
+            ExamplePayment(id: 2, note: String(localized: "Lunch"), category: .eatingOut, amount: rounded(daily * 15 / 100)),
+        ]
+    }
+
+    /// A price people actually pay: 1,500 rather than 1,584. Never below one whole unit.
+    private func rounded(_ minorUnits: Int) -> Int {
+        let scale = Double(minorUnitScale)
+        let whole = max(Double(minorUnits) / scale, 1)
+        let step = max(pow(10, floor(log10(whole))) / 2, 1)
+        return Int((whole / step).rounded() * step * scale)
+    }
+
+    /// Saves one example as a real payment. Tapping another replaces it, so only one is ever kept.
+    func logExample(_ example: ExamplePayment, in store: MoneyStore) {
+        if let firstPaymentID, let previous = store.payments.first(where: { $0.id == firstPaymentID }) {
+            store.delete(previous, offersUndo: false)
         }
+        let payment = Payment(amount: money(example.amount), category: example.category, cardID: cardID, note: example.note)
+        store.save(payment)
+        firstPaymentID = payment.id
+        firstPayment = example
     }
 
     // MARK: Finish
 
     var startingCard: Card {
-        Card(name: String(localized: "Everyday"), currencyCode: currencyCode, tint: .violet, openingBalance: moneyNow.minorUnits)
+        Card(id: cardID, name: cardName, currencyCode: currencyCode, tint: cardTint, openingBalance: balance.minorUnits)
+    }
+
+    /// Saves the plan for real, so the first payment lands on it. Safe to call again after going back.
+    func commit(to store: MoneyStore) {
+        store.start(with: plan, bills: plannedBills, card: startingCard)
+        firstPayment = nil
+        firstPaymentID = nil
     }
 }

@@ -1,15 +1,14 @@
 import Foundation
 
-/// Welcome → 5 one-tap questions → building → your plan → reminders → trial.
+/// Welcome → card → payday → bills → your number → first payment → reminders → Pro.
+/// The number is real (from your own card and bills) before anything is asked of you.
 enum OnboardingStep: Int, CaseIterable, Hashable, Comparable {
     case welcome
-    case goal
-    case pain
-    case payRhythm
-    case moneyNow
+    case card
+    case payday
     case bills
-    case building
-    case result
+    case reveal
+    case firstPayment
     case reminders
     case trial
 
@@ -17,18 +16,22 @@ enum OnboardingStep: Int, CaseIterable, Hashable, Comparable {
         lhs.rawValue < rhs.rawValue
     }
 
-    static let questionCount = 5
+    static let setupCount = 4
 
-    /// 1...5 for question screens, `nil` elsewhere (no progress bar).
-    var questionNumber: Int? {
+    /// 0...3 for the setup steps that show progress dots, `nil` elsewhere.
+    var setupIndex: Int? {
         switch self {
-        case .goal: 1
-        case .pain: 2
-        case .payRhythm: 3
-        case .moneyNow: 4
-        case .bills: 5
+        case .card: 0
+        case .payday: 1
+        case .bills: 2
+        case .reveal: 3
         default: nil
         }
+    }
+
+    /// Welcome and Pro sit on the dark obsidian background.
+    var isDark: Bool {
+        self == .welcome || self == .trial
     }
 
     var next: OnboardingStep? {
