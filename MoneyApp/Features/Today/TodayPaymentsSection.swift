@@ -27,6 +27,8 @@ struct TodayPaymentsSection: View {
                                 .tint(Palette.violetText)
                         }
                         .appEntityIdentifier(EntityIdentifier(for: PaymentEntity.self, identifier: payment.id))
+                        // A new payment rises into place inside the save's animation.
+                        .transition(.appRise)
                 }
             } empty: {
                 ContentUnavailableView {

@@ -272,7 +272,11 @@ struct AddPaymentSheet: View {
 
     private func save() {
         guard let payment = model.makePayment(currencyCode: currencyCode) else { return }
-        store.save(payment)
+        // One transaction for every consequence, so they move together while the sheet
+        // shrinks back into the +: the row rises into Today's payments, the number and
+        // the card's balance roll, the bar shortens, Undo comes up. Saved first, then
+        // dismissed: the money is right even if the animation is interrupted.
+        withAnimation(.appSmooth) { store.save(payment) }
         dismiss()
     }
 }

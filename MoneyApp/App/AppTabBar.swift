@@ -6,7 +6,11 @@ import SwiftUI
 struct AppTabBar: View {
     @Binding var selection: AppTab
     @Binding var isAddMenuOpen: Bool
+    /// Counts new payments saved. The + bounces as the Add sheet lands back in it:
+    /// the save went where the sheet came from.
+    var saves = 0
     let onPick: @MainActor (CaptureMode) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var glass
     @Environment(\.zoomNamespace) private var zoomNamespace
 
@@ -87,6 +91,8 @@ struct AppTabBar: View {
             Image.app("plus")
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(Palette.inkInverse)
+                .symbolEffect(.bounce, options: .nonRepeating, value: saves)
+                .symbolEffectsRemoved(reduceMotion)
                 .rotationEffect(.degrees(isAddMenuOpen ? 45 : 0))
                 .frame(width: 62, height: 62)
                 .glassEffect(.regular.tint(isAddMenuOpen ? Palette.ink : Palette.violetText).interactive(), in: .circle)
@@ -95,6 +101,8 @@ struct AppTabBar: View {
         .buttonStyle(.pressable)
         // The Add, Say and Snap sheets grow out of the + and shrink back into it.
         .matchedTransitionSource(id: ZoomSource.add, in: zoomNamespace ?? glass)
+        // A light tap with the bounce: saved. Light, because saving happens many times a day.
+        .haptic(.impact(weight: .light), trigger: saves)
         .accessibilityLabel(isAddMenuOpen ? Text("Close") : Text("Add payment"))
         .accessibilityInputLabels([Text("Add payment"), Text("Add"), Text("Plus")])
     }
