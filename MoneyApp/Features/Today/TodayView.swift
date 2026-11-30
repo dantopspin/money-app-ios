@@ -104,7 +104,9 @@ struct TodayView: View {
         // Re-checked after the pause: switching tabs or opening a sheet cancels it.
         .task(id: canOfferTour) {
             guard canOfferTour else { return }
-            do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
+            // Long enough for the number's opening roll and the bars to settle,
+            // so the highlights are measured where things finally sit.
+            do { try await Task.sleep(for: .milliseconds(1_200)) } catch { return }
             guard canOfferTour, tour.begin(visibleIn: visibleFrame) else { return }
             isTourShown = true
         }

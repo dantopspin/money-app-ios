@@ -14,6 +14,10 @@ final class TourModel {
     @ObservationIgnored private var stops: [Int: TourStop] = [:]
     @ObservationIgnored private var frames: [Int: CGRect] = [:]
     @ObservationIgnored private var frozenFrames: [Int: CGRect] = [:]
+    /// Where the screen carrying the stops sat when the tour began. Frames are
+    /// handed out relative to it, so the highlight lands on the stop even if the
+    /// whole screen was offset at that moment (a transition, a bar settling).
+    @ObservationIgnored private var origin: CGPoint = .zero
 
     /// The stops a running tour plays, in order. Empty when no tour is running.
     private(set) var playlist: [TourStop] = []
@@ -31,6 +35,7 @@ final class TourModel {
             return visible.isNull || visible.height < 24 || visible.width < 24 ? nil : stop
         }
         frozenFrames = frames
+        origin = screen.origin
         return !playlist.isEmpty
     }
 
@@ -41,8 +46,9 @@ final class TourModel {
 
     /// The live frame when the view is still on screen, else where it was when the tour began.
     func frame(for stop: TourStop) -> CGRect? {
-        frames[stop.order] ?? frozenFrames[stop.order]
+        (frames[stop.order] ?? frozenFrames[stop.order])?.offsetBy(dx: -origin.x, dy: -origin.y)
     }
+
 
     fileprivate func register(_ stop: TourStop, frame: CGRect) {
         stops[stop.order] = stop
