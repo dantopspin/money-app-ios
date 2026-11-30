@@ -24,6 +24,7 @@ struct AppTabBar: View {
                     }
                 }
                 .padding(4)
+                .frame(maxWidth: .infinity)
                 .frame(height: 62)
                 .glassEffect(.regular, in: .capsule)
 

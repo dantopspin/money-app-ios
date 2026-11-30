@@ -26,6 +26,7 @@ struct PlanView: View {
                             setAside: store.plan.setAside ?? 0,
                             maxSetAside: store.maxSetAside,
                             currencyCode: store.currencyCode,
+                            billNames: store.billsThisPeriod.map(\.name).joined(separator: ", "),
                             live: $liveSetAside
                         ) { store.setAside($0) }
                         Text(splitHint)
