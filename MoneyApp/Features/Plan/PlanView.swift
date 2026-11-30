@@ -38,7 +38,7 @@ struct PlanView: View {
                         Text(splitHint)
                             .font(.rowDetail)
                             .foregroundStyle(Palette.iron)
-                            .lineSpacing(4)
+                            .lineHeight(.multiple(factor: Metrics.readingLineHeight))
                             .padding(.horizontal, 4)
                     }
 
@@ -60,6 +60,8 @@ struct PlanView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 32)
             }
+            // Swipe actions on the bill rows outside a List (iOS 27).
+            .swipeActionsContainer()
             .background(Palette.ground)
             .scrollIndicators(.hidden)
             .toolbarVisibility(.hidden, for: .navigationBar)
@@ -128,7 +130,7 @@ struct PlanView: View {
                     Text("No bills before payday. Add rent, phone and the rest so they're counted before they happen.")
                         .font(.rowDetail)
                         .foregroundStyle(Palette.iron)
-                        .lineSpacing(4)
+                        .lineHeight(.multiple(factor: Metrics.readingLineHeight))
                         .padding(.vertical, 16)
                 } else {
                     ForEach(store.billsThisPeriod) { bill in
@@ -256,6 +258,7 @@ private struct PlanHero: View {
             Text(Money(minorUnits: daily, currencyCode: currencyCode).formatted(locale: locale))
                 .font(.entryAmount)
                 .monospacedDigit()
+                .rollingNumber(daily)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
             Text("a day for the next ^[\(days) day](inflect: true)")

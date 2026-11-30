@@ -50,6 +50,8 @@ struct NetWorthView: View {
                             Button(role: .destructive) { store.deleteThing(thing) } label: { Label { Text("Delete") } icon: { Image.app("trash") } }
                         }
                 }
+                // Drag to put the things you own in your own order; no Edit mode.
+                .reorderable()
                 Button("Add something you own", systemImage: "plus") {
                     editingThing = OwnedThingDraft(currencyCode: store.currencyCode)
                 }
@@ -64,6 +66,10 @@ struct NetWorthView: View {
                 LabeledContent("You owe", value: money(-worth.youOwe))
                 NavigationLink("See all debts", value: PlanDestination.debts)
             }
+        }
+        .reorderContainer(for: OwnedThing.self) { change in
+            change.apply(to: &store.things)
+            store.save()
         }
         .listStyle(.insetGrouped)
         .softTopEdge()

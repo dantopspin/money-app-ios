@@ -159,6 +159,7 @@ struct BillEditorSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", systemImage: "checkmark", action: save)
+                        .buttonStyle(.glassProminent)
                         .disabled(input.isEmpty)
                 }
                 if model.isAdded(draft) {

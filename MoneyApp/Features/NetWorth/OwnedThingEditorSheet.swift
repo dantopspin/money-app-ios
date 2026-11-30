@@ -32,6 +32,7 @@ struct OwnedThingEditorSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
+                        .buttonStyle(.glassProminent)
                         .disabled(!draft.canSave)
                 }
             }

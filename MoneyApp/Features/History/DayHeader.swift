@@ -36,5 +36,6 @@ struct DayHeader: View {
     private var amount: some View {
         Text(total.formatted(locale: locale))
             .monospacedDigit()
+            .rollingNumber(total.minorUnits)
     }
 }

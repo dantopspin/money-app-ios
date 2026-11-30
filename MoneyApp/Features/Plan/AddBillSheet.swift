@@ -39,6 +39,7 @@ struct AddBillSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save bill", action: save)
+                        .buttonStyle(.glassProminent)
                         .disabled(!canSave)
                 }
             }

@@ -151,7 +151,8 @@ struct PlanSplitBar: View {
         Text(money(amount))
             .font(.sectionTitle)
             .monospacedDigit()
-            .contentTransition(.numericText())
+            // The bar's own animation moves the blocks; the digits roll with it.
+            .rollingNumber(amount, animated: false)
     }
 
     private var billsDetail: Text? {

@@ -82,6 +82,7 @@ struct CardEditorSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(model.isEditing ? "Save" : "Add card", action: save)
+                        .buttonStyle(.glassProminent)
                         .disabled(!model.canSave)
                 }
             }

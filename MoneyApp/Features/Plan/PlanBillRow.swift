@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One bill before payday: an orange dot, its name, when it's due, the amount.
-/// Due tomorrow reads in orange. Long-press (or VoiceOver's action) marks it paid.
+/// Due tomorrow reads in orange. Swipe right, long-press or VoiceOver's action marks it paid.
 struct PlanBillRow: View {
     let bill: Bill
     @Environment(MoneyStore.self) private var store
@@ -32,6 +32,17 @@ struct PlanBillRow: View {
         }
         .frame(minHeight: 58)
         .contentShape(.rect)
+        // Opaque, so the swipe reveals the action behind the row, not the card.
+        .background(Palette.paper)
+        // Swipe right to mark paid, as on Today (PlanView's scroll view is the container).
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            if !bill.isPaid {
+                Button(action: markPaid) {
+                    Label { Text("Mark paid") } icon: { Image.app("checkmark") }
+                }
+                .tint(Palette.ok)
+            }
+        }
         .contextMenu {
             if !bill.isPaid {
                 Button { markPaid() } label: {

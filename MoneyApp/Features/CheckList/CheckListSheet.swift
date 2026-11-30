@@ -25,7 +25,7 @@ struct CheckListSheet: View {
                             .font(.rowDetail)
                             .foregroundStyle(Palette.iron)
                             .textCase(nil)
-                            .lineSpacing(4)
+                            .lineHeight(.multiple(factor: Metrics.readingLineHeight))
                     }
                 }
             }
@@ -54,6 +54,7 @@ struct CheckListSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Keep all \(store.checkItems.count)", action: confirmAll)
+                        .buttonStyle(.glassProminent)
                         .disabled(store.checkItems.isEmpty)
                 }
             }

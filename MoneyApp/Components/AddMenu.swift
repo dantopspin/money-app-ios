@@ -23,6 +23,8 @@ struct AddMenuItems: View {
                             .padding(.horizontal, 16)
                             .frame(minHeight: 50)
                             .glassEffect(.regular.interactive(), in: .capsule)
+                            // Words fade in place; only the icons grow up out of the +.
+                            .glassEffectTransition(.materialize)
                         Image.app(mode.systemImage)
                             .font(.title3)
                             .foregroundStyle(mode == .type ? Palette.inkInverse : Palette.ink)
