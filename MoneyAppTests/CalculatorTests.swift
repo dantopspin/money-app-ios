@@ -65,7 +65,8 @@ struct CalculatorTests {
     @Test("An operator with nothing typed is refused")
     func operatorFirst() {
         var input = AmountInput(fractionDigits: 2)
-        #expect(!input.press(.operation(.add)))
+        let accepted = input.press(.operation(.add))
+        #expect(!accepted)
     }
 
     @Test("Yen can still be multiplied by a decimal: ¥1000 × 1.5 = ¥1500")

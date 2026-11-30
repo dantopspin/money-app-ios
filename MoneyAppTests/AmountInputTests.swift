@@ -19,7 +19,8 @@ struct AmountInputTests {
 
     @Test func refusesThirdDecimal() {
         var input = typed([.digit(1), .decimal, .digit(9), .digit(9)])
-        #expect(!input.press(.digit(9)))
+        let accepted = input.press(.digit(9))
+        #expect(!accepted)
         #expect(input.minorUnits == 199)
     }
 
@@ -45,7 +46,8 @@ struct AmountInputTests {
     @Test func capsWholeDigits() {
         var input = AmountInput(fractionDigits: 2)
         for _ in 0..<AmountInput.maxWholeDigits { input.press(.digit(9)) }
-        #expect(!input.press(.digit(9)))
+        let accepted = input.press(.digit(9))
+        #expect(!accepted)
     }
 
     @Test func roundTripsFromMoney() {
