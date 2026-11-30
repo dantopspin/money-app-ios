@@ -1,7 +1,8 @@
 import AppIntents
 import SwiftUI
 
-/// Rare changes. A plain Form, as in Settings.app.
+/// Rare changes. Cards first (the thing you edit most here), then catching Apple Pay,
+/// then grouped lists as in Settings.app, each row with its icon on a tile.
 struct SettingsView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -17,60 +18,57 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Plan") {
-                    LabeledContent("This period", value: store.plan.limit.formatted(locale: locale))
-                    LabeledContent("Payday") {
-                        Text(store.plan.end, format: .dateTime.weekday(.wide).day().month())
-                    }
-                    LabeledContent("Currency", value: store.currencyCode)
-                }
-
-                Section("Cards") {
-                    ForEach(store.cards) { card in
-                        Button {
-                            sheet = .card(.edit(card))
-                        } label: {
-                            LabeledContent {
-                                Text(store.balance(of: card).formatted(locale: locale))
-                            } label: {
-                                Label {
-                                    Text(card.name)
-                                } icon: {
-                                    RoundedRectangle(cornerRadius: Metrics.swatchRadius)
-                                        .fill(card.tint.background)
-                                        .frame(width: 24, height: 16)
-                                }
-                            }
-                        }
-                        .tint(Palette.ink)
-                    }
-                    .reorderable()
-                    Button("Add a card", systemImage: "plus") { sheet = .card(.new) }
-                }
-
                 Section {
-                    ShareLink(
-                        item: PaymentsCSVFile(payments: store.payments, cards: store.cards),
-                        preview: SharePreview("Payments.csv", image: Image.app("tablecells"))
-                    ) {
-                        Label("Export payments (CSV)", systemImage: "square.and.arrow.up")
-                    }
-                    .disabled(store.payments.isEmpty)
-                    Button {
-                        sheet = .importFile
-                    } label: {
-                        Label { Text("Import from a bank or another app") } icon: { Image.app("square.and.arrow.down") }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                        ForEach(store.cards) { card in
+                            Button {
+                                sheet = .card(.edit(card))
+                            } label: {
+                                SettingsCardTile(card: card, balance: store.balance(of: card))
+                            }
+                            .buttonStyle(.pressable)
+                        }
+                        .reorderable()
                     }
                 } header: {
-                    Text("Your data")
+                    HStack {
+                        Text("Cards")
+                        Spacer()
+                        Button { sheet = .card(.new) } label: {
+                            Label { Text("Card") } icon: { Image.app("plus") }
+                        }
+                        .font(.rowDetail.weight(.semibold))
+                        .textCase(nil)
+                        .tint(Palette.violetText)
+                    }
                 } footer: {
-                    Text("Export opens in Numbers, Excel or Google Sheets. Import skips payments you already have.")
+                    Text("Tap a card to rename it, change its colour or currency.")
                 }
-
-                SubscriptionSection()
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
 
                 Section {
-                    LabeledContent("Main currency", value: store.currencyCode)
+                    CatchApplePayCard()
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+
+                Section {
+                    LabeledContent {
+                        Text(store.plan.limit.formatted(locale: locale))
+                    } label: {
+                        Label { Text("This period") } icon: { Image.app("banknote") }
+                    }
+                    LabeledContent {
+                        Text(store.plan.end, format: .dateTime.weekday(.wide).day().month())
+                    } label: {
+                        Label { Text("Payday") } icon: { Image.app("calendar") }
+                    }
+                    LabeledContent {
+                        Text(store.currencyCode)
+                    } label: {
+                        Label { Text("Main currency") } icon: { Image.app("dollarsign.circle") }
+                    }
                     if let rates = store.rates {
                         LabeledContent("Rates updated") {
                             Text(rates.updatedAt, format: .relative(presentation: .named))
@@ -96,25 +94,45 @@ struct SettingsView: View {
                             .font(.footnote)
                     }
                 } header: {
-                    Text("Currencies")
+                    Text("Your plan")
                 } footer: {
                     Text("Cards in other currencies are added at today's rate. Each payment keeps the rate from the day it was saved.")
                 }
+                .labelStyle(.settingsRow)
 
                 RemindersSection()
 
-                Section("Haptics and voice") {
-                    Toggle("Haptics", isOn: $hapticsEnabled)
+                Section("Feel") {
+                    Toggle(isOn: $hapticsEnabled) {
+                        Label { Text("Haptics") } icon: { Image.app("iphone.radiowaves.left.and.right") }
+                    }
                     VoiceLanguagePicker()
                 }
+                .labelStyle(.settingsRow)
 
                 Section {
                     ShortcutsLink()
+                    ShareLink(
+                        item: PaymentsCSVFile(payments: store.payments, cards: store.cards),
+                        preview: SharePreview("Payments.csv", image: Image.app("tablecells"))
+                    ) {
+                        Label { Text("Export to a spreadsheet") } icon: { Image.app("square.and.arrow.up") }
+                    }
+                    .disabled(store.payments.isEmpty)
+                    Button {
+                        sheet = .importFile
+                    } label: {
+                        Label { Text("Import from a bank or another app") } icon: { Image.app("square.and.arrow.down") }
+                    }
                 } header: {
-                    Text("Siri and Shortcuts")
+                    Text("Shortcuts and data")
                 } footer: {
-                    Text("Say \"How much can I spend today\" or \"Log a payment\". To catch Apple Pay: Shortcuts → Automation → Transaction, then add \"Catch an Apple Pay payment\" with Amount and Merchant.")
+                    Text("Export opens in Numbers, Excel or Google Sheets. Import skips payments you already have.")
                 }
+                .labelStyle(.settingsRow)
+                .tint(Palette.ink)
+
+                SubscriptionSection()
 
                 Section {
                     Button {
