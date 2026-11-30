@@ -17,7 +17,7 @@ struct MainTabView: View {
 
         TabView(selection: $router.selectedTab) {
             Tab(value: AppTab.today) {
-                TodayView().toolbarVisibility(.hidden, for: .tabBar)
+                todayTab.toolbarVisibility(.hidden, for: .tabBar)
             }
             Tab(value: AppTab.history) {
                 HistoryView().toolbarVisibility(.hidden, for: .tabBar)
@@ -66,6 +66,21 @@ struct MainTabView: View {
             registerShakeToUndo(change)
             askForReviewIfDone(after: old, now: change)
         }
+    }
+
+    /// Today, or in debug builds a design mock when CI asks for one (`-meshVariant N`).
+    @ViewBuilder
+    private var todayTab: some View {
+        #if DEBUG
+        let variant = UserDefaults.standard.integer(forKey: "meshVariant")
+        if variant > 0 {
+            MeshTodayMock(variant: variant)
+        } else {
+            TodayView()
+        }
+        #else
+        TodayView()
+        #endif
     }
 
     /// A save's Undo window just closed on its own: a natural stopping point.
