@@ -26,30 +26,29 @@ struct RevealStep: View {
 
     @State private var beat = Beat.arrived
     @State private var hasPlayed = false
+    @State private var scroll = ScrollPosition(edge: .top)
     @Environment(\.heroNamespace) private var heroes
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.locale) private var locale
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if model.billsExceedMoney {
-                        overBudget
-                    } else {
-                        sum
-                        figureCard
-                            .id("figure")
-                    }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if model.billsExceedMoney {
+                    overBudget
+                } else {
+                    sum
+                    figureCard
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 16)
-                .padding(.bottom, 24)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .task { await play(proxy) }
+            .padding(.horizontal, 24)
+            .padding(.top, 16)
+            .padding(.bottom, 24)
         }
+        .scrollPosition($scroll)
+        .scrollBounceBehavior(.basedOnSize)
+        .task { await play() }
         .haptic(.impact(weight: .light), trigger: beat)
         .haptic(.success, trigger: beat == .today)
     }
@@ -146,7 +145,7 @@ struct RevealStep: View {
 
     // MARK: The beats
 
-    private func play(_ proxy: ScrollViewProxy) async {
+    private func play() async {
         guard !hasPlayed, !model.billsExceedMoney else { return }
         hasPlayed = true
         if reduceMotion || voiceOver {
@@ -161,7 +160,7 @@ struct RevealStep: View {
         await Animation.appHero.delay(0.25).run {
             beat = .today
             // On a small screen the number may sit below the fold: bring it up as it lands.
-            proxy.scrollTo("figure", anchor: .bottom)
+            scroll.scrollTo(edge: .bottom)
         }
     }
 }
