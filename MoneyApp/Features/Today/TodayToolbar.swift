@@ -1,13 +1,12 @@
 import SwiftUI
-import TipKit
 
-/// Profile (Settings) on the leading side; Say it and the Check list (with its count)
-/// on the trailing side. Add is the + in the tab bar. System toolbar items get Liquid Glass and adapt to
+/// Profile (Settings) on the leading side; Charts and the Check list (with its count)
+/// on the trailing side. Add (Type, Say, Snap) is the + in the tab bar. System toolbar items get Liquid Glass and adapt to
 /// iPhone Duo's vertical bar.
 struct TodayToolbar: ToolbarContent {
     let checkCount: Int
     let openSettings: @MainActor () -> Void
-    let openVoice: @MainActor () -> Void
+    let openCharts: @MainActor () -> Void
     let openCheckList: @MainActor () -> Void
 
     var body: some ToolbarContent {
@@ -18,9 +17,8 @@ struct TodayToolbar: ToolbarContent {
         }
 
         ToolbarItem(placement: .topBarTrailing) {
-            Button(action: openVoice) { Label { Text("Say it") } icon: { Image.app("mic") } }
-                .accessibilityInputLabels([Text("Say it"), Text("Voice"), Text("Microphone")])
-                .popoverTip(VoiceTip())
+            Button(action: openCharts) { Label { Text("Charts") } icon: { Image.app("chart.bar") } }
+                .accessibilityInputLabels([Text("Charts"), Text("Spending"), Text("Graphs")])
         }
 
         ToolbarItem(placement: .topBarTrailing) {

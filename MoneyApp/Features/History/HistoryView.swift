@@ -39,14 +39,17 @@ struct HistoryView: View {
                 .listStyle(.insetGrouped)
                 // A week of days pinned under the title, with the scroll-edge effect.
                 .safeAreaBar(edge: .top) {
-                    if showsWeekStrip {
-                        WeekStrip(
-                            spentByDay: spentByDay,
-                            earliest: store.payments.map(\.date).min() ?? store.now,
-                            today: store.startOfToday,
-                            selection: jumpedDay
-                        ) { day in
-                            jump(to: day, in: sections, proxy: proxy)
+                    VStack(spacing: 8) {
+                        filterChips
+                        if showsWeekStrip {
+                            WeekStrip(
+                                spentByDay: spentByDay,
+                                earliest: store.payments.map(\.date).min() ?? store.now,
+                                today: store.startOfToday,
+                                selection: jumpedDay
+                            ) { day in
+                                jump(to: day, in: sections, proxy: proxy)
+                            }
                         }
                     }
                 }
@@ -83,15 +86,6 @@ struct HistoryView: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         DateRangeButton(range: $dateRange, today: store.startOfToday)
                     }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Menu("Show", systemImage: "line.3.horizontal.decrease") {
-                            Picker("Show", selection: $filter) {
-                                ForEach(HistoryFilter.allCases) { option in
-                                    Text(option.title).tag(option)
-                                }
-                            }
-                        }
-                    }
                 }
                 .sheet(isPresented: $isImportPresented) {
                     ImportSheet()
@@ -103,6 +97,30 @@ struct HistoryView: View {
                 .haptic(.selection, trigger: jumpedDay)
             }
         }
+    }
+
+    /// Everything · Money out · Money in · Moves, always in view under the search field.
+    private var filterChips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(HistoryFilter.allCases) { option in
+                    Button {
+                        filter = option
+                    } label: {
+                        PillLabel(option.title, vertical: 8.25)
+                            .foregroundStyle(filter == option ? Palette.inkInverse : Palette.ink)
+                            .background(filter == option ? Palette.ink : Palette.bone, in: .capsule)
+                            .frame(minHeight: Metrics.minTapTarget)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityAddTraits(filter == option ? .isSelected : [])
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .haptic(.selection, trigger: filter)
     }
 
     private func subtitle(for sections: [DaySection]) -> String {

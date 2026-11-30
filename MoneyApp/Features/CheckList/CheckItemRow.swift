@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Amount, shop, where it came from, suggested what for, and a "Maybe a copy" warning.
-/// Buttons: Looks right · Fix it · Not mine. Swipes do the same.
+/// Buttons: Keep · Fix it · Not mine. Swipes do the same.
 struct CheckItemRow: View {
     let item: CheckItem
     let confirm: @MainActor () -> Void
@@ -38,7 +38,7 @@ struct CheckItemRow: View {
             }
 
             HStack(spacing: 8) {
-                Button("Looks right", action: confirm)
+                Button("Keep", action: confirm)
                     .buttonStyle(.borderedProminent)
                     .tint(Palette.ink)
                 Button("Fix it", action: fix)
@@ -55,7 +55,7 @@ struct CheckItemRow: View {
             Button("Not mine", systemImage: "xmark", role: .destructive, action: reject)
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            Button("Looks right", systemImage: "checkmark", action: confirm)
+            Button("Keep", systemImage: "checkmark", action: confirm)
                 .tint(Palette.ok)
         }
     }

@@ -31,7 +31,7 @@ The feel that the HTML mockups couldn't reach comes from using system components
 
 | What | How |
 | --- | --- |
-| Tab bar | System `TabView` with Liquid Glass. It shrinks on scroll and gets the vertical bar on iPhone Duo. Its trailing circle is + (`AppTab.add`): it never becomes the selected tab, it opens `AddMenu`, a glass bar that grows up out of it with Type it, Say it and Snap it. Search lives in History (`.searchable` with category and card suggestions). |
+| Tab bar | System `TabView` with Liquid Glass: Today, History, Plan. Charts opens from Today's header. It shrinks on scroll and gets the vertical bar on iPhone Duo. Its trailing circle is + (`AppTab.add`): it never becomes the selected tab, it opens `AddMenu`, a glass bar that grows up out of it with Type it, Say it and Snap it. Search lives in History (`.searchable` with category and card suggestions). |
 | Scrolling | Real `ScrollView` and `List` physics, soft scroll-edge effects, and a paging card stack (`scrollTargetBehavior(.viewAligned)`). |
 | Lists | Inset-grouped `List` with system spacing, swipe actions, context menus with previews, and `searchable`. |
 | Sheets | System sheets with detents and a grabber. The main button sits in `safeAreaBar` and stays reachable. |
@@ -50,7 +50,7 @@ See `docs/competitor-teardown.md` for the Traty and Qalta comparison. Added sinc
 - **Siri and Shortcuts:** "How much can I spend today", "Log a payment", and "Catch an Apple Pay payment" for the Wallet transaction automation, which feeds the Check list.
 - **TipKit tips** instead of a blocking tutorial.
 - **Main currency** is picked on the first screen.
-- **Charts:** insight tiles with honest thresholds.
+- **Charts:** from the chart button on Today. Insight tiles with honest thresholds.
 - **Settings:** reminders, a Haptics toggle and voice language.
 
 ## Layout

@@ -10,13 +10,23 @@ struct CheckListSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(store.checkItems) { item in
-                    CheckItemRow(
-                        item: item,
-                        confirm: { confirm(item) },
-                        fix: { fixingItem = item },
-                        reject: { reject(item) }
-                    )
+                Section {
+                    ForEach(store.checkItems) { item in
+                        CheckItemRow(
+                            item: item,
+                            confirm: { confirm(item) },
+                            fix: { fixingItem = item },
+                            reject: { reject(item) }
+                        )
+                    }
+                } header: {
+                    if !store.checkItems.isEmpty {
+                        Text("Caught from Apple Pay and your voice. They already count in today's number; keep them, or tell us they're not yours.")
+                            .font(.rowDetail)
+                            .foregroundStyle(Palette.iron)
+                            .textCase(nil)
+                            .lineSpacing(4)
+                    }
                 }
             }
             .listStyle(.insetGrouped)
@@ -43,7 +53,7 @@ struct CheckListSheet: View {
                     Button("Close", role: .close) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("All look right", action: confirmAll)
+                    Button("Keep all \(store.checkItems.count)", action: confirmAll)
                         .disabled(store.checkItems.isEmpty)
                 }
             }

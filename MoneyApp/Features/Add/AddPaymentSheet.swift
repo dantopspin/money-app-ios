@@ -1,5 +1,4 @@
 import SwiftUI
-import TipKit
 
 /// Add in seconds. "The card is the form": in order of importance, expense or
 /// income, the amount (typed straight onto the card you pay with), the card,
@@ -273,7 +272,6 @@ struct AddPaymentSheet: View {
     private func save() {
         guard let payment = model.makePayment(currencyCode: currencyCode) else { return }
         store.save(payment)
-        Task { await VoiceTip.paymentSaved.donate() }
         dismiss()
     }
 }

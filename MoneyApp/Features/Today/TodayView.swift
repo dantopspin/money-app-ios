@@ -8,6 +8,7 @@ struct TodayView: View {
     @State private var cardFilter: CardFilter? = .all
     @State private var editingCard: CardEditorTarget?
     @State private var wallet: WalletRoute?
+    @State private var isChartsShown = false
     @State private var tour = TourModel()
     @State private var isTourShown = false
     @State private var visibleFrame: CGRect = .zero
@@ -75,6 +76,9 @@ struct TodayView: View {
             .navigationTitle(Text(store.now, format: .dateTime.weekday(.wide).day().month(.wide)))
             // The one fact the number depends on, under the date.
             .navigationSubtitle(paydaySubtitle)
+            .navigationDestination(isPresented: $isChartsShown) {
+                ChartsView()
+            }
             .navigationDestination(item: $wallet) { route in
                 WalletView(selection: route.cardID)
                     .navigationTransition(.zoom(sourceID: route.source, in: walletZoom))
@@ -88,7 +92,7 @@ struct TodayView: View {
                 TodayToolbar(
                     checkCount: store.checkItems.count,
                     openSettings: router.presentSettings,
-                    openVoice: openVoice,
+                    openCharts: { isChartsShown = true },
                     openCheckList: openCheckList
                 )
             }
@@ -114,13 +118,9 @@ struct TodayView: View {
             && router.sheet == nil
             && router.selectedTab == .today
             && wallet == nil
+            && !isChartsShown
             && editingCard == nil
             && tour.hasStops
-    }
-
-    private func openVoice() {
-        VoiceTip().invalidate(reason: .actionPerformed)
-        router.presentVoice()
     }
 
     private func openCheckList() {

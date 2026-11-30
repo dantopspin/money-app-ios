@@ -26,9 +26,6 @@ struct MainTabView: View {
             } label: {
                 Label { Text("Plan") } icon: { Image.app("calendar") }
             }
-            Tab("Charts", systemImage: "chart.pie", value: AppTab.charts) {
-                ChartsView()
-            }
             // Its own glass circle at the trailing end of the bar. Never shown:
             // selecting it opens the + menu instead (see tabSelection).
             Tab(value: AppTab.add, role: .search) {
