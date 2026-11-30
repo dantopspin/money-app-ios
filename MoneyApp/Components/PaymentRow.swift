@@ -45,10 +45,11 @@ struct PaymentRow: View {
         .frame(minHeight: Metrics.minTapTarget)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(payment.displayTitle), \(spokenAmount)"))
-        .accessibilityCustomContent("What for", Text(payment.category.title), importance: .high)
-        .accessibilityCustomContent("Card", cardName.map { Text($0) })
-        .accessibilityCustomContent("Time", Text(payment.date, format: .dateTime.hour().minute()))
-        .accessibilityCustomContent("Added by", payment.addedBy.map { Text($0) })
+        // The key form is the overload that takes an optional value; nil rows are left out.
+        .accessibilityCustomContent(AccessibilityCustomContentKey("What for"), Text(payment.category.title), importance: .high)
+        .accessibilityCustomContent(AccessibilityCustomContentKey("Card"), cardName.map { Text($0) })
+        .accessibilityCustomContent(AccessibilityCustomContentKey("Time"), Text(payment.date, format: .dateTime.hour().minute()))
+        .accessibilityCustomContent(AccessibilityCustomContentKey("Added by"), payment.addedBy.map { Text($0) })
     }
 
     private var formattedAmount: String {
