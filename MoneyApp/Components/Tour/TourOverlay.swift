@@ -1,22 +1,27 @@
 import SwiftUI
 
 extension View {
-    /// Plays the tour over the whole screen, toolbar and tab bar included.
+    /// Plays the tour over this screen, its toolbar included.
     /// Call `model.begin(visibleIn:)` first and only present when it returns true.
-    /// `onFinish` runs whether the person finishes, skips or the cover is closed by the system.
+    /// `onFinish` runs whether the person finishes or skips.
+    ///
+    /// An overlay, not a full-screen cover: the stops and the highlight then share
+    /// one view hierarchy and one coordinate space. (Fixed: in a cover the
+    /// highlight landed ~100 pt above the number, because the cover's window
+    /// coordinates didn't match the screen's.)
     func tourOverlay(
         _ model: TourModel,
         isPresented: Binding<Bool>,
         onFinish: @escaping @MainActor () -> Void
     ) -> some View {
-        fullScreenCover(isPresented: isPresented, onDismiss: {
-            model.end()
-            onFinish()
-        }) {
-            TourOverlay(model: model)
-                .presentationBackground(.clear)
-                // Fade in place instead of sliding up from the bottom.
-                .navigationTransition(.crossFade)
+        overlay {
+            if isPresented.wrappedValue {
+                TourOverlay(model: model) {
+                    isPresented.wrappedValue = false
+                    model.end()
+                    onFinish()
+                }
+            }
         }
     }
 }
@@ -26,6 +31,7 @@ extension View {
 /// per stop, and the order may have gaps.
 private struct TourOverlay: View {
     let model: TourModel
+    let onClose: @MainActor () -> Void
     @State private var index = 0
     @State private var isShown = false
     @State private var isFinishing = false
@@ -34,7 +40,6 @@ private struct TourOverlay: View {
     /// The safe area's frame in window coordinates: the card stays inside it.
     @State private var safeFrame: CGRect = .zero
     @AccessibilityFocusState private var focusedStop: Int?
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -58,7 +63,7 @@ private struct TourOverlay: View {
         .opacity(isShown ? 1 : 0)
         .task {
             if stops.isEmpty {
-                dismiss()
+                onClose()
                 return
             }
             withAnimation(.appSmooth) { isShown = true }
@@ -223,7 +228,7 @@ private struct TourOverlay: View {
         guard !isFinishing else { return }
         isFinishing = true
         withAnimation(.appSmooth) { isShown = false } completion: {
-            dismiss()
+            onClose()
         }
     }
 }
