@@ -172,8 +172,8 @@ private struct HoldToConfirmSheet: View {
         .background(tint, in: .capsule)
         .clipShape(.capsule)
         .contentShape(.capsule)
-        .keyframeAnimator(initialValue: 0.0, trigger: failCount) { view, x in
-            view.offset(x: reduceMotion ? 0 : x)
+        .keyframeAnimator(initialValue: 0.0, trigger: failCount) { [shakes = !reduceMotion] view, x in
+            view.offset(x: shakes ? x : 0)
         } keyframes: { _ in
             for x in [6.0, -6, 4, -4, 2, 0] {
                 CubicKeyframe(x, duration: 0.06)

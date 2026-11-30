@@ -140,6 +140,7 @@ struct CloudRecordsTests {
     }
 }
 
+@MainActor
 struct PillGeometryTests {
     @Test("Text end gets r · (1 − π/4) extra: about 4.7 pt on a 44 pt pill")
     func roundedEndCorrection() {

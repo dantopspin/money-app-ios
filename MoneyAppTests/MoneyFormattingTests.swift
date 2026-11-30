@@ -40,6 +40,8 @@ struct MoneyFormattingTests {
     @Test("Big amounts shorten instead of cutting off")
     func compact() {
         let money = Money(minorUnits: 25_000_000, currencyCode: "GBP")
-        #expect(normalised(money.compactFormatted(locale: Locale(identifier: "en_GB"))) == "£250K")
+        // ICU writes "£250K" or "£250k" depending on the OS version; either is short.
+        let text = normalised(money.compactFormatted(locale: Locale(identifier: "en_GB")))
+        #expect(text.lowercased() == "£250k", "got \(text)")
     }
 }
