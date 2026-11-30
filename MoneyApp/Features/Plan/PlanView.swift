@@ -4,8 +4,8 @@ import SwiftUI
 struct PlanView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
-    @State private var isAddBillPresented = false
-    @State private var isShareSheetPresented = false
+    /// The one sheet Plan shows, if any.
+    @State private var sheet: PlanSheet?
 
     var body: some View {
         NavigationStack {
@@ -33,13 +33,13 @@ struct PlanView: View {
                         } description: {
                             Text("Add rent, phone and the rest so they're counted before they happen.")
                         } actions: {
-                            Button("Add a bill") { isAddBillPresented = true }
+                            Button("Add a bill") { sheet = .addBill }
                         }
                     } else {
                         ForEach(store.billsThisPeriod) { bill in
                             PlanBillRow(bill: bill)
                         }
-                        Button("Add a bill", systemImage: "plus") { isAddBillPresented = true }
+                        Button("Add a bill", systemImage: "plus") { sheet = .addBill }
                     }
                 } header: {
                     Text("Bills before payday")
@@ -51,7 +51,7 @@ struct PlanView: View {
 
                 Section("More") {
                     Button {
-                        isShareSheetPresented = true
+                        sheet = .share
                     } label: {
                         LabeledContent {
                             Text(store.sharing.isActive ? String(localized: "Shared") : String(localized: "Just you"))
@@ -91,11 +91,11 @@ struct PlanView: View {
                 case .netWorth: NetWorthView()
                 }
             }
-            .sheet(isPresented: $isShareSheetPresented) {
-                SharePlanSheet()
-            }
-            .sheet(isPresented: $isAddBillPresented) {
-                AddBillSheet()
+            .sheet(item: $sheet) { sheet in
+                switch sheet {
+                case .share: SharePlanSheet()
+                case .addBill: AddBillSheet()
+                }
             }
         }
     }
@@ -120,4 +120,10 @@ struct PlanView: View {
 #Preview {
     PlanView()
         .environment(MoneyStore.sample())
+}
+
+private enum PlanSheet: Identifiable {
+    case addBill, share
+
+    var id: Self { self }
 }

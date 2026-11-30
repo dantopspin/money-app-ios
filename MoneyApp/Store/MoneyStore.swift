@@ -502,8 +502,10 @@ final class MoneyStore {
         persist()
     }
 
-    func deleteAll() {
-        MoneySnapshot.deleteSaved()
+    /// Removes the saved file first; if that fails nothing in memory changes, so the
+    /// caller can say so honestly instead of showing "Deleted".
+    func deleteAll() throws {
+        try MoneySnapshot.deleteSaved()
         apply(MoneyStore.sampleSnapshot(now: now, calendar: calendar))
     }
 

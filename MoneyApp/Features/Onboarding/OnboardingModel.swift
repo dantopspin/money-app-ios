@@ -93,15 +93,26 @@ final class OnboardingModel {
     }
 
     func next() {
-        guard let next = step.next else { return }
+        guard let next = step.next, settled() else { return }
         isMovingBack = false
         step = next
     }
 
     func back() {
-        guard canGoBack, let previous = step.previous else { return }
+        guard canGoBack, let previous = step.previous, settled() else { return }
         isMovingBack = true
         step = previous
+    }
+
+    /// The last step change. A second tap during the push is ignored, so a double tap
+    /// can't skip a screen (for example straight past the first payment).
+    @ObservationIgnored private var lastMove: ContinuousClock.Instant?
+
+    private func settled() -> Bool {
+        let now = ContinuousClock.now
+        if let lastMove, now - lastMove < .milliseconds(350) { return false }
+        lastMove = now
+        return true
     }
 
     /// From the number screen when bills are more than the money.

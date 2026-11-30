@@ -147,7 +147,7 @@ struct TrialStep: View {
             return
         }
         for index in points.indices {
-            try? await Task.sleep(for: .milliseconds(index == 0 ? 250 : 140))
+            do { try await Task.sleep(for: .milliseconds(index == 0 ? 250 : 140)) } catch { return }
             withAnimation(.appSmooth) { shownPoints = index + 1 }
         }
     }

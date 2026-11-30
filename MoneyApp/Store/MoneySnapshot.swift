@@ -58,7 +58,12 @@ struct MoneySnapshot: Codable, Sendable {
         try data.write(to: MoneySnapshot.fileURL, options: [.atomic, .completeFileProtection])
     }
 
-    static func deleteSaved() {
-        try? FileManager.default.removeItem(at: fileURL)
+    /// Throws if the file is there and couldn't be removed; nothing saved counts as deleted.
+    static func deleteSaved() throws {
+        do {
+            try FileManager.default.removeItem(at: fileURL)
+        } catch CocoaError.fileNoSuchFile {
+            return
+        }
     }
 }

@@ -6,8 +6,8 @@ struct AddPaymentSheet: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var model: AddPaymentModel
-    @State private var isSnapPresented = false
-    @State private var isVoicePresented = false
+    /// Say or Snap while its sheet is up; nil means Type. One value, so the two can't both be open.
+    @State private var capture: CaptureMode?
 
     init(editing payment: Payment? = nil) {
         _model = State(initialValue: AddPaymentModel(editing: payment, currencyCode: payment?.amount.currencyCode ?? "GBP"))
@@ -56,11 +56,11 @@ struct AddPaymentSheet: View {
                     .padding(.horizontal)
                     .padding(.bottom, 8)
             }
-            .sheet(isPresented: $isSnapPresented) {
-                SnapReceiptSheet { dismiss() }
-            }
-            .sheet(isPresented: $isVoicePresented) {
-                VoiceEntrySheet { dismiss() }
+            .sheet(item: $capture) { mode in
+                switch mode {
+                case .snap: SnapReceiptSheet { dismiss() }
+                case .say, .type: VoiceEntrySheet { dismiss() }
+                }
             }
         }
         .horizontalBarsOnly()
@@ -89,15 +89,11 @@ struct AddPaymentSheet: View {
 
     /// The highlight follows whichever sheet is up and returns to Type when it closes.
     private var captureMode: CaptureMode {
-        if isVoicePresented { .say } else if isSnapPresented { .snap } else { .type }
+        capture ?? .type
     }
 
     private func selectCapture(_ mode: CaptureMode) {
-        switch mode {
-        case .type: break
-        case .say: isVoicePresented = true
-        case .snap: isSnapPresented = true
-        }
+        capture = mode == .type ? nil : mode
     }
 
     private func save() {

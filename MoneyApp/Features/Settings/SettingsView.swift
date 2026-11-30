@@ -10,8 +10,8 @@ struct SettingsView: View {
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @AppStorage("hasSeenTour") private var hasSeenTour = false
     @State private var isDeleteConfirmationShown = false
-    @State private var editingCard: CardEditorTarget?
-    @State private var isImportPresented = false
+    /// The one sheet Settings shows over itself, if any.
+    @State private var sheet: SettingsSheet?
     @State private var isRefreshingRates = false
 
     var body: some View {
@@ -28,7 +28,7 @@ struct SettingsView: View {
                 Section("Cards") {
                     ForEach(store.cards) { card in
                         Button {
-                            editingCard = .edit(card)
+                            sheet = .card(.edit(card))
                         } label: {
                             LabeledContent {
                                 Text(store.balance(of: card).formatted(locale: locale))
@@ -45,7 +45,7 @@ struct SettingsView: View {
                         .tint(Palette.ink)
                     }
                     .reorderable()
-                    Button("Add a card", systemImage: "plus") { editingCard = .new }
+                    Button("Add a card", systemImage: "plus") { sheet = .card(.new) }
                 }
 
                 Section {
@@ -57,7 +57,7 @@ struct SettingsView: View {
                     }
                     .disabled(store.payments.isEmpty)
                     Button("Import from a bank or another app", systemImage: "square.and.arrow.down") {
-                        isImportPresented = true
+                        sheet = .importFile
                     }
                 } header: {
                     Text("Your data")
@@ -135,7 +135,7 @@ struct SettingsView: View {
                         isDeleteConfirmationShown = true
                     }
                     .holdToConfirm(.deleteAllData, isPresented: $isDeleteConfirmationShown) {
-                        store.deleteAll()
+                        try store.deleteAll()
                     } onFinish: {
                         finishDeleteAll()
                     }
@@ -155,11 +155,13 @@ struct SettingsView: View {
             .softTopEdge()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(item: $editingCard) { target in
-                CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode)
-            }
-            .sheet(isPresented: $isImportPresented) {
-                ImportSheet()
+            .sheet(item: $sheet) { sheet in
+                switch sheet {
+                case .card(let target):
+                    CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode)
+                case .importFile:
+                    ImportSheet()
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -180,6 +182,18 @@ struct SettingsView: View {
     }
 }
 
+private enum SettingsSheet: Identifiable {
+    case card(CardEditorTarget)
+    case importFile
+
+    var id: String {
+        switch self {
+        case .card(let target): "card-\(target.id)"
+        case .importFile: "import"
+        }
+    }
+}
+
 private extension HoldToConfirm {
     static let deleteAllData = HoldToConfirm(
         symbol: "trash",
@@ -188,6 +202,7 @@ private extension HoldToConfirm {
         holdLabel: "Hold to delete",
         workingLabel: "Deleting…",
         doneLabel: "Deleted",
+        failureMessage: "Couldn't delete. Nothing was removed. Try again.",
         caution: "This can't be undone."
     )
 }

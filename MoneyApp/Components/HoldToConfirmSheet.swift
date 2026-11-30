@@ -9,82 +9,121 @@ struct HoldToConfirm {
     var holdLabel: LocalizedStringKey
     var workingLabel: LocalizedStringKey
     var doneLabel: LocalizedStringKey
+    /// Shown when the action throws. Say what did and didn't happen.
+    var failureMessage: LocalizedStringKey
     var caution: LocalizedStringKey?
     var holdDuration: Duration = .seconds(1.5)
 }
 
 extension View {
     /// A small sheet whose button must be held down to confirm.
-    /// - `action` runs once the hold completes.
-    /// - `onFinish` runs after the sheet shows its done state, e.g. to close Settings.
+    /// - `action` runs once the hold completes. If it throws, the sheet says so and stays open.
+    /// - `onFinish` runs only after a success, once the sheet is fully gone, so it can
+    ///   close the screen underneath (e.g. Settings) without two dismissals racing.
     func holdToConfirm(
-        _ content: HoldToConfirm,
+        _ confirm: HoldToConfirm,
         isPresented: Binding<Bool>,
-        action: @escaping @MainActor () async -> Void,
+        action: @escaping @MainActor () async throws -> Void,
         onFinish: @escaping @MainActor () -> Void = {}
     ) -> some View {
-        sheet(isPresented: isPresented) {
-            HoldToConfirmSheet(content: content, action: action, onFinish: onFinish)
+        modifier(HoldToConfirmPresenter(confirm: confirm, isPresented: isPresented, action: action, onFinish: onFinish))
+    }
+}
+
+private struct HoldToConfirmPresenter: ViewModifier {
+    let confirm: HoldToConfirm
+    @Binding var isPresented: Bool
+    let action: @MainActor () async throws -> Void
+    let onFinish: @MainActor () -> Void
+    @State private var didSucceed = false
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented, onDismiss: {
+            guard didSucceed else { return }
+            didSucceed = false
+            onFinish()
+        }) {
+            HoldToConfirmSheet(confirm: confirm, action: action) { didSucceed = true }
         }
     }
 }
 
-/// Based on Kavsoft's CDialog, adapted: no polling timer (the fill is one linear
-/// animation and the long-press gesture fires at the end), app tokens, Reduce Motion,
-/// a VoiceOver action that confirms without holding, and no confetti, because
+/// Based on Kavsoft's CDialog, adapted: the fill is one linear animation and a
+/// cancellable task (no polling timer), app tokens, Reduce Motion, a VoiceOver action
+/// that confirms without holding, an honest failure state, and no confetti, because
 /// deleting your data isn't a celebration.
+///
+/// Phases: idle → holding → (released early: idle) → working → done | failed → idle.
 private struct HoldToConfirmSheet: View {
-    let content: HoldToConfirm
-    let action: @MainActor () async -> Void
-    let onFinish: @MainActor () -> Void
+    let confirm: HoldToConfirm
+    let action: @MainActor () async throws -> Void
+    let onSuccess: @MainActor () -> Void
 
-    private enum Phase { case idle, holding, working, done }
+    private enum Phase { case idle, holding, working, done, failed }
 
     @State private var phase = Phase.idle
     @State private var progress = 0.0
-    @State private var holdStart: ContinuousClock.Instant?
+    @State private var holdTask: Task<Void, Never>?
     @State private var holdCount = 0
     @State private var failCount = 0
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// The person can leave only when nothing is in flight.
+    private var canLeave: Bool { phase == .idle || phase == .failed }
 
     var body: some View {
-        VStack(spacing: Metrics.rowSpacing) {
-            Spacer(minLength: 0)
-            badge
-            VStack(spacing: 8) {
-                Text(content.title)
-                    .font(.questionTitle)
-                    .foregroundStyle(Palette.ink)
-                Text(content.message)
-                    .font(.rowDetail)
-                    .foregroundStyle(Palette.iron)
-                    .fixedSize(horizontal: false, vertical: true)
+        ScrollView {
+            VStack(spacing: Metrics.rowSpacing) {
+                badge
+                VStack(spacing: 8) {
+                    Text(confirm.title)
+                        .font(.questionTitle)
+                        .foregroundStyle(Palette.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(phase == .failed ? confirm.failureMessage : confirm.message)
+                        .font(.rowDetail)
+                        .foregroundStyle(phase == .failed ? Palette.over : Palette.iron)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.center)
             }
-            .multilineTextAlignment(.center)
-            Spacer(minLength: 0)
-            holdButton
-            if let caution = content.caution {
-                Text(caution)
-                    .font(.caption)
-                    .foregroundStyle(Palette.iron)
-            }
+            .padding(.horizontal, 24)
+            .padding(.top, 28)
+            .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 28)
-        .padding(.bottom, 12)
-        .frame(maxWidth: .infinity)
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: Metrics.rowSpacing) {
+                holdButton
+                if let caution = confirm.caution {
+                    Text(caution)
+                        .font(.caption)
+                        .foregroundStyle(Palette.iron)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 12)
+        }
         .overlay(alignment: .topLeading) {
-            if phase == .idle {
+            if canLeave {
                 Button("Cancel", systemImage: "xmark") { dismiss() }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.glass)
                     .padding(16)
             }
         }
-        .presentationDetents([.height(400)])
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(420)])
         .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled(phase != .idle)
+        .interactiveDismissDisabled(!canLeave)
+        .onChange(of: scenePhase) { _, newPhase in
+            // A call or the app switcher interrupts the hold: treat it as letting go.
+            if newPhase != .active { release() }
+        }
+        .onDisappear { holdTask?.cancel() }
         .haptic(.selection, trigger: holdCount)
         .haptic(.error, trigger: failCount)
         .haptic(.success, trigger: phase == .done)
@@ -99,8 +138,8 @@ private struct HoldToConfirmSheet: View {
             Circle()
                 .stroke(Palette.over.opacity(0.3), lineWidth: 2)
                 .scaleEffect(phase == .holding && !reduceMotion ? 1.35 : 1)
-                .opacity(phase == .holding ? 0 : 1)
-            Image(systemName: phase == .done ? "checkmark" : content.symbol)
+                .opacity(phase == .holding && !reduceMotion ? 0 : 1)
+            Image(systemName: phase == .done ? "checkmark" : confirm.symbol)
                 .font(.heroSymbol)
                 .foregroundStyle(tint)
                 .contentTransition(.symbolEffect(.replace))
@@ -116,12 +155,13 @@ private struct HoldToConfirmSheet: View {
                 ProgressView()
                     .tint(Palette.inkInverse)
             } else {
-                Image(systemName: phase == .done ? "checkmark" : content.symbol)
+                Image(systemName: phase == .done ? "checkmark" : confirm.symbol)
             }
             Text(buttonLabel)
         }
         .font(.buttonLabel)
         .foregroundStyle(Palette.inkInverse)
+        .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, minHeight: Metrics.primaryButtonHeight)
         .background(alignment: .leading) {
             Capsule()
@@ -138,12 +178,13 @@ private struct HoldToConfirmSheet: View {
                 CubicKeyframe(x, duration: 0.06)
             }
         }
-        .onLongPressGesture(minimumDuration: content.holdDuration / .seconds(1), maximumDistance: 40) {
-            complete()
+        // The gesture only reports pressing; completion is timed by `holdTask`, so a
+        // cancelled or interrupted gesture can never leave the sheet stuck mid-hold.
+        .onLongPressGesture(minimumDuration: 600, maximumDistance: 40) {
         } onPressingChanged: { isPressing in
             isPressing ? begin() : release()
         }
-        .allowsHitTesting(phase == .idle || phase == .holding)
+        .allowsHitTesting(phase == .idle || phase == .holding || phase == .failed)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(buttonLabel)
@@ -153,34 +194,38 @@ private struct HoldToConfirmSheet: View {
 
     private var buttonLabel: LocalizedStringKey {
         switch phase {
-        case .idle: content.holdLabel
+        case .idle, .failed: confirm.holdLabel
         case .holding: "Keep holding"
-        case .working: content.workingLabel
-        case .done: content.doneLabel
+        case .working: confirm.workingLabel
+        case .done: confirm.doneLabel
         }
     }
+
+    // MARK: Actions
 
     private func begin() {
-        guard phase == .idle else { return }
+        guard canLeave else { return }
         phase = .holding
-        holdStart = .now
         holdCount += 1
-        withAnimation(.appHold(content.holdDuration)) { progress = 1 }
+        withAnimation(.appHold(confirm.holdDuration)) { progress = 1 }
+        holdTask = Task {
+            do { try await Task.sleep(for: confirm.holdDuration) } catch { return }
+            complete()
+        }
     }
 
-    /// Called when the finger lifts. Too early is a failed hold; at the end it's
-    /// the gesture's own completion, which `complete()` handles.
+    /// Letting go, or an interruption, before the time is up.
     private func release() {
-        guard phase == .holding, let holdStart else { return }
-        if ContinuousClock.now - holdStart < content.holdDuration - .milliseconds(50) {
-            phase = .idle
-            failCount += 1
-            withAnimation(.appSmooth) { progress = 0 }
-        }
+        guard phase == .holding else { return }
+        holdTask?.cancel()
+        holdTask = nil
+        phase = .idle
+        failCount += 1
+        withAnimation(.appSmooth) { progress = 0 }
     }
 
     private func confirmWithoutHolding() {
-        guard phase == .idle else { return }
+        guard canLeave else { return }
         phase = .holding
         progress = 1
         complete()
@@ -188,13 +233,24 @@ private struct HoldToConfirmSheet: View {
 
     private func complete() {
         guard phase == .holding else { return }
+        holdTask = nil
         phase = .working
         Task {
-            await action()
+            do {
+                try await action()
+            } catch {
+                failCount += 1
+                withAnimation(.appSmooth) {
+                    phase = .failed
+                    progress = 0
+                }
+                return
+            }
+            // Recorded before the pause, so a dismissal from elsewhere still finishes the flow.
+            onSuccess()
             withAnimation(.appSnappy) { phase = .done }
             try? await Task.sleep(for: .seconds(1))
             dismiss()
-            onFinish()
         }
     }
 }

@@ -2,15 +2,18 @@ import SwiftUI
 
 extension View {
     /// Plays the tour over the whole screen, toolbar and tab bar included.
-    /// `onFinish` runs whether the person finishes or skips.
+    /// Call `model.begin(visibleIn:)` first and only present when it returns true.
+    /// `onFinish` runs whether the person finishes, skips or the cover is closed by the system.
     func tourOverlay(
         _ model: TourModel,
         isPresented: Binding<Bool>,
         onFinish: @escaping @MainActor () -> Void
     ) -> some View {
-        fullScreenCover(isPresented: isPresented, onDismiss: onFinish) {
+        fullScreenCover(isPresented: isPresented, onDismiss: {
+            model.end()
+            onFinish()
+        }) {
             TourOverlay(model: model)
-                .ignoresSafeArea()
                 .presentationBackground(.clear)
                 // Fade in place instead of sliding up from the bottom.
                 .navigationTransition(.crossFade)
@@ -18,41 +21,63 @@ extension View {
     }
 }
 
-/// Based on Kavsoft's HView, adapted: stops come from an environment model instead
-/// of a dictionary binding, the card is ours (not a system popover), app tokens,
-/// Reduce Motion, VoiceOver announcements, and the order may have gaps.
+/// Based on Kavsoft's HView, adapted: stops come from an environment model, the
+/// card is ours (not a system popover), app tokens, Reduce Motion, VoiceOver focus
+/// per stop, and the order may have gaps.
 private struct TourOverlay: View {
     let model: TourModel
     @State private var index = 0
     @State private var isShown = false
-    @State private var screen: CGSize = .zero
-    @AccessibilityFocusState private var isCardFocused: Bool
+    @State private var isFinishing = false
+    /// The dimmer's frame in window coordinates (it ignores the safe area).
+    @State private var dimFrame: CGRect = .zero
+    /// The safe area's frame in window coordinates: the card stays inside it.
+    @State private var safeFrame: CGRect = .zero
+    @AccessibilityFocusState private var focusedStop: Int?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private var stops: [TourStop] { model.orderedStops }
-    private var stop: TourStop? { stops.indices.contains(index) ? stops[index] : nil }
+    private var stops: [TourStop] { model.playlist }
+    /// Always a valid index while there are stops, even if the playlist changed.
+    private var current: Int { min(index, max(stops.count - 1, 0)) }
+    private var stop: TourStop? { stops.isEmpty ? nil : stops[current] }
+    private var isLast: Bool { current >= stops.count - 1 }
 
     var body: some View {
         ZStack {
             dimmer
-            if let stop, let frame = model.frame(for: stop) {
-                card(for: stop, isLast: index == stops.count - 1)
-                    .padding(.horizontal, 16)
-                    .padding(cardEdge(for: frame), cardInset(for: frame))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: cardEdge(for: frame) == .top ? .top : .bottom)
-                    .id(index)
-                    .transition(reduceMotion ? .opacity : .appRise)
-            }
+                .ignoresSafeArea()
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dimFrame = $0 }
+            Color.clear
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { safeFrame = $0 }
+                .overlay(alignment: placement.alignment) {
+                    if let stop {
+                        ViewThatFits(in: .vertical) {
+                            card(for: stop)
+                            ScrollView { card(for: stop) }
+                                .scrollBounceBehavior(.basedOnSize)
+                        }
+                        .frame(maxHeight: placement.room, alignment: placement.alignment)
+                        .padding(.horizontal, 16)
+                        .padding(placement.edge, placement.padding)
+                        .id(current)
+                        .transition(reduceMotion ? .opacity : .appRise)
+                    }
+                }
         }
         .opacity(isShown ? 1 : 0)
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { screen = $0 }
         .task {
             guard !stops.isEmpty else { return dismiss() }
             withAnimation(.appSmooth) { isShown = true }
-            announce()
         }
-        .haptic(.selection, trigger: index)
+        // Moves VoiceOver to each new stop's title once its card is in place.
+        .task(id: current) {
+            do { try await Task.sleep(for: .milliseconds(350)) } catch { return }
+            focusedStop = stop?.order
+        }
+        .haptic(.selection, trigger: current)
+        .accessibilityAction(.escape, finish)
     }
 
     // MARK: The dim layer with a hole
@@ -66,49 +91,65 @@ private struct TourOverlay: View {
                         if let stop, let frame = model.frame(for: stop) {
                             stop.shape.shape
                                 .frame(width: frame.width + stop.inset * 2, height: frame.height + stop.inset * 2)
-                                .offset(x: frame.minX - stop.inset, y: frame.minY - stop.inset)
+                                .offset(x: frame.minX - dimFrame.minX - stop.inset, y: frame.minY - dimFrame.minY - stop.inset)
                                 .blendMode(.destinationOut)
                         }
                     }
                     .compositingGroup()
             }
-            .animation(reduceMotion ? nil : .appSmooth, value: index)
+            .animation(reduceMotion ? nil : .appSmooth, value: current)
             .accessibilityHidden(true)
+    }
+
+    // MARK: Where the card goes
+
+    private struct Placement {
+        var alignment: Alignment = .bottom
+        var edge: Edge.Set = .bottom
+        var padding: CGFloat = 16
+        var room: CGFloat = .infinity
+    }
+
+    /// Above or below the highlight, whichever side has more room inside the
+    /// safe area. If neither side has enough, the card covers the bottom half.
+    private var placement: Placement {
+        guard let stop, let frame = model.frame(for: stop), safeFrame.height > 0 else { return Placement() }
+        let gap = 16.0
+        let target = frame
+            .offsetBy(dx: -safeFrame.minX, dy: -safeFrame.minY)
+            .insetBy(dx: -stop.inset, dy: -stop.inset)
+        let above = target.minY - gap
+        let below = safeFrame.height - target.maxY - gap
+        let minimum = 140.0
+        if below >= above, below >= minimum {
+            return Placement(alignment: .top, edge: .top, padding: max(target.maxY + gap, 0), room: below)
+        }
+        if above >= minimum {
+            return Placement(alignment: .bottom, edge: .bottom, padding: max(safeFrame.height - target.minY + gap, 0), room: above)
+        }
+        return Placement(room: safeFrame.height / 2)
     }
 
     // MARK: The card
 
-    private func card(for stop: TourStop, isLast: Bool) -> some View {
+    private func card(for stop: TourStop) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("\(index + 1) of \(stops.count)")
+            Text("\(current + 1) of \(stops.count)")
                 .font(.caption)
                 .foregroundStyle(Palette.iron)
             VStack(alignment: .leading, spacing: 6) {
                 Text(stop.title)
                     .font(.sectionTitle)
                     .foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                    .accessibilityFocused($isCardFocused)
+                    .accessibilityFocused($focusedStop, equals: stop.order)
                 Text(stop.message)
                     .font(.rowDetail)
                     .foregroundStyle(Palette.iron)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack {
-                Button("Skip", action: finish)
-                    .buttonStyle(.plain)
-                    .font(.rowTitle)
-                    .foregroundStyle(Palette.iron)
-                    .frame(minHeight: Metrics.minTapTarget)
-                    .opacity(isLast ? 0 : 1)
-                    .accessibilityHidden(isLast)
-                Spacer(minLength: 0)
-                Button(isLast ? LocalizedStringKey("Done") : "Next", action: isLast ? finish : next)
-                    .buttonStyle(.glassProminent)
-                    .buttonBorderShape(.capsule)
-                    .font(.buttonLabel)
-                    .tint(Palette.violetText)
-            }
+            buttons
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -117,33 +158,43 @@ private struct TourOverlay: View {
         .accessibilityAddTraits(.isModal)
     }
 
-    /// The card sits on the side of the highlight with more room.
-    private func cardEdge(for frame: CGRect) -> Edge.Set {
-        frame.midY > screen.height / 2 ? .bottom : .top
-    }
-
-    private func cardInset(for frame: CGRect) -> CGFloat {
-        let gap = (stop?.inset ?? 0) + 16
-        return frame.midY > screen.height / 2
-            ? screen.height - frame.minY + gap
-            : frame.maxY + gap
+    private var buttons: some View {
+        // Side by side normally; stacked at accessibility text sizes so neither label is cut.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout())
+        return layout {
+            if !isLast {
+                Button("Skip", action: finish)
+                    .buttonStyle(.plain)
+                    .font(.rowTitle)
+                    .foregroundStyle(Palette.iron)
+                    .frame(minHeight: Metrics.minTapTarget)
+            }
+            Spacer(minLength: 0)
+            Button(isLast ? LocalizedStringKey("Done") : "Next", action: isLast ? finish : next)
+                .buttonStyle(.glassProminent)
+                .buttonBorderShape(.capsule)
+                .font(.buttonLabel)
+                .tint(Palette.violetText)
+        }
+        .disabled(isFinishing)
     }
 
     // MARK: Actions
 
     private func next() {
-        withAnimation(reduceMotion ? nil : .appSmooth) { index += 1 }
-        announce()
+        guard !isFinishing else { return }
+        guard current < stops.count - 1 else { return finish() }
+        withAnimation(reduceMotion ? nil : .appSmooth) { index = current + 1 }
     }
 
+    /// Safe to call twice (a double tap, or Escape during the fade).
     private func finish() {
+        guard !isFinishing else { return }
+        isFinishing = true
         withAnimation(.appSmooth) { isShown = false } completion: {
             dismiss()
         }
-    }
-
-    /// Moves VoiceOver to the card so each stop is read when it appears.
-    private func announce() {
-        isCardFocused = true
     }
 }

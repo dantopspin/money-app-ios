@@ -11,32 +11,34 @@ final class AppRouter {
     static let shared = AppRouter()
 
     var selectedTab: AppTab = .today
-    var isAddPresented = false
-    var isVoicePresented = false
-    var isCheckListPresented = false
-    var isSettingsPresented = false
+    /// The one window-level sheet that's up, if any. One value instead of a flag per
+    /// sheet, so two can never be "open" at once and a new request replaces the old.
+    var sheet: AppSheet?
+
     /// The button the Add sheet grows out of; nil from a widget, link or shortcut.
-    private(set) var addSourceID: String?
+    var addSourceID: String? {
+        guard case .add(let source) = sheet else { return nil }
+        return source
+    }
 
     func presentAdd() {
         presentAdd(from: nil)
     }
 
     func presentAdd(from sourceID: String?) {
-        addSourceID = sourceID
-        isAddPresented = true
+        sheet = .add(source: sourceID)
     }
 
     func presentVoice() {
-        isVoicePresented = true
+        sheet = .voice
     }
 
     func presentCheckList() {
-        isCheckListPresented = true
+        sheet = .checkList
     }
 
     func presentSettings() {
-        isSettingsPresented = true
+        sheet = .settings
     }
 
     /// Nothing outside the app may open a screen before onboarding is done.
@@ -73,9 +75,23 @@ final class AppRouter {
     }
 
     private func dismissSheets() {
-        isAddPresented = false
-        isVoicePresented = false
-        isCheckListPresented = false
-        isSettingsPresented = false
+        sheet = nil
+    }
+}
+
+/// The sheets the window can show. Add carries the button it grows out of.
+enum AppSheet: Identifiable, Hashable {
+    case add(source: String?)
+    case voice
+    case checkList
+    case settings
+
+    var id: String {
+        switch self {
+        case .add: "add"
+        case .voice: "voice"
+        case .checkList: "checkList"
+        case .settings: "settings"
+        }
     }
 }

@@ -11,6 +11,8 @@ struct OnboardingFooter: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.purchase) private var purchase
     @State private var purchaseFailed = false
+    /// True while iOS shows the notification prompt, so a second tap can't ask twice.
+    @State private var isAskingForReminders = false
     /// Re-running onboarding, or a "Don't Allow" from before, changes what the button can do.
     @State private var notifications: UNAuthorizationStatus = .notDetermined
     @Environment(\.openURL) private var openURL
@@ -20,7 +22,7 @@ struct OnboardingFooter: View {
         VStack(spacing: 4) {
             if showsButtons {
                 OnboardingButton(title: primaryTitle, isDark: model.step.isDark, action: primaryAction)
-                    .disabled(!model.canContinue || model.isPurchasing || (model.step == .trial && selectedProduct == nil))
+                    .disabled(!model.canContinue || model.isPurchasing || isAskingForReminders || (model.step == .trial && selectedProduct == nil))
                     .animation(.appSnappy, value: model.canContinue)
 
                 if let secondaryTitle {
@@ -84,6 +86,7 @@ struct OnboardingFooter: View {
     private func primaryAction() {
         switch model.step {
         case .reveal:
+            guard model.canContinue else { return }
             model.commit(to: store)
             model.next()
         case .reminders where notifications == .denied:
@@ -91,7 +94,10 @@ struct OnboardingFooter: View {
                 openURL(url)
             }
         case .reminders:
+            guard !isAskingForReminders else { return }
+            isAskingForReminders = true
             Task {
+                defer { isAskingForReminders = false }
                 var allowed = await Reminders.isAllowed()
                 if !allowed {
                     allowed = await Reminders.requestPermission()
@@ -99,6 +105,8 @@ struct OnboardingFooter: View {
                 if allowed {
                     await Reminders.reschedule(for: store)
                 }
+                // The person may have gone back while iOS was asking.
+                guard model.step == .reminders else { return }
                 model.next()
             }
         case .trial:

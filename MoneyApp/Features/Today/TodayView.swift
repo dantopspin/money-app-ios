@@ -10,6 +10,7 @@ struct TodayView: View {
     @State private var wallet: WalletRoute?
     @State private var tour = TourModel()
     @State private var isTourShown = false
+    @State private var visibleFrame: CGRect = .zero
     @AppStorage("hasSeenTour") private var hasSeenTour = false
     @Namespace private var walletZoom
 
@@ -93,13 +94,28 @@ struct TodayView: View {
             }
         }
         .environment(\.tour, tour)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { visibleFrame = $0 }
         .tourOverlay(tour, isPresented: $isTourShown) { hasSeenTour = true }
         // Once, after onboarding; again if Settings → Show the tour again resets it.
-        .task(id: hasSeenTour) {
-            guard !hasSeenTour else { return }
-            try? await Task.sleep(for: .milliseconds(700))
+        // Re-checked after the pause: switching tabs or opening a sheet cancels it.
+        .task(id: canOfferTour) {
+            guard canOfferTour else { return }
+            do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
+            guard canOfferTour, tour.begin(visibleIn: visibleFrame) else { return }
             isTourShown = true
         }
+    }
+
+    /// Only on Today, with nothing else on screen: a full-screen cover can't
+    /// present over a sheet, and the stops must be laid out to be highlighted.
+    private var canOfferTour: Bool {
+        !hasSeenTour
+            && !isTourShown
+            && router.sheet == nil
+            && router.selectedTab == .today
+            && wallet == nil
+            && editingCard == nil
+            && tour.hasStops
     }
 
     private func openVoice() {
