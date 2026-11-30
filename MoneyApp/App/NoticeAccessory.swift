@@ -1,0 +1,43 @@
+import SwiftUI
+
+/// Shares the tab bar's bottom accessory with Undo (Undo wins): what didn't
+/// work, and Try again. Read out by VoiceOver when it appears.
+struct NoticeAccessory: View {
+    let notice: StatusNotice
+    @Environment(MoneyStore.self) private var store
+
+    var body: some View {
+        HStack {
+            Label {
+                Text(notice.message)
+                    .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
+                    .lineLimit(1)
+            } icon: {
+                Image(systemName: notice.systemImage)
+                    .foregroundStyle(Palette.careText)
+            }
+
+            Spacer()
+
+            Button("Try again") {
+                store.clearNotice()
+                Task { await retry() }
+            }
+            .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+        }
+        .padding(.horizontal)
+        .task(id: notice) {
+            AccessibilityNotification.Announcement(String(localized: notice.message)).post()
+        }
+    }
+
+    private func retry() async {
+        switch notice {
+        case .ratesFailed:
+            if !(await store.refreshRates(force: true)) { store.post(.ratesFailed) }
+        case .syncFailed:
+            await store.syncSharedPlan()
+            if store.sharing.lastError != nil { store.post(.syncFailed) }
+        }
+    }
+}

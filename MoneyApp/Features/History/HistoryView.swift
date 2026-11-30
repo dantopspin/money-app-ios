@@ -12,9 +12,10 @@ struct HistoryView: View {
     @State private var deletedCount = 0
     @State private var isImportPresented = false
     @State private var jumpedDay: Date?
+    @State private var dateRange: HistoryDateRange?
 
     var body: some View {
-        let sections = store.daySections(matching: searchText, tokens: tokens, filter: filter)
+        let sections = store.daySections(matching: searchText, tokens: tokens, filter: filter, range: dateRange)
 
         NavigationStack {
             ScrollViewReader { proxy in
@@ -76,7 +77,12 @@ struct HistoryView: View {
                     Label(token.title, systemImage: token.systemImage)
                 }
                 .navigationTitle("History")
+                // With dates picked, say which and what went out in them.
+                .navigationSubtitle(subtitle(for: sections))
                 .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        DateRangeButton(range: $dateRange, today: store.startOfToday)
+                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu("Show", systemImage: "line.3.horizontal.decrease") {
                             Picker("Show", selection: $filter) {
@@ -102,8 +108,15 @@ struct HistoryView: View {
         }
     }
 
+    private func subtitle(for sections: [DaySection]) -> String {
+        guard let dateRange else { return "" }
+        let out = sections.reduce(0) { $0 + $1.totalOut.minorUnits }
+        let total = Money(minorUnits: out, currencyCode: store.currencyCode).formatted()
+        return String(localized: "\(dateRange.formatted(calendar: store.calendar, now: store.now)) · \(total) out")
+    }
+
     private var showsWeekStrip: Bool {
-        searchText.isEmpty && tokens.isEmpty && filter == .all && !store.payments.isEmpty
+        searchText.isEmpty && tokens.isEmpty && filter == .all && dateRange == nil && !store.payments.isEmpty
     }
 
     private var spentByDay: [Date: Money] {

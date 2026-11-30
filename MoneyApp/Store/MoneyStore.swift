@@ -25,6 +25,9 @@ final class MoneyStore {
     var calendar: Calendar
 
     @ObservationIgnored private var undoTask: Task<Void, Never>?
+    /// Something the person asked for failed. Shown under Undo's place, then clears itself.
+    private(set) var notice: StatusNotice?
+    @ObservationIgnored private var noticeTask: Task<Void, Never>?
     /// The shared plan, when there is one. Observable on its own.
     @ObservationIgnored let sharing: SharedPlanService
 
@@ -144,10 +147,11 @@ final class MoneyStore {
     }
 
     /// History grouped by day, newest first, filtered by search text and kind.
-    func daySections(matching search: String, tokens: [HistoryToken] = [], filter: HistoryFilter) -> [DaySection] {
+    func daySections(matching search: String, tokens: [HistoryToken] = [], filter: HistoryFilter, range: HistoryDateRange? = nil) -> [DaySection] {
         let query = search.trimmingCharacters(in: .whitespaces)
         let matching = payments.filter { payment in
             guard filter.includes(payment), HistoryToken.matches(payment, all: tokens) else { return false }
+            if let range, !range.contains(payment.date, calendar: calendar) { return false }
             guard !query.isEmpty else { return true }
             return payment.note.localizedStandardContains(query)
                 || String(localized: payment.category.title).localizedStandardContains(query)
@@ -336,19 +340,42 @@ final class MoneyStore {
         return payment
     }
 
+    /// Rates matter only when some money isn't in the plan's currency.
+    var needsRates: Bool {
+        pendingConversionCount > 0 || cards.contains { $0.currencyCode != currencyCode }
+    }
+
     var pendingConversionCount: Int {
         payments.count { $0.isConversionPending(planCurrency: currencyCode) }
     }
 
     /// Gets fresh rates (at most every 12 hours) and converts any payments that were waiting.
-    func refreshRates(force: Bool = false) async {
-        if !force, let rates, now.timeIntervalSince(rates.updatedAt) < RateTable.maxAge { return }
-        guard let fresh = try? await ExchangeRateService.fetch() else { return }
+    /// False when a fetch was needed and failed.
+    @discardableResult
+    func refreshRates(force: Bool = false) async -> Bool {
+        if !force, let rates, now.timeIntervalSince(rates.updatedAt) < RateTable.maxAge { return true }
+        guard let fresh = try? await ExchangeRateService.fetch() else { return false }
         rates = fresh
         if pendingConversionCount > 0 {
             payments = payments.map { $0.isConversionPending(planCurrency: currencyCode) ? withPlanAmount($0) : $0 }
             persist()
         }
+        return true
+    }
+
+    func post(_ notice: StatusNotice) {
+        self.notice = notice
+        noticeTask?.cancel()
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(6))
+            guard !Task.isCancelled else { return }
+            self?.notice = nil
+        }
+    }
+
+    func clearNotice() {
+        noticeTask?.cancel()
+        notice = nil
     }
 
     // MARK: Cards

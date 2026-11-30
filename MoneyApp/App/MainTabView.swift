@@ -33,8 +33,12 @@ struct MainTabView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory(isEnabled: store.lastChange != nil) {
-            UndoAccessory()
+        .tabViewBottomAccessory(isEnabled: store.lastChange != nil || store.notice != nil) {
+            if store.lastChange != nil {
+                UndoAccessory()
+            } else if let notice = store.notice {
+                NoticeAccessory(notice: notice)
+            }
         }
         .onChange(of: store.lastChange) { old, change in
             registerShakeToUndo(change)

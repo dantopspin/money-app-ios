@@ -1,10 +1,9 @@
 import StoreKit
 import SwiftUI
 
-/// Plan status, subscribe, restore and manage. Prices come from StoreKit.
+/// Plan status, subscribe (Apple's SubscriptionStoreView), restore and manage.
 struct SubscriptionSection: View {
     @Environment(PurchaseManager.self) private var purchases
-    @Environment(\.purchase) private var purchase
     @State private var isManagePresented = false
     @State private var isRestoring = false
 
@@ -15,16 +14,11 @@ struct SubscriptionSection: View {
                     .foregroundStyle(Palette.ok)
                 Button("Manage subscription") { isManagePresented = true }
             } else {
-                ForEach(purchases.products, id: \.id) { product in
-                    Button {
-                        Task { await buy(product) }
-                    } label: {
-                        LabeledContent(product.displayName, value: "\(product.displayPrice) \(product.periodText)")
-                    }
-                    .tint(Palette.ink)
-                }
-                if purchases.loadState == .failed {
-                    Button("Couldn't load prices. Try again") { Task { await purchases.load() } }
+                // Apple's store view: prices, trial, renewal terms and links, always right.
+                NavigationLink {
+                    ProPlansView()
+                } label: {
+                    Label("See Pro plans", systemImage: "sparkles")
                 }
             }
             Button("Restore purchases") {
@@ -41,8 +35,4 @@ struct SubscriptionSection: View {
         .manageSubscriptionsSheet(isPresented: $isManagePresented)
     }
 
-    private func buy(_ product: Product) async {
-        guard let result = try? await purchase(product) else { return }
-        _ = await purchases.handle(result)
-    }
 }

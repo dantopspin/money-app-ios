@@ -62,8 +62,7 @@ struct TodayView: View {
             // Pull down: fresh exchange rates and the shared plan. The system
             // refresh control, not a custom one (see README › Not adopted).
             .refreshable {
-                await store.refreshRates(force: true)
-                await store.syncSharedPlan()
+                await refresh()
             }
             // Swipe actions on bill and payment rows outside a List (iOS 27).
             .swipeActionsContainer()
@@ -71,6 +70,8 @@ struct TodayView: View {
             // VoiceOver's two-finger double-tap does the screen's main job: add a payment.
             .accessibilityAction(.magicTap, router.presentAdd)
             .navigationTitle(Text(store.now, format: .dateTime.weekday(.wide).day().month(.wide)))
+            // The one fact the number depends on, under the date.
+            .navigationSubtitle(paydaySubtitle)
             .navigationDestination(item: $wallet) { route in
                 WalletView(selection: route.cardID)
                     .navigationTransition(.zoom(sourceID: route.source, in: walletZoom))
@@ -105,6 +106,25 @@ struct TodayView: View {
     private func editCard(_ filter: CardFilter) {
         guard case .card(let id) = filter, let card = store.card(id: id) else { return }
         editingCard = .edit(card)
+    }
+
+    private var paydaySubtitle: Text {
+        switch store.daysUntilPayday {
+        case ...0: Text("Payday today")
+        case 1: Text("Payday tomorrow")
+        default: Text("^[\(store.daysUntilPayday) day](inflect: true) to payday")
+        }
+    }
+
+    /// Pull to refresh: say so if it didn't work, with Try again.
+    private func refresh() async {
+        let ratesUpdated = await store.refreshRates(force: true)
+        await store.syncSharedPlan()
+        if store.sharing.isActive, store.sharing.lastError != nil {
+            store.post(.syncFailed)
+        } else if !ratesUpdated, store.needsRates {
+            store.post(.ratesFailed)
+        }
     }
 }
 
