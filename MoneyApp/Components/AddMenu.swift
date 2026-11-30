@@ -11,6 +11,8 @@ struct AddMenuItems: View {
 
     /// Snap at the top, Type nearest the +: the one you use most is closest.
     private let modes: [CaptureMode] = [.snap, .say, .type]
+    /// VoiceOver lands on Type it when the menu opens, not back on the page behind.
+    @AccessibilityFocusState private var focused: CaptureMode?
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 12) {
@@ -43,8 +45,10 @@ struct AddMenuItems: View {
                     }
                 }
                 .buttonStyle(.pressable)
+                .accessibilityFocused($focused, equals: mode)
             }
         }
+        .onAppear { focused = .type }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Add a payment"))
     }

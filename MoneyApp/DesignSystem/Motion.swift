@@ -40,7 +40,36 @@ extension Animation {
 
 extension AnyTransition {
     /// Enter and leave with a short rise, never from far away and never from scale 0.
-    static var appRise: AnyTransition {
-        .opacity.combined(with: .offset(y: 8)).combined(with: .scale(scale: 0.98))
+    /// With Reduce Motion it's a plain fade: the check is inside the transition, so
+    /// every caller gets it without its own `reduceMotion ?` branch.
+    static var appRise: AnyTransition { AnyTransition(AppRise()) }
+
+    /// A larger rise for things that come up from a bar (Undo, notices).
+    static func appRise(distance: CGFloat, scale: CGFloat = 1) -> AnyTransition {
+        AnyTransition(AppRise(distance: distance, scale: scale))
+    }
+}
+
+struct AppRise: Transition {
+    var distance: CGFloat = 8
+    var scale: CGFloat = 0.98
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content.modifier(AppRiseEffect(isIdentity: phase.isIdentity, distance: distance, scale: scale))
+    }
+}
+
+private struct AppRiseEffect: ViewModifier {
+    let isIdentity: Bool
+    let distance: CGFloat
+    let scale: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let moves = !isIdentity && !reduceMotion
+        content
+            .opacity(isIdentity ? 1 : 0)
+            .scaleEffect(moves ? scale : 1)
+            .offset(y: moves ? distance : 0)
     }
 }

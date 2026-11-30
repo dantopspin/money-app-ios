@@ -65,7 +65,11 @@ private struct HoldToConfirmSheet: View {
     @State private var progress = 0.0
     @State private var holdTask: Task<Void, Never>?
     @State private var holdCount = 0
+    /// The action threw: error haptic and shake.
     @State private var failCount = 0
+    /// Let go before the time was up: a light tap and the shake, not an error.
+    /// Letting go is a normal way to say no, so it mustn't feel like a failure.
+    @State private var releaseCount = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -127,6 +131,7 @@ private struct HoldToConfirmSheet: View {
         .onDisappear { holdTask?.cancel() }
         .haptic(.selection, trigger: holdCount)
         .haptic(.error, trigger: failCount)
+        .haptic(.impact(weight: .light), trigger: releaseCount)
         .haptic(.success, trigger: phase == .done)
     }
 
@@ -172,7 +177,7 @@ private struct HoldToConfirmSheet: View {
         .background(tint, in: .capsule)
         .clipShape(.capsule)
         .contentShape(.capsule)
-        .keyframeAnimator(initialValue: 0.0, trigger: failCount) { [shakes = !reduceMotion] view, x in
+        .keyframeAnimator(initialValue: 0.0, trigger: failCount + releaseCount) { [shakes = !reduceMotion] view, x in
             view.offset(x: shakes ? x : 0)
         } keyframes: { _ in
             for x in [6.0, -6, 4, -4, 2, 0] {
@@ -221,7 +226,7 @@ private struct HoldToConfirmSheet: View {
         holdTask?.cancel()
         holdTask = nil
         phase = .idle
-        failCount += 1
+        releaseCount += 1
         withAnimation(.appSmooth) { progress = 0 }
     }
 

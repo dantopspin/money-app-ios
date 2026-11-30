@@ -19,12 +19,15 @@ struct MainTabView: View {
         TabView(selection: $router.selectedTab) {
             Tab(value: AppTab.today) {
                 TodayView().toolbarVisibility(.hidden, for: .tabBar)
+                    .accessibilityHidden(isAddMenuOpen)
             }
             Tab(value: AppTab.history) {
                 HistoryView().toolbarVisibility(.hidden, for: .tabBar)
+                    .accessibilityHidden(isAddMenuOpen)
             }
             Tab(value: AppTab.plan) {
                 PlanView().toolbarVisibility(.hidden, for: .tabBar)
+                    .accessibilityHidden(isAddMenuOpen)
             }
         }
         // Dims the screen while the + menu is open; a tap anywhere closes it.
@@ -55,6 +58,11 @@ struct MainTabView: View {
                         }
                     }
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    // Under the tour's dimmer: the tour is modal, so the bar can't be used.
+                    .opacity(router.isTouring ? 0.3 : 1)
+                    .allowsHitTesting(!router.isTouring)
+                    .accessibilityHidden(router.isTouring)
+                    .animation(.appSmooth, value: router.isTouring)
                 }
             }
             .animation(.appSmooth, value: isSettingsShown)
@@ -105,6 +113,6 @@ private extension View {
             .frame(minHeight: 48)
             .glassEffect(.regular, in: .capsule)
             .padding(.horizontal, 16)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(.appRise(distance: 24))
     }
 }
