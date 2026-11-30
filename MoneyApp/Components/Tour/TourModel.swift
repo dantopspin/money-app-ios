@@ -39,6 +39,11 @@ final class TourModel {
     }
 
     /// The live frame when the view is still on screen, else where it was when the tour began.
+    #if DEBUG
+    /// CI screenshots only: every registered stop frame, to check them by eye.
+    var debugFrames: [Int: CGRect] { frames }
+    #endif
+
     func frame(for stop: TourStop) -> CGRect? {
         frames[stop.order] ?? frozenFrames[stop.order]
     }

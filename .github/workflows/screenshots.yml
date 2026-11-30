@@ -66,6 +66,11 @@ jobs:
             sleep 5
             xcrun simctl io "$ID" screenshot "shots/onboarding-$step.png"
           done
+          # Where the tour thinks its stops are (debug probe).
+          xcrun simctl terminate "$ID" "$BUNDLE" || true
+          xcrun simctl launch "$ID" "$BUNDLE" -hasFinishedOnboarding YES -hasSeenTour YES -debugTourFrames YES
+          sleep 6
+          xcrun simctl io "$ID" screenshot shots/tour-probe.png
           # The first-run tour on Today.
           xcrun simctl terminate "$ID" "$BUNDLE" || true
           xcrun simctl launch "$ID" "$BUNDLE" -hasFinishedOnboarding YES -hasSeenTour NO
