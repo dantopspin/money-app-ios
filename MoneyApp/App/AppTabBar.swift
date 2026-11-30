@@ -28,16 +28,20 @@ struct AppTabBar: View {
                 .frame(height: 62)
                 .glassEffect(.regular, in: .capsule)
 
-                VStack(alignment: .trailing, spacing: 12) {
-                    if isAddMenuOpen {
-                        AddMenuItems { mode in
-                            isAddMenuOpen = false
-                            onPick(mode)
+                // The menu hangs above the + as an overlay, so the tab pill keeps its size.
+                plusButton
+                    .overlay(alignment: .bottomTrailing) {
+                        if isAddMenuOpen {
+                            AddMenuItems { mode in
+                                isAddMenuOpen = false
+                                onPick(mode)
+                            }
+                            .fixedSize()
+                            .padding(.bottom, 62 + 12)
+                            .padding(.trailing, 0)
+                            .transition(.scale(scale: 0.3, anchor: .bottomTrailing).combined(with: .opacity))
                         }
-                        .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
                     }
-                    plusButton
-                }
             }
         }
         .padding(.horizontal, 16)
