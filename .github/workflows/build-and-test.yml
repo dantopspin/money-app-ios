@@ -59,7 +59,10 @@ jobs:
             -scheme MoneyApp \
             -destination "id=${{ steps.sim.outputs.id }}" \
             CODE_SIGNING_ALLOWED=NO \
-            | tee build.log | grep -E "error:|warning: .*(deprecated|unused)|Test (Suite|Case).*(passed|failed)|✘|✔|\*\* (BUILD|TEST)" || true
+            > build.log 2>&1 || true
+          # Errors with the lines around them, so the file and line show in the job log.
+          grep -E -B6 -A2 "error:" build.log | head -400 || true
+          grep -E "warning:|Test (Suite|Case).*(passed|failed)|✘|\*\* (BUILD|TEST)" build.log | sort -u | head -200 || true
           grep -q "\*\* TEST SUCCEEDED \*\*" build.log
 
       - name: Keep the log
