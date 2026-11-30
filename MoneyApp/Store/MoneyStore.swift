@@ -27,6 +27,8 @@ final class MoneyStore {
     @ObservationIgnored private var undoTask: Task<Void, Never>?
     /// Something the person asked for failed. Shown under Undo's place, then clears itself.
     private(set) var notice: StatusNotice?
+    /// Set after joining someone's plan; RootView shows the welcome sheet once.
+    var sharedWelcome: SharedPlanWelcome?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     /// The shared plan, when there is one. Observable on its own.
     @ObservationIgnored let sharing: SharedPlanService

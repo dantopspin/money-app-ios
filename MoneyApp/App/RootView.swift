@@ -8,6 +8,7 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var router = router
+        @Bindable var store = store
 
         ZStack {
             if hasFinishedOnboarding {
@@ -30,6 +31,9 @@ struct RootView: View {
         }
         .sheet(isPresented: $router.isSettingsPresented) {
             SettingsView()
+        }
+        .sheet(item: $store.sharedWelcome) { welcome in
+            SharedPlanWelcomeSheet(welcome: welcome)
         }
         .onOpenURL(perform: router.open)
         .environment(\.hapticsEnabled, hapticsEnabled)

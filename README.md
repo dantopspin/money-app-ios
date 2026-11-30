@@ -146,6 +146,7 @@ Line and cap heights are measured from the fonts (Medeo Sans 1.3 and 0.71; SF Pr
 | **Date range** | History's calendar button opens a small popover (zooming out of the button, a popover on iPhone too): Last 7 days, This month, Last month, Last 3 months, or any From–To. The title's subtitle then shows the range and what went out in it. |
 | **Notices** | If pull to refresh can't update rates or sync the shared plan, the bottom accessory says so with Try again, and VoiceOver reads it. Background retries stay silent. |
 | **Pro plans** | Settings → See Pro plans uses Apple's `SubscriptionStoreView`: price, length, trial eligibility, renewal terms, Restore, Terms and Privacy, all from StoreKit. |
+| **Welcome sheets** | `FeatureIntroSheet`: Apple's "Welcome to…" layout (icon, title, three points, privacy note, Continue), revealed in order with a short rise. Shown once after joining a shared plan ("Welcome to Alex's plan"); reuse it for What's new from 1.1. Adapted from Balaji Venkatesh's Apple-style onboarding. |
 | **Undo** | Saves and deletes both show Undo in the tab bar for a few seconds. Shaking the phone also works ("Undo Delete Coffee"). An undone delete marks its bill paid again. |
 | **Purchases** | StoreKit 2. Prices, trial length and eligibility come from the App Store. It handles Restore, Manage subscription, Ask to Buy and renewals, and shows the renewal terms App Review asks for. |
 
@@ -175,7 +176,7 @@ Samples reviewed and left out, so nobody re-adds them:
   - Splash screen: the HIG says a launch screen isn't for branding.
   - Theme picker (ATPicker): there's no in-app theme by design.
   - PayWallEffect: a spinning 3D ring of symbols on a looping linear animation; decoration, and the HIG warns against mistaking that for delight.
-  - iOSStyleOnBoarding: a "What's new" tour of screenshots. Worth it once there's a 1.1 to show; there's nothing new in 1.0.
+  - iOSStyleOnBoarding: a "What's new" tour of screenshots. Worth it once there's a 1.1 to show; there's nothing new in 1.0. For text-only news, `FeatureIntroSheet` already covers it.
   - TickPickerView: a ruler dial. Typing an amount is faster and exact.
   - Version check: the App Store updates apps automatically; a "please update" prompt is noise.
   - Login, QR scanner, recorder, glass segmented control, tick picker, notes keyboard bar: no accounts, nothing to scan, Voice has its own mic, and the system segmented picker, keypad and keyboard Done already cover the rest.

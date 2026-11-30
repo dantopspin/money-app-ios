@@ -24,6 +24,7 @@ extension MoneyStore {
         do {
             try await sharing.accept(metadata)
             await syncSharedPlan()
+            sharedWelcome = SharedPlanWelcome(ownerName: metadata.ownerIdentity.nameComponents?.formatted())
         } catch {
             sharing.report(error)
         }
