@@ -28,14 +28,15 @@ A view shows at most one sheet: hold it as an optional enum and use `.sheet(item
 
 The app's state machines, so you can find them:
 
-- `AppRouter.sheet: AppSheet?`: the window-level sheet (Add, Voice, Snap, Check list, Settings).
+- `AppRouter.sheet: AppSheet?`: the window-level sheet (Add, Voice, Snap, Import, Check list).
+- `AppRouter.todayDestination: TodayDestination?`: what Today has pushed (Charts, or Settings as a full page). Settings hides the tab bar; `presentSettings()` closes any sheet and switches to Today first.
 - `MainTabView.isAddMenuOpen`: the + menu. The + tab never becomes `selectedTab`; picking it toggles the menu. Any sheet opening closes it.
 - `AppRouter.opens`: 1 at launch, +1 per return from the background. Today's number rolls once per open (`rolledForOpen`), from the last figure seen.
 - `OnboardingModel.step: OnboardingStep`: welcome → card → payday → bills → reveal → first payment → reminders → trial. `next()`/`back()` ignore a second tap within 350 ms. The plan is saved (`commit`) when leaving reveal.
 - `TourModel`: idle → playing (`begin` freezes a playlist) → idle (`end`). Present the tour only when `begin` returns true.
 - `HoldToConfirmSheet.Phase`: idle → holding → working → done | failed. The action throws on failure; `onFinish` runs only after success, once the sheet is gone.
 - `AddPaymentSheet.sheet: AddSheet?` (Say, Snap, New card), `PlanView.sheet`, `SettingsView.sheet`: one sheet each.
-- `PlanView.liveSetAside: Int?`: the split handle's value while dragging; the store saves once, on release.
+- `PlanView.liveSetAside: Int?`: the split handle's value while dragging; the store saves once, on release. The drag is relative to where the handle was grabbed (`PlanSplitBar.dragStart`), and the − / + stepper under the bar commits one step at a time.
 - `PurchaseManager.LoadState`, `SpeechCapture.Status`: loading and listening.
 
 Async work in a view: after `Task.sleep`, stop if cancelled (`do { try await Task.sleep(...) } catch { return }`), so a cancelled task never changes state.

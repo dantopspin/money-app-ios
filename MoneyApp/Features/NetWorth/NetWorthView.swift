@@ -68,6 +68,7 @@ struct NetWorthView: View {
         .listStyle(.insetGrouped)
         .softTopEdge()
         .navigationTitle("Your total")
+        .toolbarTitleDisplayMode(.inlineLarge)
         .sheet(item: $editingThing) { draft in
             OwnedThingEditorSheet(draft: draft)
         }

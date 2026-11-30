@@ -18,200 +18,201 @@ struct SettingsView: View {
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .auto
     @Environment(\.requestReview) private var requestReview
 
+    /// Pushed on Today as a full page: the system back button and an inline large
+    /// title share one row (the board's "Settings 1"), and the tab bar is hidden.
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                        ForEach(store.cards) { card in
-                            Button {
-                                sheet = .card(.edit(card))
-                            } label: {
-                                SettingsCardTile(card: card, balance: store.balance(of: card))
-                            }
-                            .buttonStyle(.pressable)
-                        }
-                        .reorderable()
-                    }
-                } header: {
-                    HStack {
-                        SettingsHeader("Cards")
-                        Spacer()
-                        Button { sheet = .card(.new) } label: {
-                            Label { Text("Card") } icon: { Image.app("plus") }
-                        }
-                        .font(.rowDetail.weight(.semibold))
-                        .textCase(nil)
-                        .tint(Palette.violetText)
-                    }
-                } footer: {
-                    Text("Tap a card to rename it, change its colour or currency.")
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-
-                Section {
-                    CatchApplePayCard()
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-
-                Section {
-                    SettingsValueRow(icon: "calendar", title: "Payday", value: store.plan.end.formatted(.dateTime.weekday(.wide).day().month()))
-                    SettingsValueRow(icon: "banknote", title: "This period", value: store.plan.limit.formatted(locale: locale))
-                    SettingsValueRow(icon: "dollarsign.circle", title: "Main currency", value: Locale.current.localizedString(forCurrencyCode: store.currencyCode) ?? store.currencyCode)
-                    if let rates = store.rates {
-                        SettingsValueRow(icon: "clock", title: "Rates updated", value: rates.updatedAt.formatted(.relative(presentation: .named)))
-                    }
-                    Button {
-                        Task {
-                            isRefreshingRates = true
-                            await store.refreshRates(force: true)
-                            isRefreshingRates = false
-                        }
-                    } label: {
-                        Label {
-                            Text("Update rates now")
-                        } icon: {
-                            Image.app("arrow.clockwise")
-                                .symbolEffect(.rotate, isActive: isRefreshingRates)
-                        }
-                    }
-                    .disabled(isRefreshingRates)
-                    if let attribution = ExchangeRateService.attributionURL {
-                        Link("Rates by Exchange Rate API", destination: attribution)
-                            .font(.footnote)
-                    }
-                } header: {
-                    SettingsHeader("Your plan")
-                } footer: {
-                    Text("Cards in other currencies are added at today's rate. Each payment keeps the rate from the day it was saved.")
-                }
-                .labelStyle(.settingsRow)
-
-                RemindersSection()
-
-                Section {
-                    HStack {
-                        Label { Text("Appearance") } icon: { Image.app("circle.lefthalf.filled") }
-                        Spacer(minLength: 8)
-                        Picker("Appearance", selection: $appearance) {
-                            ForEach(Appearance.allCases) { option in
-                                Text(option.title).tag(option)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .fixedSize()
-                        .labelsHidden()
-                    }
-                    Toggle(isOn: $hapticsEnabled) {
-                        Label { Text("Haptics") } icon: { Image.app("iphone.radiowaves.left.and.right") }
-                    }
-                    VoiceLanguagePicker()
-                } header: {
-                    SettingsHeader("Feel")
-                }
-
-                Section {
-                    ShortcutsLink()
-                    ShareLink(
-                        item: PaymentsCSVFile(payments: store.payments, cards: store.cards),
-                        preview: SharePreview("Payments.csv", image: Image.app("tablecells"))
-                    ) {
-                        Label { Text("Export to a spreadsheet") } icon: { Image.app("square.and.arrow.up") }
-                    }
-                    .disabled(store.payments.isEmpty)
-                    Button {
-                        sheet = .importFile
-                    } label: {
-                        Label { Text("Import from a bank or another app") } icon: { Image.app("square.and.arrow.down") }
-                    }
-                } header: {
-                    SettingsHeader("Shortcuts and data")
-                } footer: {
-                    Text("Export opens in Numbers, Excel or Google Sheets. Import skips payments you already have.")
-                }
-                .labelStyle(.settingsRow)
-                .tint(Palette.ink)
-
-                SubscriptionSection()
-
-                Section {
-                    Button {
-                        hasSeenTour = false
-                        dismiss()
-                    } label: {
-                        Label { Text("Show the app tour again") } icon: { Image.app("sparkles") }
-                    }
-                    Button { requestReview() } label: {
-                        Label { Text("Rate Money") } icon: { Image.app("star") }
-                    }
-                    if let privacy = URL(string: "https://github.com/dantopspin/money-app-ios/blob/main/PRIVACY.md") {
-                        Link(destination: privacy) {
-                            Label { Text("Privacy") } icon: { Image.app("lock") }
-                        }
-                    }
-                }
-                .tint(Palette.ink)
-
-                Section {
-                    Button("Load the sample month", action: store.loadSample)
-                    Button("Run onboarding again", action: restartOnboarding)
-                } header: {
-                    SettingsHeader("Prototype")
-                } footer: {
-                    Text("The sample month is the spec's worked example: £2,000 plan, £700 spent, 3 bills, 13 days left.")
-                }
-
-                Section {
-                    Button(role: .destructive) {
-                        isDeleteConfirmationShown = true
-                    } label: {
-                        Label { Text("Delete all data") } icon: { Image.app("trash") }
-                            .labelStyle(SettingsRowLabelStyle(tile: Palette.over.opacity(0.12), tint: Palette.over))
-                    }
-                    .holdToConfirm(.deleteAllData, isPresented: $isDeleteConfirmationShown) {
-                        try store.deleteAll()
-                    } onFinish: {
-                        finishDeleteAll()
-                    }
-                }
-
-                Section {
-                } footer: {
-                    Text(versionText)
-                        .frame(maxWidth: .infinity)
-                }
-
-                if let error = store.saveError {
-                    Section("Couldn't save") {
-                        Text(error)
-                            .foregroundStyle(Palette.over)
-                    }
-                }
+        Form {
+            Section {
+                SettingsPlanCard()
             }
-            .reorderContainer(for: Card.self) { change in
-                change.apply(to: &store.cards)
-                store.save()
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+
+            Section {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                    ForEach(store.cards) { card in
+                        Button {
+                            sheet = .card(.edit(card))
+                        } label: {
+                            SettingsCardTile(card: card, balance: store.balance(of: card))
+                        }
+                        .buttonStyle(.pressable)
+                    }
+                    .reorderable()
+                }
+            } header: {
+                HStack {
+                    SettingsHeader("Cards")
+                    Spacer()
+                    Button { sheet = .card(.new) } label: {
+                        Label { Text("Card") } icon: { Image.app("plus") }
+                    }
+                    .font(.rowDetail.weight(.semibold))
+                    .textCase(nil)
+                    .tint(Palette.violetText)
+                }
+            } footer: {
+                Text("Tap a card to rename it, change its colour or currency.")
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+
+            Section {
+                CatchApplePayCard()
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+
+            Section {
+                SettingsValueRow(icon: "calendar", title: "Payday", value: store.plan.end.formatted(.dateTime.weekday(.wide).day().month()))
+                SettingsValueRow(icon: "banknote", title: "This period", value: store.plan.limit.formatted(locale: locale))
+                SettingsValueRow(icon: "dollarsign.circle", title: "Main currency", value: Locale.current.localizedString(forCurrencyCode: store.currencyCode) ?? store.currencyCode)
+                if let rates = store.rates {
+                    SettingsValueRow(icon: "clock", title: "Rates updated", value: rates.updatedAt.formatted(.relative(presentation: .named)))
+                }
+                Button {
+                    Task {
+                        isRefreshingRates = true
+                        await store.refreshRates(force: true)
+                        isRefreshingRates = false
+                    }
+                } label: {
+                    Label {
+                        Text("Update rates now")
+                    } icon: {
+                        Image.app("arrow.clockwise")
+                            .symbolEffect(.rotate, isActive: isRefreshingRates)
+                    }
+                }
+                .disabled(isRefreshingRates)
+                if let attribution = ExchangeRateService.attributionURL {
+                    Link("Rates by Exchange Rate API", destination: attribution)
+                        .font(.footnote)
+                }
+            } header: {
+                SettingsHeader("Your plan")
+            } footer: {
+                Text("Cards in other currencies are added at today's rate. Each payment keeps the rate from the day it was saved.")
             }
             .labelStyle(.settingsRow)
-            .scrollContentBackground(.hidden)
-            .background(Palette.bone)
-            .softTopEdge()
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.large)
-            .sheet(item: $sheet) { sheet in
-                switch sheet {
-                case .card(let target):
-                    CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode)
-                case .importFile:
-                    ImportSheet()
+
+            RemindersSection()
+
+            Section {
+                HStack {
+                    Label { Text("Appearance") } icon: { Image.app("circle.lefthalf.filled") }
+                    Spacer(minLength: 8)
+                    Picker("Appearance", selection: $appearance) {
+                        ForEach(Appearance.allCases) { option in
+                            Text(option.title).tag(option)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .labelsHidden()
+                }
+                Toggle(isOn: $hapticsEnabled) {
+                    Label { Text("Haptics") } icon: { Image.app("iphone.radiowaves.left.and.right") }
+                }
+                VoiceLanguagePicker()
+            } header: {
+                SettingsHeader("Preferences")
+            }
+
+            Section {
+                ShortcutsLink()
+                ShareLink(
+                    item: PaymentsCSVFile(payments: store.payments, cards: store.cards),
+                    preview: SharePreview("Payments.csv", image: Image.app("tablecells"))
+                ) {
+                    Label { Text("Export to a spreadsheet") } icon: { Image.app("square.and.arrow.up") }
+                }
+                .disabled(store.payments.isEmpty)
+                Button {
+                    sheet = .importFile
+                } label: {
+                    Label { Text("Import from a bank or another app") } icon: { Image.app("square.and.arrow.down") }
+                }
+            } header: {
+                SettingsHeader("Shortcuts and data")
+            } footer: {
+                Text("Export opens in Numbers, Excel or Google Sheets. Import skips payments you already have.")
+            }
+            .labelStyle(.settingsRow)
+            .tint(Palette.ink)
+
+            SubscriptionSection()
+
+            Section {
+                Button {
+                    hasSeenTour = false
+                    dismiss()
+                } label: {
+                    Label { Text("Show the app tour again") } icon: { Image.app("sparkles") }
+                }
+                Button { requestReview() } label: {
+                    Label { Text("Rate Money") } icon: { Image.app("star") }
+                }
+                if let privacy = URL(string: "https://github.com/dantopspin/money-app-ios/blob/main/PRIVACY.md") {
+                    Link(destination: privacy) {
+                        Label { Text("Privacy") } icon: { Image.app("lock") }
+                    }
                 }
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Close", systemImage: "xmark", role: .close) { dismiss() }
+            .tint(Palette.ink)
+
+            Section {
+                Button("Load the sample month", action: store.loadSample)
+                Button("Run onboarding again", action: restartOnboarding)
+            } header: {
+                SettingsHeader("Prototype")
+            } footer: {
+                Text("The sample month is the spec's worked example: £2,000 plan, £700 spent, 3 bills, 13 days left.")
+            }
+
+            Section {
+                Button(role: .destructive) {
+                    isDeleteConfirmationShown = true
+                } label: {
+                    Label { Text("Delete all data") } icon: { Image.app("trash") }
+                        .labelStyle(SettingsRowLabelStyle(tile: Palette.over.opacity(0.12), tint: Palette.over))
                 }
+                .holdToConfirm(.deleteAllData, isPresented: $isDeleteConfirmationShown) {
+                    try store.deleteAll()
+                } onFinish: {
+                    finishDeleteAll()
+                }
+            }
+
+            Section {
+            } footer: {
+                Text(versionText)
+                    .frame(maxWidth: .infinity)
+            }
+
+            if let error = store.saveError {
+                Section("Couldn't save") {
+                    Text(error)
+                        .foregroundStyle(Palette.over)
+                }
+            }
+        }
+        .reorderContainer(for: Card.self) { change in
+            change.apply(to: &store.cards)
+            store.save()
+        }
+        .labelStyle(.settingsRow)
+        .scrollContentBackground(.hidden)
+        .background(Palette.ground)
+        .softTopEdge()
+        .navigationTitle("Settings")
+        .toolbarTitleDisplayMode(.inlineLarge)
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .card(let target):
+                CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode)
+            case .importFile:
+                ImportSheet()
             }
         }
     }

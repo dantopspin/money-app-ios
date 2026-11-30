@@ -49,7 +49,7 @@ struct DebtEditorSheet: View {
             }
             .navigationTitle(draft.isNew ? "New debt" : "Edit debt")
             .keyboardDoneButton { isPersonFocused = false; isAmountFocused = false; isNoteFocused = false }
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }

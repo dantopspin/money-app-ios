@@ -173,7 +173,7 @@ struct PropertyTests {
         }
     }
 
-    /// The split handle: within 0...max, snapped to a step, and further right never puts less aside.
+    /// The split handle: within 0...max, snapped to a step, and dragging further right never puts less aside.
     @Test func splitHandleStaysInRangeAndMovesOneWay() {
         var rng = SeededGenerator(seed: 11)
         for run in 0..<Self.runs {
@@ -181,14 +181,32 @@ struct PropertyTests {
             let bills = Int.random(in: 0...limit, using: &rng)
             let upper = Int.random(in: 0...max(0, limit - bills), using: &rng)
             let step = PlanSplit.step(limit: limit, currencyCode: "GBP")
-            let width = CGFloat.random(in: 100...500, using: &rng)
-            let x1 = CGFloat.random(in: -50...600, using: &rng)
-            let x2 = x1 + CGFloat.random(in: 0...200, using: &rng)
-            let a = PlanSplit.setAside(at: x1, width: width, limit: limit, bills: bills, max: upper, step: step)
-            let b = PlanSplit.setAside(at: x2, width: width, limit: limit, bills: bills, max: upper, step: step)
+            let track = CGFloat.random(in: 0...400, using: &rng)
+            let start = Int.random(in: 0...max(0, upper), using: &rng)
+            let dx1 = CGFloat.random(in: -600...600, using: &rng)
+            let dx2 = dx1 + CGFloat.random(in: 0...200, using: &rng)
+            let a = PlanSplit.setAside(from: start, dragged: dx1, track: track, room: limit - bills, max: upper, step: step)
+            let b = PlanSplit.setAside(from: start, dragged: dx2, track: track, room: limit - bills, max: upper, step: step)
             #expect((0...max(0, upper)).contains(a), "run \(run)")
             #expect(a <= b, "run \(run)")
-            #expect(a == upper || a % step == 0, "run \(run)")
+            #expect(a == upper || a % step == 0 || track == 0 || limit == bills, "run \(run)")
+        }
+    }
+
+    /// The bar never overflows: bills, the Put aside slot and Free to spend fit the width,
+    /// and the slot is at least its minimum even at £0.
+    @Test func splitGeometryFitsTheBar() {
+        var rng = SeededGenerator(seed: 21)
+        for run in 0..<Self.runs {
+            let limit = Int.random(in: 1...5_000_000, using: &rng)
+            let bills = Int.random(in: 0...limit, using: &rng)
+            let width = CGFloat.random(in: 100...500, using: &rng)
+            let geometry = PlanSplit.Geometry(width: width, gap: 3, minSlot: 44, limit: limit, bills: bills)
+            let saved = Int.random(in: 0...max(0, limit - bills), using: &rng)
+            let slot = geometry.slotWidth(saved: saved)
+            #expect(slot >= 44, "run \(run)")
+            #expect(geometry.billsWidth + slot <= width - 6 + 0.001, "run \(run)")
+            #expect(geometry.slotWidth(saved: 0) == 44, "run \(run)")
         }
     }
 

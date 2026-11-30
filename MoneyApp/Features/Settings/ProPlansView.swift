@@ -28,7 +28,7 @@ struct ProPlansView: View {
             }
         }
         .navigationTitle("Money Pro")
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbarTitleDisplayMode(.inline)
     }
 }
 

@@ -66,7 +66,7 @@ struct ImportSheet: View {
                 }
             }
             .navigationTitle("Import")
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }

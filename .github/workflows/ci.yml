@@ -93,13 +93,6 @@ jobs:
             sleep 5
             xcrun simctl io "$ID" screenshot "shots/onboarding-$step.png"
           done
-          # Design mocks: Today on a real MeshGradient with frosted panels.
-          for v in 1 2 3; do
-            xcrun simctl terminate "$ID" "$BUNDLE" || true
-            xcrun simctl launch "$ID" "$BUNDLE" -hasFinishedOnboarding YES -hasSeenTour YES -meshVariant "$v"
-            sleep 5
-            xcrun simctl io "$ID" screenshot "shots/mesh-$v.png"
-          done
           # The first-run tour on Today.
           xcrun simctl terminate "$ID" "$BUNDLE" || true
           xcrun simctl launch "$ID" "$BUNDLE" -hasFinishedOnboarding YES -hasSeenTour NO

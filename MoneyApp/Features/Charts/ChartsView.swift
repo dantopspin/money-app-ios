@@ -45,6 +45,7 @@ struct ChartsView: View {
         .listStyle(.insetGrouped)
         .softTopEdge()
         .navigationTitle("Charts")
+        .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button("Earlier period", systemImage: "chevron.backward") { offset -= 1 }

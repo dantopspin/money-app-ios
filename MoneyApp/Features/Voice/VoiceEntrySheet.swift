@@ -50,7 +50,7 @@ struct VoiceEntrySheet: View {
             .scrollDismissesKeyboard(.interactively)
             .softTopEdge()
             .navigationTitle("Say it")
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel, action: close)

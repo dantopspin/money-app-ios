@@ -10,8 +10,9 @@ struct SubscriptionSection: View {
     var body: some View {
         Section {
             if purchases.isPro {
-                Label("Pro is on", systemImage: "checkmark.seal.fill")
-                    .foregroundStyle(Palette.ok)
+                // Green tile and icon; the words stay ink.
+                Label { Text("Pro is on") } icon: { Image.app("checkmark.seal.fill") }
+                    .labelStyle(SettingsRowLabelStyle(tile: Palette.ok.opacity(0.15), tint: Palette.ok))
                 Button("Manage subscription") { isManagePresented = true }
             } else {
                 // Apple's store view: prices, trial, renewal terms and links, always right.

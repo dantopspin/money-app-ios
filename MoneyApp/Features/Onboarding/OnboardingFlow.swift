@@ -18,7 +18,7 @@ struct OnboardingFlow: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(model.step.isDark ? Palette.obsidian : Palette.bone)
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 if model.canGoBack {
                     ToolbarItem(placement: .topBarLeading) {

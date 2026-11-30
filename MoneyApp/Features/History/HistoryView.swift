@@ -80,6 +80,8 @@ struct HistoryView: View {
                     Label { Text(token.title) } icon: { Image.app(token.systemImage) }
                 }
                 .navigationTitle("History")
+                // Title and the dates button share one row, as on the board.
+                .toolbarTitleDisplayMode(.inlineLarge)
                 // With dates picked, say which and what went out in them.
                 .navigationSubtitle(subtitle(for: sections))
                 .toolbar {
@@ -109,7 +111,7 @@ struct HistoryView: View {
                     } label: {
                         PillLabel(option.title, vertical: 8.25)
                             .foregroundStyle(filter == option ? Palette.inkInverse : Palette.ink)
-                            .background(filter == option ? Palette.ink : Palette.bone, in: .capsule)
+                            .background(filter == option ? Palette.ink : Palette.paper, in: .capsule)
                             .frame(minHeight: Metrics.minTapTarget)
                             .contentShape(.rect)
                     }

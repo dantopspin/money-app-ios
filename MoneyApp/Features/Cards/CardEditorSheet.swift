@@ -75,7 +75,7 @@ struct CardEditorSheet: View {
             }
             .navigationTitle(model.isEditing ? "Edit card" : "New card")
             .keyboardDoneButton { isNameFocused = false; isBalanceFocused = false; isLastFourFocused = false }
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }

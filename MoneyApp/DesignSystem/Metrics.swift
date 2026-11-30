@@ -15,6 +15,8 @@ enum Metrics {
     static let readingLineHeight = 1.3
     /// Small labels on a card face, like the currency code. Concentric with a card's 22 at a ~14 pt inset.
     static let chipRadius = 8.0
+    /// The 36 pt icon tile at the start of a payment row.
+    static let iconTileRadius = 12.0
     /// Colour swatches in legends and lists.
     static let swatchRadius = 3.0
     /// Bars and slices in charts.

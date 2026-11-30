@@ -152,7 +152,7 @@ struct BillEditorSheet: View {
             }
             .padding()
             .navigationTitle(Text(draft.preset.title))
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", systemImage: "xmark") { dismiss() }

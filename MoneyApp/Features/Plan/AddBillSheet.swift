@@ -32,7 +32,7 @@ struct AddBillSheet: View {
             }
             .navigationTitle("New bill")
             .keyboardDoneButton { isNameFocused = false; isAmountFocused = false }
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }

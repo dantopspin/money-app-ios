@@ -9,6 +9,7 @@ struct MainTabView: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.undoManager) private var undoManager
     @Environment(\.requestReview) private var requestReview
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The + menu. Closed whenever a sheet opens.
     @State private var isAddMenuOpen = false
 
@@ -17,7 +18,7 @@ struct MainTabView: View {
 
         TabView(selection: $router.selectedTab) {
             Tab(value: AppTab.today) {
-                todayTab.toolbarVisibility(.hidden, for: .tabBar)
+                TodayView().toolbarVisibility(.hidden, for: .tabBar)
             }
             Tab(value: AppTab.history) {
                 HistoryView().toolbarVisibility(.hidden, for: .tabBar)
@@ -44,14 +45,19 @@ struct MainTabView: View {
                 } else if let notice = store.notice {
                     NoticeAccessory(notice: notice).accessoryCapsule()
                 }
-                AppTabBar(selection: $router.selectedTab, isAddMenuOpen: $isAddMenuOpen) { mode in
-                    switch mode {
-                    case .type: router.presentAdd()
-                    case .say: router.presentVoice()
-                    case .snap: router.presentSnap()
+                // Settings is a full page: no tab bar under it, as on the board.
+                if !isSettingsShown {
+                    AppTabBar(selection: $router.selectedTab, isAddMenuOpen: $isAddMenuOpen) { mode in
+                        switch mode {
+                        case .type: router.presentAdd()
+                        case .say: router.presentVoice()
+                        case .snap: router.presentSnap()
+                        }
                     }
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .animation(.appSmooth, value: isSettingsShown)
             .animation(.appSmooth, value: store.lastChange != nil || store.notice != nil)
         }
         .animation(.appSnappy, value: isAddMenuOpen)
@@ -68,19 +74,8 @@ struct MainTabView: View {
         }
     }
 
-    /// Today, or in debug builds a design mock when CI asks for one (`-meshVariant N`).
-    @ViewBuilder
-    private var todayTab: some View {
-        #if DEBUG
-        let variant = UserDefaults.standard.integer(forKey: "meshVariant")
-        if variant > 0 {
-            MeshTodayMock(variant: variant)
-        } else {
-            TodayView()
-        }
-        #else
-        TodayView()
-        #endif
+    private var isSettingsShown: Bool {
+        router.selectedTab == .today && router.todayDestination == .settings
     }
 
     /// A save's Undo window just closed on its own: a natural stopping point.

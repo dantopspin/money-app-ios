@@ -19,15 +19,21 @@ struct PlanView: View {
                     header
                     PlanHero(daily: previewDaily, days: store.daysUntilPayday, currencyCode: store.currencyCode)
 
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         PlanSplitBar(
                             limit: store.plan.limit.minorUnits,
                             bills: store.billsTotalThisPeriod,
                             setAside: store.plan.setAside ?? 0,
                             maxSetAside: store.maxSetAside,
                             currencyCode: store.currencyCode,
-                            billNames: store.billsThisPeriod.map(\.name).joined(separator: ", "),
+                            billCount: store.billsThisPeriod.count,
                             live: $liveSetAside
+                        ) { store.setAside($0) }
+                        PlanSetAsideStepper(
+                            setAside: liveSetAside ?? store.plan.setAside ?? 0,
+                            maxSetAside: store.maxSetAside,
+                            step: PlanSplit.step(limit: store.plan.limit.minorUnits, currencyCode: store.currencyCode),
+                            currencyCode: store.currencyCode
                         ) { store.setAside($0) }
                         Text(splitHint)
                             .font(.rowDetail)
@@ -54,7 +60,7 @@ struct PlanView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 32)
             }
-            .background(Palette.bone)
+            .background(Palette.ground)
             .scrollIndicators(.hidden)
             .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationTitle("Plan")
@@ -215,7 +221,7 @@ struct PlanView: View {
 
     private var splitHint: LocalizedStringResource {
         let saved = liveSetAside ?? store.plan.setAside ?? 0
-        guard saved > 0 else { return "Drag the handle right to put money aside before payday." }
+        guard saved > 0 else { return "Drag the handle, or tap − and +. Every day’s number follows." }
         let amount = Money(minorUnits: saved, currencyCode: store.currencyCode).formatted(locale: locale, showsFraction: false)
         return "Payday arrives with \(amount) put aside. Drag left to spend more."
     }

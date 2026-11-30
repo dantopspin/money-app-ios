@@ -14,7 +14,7 @@ struct TodayPaymentsSection: View {
                     PaymentRow(payment: payment)
                         .padding(.horizontal)
                         .padding(.vertical, 10)
-                        .background(Palette.bone)
+                        .background(Palette.paper)
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                             Button(role: .destructive) {
                                 withAnimation(.appSmooth) { store.delete(payment) }

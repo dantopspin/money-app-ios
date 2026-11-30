@@ -37,7 +37,7 @@ struct SetupGuideCard: View {
                 .buttonStyle(.glass)
         }
         .padding()
-        .background(Palette.bone, in: .rect(cornerRadius: Metrics.cardRadius))
+        .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
     }
 
     private var steps: [SetupStep] {

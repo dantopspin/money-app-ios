@@ -47,7 +47,7 @@ struct CheckListSheet: View {
                 }
             }
             .navigationTitle("Check list")
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", role: .close) { dismiss() }

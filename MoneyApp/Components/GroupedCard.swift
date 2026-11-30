@@ -28,7 +28,7 @@ struct GroupedCard<Content: View, Empty: View>: View {
                     }
                 }
             }
-            .background(Palette.bone, in: .rect(cornerRadius: Metrics.cardRadius))
+            .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
         }
     }
 }

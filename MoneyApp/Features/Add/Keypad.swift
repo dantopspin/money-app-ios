@@ -6,6 +6,8 @@ import SwiftUI
 struct Keypad: View {
     let allowsDecimal: Bool
     var showsOperators = true
+    /// Digit keys' fill: Bone on a white page, Paper on the Add sheet's grey ground.
+    var keyFill: Color = Palette.bone
     let onKey: @MainActor (AmountInput.Key) -> Void
     @Environment(\.locale) private var locale
 
@@ -65,7 +67,7 @@ private struct KeypadKeyButton: View {
                 .font(style == .digit ? .medeo(28, weight: .medium, relativeTo: .title) : .medeo(24, weight: .medium, relativeTo: .title2))
                 .frame(maxWidth: style == .digit ? .infinity : 64, minHeight: Metrics.minTapTarget, maxHeight: 64)
                 .frame(minWidth: style == .operation ? Metrics.minTapTarget : nil)
-                .background(style == .digit ? Palette.bone : Palette.lavender, in: .rect(cornerRadius: Metrics.tileRadius))
+                .background(style == .digit ? keyFill : Palette.lavender, in: .rect(cornerRadius: Metrics.tileRadius))
                 .contentShape(.rect(cornerRadius: Metrics.tileRadius))
         }
         .buttonStyle(PressableButtonStyle(pressedScale: 0.94))

@@ -60,9 +60,15 @@ final class AppRouter {
         sheet = .checkList
     }
 
+    /// Settings is a full page pushed on Today, not a sheet.
     func presentSettings() {
-        sheet = .settings
+        sheet = nil
+        selectedTab = .today
+        todayDestination = .settings
     }
+
+    /// What Today has pushed, if anything. Settings hides the tab bar.
+    var todayDestination: TodayDestination?
 
     /// Nothing outside the app may open a screen before onboarding is done.
     private var isReady: Bool {
@@ -109,7 +115,6 @@ enum AppSheet: Identifiable, Hashable {
     case snap
     case importFile
     case checkList
-    case settings
 
     var id: String {
         switch self {
@@ -118,7 +123,6 @@ enum AppSheet: Identifiable, Hashable {
         case .snap: "snap"
         case .importFile: "import"
         case .checkList: "checkList"
-        case .settings: "settings"
         }
     }
 }
