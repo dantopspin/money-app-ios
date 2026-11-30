@@ -31,13 +31,14 @@ struct Keypad: View {
                             key: key,
                             decimalSeparator: decimalSeparator,
                             isEnabled: key != .decimal || allowsDecimal,
-                            style: .digit
+                            style: .digit,
+                            keyFill: keyFill
                         ) {
                             onKey(key)
                         }
                     }
                     if showsOperators {
-                        KeypadKeyButton(key: operators[row], decimalSeparator: decimalSeparator, isEnabled: true, style: .operation) {
+                        KeypadKeyButton(key: operators[row], decimalSeparator: decimalSeparator, isEnabled: true, style: .operation, keyFill: keyFill) {
                             onKey(operators[row])
                         }
                         .gridColumnAlignment(.trailing)
@@ -59,6 +60,8 @@ private struct KeypadKeyButton: View {
     let decimalSeparator: String
     let isEnabled: Bool
     let style: Style
+    /// The digit keys' fill, from `Keypad.keyFill`.
+    let keyFill: Color
     let action: @MainActor () -> Void
 
     var body: some View {
