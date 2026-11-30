@@ -5,6 +5,7 @@ struct RootView: View {
     @Environment(AppRouter.self) private var router
     @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @Namespace private var sheetZoom
 
     var body: some View {
         @Bindable var router = router
@@ -22,6 +23,7 @@ struct RootView: View {
         .animation(.appSmooth, value: hasFinishedOnboarding)
         .sheet(isPresented: $router.isAddPresented) {
             AddPaymentSheet()
+                .zoomsFrom(router.addSourceID, in: sheetZoom)
         }
         .sheet(isPresented: $router.isVoicePresented) {
             VoiceEntrySheet { }
@@ -37,6 +39,7 @@ struct RootView: View {
         }
         .onOpenURL(perform: router.open)
         .environment(\.hapticsEnabled, hapticsEnabled)
+        .environment(\.sheetZoomNamespace, sheetZoom)
     }
 
     private func finishOnboarding() {

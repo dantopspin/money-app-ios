@@ -147,6 +147,7 @@ Line and cap heights are measured from the fonts (Medeo Sans 1.3 and 0.71; SF Pr
 | **Notices** | If pull to refresh can't update rates or sync the shared plan, the bottom accessory says so with Try again, and VoiceOver reads it. Background retries stay silent. |
 | **Pro plans** | Settings → See Pro plans uses Apple's `SubscriptionStoreView`: price, length, trial eligibility, renewal terms, Restore, Terms and Privacy, all from StoreKit. |
 | **Welcome sheets** | `FeatureIntroSheet`: Apple's "Welcome to…" layout (icon, title, three points, privacy note, Continue), revealed in order with a short rise. Shown once after joining a shared plan ("Welcome to Alex's plan"); reuse it for What's new from 1.1. Adapted from Balaji Venkatesh's Apple-style onboarding. |
+| **Add zoom** | The Add sheet grows out of the toolbar's + (system zoom transition, `sheetZoomSource` / `zoomsFrom`), and shrinks back into it. From a widget, link or shortcut it slides up as usual. The technique from the MMenu sample, without its menu: a menu in front of Add would cost a tap on the app's most frequent action. |
 | **Undo** | Saves and deletes both show Undo in the tab bar for a few seconds. Shaking the phone also works ("Undo Delete Coffee"). An undone delete marks its bill paid again. |
 | **Purchases** | StoreKit 2. Prices, trial length and eligibility come from the App Store. It handles Restore, Manage subscription, Ask to Buy and renewals, and shows the renewal terms App Review asks for. |
 

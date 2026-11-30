@@ -15,8 +15,15 @@ final class AppRouter {
     var isVoicePresented = false
     var isCheckListPresented = false
     var isSettingsPresented = false
+    /// The button the Add sheet grows out of; nil from a widget, link or shortcut.
+    private(set) var addSourceID: String?
 
     func presentAdd() {
+        presentAdd(from: nil)
+    }
+
+    func presentAdd(from sourceID: String?) {
+        addSourceID = sourceID
         isAddPresented = true
     }
 

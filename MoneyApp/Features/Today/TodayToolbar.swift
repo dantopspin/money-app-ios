@@ -7,7 +7,6 @@ import TipKit
 struct TodayToolbar: ToolbarContent {
     let checkCount: Int
     let openSettings: @MainActor () -> Void
-    let openAdd: @MainActor () -> Void
     let openVoice: @MainActor () -> Void
     let openCheckList: @MainActor () -> Void
 
@@ -36,7 +35,7 @@ struct TodayToolbar: ToolbarContent {
 
         // The screen's one primary action: tinted, last, never pushed into overflow.
         ToolbarItem(placement: .topBarPinnedTrailing) {
-            AddPaymentToolbarButton(action: openAdd)
+            AddPaymentToolbarButton(sourceID: "add.today")
         }
     }
 }
