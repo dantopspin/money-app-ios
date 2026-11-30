@@ -43,13 +43,19 @@ jobs:
           xcrun simctl boot "$ID"
           echo "id=$ID" >> "$GITHUB_OUTPUT"
 
+      # hashFiles() walks the whole workspace before matching, and on this runner it
+      # times out after 120 s (it failed main twice). Hash the one file in the shell.
+      - name: Key the build cache
+        id: cachekey
+        run: echo "project=$(shasum -a 256 MoneyApp.xcodeproj/project.pbxproj | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
       - name: Restore the build cache
         uses: actions/cache@v4
         with:
           path: build
-          key: derived-${{ runner.os }}-${{ hashFiles('MoneyApp.xcodeproj/project.pbxproj') }}-${{ github.sha }}
+          key: derived-${{ runner.os }}-${{ steps.cachekey.outputs.project }}-${{ github.sha }}
           restore-keys: |
-            derived-${{ runner.os }}-${{ hashFiles('MoneyApp.xcodeproj/project.pbxproj') }}-
+            derived-${{ runner.os }}-${{ steps.cachekey.outputs.project }}-
             derived-${{ runner.os }}-
 
       - name: Build once (app and tests)
