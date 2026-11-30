@@ -1,21 +1,26 @@
-name: Screenshots
+name: Build, test and screenshots
 
+# One macOS job instead of two: the app is built once, then tested, then
+# photographed. DerivedData is cached, so a small change recompiles only what
+# changed. Docs-only pushes skip it.
 on:
   push:
     branches: [main]
+    paths-ignore: ["**/*.md", "docs/**", "Design/**", "LICENSES/**"]
+  pull_request:
   workflow_dispatch:
 
 concurrency:
-  group: screenshots
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: write
 
 jobs:
-  screenshots:
+  app:
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -36,15 +41,37 @@ jobs:
                       print(x["udid"]); sys.exit()
           ')
           xcrun simctl boot "$ID"
-          xcrun simctl bootstatus "$ID" -b
-          xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
           echo "id=$ID" >> "$GITHUB_OUTPUT"
 
-      - name: Build
+      - name: Restore the build cache
+        uses: actions/cache@v4
+        with:
+          path: build
+          key: derived-${{ runner.os }}-${{ hashFiles('MoneyApp.xcodeproj/project.pbxproj') }}-${{ github.sha }}
+          restore-keys: |
+            derived-${{ runner.os }}-${{ hashFiles('MoneyApp.xcodeproj/project.pbxproj') }}-
+            derived-${{ runner.os }}-
+
+      - name: Build once (app and tests)
         run: |
-          xcodebuild build -project MoneyApp.xcodeproj -scheme MoneyApp \
+          xcodebuild build-for-testing -project MoneyApp.xcodeproj -scheme MoneyApp \
             -destination "id=${{ steps.sim.outputs.id }}" -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO > build.log 2>&1 || { grep -B4 "error:" build.log | head -80; exit 1; }
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
+            || { grep -E -B6 -A2 "error:" build.log | head -200; exit 1; }
+          grep -E "warning:.*\.swift" build.log | sort -u | head -50 || true
+
+      - name: Run the tests
+        run: |
+          xcodebuild test-without-building -project MoneyApp.xcodeproj -scheme MoneyApp \
+            -destination "id=${{ steps.sim.outputs.id }}" -derivedDataPath build > test.log 2>&1 || true
+          grep -E "✘|Test run with|\*\* TEST" test.log | sort -u | head -80 || true
+          grep -q "TEST EXECUTE SUCCEEDED\|TEST SUCCEEDED" test.log
+
+      - name: Ready the simulator
+        run: |
+          ID=${{ steps.sim.outputs.id }}
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
 
       - name: Photograph each screen
         run: |
