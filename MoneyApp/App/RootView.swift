@@ -8,6 +8,8 @@ struct RootView: View {
     @AppStorage("hasSeenTour") private var hasSeenTour = false
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .auto
     @AppStorage("importAfterOnboarding") private var importAfterOnboarding = false
+    /// Pairs window-level sheets with the buttons they grow out of (`ZoomSource`).
+    @Namespace private var zoom
 
     var body: some View {
         @Bindable var router = router
@@ -23,18 +25,25 @@ struct RootView: View {
             }
         }
         .animation(.appSmooth, value: hasFinishedOnboarding)
+        .environment(\.zoomNamespace, zoom)
+        // Each sheet grows out of the control that asked for it and shrinks back into it
+        // on dismiss, including an interactive swipe down. No source on screen: a plain sheet.
         .sheet(item: $router.sheet) { sheet in
             switch sheet {
             case .add:
                 AddPaymentSheet()
+                    .navigationTransition(.zoom(sourceID: ZoomSource.add, in: zoom))
             case .voice:
                 VoiceEntrySheet { }
+                    .navigationTransition(.zoom(sourceID: ZoomSource.add, in: zoom))
             case .snap:
                 SnapReceiptSheet { }
+                    .navigationTransition(.zoom(sourceID: ZoomSource.add, in: zoom))
             case .importFile:
                 ImportSheet()
             case .checkList:
                 CheckListSheet()
+                    .navigationTransition(.zoom(sourceID: ZoomSource.checkList, in: zoom))
             }
         }
         .sheet(item: $store.sharedWelcome) { welcome in

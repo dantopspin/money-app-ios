@@ -47,6 +47,10 @@ Use `Image.app("symbol.name")` (and `Label { Text(...) } icon: { Image.app(...) 
 
 New or changed drawn icons: edit `Design/Icons/source`, run the draw-icons build, then `python3 Scripts/make_symbols.py` to rebuild the custom SF Symbols in Assets › Icons.
 
+## Motion
+
+`docs/MOTION.md` is the spec: tokens by interaction, zoom sources, what's next. A sheet or push that comes from a visible control zooms from it: add the pair to `ZoomSource` (`matchedTransitionSource` on the control, `.navigationTransition(.zoom)` on the destination, the window namespace from `\.zoomNamespace`). Every new `transition` carries its Reduce Motion branch.
+
 ## Liquid Glass
 
 - Controls and navigation only, never content. System bars, sheets and `.buttonStyle(.glass)` already have it.

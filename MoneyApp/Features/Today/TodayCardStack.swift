@@ -4,8 +4,16 @@ import SwiftUI
 /// each shows its top strip, like Apple Wallet. Tap one and it rises to the top,
 /// its latest payments slide in under it and the rest tuck away at the bottom.
 /// Tap it again, or Done, to put it back.
+///
+/// Motion, after Wallet: pull the page past its top and the stack fans out under
+/// your finger, further apart the lower the card (it follows the scroll view's own
+/// rubber band, so it settles with the system physics when you let go). A raised
+/// card's payments slide out from behind it, not in from the edge of the screen.
+/// Editing a card zooms its editor out of that card.
 struct TodayCardStack: View {
     let cards: [CardSummary]
+    let stretch: StackStretch
+    let zoom: Namespace.ID
     @Binding var raised: CardFilter?
     let onNewCard: @MainActor () -> Void
     let onEdit: @MainActor (CardFilter) -> Void
@@ -24,9 +32,12 @@ struct TodayCardStack: View {
                     cardButton(card, index: index)
                 }
                 if let raised {
+                    // Under the raised card (z 100), over the tucked ones (z ≤ 50): it
+                    // slides down out from behind the card that owns these payments.
                     RaisedCardPayments(filter: raised)
                         .padding(.top, cardHeight + 12)
-                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                        .zIndex(75)
+                        .transition(reduceMotion ? .opacity : .offset(y: -(cardHeight + 12)).combined(with: .opacity))
                 }
             }
             .frame(height: stackHeight, alignment: .top)
@@ -39,7 +50,7 @@ struct TodayCardStack: View {
         HStack {
             Text(raisedName ?? String(localized: "Cards"))
                 .font(.sectionTitle)
-                .contentTransition(.opacity)
+                .contentTransition(reduceMotion ? .opacity : .interpolate)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Button {
@@ -48,8 +59,10 @@ struct TodayCardStack: View {
                 Group {
                     if raised == nil {
                         Label { Text("Card") } icon: { Image.app("plus") }
+                            .transition(reduceMotion ? .opacity : .blurReplace)
                     } else {
                         Text("Done")
+                            .transition(reduceMotion ? .opacity : .blurReplace)
                     }
                 }
                 .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
@@ -61,6 +74,7 @@ struct TodayCardStack: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.pressable)
+            .matchedTransitionSource(id: ZoomSource.card("new"), in: zoom)
             .accessibilityLabel(raised == nil ? Text("New card") : Text("Done"))
         }
     }
@@ -73,6 +87,7 @@ struct TodayCardStack: View {
             StackCardFace(card: card, height: cardHeight)
         }
         .buttonStyle(.pressable)
+        .matchedTransitionSource(id: ZoomSource.card(editorID(of: card)), in: zoom)
         .scaleEffect(position.scale, anchor: .top)
         .offset(y: position.top)
         .zIndex(position.z)
@@ -94,10 +109,26 @@ struct TodayCardStack: View {
     /// The board's positions: stacked by `peek` at rest; raised card on top and the
     /// others tucked under the payments, each a little smaller.
     private func placement(of card: CardSummary, index: Int) -> (top: CGFloat, scale: CGFloat, z: Double) {
-        guard let raised else { return (CGFloat(index) * peek, 1, Double(index)) }
+        guard let raised else { return (CGFloat(index) * (peek + spread), 1, Double(index)) }
         if card.id == raised { return (0, 1, 100) }
         let behind = cards.prefix(index).filter { $0.id != raised }.count
         return (tuckedTop + CGFloat(behind) * 10, 0.92 - CGFloat(behind) * 0.03, Double(50 - behind))
+    }
+
+    /// Extra gap per card while the page is pulled past its top: a fifth of the pull,
+    /// capped so a long pull-to-refresh doesn't scatter the deck. None with Reduce Motion
+    /// or while a card is raised.
+    private var spread: CGFloat {
+        guard !reduceMotion, raised == nil else { return 0 }
+        return min(stretch.pulled, 180) * 0.2
+    }
+
+    /// Matches `CardEditorTarget.id`, so the editor zooms out of this card.
+    private func editorID(of card: CardSummary) -> String {
+        switch card.id {
+        case .all: "all"
+        case .card(let id): id.uuidString
+        }
     }
 
     private var stackHeight: CGFloat {
