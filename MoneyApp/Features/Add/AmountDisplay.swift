@@ -31,14 +31,23 @@ struct AmountDisplay: View {
         .accessibilityLabel(Text("Amount \(resultText)"))
     }
 
-    /// Shows the fraction only once it matters, so "12" reads as £12 and "12.5" as £12.50.
     private var resultText: String {
+        Self.resultText(input, currencyCode: currencyCode, locale: locale)
+    }
+
+    private var expressionText: String? {
+        Self.expressionText(input, currencyCode: currencyCode, locale: locale)
+    }
+
+    /// Shows the fraction only once it matters, so "12" reads as £12 and "12.5" as £12.50.
+    static func resultText(_ input: AmountInput, currencyCode: String, locale: Locale) -> String {
         let money = Money(minorUnits: input.minorUnits, currencyCode: currencyCode)
         let showsFraction = input.text.contains(".") || input.isCalculating || input.minorUnits % 100 != 0
         return money.formatted(locale: locale, showsFraction: showsFraction && money.fractionDigits > 0)
     }
 
-    private var expressionText: String? {
+    /// "£12 + 4.50" while a sum is being typed, nil otherwise.
+    static func expressionText(_ input: AmountInput, currencyCode: String, locale: Locale) -> String? {
         guard let expression = input.pendingExpression else { return nil }
         let lhs = Money(minorUnits: expression.lhs, currencyCode: currencyCode).formatted(locale: locale)
         let operand = input.text.isEmpty ? "" : " \(input.text)"

@@ -33,7 +33,7 @@ The app's state machines, so you can find them:
 - `OnboardingModel.step: OnboardingStep`: welcome → card → payday → bills → reveal → first payment → reminders → trial. `next()`/`back()` ignore a second tap within 350 ms. The plan is saved (`commit`) when leaving reveal.
 - `TourModel`: idle → playing (`begin` freezes a playlist) → idle (`end`). Present the tour only when `begin` returns true.
 - `HoldToConfirmSheet.Phase`: idle → holding → working → done | failed. The action throws on failure; `onFinish` runs only after success, once the sheet is gone.
-- `AddPaymentSheet.capture: CaptureMode?`, `PlanView.sheet`, `SettingsView.sheet`: one sheet each.
+- `AddPaymentSheet.sheet: AddSheet?` (Say, Snap, New card), `PlanView.sheet`, `SettingsView.sheet`: one sheet each.
 - `PurchaseManager.LoadState`, `SpeechCapture.Status`: loading and listening.
 
 Async work in a view: after `Task.sleep`, stop if cancelled (`do { try await Task.sleep(...) } catch { return }`), so a cancelled task never changes state.
@@ -49,5 +49,5 @@ New or changed drawn icons: edit `Design/Icons/source`, run the draw-icons build
 - Controls and navigation only, never content. System bars, sheets and `.buttonStyle(.glass)` already have it.
 - `.regular` glass by default: it blurs and adapts its foreground to whatever is behind it. `.clear` only over photos or video, with a dimming layer if text or symbols sit on it.
 - Custom glass shapes that sit together go in one `GlassEffectContainer`. They merge into one piece at about twice the gap, so set `spacing` on purpose: equal to the gap keeps them apart, larger lets them join.
-- Glass morphs only flow between shapes within the container's spacing; farther apart they fade in place. To slide a selection between buttons, move one view with `matchedGeometryEffect` (see `CaptureModeRow`).
+- Glass morphs only flow between shapes within the container's spacing; farther apart they fade in place. To slide a selection between buttons, move one view with `matchedGeometryEffect`.
 - The canvas Add menu (a vertical bar growing out of +) will need one container around the + and its three buttons, with spacing large enough that the bar grows out of the button rather than fading in.

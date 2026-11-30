@@ -1,15 +1,22 @@
 import SwiftUI
 import TipKit
 
-/// Add in seconds: the keypad is already open, the main button is always in reach.
+/// Add in seconds. "The card is the form": in order of importance, expense or
+/// income, the amount (typed straight onto the card you pay with), the card,
+/// the time, a note, then what it was for. The keypad is already open and the
+/// save button sits right above it.
 struct AddPaymentSheet: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var model: AddPaymentModel
-    /// Say or Snap while its sheet is up; nil means Type. One value, so the two can't both be open.
-    @State private var capture: CaptureMode?
+    /// Say, Snap or New card while its sheet is up. One value, so only one can be open.
+    @State private var sheet: AddSheet?
+    /// The payment being edited, so its old amount isn't counted twice.
+    private let original: Payment?
 
     init(editing payment: Payment? = nil) {
+        original = payment
         _model = State(initialValue: AddPaymentModel(editing: payment, currencyCode: payment?.amount.currencyCode ?? "GBP"))
     }
 
@@ -17,49 +24,70 @@ struct AddPaymentSheet: View {
         @Bindable var model = model
 
         NavigationStack {
-            VStack(spacing: 16) {
-                Picker("Type", selection: $model.kind) {
-                    ForEach(Payment.Kind.allCases) { kind in
-                        Text(kind.title).tag(kind)
+            VStack(spacing: 12) {
+                Spacer(minLength: 0)
+
+                if store.cards.isEmpty {
+                    NewCardTile { sheet = .newCard }
+                        .padding(.horizontal)
+                } else {
+                    CardCarousel(cards: store.cards, selection: $model.cardID) { card, isSelected in
+                        PaymentCardFace(
+                            card: card,
+                            balance: balanceBefore(card),
+                            input: model.input,
+                            kind: model.kind,
+                            isSelected: isSelected
+                        )
                     }
                 }
-                .pickerStyle(.segmented)
 
-                if !model.isEditing {
-                    CaptureModeRow(active: captureMode, onSelect: selectCapture)
-                }
+                meter
+                    .frame(minHeight: 20)
 
                 Spacer(minLength: 0)
 
-                AmountDisplay(input: model.input, currencyCode: currencyCode, kind: model.kind)
+                VStack(spacing: 10) {
+                    detailsRow
 
-                if model.kind == .moneyOut {
-                    CategoryChips(selection: $model.category)
+                    if model.kind == .moneyOut {
+                        CategoryChips(selection: $model.category)
+                    }
+
+                    PrimaryActionButton(saveTitle, action: save)
+                        .disabled(!model.canSave)
+
+                    Keypad(allowsDecimal: model.input.fractionDigits > 0, onKey: model.press)
                 }
-
-                PaymentDetailsRow(model: model)
-
-                Keypad(allowsDecimal: model.input.fractionDigits > 0, onKey: model.press)
+                .padding(.horizontal)
+                .padding(.bottom, 8)
             }
-            .padding(.horizontal)
-            .padding(.top, 8)
-            .navigationTitle(model.isEditing ? "Edit payment" : "Add payment")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", role: .cancel) { dismiss() }
+                    Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() }
+                }
+                ToolbarItem(placement: .principal) {
+                    Picker(model.isEditing ? "Edit payment" : "Add payment", selection: $model.kind) {
+                        ForEach(Payment.Kind.allCases) { kind in
+                            Text(kind.title).tag(kind)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    moreMenu
                 }
             }
-            .safeAreaBar(edge: .bottom) {
-                PrimaryActionButton(model.isEditing ? "Save changes" : "Save payment", action: save)
-                    .disabled(!model.canSave)
-                    .padding(.horizontal)
-                    .padding(.bottom, 8)
-            }
-            .sheet(item: $capture) { mode in
-                switch mode {
+            .sheet(item: $sheet) { sheet in
+                switch sheet {
+                case .say: VoiceEntrySheet { dismiss() }
                 case .snap: SnapReceiptSheet { dismiss() }
-                case .say, .type: VoiceEntrySheet { dismiss() }
+                case .newCard:
+                    CardEditorSheet(defaultCurrency: store.currencyCode) { card in
+                        model.cardID = card.id
+                    }
                 }
             }
         }
@@ -81,19 +109,125 @@ struct AddPaymentSheet: View {
         }
     }
 
+    // MARK: Pieces
+
+    /// Time, then note: the two details after the card.
+    private var detailsRow: some View {
+        @Bindable var model = model
+
+        return HStack(spacing: 8) {
+            DatePicker("Date", selection: $model.date, displayedComponents: [.date])
+                .labelsHidden()
+
+            HStack(spacing: 8) {
+                Image.app("pencil")
+                    .foregroundStyle(Palette.iron)
+                    .accessibilityHidden(true)
+                TextField("Add a note", text: $model.note)
+                    .font(.rowDetail)
+                    .submitLabel(.done)
+            }
+            .padding(.horizontal, PillLabel.textInset(height: Metrics.minTapTarget))
+            .frame(minHeight: Metrics.minTapTarget)
+            .background(Palette.bone, in: .capsule)
+        }
+    }
+
+    /// Say it, Snap it and New card. Out of the way: typing is the main path.
+    private var moreMenu: some View {
+        Menu {
+            if !model.isEditing {
+                Button { sheet = .say } label: {
+                    Label { Text(CaptureMode.say.title) } icon: { Image.app(CaptureMode.say.systemImage) }
+                }
+                Button { sheet = .snap } label: {
+                    Label { Text(CaptureMode.snap.title) } icon: { Image.app(CaptureMode.snap.systemImage) }
+                }
+                Divider()
+            }
+            Button { sheet = .newCard } label: {
+                Label { Text("New card") } icon: { Image.app("plus") }
+            }
+        } label: {
+            Label { Text("More ways to add") } icon: { Image.app("ellipsis") }
+        }
+    }
+
+    /// What today's number does after this payment. Hidden while editing and for
+    /// bill payments, which don't come out of today.
+    @ViewBuilder
+    private var meter: some View {
+        if let line = meterLine {
+            Text(line.text)
+                .font(.medeo(15, weight: line.isWarning ? .semibold : .regular, relativeTo: .subheadline))
+                .foregroundStyle(line.color)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal)
+                .contentTransition(.opacity)
+                .animation(.appSmooth, value: line.isWarning)
+        }
+    }
+
+    private var meterLine: MeterLine? {
+        guard !model.isEditing, model.billID == nil else { return nil }
+
+        if model.kind == .moneyIn {
+            guard !model.input.isEmpty, let card = selectedCard else {
+                return MeterLine("Money coming in", Palette.iron, warning: false)
+            }
+            return MeterLine("Goes to \(card.name)", Palette.ok, warning: false)
+        }
+        guard model.kind == .moneyOut else { return nil }
+
+        let remaining = store.allowance.remainingToday
+        if model.input.isEmpty {
+            return remaining >= 0
+                ? MeterLine("\(planMoney(remaining)) left to spend today", Palette.iron, warning: false)
+                : MeterLine("\(planMoney(-remaining)) over today’s budget", Palette.careText, warning: true)
+        }
+        guard store.calendar.isDate(model.date, inSameDayAs: store.now) else {
+            return MeterLine("Counts on \(model.date.formatted(.dateTime.day().month()))", Palette.iron, warning: false)
+        }
+        let typed = Money(minorUnits: model.input.minorUnits, currencyCode: currencyCode)
+        guard let converted = store.toPlanCurrency(typed) else { return nil }
+        let prefix = typed.currencyCode == store.currencyCode ? "" : "≈ \(converted.formatted(locale: locale)) · "
+        let left = remaining - converted.minorUnits
+        return left >= 0
+            ? MeterLine("\(prefix)\(planMoney(left)) left today after this", Palette.iron, warning: false)
+            : MeterLine("\(prefix)\(planMoney(-left)) over today’s budget", Palette.careText, warning: true)
+    }
+
+    private var saveTitle: LocalizedStringResource {
+        if model.isEditing { return "Save changes" }
+        guard !model.input.isEmpty else { return "Enter an amount" }
+        let amount = AmountDisplay.resultText(model.input, currencyCode: currencyCode, locale: locale)
+        return model.kind == .moneyIn ? "Save income \(amount)" : "Save \(amount)"
+    }
+
+    // MARK: Numbers
+
+    private var selectedCard: Card? {
+        model.cardID.flatMap { store.card(id: $0) }
+    }
+
     /// Amounts are typed in the picked card's currency; the store converts them
     /// to the plan currency at today's rate when saving.
     private var currencyCode: String {
-        model.cardID.flatMap { store.card(id: $0)?.currencyCode } ?? store.currencyCode
+        selectedCard?.currencyCode ?? store.currencyCode
     }
 
-    /// The highlight follows whichever sheet is up and returns to Type when it closes.
-    private var captureMode: CaptureMode {
-        capture ?? .type
+    /// The card's balance without the payment being edited, so "After this" is right.
+    private func balanceBefore(_ card: Card) -> Money {
+        let balance = store.balance(of: card)
+        guard let original, original.cardID == card.id, original.amount.currencyCode == card.currencyCode else {
+            return balance
+        }
+        let undo = original.kind == .moneyIn ? -original.amount.minorUnits : original.amount.minorUnits
+        return Money(minorUnits: balance.minorUnits + undo, currencyCode: card.currencyCode)
     }
 
-    private func selectCapture(_ mode: CaptureMode) {
-        capture = mode == .type ? nil : mode
+    private func planMoney(_ minorUnits: Int) -> String {
+        Money(minorUnits: minorUnits, currencyCode: store.currencyCode).formatted(locale: locale)
     }
 
     private func save() {
@@ -102,6 +236,26 @@ struct AddPaymentSheet: View {
         Task { await VoiceTip.paymentSaved.donate() }
         dismiss()
     }
+}
+
+/// A line under the cards about today's number.
+private struct MeterLine {
+    let text: LocalizedStringResource
+    let color: Color
+    let isWarning: Bool
+
+    init(_ text: LocalizedStringResource, _ color: Color, warning: Bool) {
+        self.text = text
+        self.color = color
+        self.isWarning = warning
+    }
+}
+
+/// The one sheet Add can show on top of itself.
+private enum AddSheet: String, Identifiable {
+    case say, snap, newCard
+
+    var id: Self { self }
 }
 
 #Preview {
