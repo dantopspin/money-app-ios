@@ -25,7 +25,17 @@ What Wallet does that we measure ourselves against:
 | Card expansion, stack follow-through | 350–500 ms | `appCard` 0.35 s, bounce 0.12 |
 | Rare good moments | ~400 ms | `appCelebrate` 0.40 s |
 | Screen transition, sheet | 300–450 ms | System (`navigationTransition(.zoom)`, sheets) |
+| Onboarding step handover, hero flights between steps | 300–450 ms | `appStep` 0.40 s (new) |
+| Container opening out of its stand-in (calendar tile, money into days) | 350–500 ms | `appExpand` 0.45 s, bounce 0.08 (new) |
 | Onboarding illustration, result reveal | 600–1,000 ms | `appHero` 0.70 s |
+
+Sequences (Welcome, the reveal, Card's stack) step with `await animation.run { … }`:
+the next beat starts when the last one has logically finished, so beats can't drift out
+of step with the springs. A `.delay` inside the animation is the only pause, and it's
+there to read the beat, not to wait for a timer.
+
+`.appRise` checks Reduce Motion inside the transition (a custom `Transition`), so every
+caller fades without its own branch.
 
 All springs: they start at full speed and keep velocity when interrupted, so every
 animation can be reversed mid-flight and rapid repeated taps never queue.
@@ -96,6 +106,52 @@ on screen (widget link, notification) the system falls back to the plain sheet.
   a slow frame, and so interrupting it lands on the final state.
 - **Spending bar on Today**: when a save pushes it over, a single `PhaseAnimator`
   pulse in `over`, gated by Reduce Motion.
+
+## Onboarding: one object becoming clearer (done)
+
+Onboarding was eight replaced screens with full-width pushes. It's now one space: what
+persists flies between steps (`matchedGeometryEffect`, `OnboardingHero` ids, namespace
+in `\.heroNamespace`) and everything else hands over with a 28 pt directional blend.
+The push moved the heroes off with the page, so it had to go.
+
+| Step | Purpose | Motion | Hero in → out |
+| --- | --- | --- | --- |
+| Welcome | The promise: one safe number | Three cards land scattered; the top one counts up; as it lands the loose cards square up into a tidy stack. Many balances, one number | — → `money` |
+| Card | What's on your main card | Welcome's card becomes the form. Behind it, Today's "All cards" card rises (first visit), its total rolling as you type: Today's stack, assembled | `money` → `money` |
+| Payday | When the money has to last until | The card shrinks to a mini card at the top. A calendar tile opens out into the picker (first visit, `appExpand`); the icon bounces on each date change | `money` → `money` |
+| Bills | What's already spoken for | The card opens into a money bar; each bill carves a red segment, the violet rest is free | `money` → `money` |
+| Reveal | **Signature.** Your number, from your inputs | Bills leave the bar → the free part divides into one slice per day → the first slice flies into Today's bar fill as the number rolls up. About 2.2 s, completion-driven | `money` in; `day` (slice → bar fill); → `figure` |
+| First payment | The aha: logging moves the number | The same figure card; a tap rolls the number down, shortens the bar, the row rises in | `figure` in |
+| Reminders, Pro | Permission and plan | Unchanged (Keep). Pro waits on Dan's reference paywalls | — |
+| → Today | The number you already know | No roll-up from zero (`TodayAmountView.markSeen`); cards rise into place one by one (`KeyframeAnimator`, 60 ms apart) | — |
+
+No extra steps and no waits: the footer button works during every animation. Reduce
+Motion: no namespace is passed, so nothing flies; steps crossfade; the sum shows whole.
+VoiceOver: the reveal shows its end state and reads the sum as one sentence.
+
+## Audit: keep, refine, replace, add
+
+| Area | Verdict | What changed or why not |
+| --- | --- | --- |
+| Card stack raise / collapse | Refine | Payments measured (no overlap at large text); card and peek scale with Dynamic Type; VoiceOver order follows the pile |
+| Stack pull fan-out (PR #2) | Keep | Driven by scroll overscroll, only the stack redraws |
+| Floating tab bar, selection | Keep | Glass pill and matched selection already right; Wallet doesn't animate tab icons |
+| + menu morph (PR #2) | Refine | VoiceOver focus lands on Type it; page behind hidden from VoiceOver |
+| Plan drag, stepper | Refine | Cancelled drags clean up (`@GestureState`); release recomputes from the gesture |
+| Payment save | Replace | Was outside any animation. Now one transaction: row rises, numbers roll, bar moves, + bounces with a light tap |
+| Rolling amounts | Keep | `rollingNumber` everywhere money changes |
+| Sheets and pushes | Keep | Zoom from source (PR #2) |
+| Hold to confirm | Refine | Letting go early is a light tap, not the error haptic |
+| First-run tour | Refine | Tab bar dims and stops taking taps and VoiceOver while it runs |
+| Onboarding | Replace | See above |
+| Empty, loading, error states | Keep | Already `ContentUnavailableView`, `appRise`, honest copy; no change needed for continuity |
+
+## Investigated, not bugs
+
+- Hold to confirm timing: completion is a cancellable task, not the gesture, so a
+  cancelled press can't leave it mid-hold. Scene changes release it. Correct as is.
+- View invalidation while dragging: the Plan hero reads `live` (it must); the stack pull
+  writes only `StackStretch`. No wider redraws found.
 
 ## Accessibility
 
