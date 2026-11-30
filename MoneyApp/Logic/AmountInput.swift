@@ -112,12 +112,25 @@ struct AmountInput: Equatable, Sendable {
         case .subtract:
             result = accumulated - operandMinorUnits
         case .multiply:
-            result = AmountInput.round(Decimal(accumulated) * operandNumber)
+            result = clamped(Decimal(accumulated) * operandNumber)
         case .divide:
             let divisor = operandNumber
-            result = divisor == 0 ? accumulated : AmountInput.round(Decimal(accumulated) / divisor)
+            result = divisor == 0 ? accumulated : clamped(Decimal(accumulated) / divisor)
         }
-        return max(0, result)
+        return min(max(0, result), maxMinorUnits)
+    }
+
+    /// The largest amount the keypad can make: 12 whole digits. Sums are capped
+    /// here, so 999,999,999,999 × 999,999,999,999 can't overflow and crash.
+    var maxMinorUnits: Int {
+        AmountInput.scale(AmountInput.maxWholeDigits) * AmountInput.scale(fractionDigits) - 1
+    }
+
+    /// × and ÷ results, rounded, within 0...maxMinorUnits before they become an Int.
+    private func clamped(_ value: Decimal) -> Int {
+        if value <= 0 { return 0 }
+        if value >= Decimal(maxMinorUnits) { return maxMinorUnits }
+        return AmountInput.round(value)
     }
 
     /// The left side and operator for display, e.g. (1200, .add). `nil` when not calculating.

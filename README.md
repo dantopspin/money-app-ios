@@ -77,6 +77,33 @@ K is what Plan's split puts aside before payday (0 unless you drag the handle). 
 
 The number is fixed at the start of the day. Paying a bill that's due today doesn't lower it. When you go over, the ring turns red and the caption shows tomorrow's new number. The tests cover the worked example, bills paid today and earlier, money in and moves, going over, rounding and the last day.
 
+## Invariants
+
+The rules the code relies on but nothing enforced, now written down and tested.
+
+**Checked over every case** (`InvariantTests`; the space is small enough that passing is a proof):
+- Onboarding steps form one line: next and back are inverses, and the progress dots count 0–3 across the four setup steps.
+- The window shows one sheet, the last one asked for, and Add's zoom source only while Add is up. Every sequence of up to five moves is checked.
+- "Opens" counts returns from the background only. Every sequence of up to eight scene changes is checked.
+- Days left is never 0 and counts today: every day of 2026, against every payday up to 62 days ahead.
+
+**Checked on random inputs** (`PropertyTests`, seeded so a failure reruns the same way):
+- The keypad amount is never negative and never past 12 whole digits.
+- Typed digits are the amount, Delete undoes the last digit, and editing opens on the saved amount.
+- Export then import keeps every payment's amount, direction and note.
+- Daily rounding is within half a minor unit per day.
+- Spending today, or paying a bill due today, never changes today's number.
+- Putting K aside lowers each day by K ÷ D.
+- The split handle stays in range, snaps to a step, and further right never puts less aside.
+- Card balances equal a plain sum, and a change shows straight away rather than a cached number.
+
+**Counterexamples found and fixed:**
+- 999,999,999,999 × 999,999,999,999 on the keypad overflowed `Int`: a wrong amount, and a crash on the next +. Results are now capped.
+- A note with a line break (possible from Shortcuts) split its row in two on import. Records now split only outside quotes.
+- A quote mid-field (`5" screen`) swallowed the rest of the row on import. A quote now opens a field only at its start.
+
+**Counterexample kept on purpose:** money put aside is checked against what's free only when you set it. Spend more afterwards and the daily number can go below 0 while money is still put aside. That matches the spec (you spent past the plan), and a test pins it so changing it is a decision.
+
 ## Not built yet
 
 - Bank-alert catching. Apple Pay works through the Shortcuts automation above.

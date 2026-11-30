@@ -24,14 +24,11 @@ enum CSVImporter {
     }
 
     static func parse(_ text: String, fractionDigits: Int) throws(ImportError) -> Result {
-        let lines = text
-            .replacing("\r\n", with: "\n")
-            .split(separator: "\n", omittingEmptySubsequences: true)
-            .map(String.init)
+        let delimiter = detectDelimiter(String(text.prefix { !$0.isNewline }))
+        let lines = splitRecords(in: text, delimiter: delimiter)
             .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         guard let headerLine = lines.first, lines.count > 1 else { throw .empty }
 
-        let delimiter = detectDelimiter(headerLine)
         let header = fields(of: headerLine, delimiter: delimiter).map { $0.lowercased().trimmingCharacters(in: .whitespaces) }
         let columns = Columns(header: header)
         guard let dateColumn = columns.date else { throw .noDateColumn }
@@ -173,6 +170,43 @@ enum CSVImporter {
         } ?? ","
     }
 
+    /// Splits the file into records. A line break inside a quoted field stays in the
+    /// field, so a note our own export wrote over two lines comes back whole. A quote
+    /// only opens a field at its start; a stray one mid-field ("5\" screen") is text.
+    static func splitRecords(in text: String, delimiter: Character) -> [String] {
+        let characters = Array(text)
+        var result: [String] = []
+        var current = ""
+        var inQuotes = false
+        var index = 0
+        while index < characters.count {
+            let character = characters[index]
+            if inQuotes {
+                current.append(character)
+                if character == "\"" {
+                    if index + 1 < characters.count, characters[index + 1] == "\"" {
+                        current.append("\"")
+                        index += 1
+                    } else {
+                        inQuotes = false
+                    }
+                }
+            } else if character == "\"" {
+                let previous = current.last { $0 != " " }
+                if previous == nil || previous == delimiter { inQuotes = true }
+                current.append(character)
+            } else if character.isNewline {
+                result.append(current)
+                current = ""
+            } else {
+                current.append(character)
+            }
+            index += 1
+        }
+        result.append(current)
+        return result
+    }
+
     /// Splits one line, honouring double quotes ("Coffee, large" stays one field).
     static func fields(of line: String, delimiter: Character) -> [String] {
         var result: [String] = []
@@ -193,8 +227,14 @@ enum CSVImporter {
                             current.append(next)
                         }
                     }
+                } else if inQuotes {
+                    // Closing quote at the end of the line.
+                    inQuotes = false
+                } else if current.trimmingCharacters(in: .whitespaces).isEmpty {
+                    inQuotes = true
                 } else {
-                    inQuotes.toggle()
+                    // A quote mid-field ("5\" screen") is part of the text.
+                    current.append(character)
                 }
             } else if character == delimiter, !inQuotes {
                 result.append(current)
