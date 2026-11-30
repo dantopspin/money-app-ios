@@ -26,7 +26,7 @@ struct CardStep: View {
                     CurrencyPicker(currencyCode: $model.currencyCode)
                 }
                 .navigationTitle("Currency")
-                .navigationBarTitleDisplayMode(.inline)
+                .toolbarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done", systemImage: "checkmark") { isCurrencyPickerShown = false }

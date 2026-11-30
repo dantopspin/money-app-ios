@@ -35,8 +35,6 @@ struct RootView: View {
                 ImportSheet()
             case .checkList:
                 CheckListSheet()
-            case .settings:
-                SettingsView()
             }
         }
         .sheet(item: $store.sharedWelcome) { welcome in

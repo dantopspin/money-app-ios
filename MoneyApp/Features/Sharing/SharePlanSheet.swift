@@ -29,7 +29,7 @@ struct SharePlanSheet: View {
                 }
             }
             .navigationTitle(sharing.isActive ? sharing.state?.planName ?? "" : String(localized: "Share this plan"))
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", role: .confirm) { dismiss() }
@@ -44,11 +44,15 @@ struct SharePlanSheet: View {
     @ViewBuilder
     private func introSections(_ sharing: SharedPlanService) -> some View {
         Section {
-            Label("Everyone sees the same daily number", systemImage: "circle.dashed")
+            Label { Text("Everyone sees the same daily number") } icon: { Image.app("circle.dashed") }
             Label { Text("Each payment shows who added it") } icon: { Image.app("person.2") }
-            Label("Kept in your iCloud. We can't see it.", systemImage: "lock.icloud")
+            Label { Text("Kept in your iCloud. We can't see it.") } icon: { Image.app("lock.icloud") }
         }
         .font(.rowDetail)
+        // Drawn icons and SF Symbols differ in width: one icon column keeps the text aligned,
+        // and only the icons take the violet.
+        .labelReservedIconWidth(28)
+        .listItemTint(Palette.violetText)
 
         Section {
             TextField("Plan name", text: $planName)
@@ -63,7 +67,7 @@ struct SharePlanSheet: View {
                 item: SharedPlanInvite(service: sharing, container: sharing.container, existingShare: nil, plan: store.plan, planName: planName),
                 preview: SharePreview(planName, image: Image.app("person.2.circle"))
             ) {
-                Label("Invite someone", systemImage: "person.badge.plus")
+                Label { Text("Invite someone") } icon: { Image.app("person.badge.plus") }
                     .font(.buttonLabel)
             }
             .disabled(planName.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -82,7 +86,7 @@ struct SharePlanSheet: View {
                     item: SharedPlanInvite(service: sharing, container: sharing.container, existingShare: share, plan: store.plan, planName: sharing.state?.planName ?? planName),
                     preview: SharePreview(sharing.state?.planName ?? planName, image: Image.app("person.2.circle"))
                 ) {
-                    Label("Invite someone else", systemImage: "person.badge.plus")
+                    Label { Text("Invite someone else") } icon: { Image.app("person.badge.plus") }
                 }
             }
         }

@@ -2,9 +2,13 @@ import SwiftUI
 
 /// Plan's split: the period's money as one block, Bills | Put aside | Free to spend.
 /// Drag the handle right to put money aside before payday; every day's number
-/// drops to match. VoiceOver swipes up and down to change it a step at a time.
+/// drops to match. VoiceOver swipes up and down to change it a step at a time,
+/// and `PlanSetAsideStepper` below the bar does the same for everyone.
 ///
-/// While dragging, the value lives here (`live`), so the store saves once, on release.
+/// The Put aside slot is always there, dashed and empty at £0, so nothing pops in
+/// or out as the handle crosses zero. The drag follows the finger from wherever
+/// it grabbed the handle, and the value lives here (`live`) while dragging, so the
+/// store saves once, on release.
 struct PlanSplitBar: View {
     /// The period's plan, bills and what's already put aside, in plan-currency minor units.
     let limit: Int
@@ -12,16 +16,23 @@ struct PlanSplitBar: View {
     let setAside: Int
     let maxSetAside: Int
     let currencyCode: String
-    /// "Rent, Gym, Phone" under the bills amount.
-    var billNames: String = ""
+    /// How many bills make up `bills`, shown as "3 bills" under the amount.
+    var billCount: Int = 0
     /// The value under your finger while dragging; nil otherwise. The hero number reads it.
     @Binding var live: Int?
     let onCommit: @MainActor (Int) -> Void
 
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// What was put aside when the current drag began; nil when not dragging.
+    @State private var dragStart: Int?
+    /// Counts arrivals at £0 or the most you can put aside, for a firmer tick there.
+    @State private var edgeHits = 0
 
-    private let height: CGFloat = 240
+    private let height: CGFloat = 200
     private let gap: CGFloat = 3
+    /// The empty slot's width at £0: room for the handle and "£0".
+    private let minSlot: CGFloat = 44
 
     var body: some View {
         let saved = live ?? setAside
@@ -30,44 +41,35 @@ struct PlanSplitBar: View {
         // GeometryReader takes the full width it's offered, so the three blocks
         // always fill the bar and the handle sits exactly on their seam.
         GeometryReader { proxy in
-            let width = proxy.size.width
-            let billsWidth = share(bills, of: width)
-            let savedWidth = saved > 0 ? max(gap * 2, share(saved, of: width)) : 0
+            let geometry = PlanSplit.Geometry(width: proxy.size.width, gap: gap, minSlot: minSlot, limit: limit, bills: bills)
+            let slotWidth = geometry.slotWidth(saved: saved)
 
             ZStack(alignment: .leading) {
-                HStack(spacing: 0) {
-                    block(title: "Bills", amount: bills, detail: billNames, fill: Palette.care.opacity(0.18), text: Palette.careText)
-                        .frame(width: billsWidth)
-                    if savedWidth > 0 {
-                        Color.clear.frame(width: gap)
-                        block(title: "Put aside", amount: saved, detail: "", fill: Palette.ok.opacity(0.22), text: Palette.ok)
-                            .frame(width: savedWidth)
-                    }
-                    Color.clear.frame(width: gap)
-                    block(title: "Free to spend", amount: free, detail: "", fill: Palette.violetText, text: Palette.inkInverse)
+                HStack(spacing: gap) {
+                    block(title: "Bills", amount: bills, detail: billsDetail, fill: Palette.care.opacity(0.18), text: Palette.careText)
+                        .frame(width: geometry.billsWidth)
+                        .clipShape(.rect(topLeadingRadius: Metrics.cardRadius, bottomLeadingRadius: Metrics.cardRadius, bottomTrailingRadius: Metrics.chipRadius, topTrailingRadius: Metrics.chipRadius))
+                    slot(saved: saved)
+                        .frame(width: slotWidth)
+                    block(title: "Free to spend", amount: free, detail: nil, fill: Palette.violetText, text: Palette.inkInverse)
                         .frame(maxWidth: .infinity)
+                        .clipShape(.rect(topLeadingRadius: Metrics.chipRadius, bottomLeadingRadius: Metrics.chipRadius, bottomTrailingRadius: Metrics.cardRadius, topTrailingRadius: Metrics.cardRadius))
                 }
-                .clipShape(.rect(cornerRadius: Metrics.cardRadius))
 
                 // Only the handle takes the drag, so the page still scrolls from the bar.
                 handle
-                    .gesture(
-                        DragGesture(minimumDistance: 2, coordinateSpace: .named("planSplit"))
-                            .onChanged { value in
-                                live = PlanSplit.setAside(at: value.location.x, width: width, limit: limit, bills: bills, max: maxSetAside, step: step)
-                            }
-                            .onEnded { _ in
-                                if let live { onCommit(live) }
-                                live = nil
-                            }
-                    )
-                    .position(x: billsWidth + savedWidth + (savedWidth > 0 ? gap : gap / 2), y: height / 2)
+                    .scaleEffect(dragStart != nil && !reduceMotion ? 1.1 : 1)
+                    .gesture(drag(geometry: geometry, saved: saved))
+                    .position(x: geometry.billsWidth + gap + slotWidth + gap / 2, y: height / 2)
             }
-            .coordinateSpace(.named("planSplit"))
+            // Glide on a tap of the stepper or a commit; follow the finger exactly while dragging.
+            .animation(dragStart == nil && !reduceMotion ? .appSnappy : nil, value: saved)
+            .animation(.appPress, value: dragStart != nil)
         }
         .frame(height: height)
         // One tick per tenth of the plan, not per step: a fast drag stays smooth.
         .haptic(.selection, trigger: limit > 0 ? saved * 10 / limit : 0)
+        .haptic(.impact(weight: .medium), trigger: edgeHits)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Put aside before payday"))
         .accessibilityValue(Text("\(money(saved)). \(money(free)) free to spend"))
@@ -80,23 +82,50 @@ struct PlanSplitBar: View {
         }
     }
 
+    // MARK: Drag
+
+    private func drag(geometry: PlanSplit.Geometry, saved: Int) -> some Gesture {
+        DragGesture(minimumDistance: 2)
+            .onChanged { value in
+                let start = dragStart ?? setAside
+                if dragStart == nil { dragStart = start }
+                let next = PlanSplit.setAside(
+                    from: start,
+                    dragged: value.translation.width,
+                    track: geometry.track,
+                    room: max(0, limit - bills),
+                    max: maxSetAside,
+                    step: step
+                )
+                if next != saved, next == 0 || next == maxSetAside { edgeHits += 1 }
+                live = next
+            }
+            .onEnded { _ in
+                if let live { onCommit(live) }
+                live = nil
+                dragStart = nil
+            }
+    }
+
     // MARK: Pieces
 
-    /// One coloured block, words at the bottom; the words hide when it's too thin.
-    private func block(title: LocalizedStringResource, amount: Int, detail: String, fill: Color, text: Color) -> some View {
+    /// One coloured block, words at the bottom. When the block is too thin for its
+    /// title, only the amount shows; thinner still, the words scale down.
+    private func block(title: LocalizedStringResource, amount: Int, detail: Text?, fill: Color, text: Color) -> some View {
         fill
             .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
-                    Text(money(amount))
-                        .font(.sectionTitle)
-                        .monospacedDigit()
-                    if !detail.isEmpty {
-                        Text(detail)
-                            .font(.caption)
-                            .opacity(0.85)
+                ViewThatFits(in: .horizontal) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title)
+                            .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+                        amountText(amount)
+                        if let detail {
+                            detail
+                                .font(.caption)
+                                .opacity(0.85)
+                        }
                     }
+                    amountText(amount)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -104,6 +133,30 @@ struct PlanSplitBar: View {
                 .padding(12)
             }
             .clipped()
+    }
+
+    /// Put aside: a filled block once there's money in it, an empty dashed slot at £0.
+    private func slot(saved: Int) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Metrics.chipRadius)
+        return block(title: "Put aside", amount: saved, detail: nil, fill: saved > 0 ? Palette.ok.opacity(0.22) : .clear, text: Palette.ok)
+            .clipShape(shape)
+            .overlay {
+                shape
+                    .strokeBorder(Palette.ok.opacity(saved > 0 ? 0 : 0.55), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+            }
+    }
+
+    /// 20 pt: large text, so the green amount passes contrast on the page.
+    private func amountText(_ amount: Int) -> some View {
+        Text(money(amount))
+            .font(.sectionTitle)
+            .monospacedDigit()
+            // The bar's own animation moves the blocks; the digits roll with it.
+            .rollingNumber(amount, animated: false)
+    }
+
+    private var billsDetail: Text? {
+        billCount > 0 ? Text("^[\(billCount) bill](inflect: true)") : nil
     }
 
     /// 44 pt wide, so it's easy to catch; the visible grip is narrower.
@@ -122,11 +175,6 @@ struct PlanSplitBar: View {
             .contentShape(.rect)
     }
 
-    private func share(_ amount: Int, of width: CGFloat) -> CGFloat {
-        guard limit > 0 else { return 0 }
-        return max(0, width * CGFloat(amount) / CGFloat(limit))
-    }
-
     /// One drag step: about 1% of the plan, rounded to 1, 2 or 5 of a power of ten.
     private var step: Int {
         PlanSplit.step(limit: limit, currencyCode: currencyCode)
@@ -134,32 +182,5 @@ struct PlanSplitBar: View {
 
     private func money(_ minorUnits: Int) -> String {
         Money(minorUnits: minorUnits, currencyCode: currencyCode).formatted(locale: locale, showsFraction: false)
-    }
-}
-
-/// The split's arithmetic, kept out of the view so it can be tested.
-enum PlanSplit {
-    /// About 1% of the plan, rounded to 1, 2 or 5 × a power of ten, and never less
-    /// than one main unit: £20 steps on a £2,000 plan, ₸5,000 on ₸660,000. (Fixed:
-    /// a flat 10-unit step meant 66,000 steps for tenge, and the drag lagged and stuck.)
-    static func step(limit: Int, currencyCode: String) -> Int {
-        var unit = 1
-        for _ in 0..<CurrencyInfo.fractionDigits(for: currencyCode) { unit *= 10 }
-        let target = max(unit, limit / 100)
-        var power = 1
-        while power * 10 <= target { power *= 10 }
-        for multiple in [5, 2, 1] where power * multiple <= target {
-            return power * multiple
-        }
-        return power
-    }
-
-    /// The amount put aside when the handle sits at `x` in a bar `width` wide:
-    /// snapped to `step`, never below 0 or above `max`.
-    static func setAside(at x: CGFloat, width: CGFloat, limit: Int, bills: Int, max upper: Int, step: Int) -> Int {
-        guard width > 0, limit > 0, step > 0 else { return 0 }
-        let raw = Double(x / width) * Double(limit) - Double(bills)
-        let snapped = Int((raw / Double(step)).rounded()) * step
-        return Swift.min(Swift.max(0, snapped), Swift.max(0, upper))
     }
 }

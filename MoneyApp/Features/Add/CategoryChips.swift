@@ -25,7 +25,7 @@ struct CategoryChips: View {
                                 }
                             }
                             .foregroundStyle(selection == category ? Palette.inkInverse : Palette.ink)
-                            .background(selection == category ? Palette.ink : Palette.bone, in: .capsule)
+                            .background(selection == category ? Palette.ink : Palette.paper, in: .capsule)
                             .frame(minHeight: Metrics.minTapTarget)
                             .contentShape(.rect)
                     }

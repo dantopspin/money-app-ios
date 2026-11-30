@@ -25,13 +25,14 @@ struct OwnedThingEditorSheet: View {
             }
             .navigationTitle(draft.isNew ? "Something you own" : "Edit")
             .keyboardDoneButton { isNameFocused = false; isValueFocused = false }
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
+                        .buttonStyle(.glassProminent)
                         .disabled(!draft.canSave)
                 }
             }

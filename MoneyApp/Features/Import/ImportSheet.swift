@@ -66,7 +66,7 @@ struct ImportSheet: View {
                 }
             }
             .navigationTitle("Import")
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }
@@ -74,6 +74,7 @@ struct ImportSheet: View {
                 if let result, addedCount == nil {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Add ^[\(newRows(in: result).count) payment](inflect: true)") { add(result) }
+                            .buttonStyle(.glassProminent)
                             .disabled(newRows(in: result).isEmpty || cardID == nil)
                     }
                 }

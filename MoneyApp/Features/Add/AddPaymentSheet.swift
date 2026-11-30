@@ -62,12 +62,14 @@ struct AddPaymentSheet: View {
                         .disabled(!model.canSave)
 
                     // Three columns, as on the board: no calculator keys here.
-                    Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, onKey: model.press)
+                    Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, keyFill: Palette.paper, onKey: model.press)
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 8)
             }
-            .navigationBarTitleDisplayMode(.inline)
+            // As on the board: grey ground, with white keys, chips and pills on it.
+            .containerBackground(Palette.ground, for: .navigation)
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() }
@@ -89,7 +91,7 @@ struct AddPaymentSheet: View {
                             .datePickerStyle(.graphical)
                             .padding(.horizontal)
                             .navigationTitle("When")
-                            .navigationBarTitleDisplayMode(.inline)
+                            .toolbarTitleDisplayMode(.inline)
                             .toolbar {
                                 ToolbarItem(placement: .confirmationAction) {
                                     Button("Done", role: .confirm) { self.sheet = nil }
@@ -106,6 +108,7 @@ struct AddPaymentSheet: View {
         }
         .horizontalBarsOnly()
         .presentationDetents([.large])
+        .presentationBackground(Palette.ground)
         .presentationDragIndicator(.visible)
         .haptic(.impact(weight: .light, intensity: 0.6), trigger: model.keyTicks)
         .haptic(.error, trigger: model.refusedTicks)
@@ -135,7 +138,7 @@ struct AddPaymentSheet: View {
                 Button("Another day…") { sheet = .date }
             } label: {
                 PillLabel(verbatim: dayLabel, systemImage: "clock", weight: .semibold, vertical: 12.25)
-                    .background(Palette.bone, in: .capsule)
+                    .background(Palette.paper, in: .capsule)
             }
             .tint(Palette.ink)
             .accessibilityLabel(Text("When: \(dayLabel)"))
@@ -150,7 +153,7 @@ struct AddPaymentSheet: View {
             }
             .padding(.horizontal, PillLabel.textInset(height: Metrics.minTapTarget))
             .frame(minHeight: Metrics.minTapTarget)
-            .background(Palette.bone, in: .capsule)
+            .background(Palette.paper, in: .capsule)
         }
     }
 

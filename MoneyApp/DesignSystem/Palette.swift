@@ -3,7 +3,10 @@ import SwiftUI
 /// Brand colours from spec v3.1 (Aave-based, contrast-fixed).
 /// Every colour has a light and dark value in the asset catalog.
 enum Palette {
-    /// Page background.
+    /// Page background behind cards: Apple's grouped background in light (#F2F2F7),
+    /// unchanged from Bone in dark. Cards on it are `paper`.
+    static let ground = Color("Ground")
+    /// Cards, rows and controls that sit on `ground`.
     static let paper = Color("Paper")
     /// Grouped content background (cards, tiles, keypad keys).
     static let bone = Color("Bone")

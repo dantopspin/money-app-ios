@@ -8,13 +8,14 @@ struct TodayView: View {
     /// The card raised in the stack, if any.
     @State private var raisedCard: CardFilter?
     @State private var editingCard: CardEditorTarget?
-    @State private var isChartsShown = false
     @State private var tour = TourModel()
     @State private var isTourShown = false
     @State private var visibleFrame: CGRect = .zero
     @AppStorage("hasSeenTour") private var hasSeenTour = false
 
     var body: some View {
+        @Bindable var router = router
+
         NavigationStack {
             ScrollView {
                 VStack(spacing: Metrics.sectionSpacing) {
@@ -45,7 +46,7 @@ struct TodayView: View {
                             .foregroundStyle(Palette.careText)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding()
-                            .background(Palette.bone, in: .rect(cornerRadius: Metrics.cardRadius))
+                            .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
                             .padding(.horizontal)
                     }
 
@@ -73,15 +74,18 @@ struct TodayView: View {
             }
             // Swipe actions on bill and payment rows outside a List (iOS 27).
             .swipeActionsContainer()
-            .background(Palette.bone)
+            .background(Palette.ground)
             // VoiceOver's two-finger double-tap does the screen's main job: add a payment.
             .accessibilityAction(.magicTap, router.presentAdd)
             // "Today" names the back button on Charts; the bar itself shows no title,
             // as on the board: the date line leads the screen instead.
             .navigationTitle("Today")
             .toolbarTitleDisplayMode(.inline)
-            .navigationDestination(isPresented: $isChartsShown) {
-                ChartsView()
+            .navigationDestination(item: $router.todayDestination) { destination in
+                switch destination {
+                case .charts: ChartsView()
+                case .settings: SettingsView()
+                }
             }
             .sheet(item: $editingCard) { target in
                 CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode) { card in
@@ -92,7 +96,7 @@ struct TodayView: View {
                 TodayToolbar(
                     checkCount: store.checkItems.count,
                     openSettings: router.presentSettings,
-                    openCharts: { isChartsShown = true },
+                    openCharts: { router.todayDestination = .charts },
                     openCheckList: openCheckList
                 )
             }
@@ -121,7 +125,7 @@ struct TodayView: View {
             && router.sheet == nil
             && router.selectedTab == .today
             && raisedCard == nil
-            && !isChartsShown
+            && router.todayDestination == nil
             && editingCard == nil
             && tour.hasStops
     }

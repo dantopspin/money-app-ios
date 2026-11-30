@@ -18,7 +18,7 @@ struct PaymentRow: View {
 
         layout {
             HStack(spacing: Metrics.rowSpacing) {
-                CategoryIcon(systemImage: payment.category.systemImage)
+                PaymentIcon(kind: payment.kind, category: payment.category)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(payment.displayTitle)

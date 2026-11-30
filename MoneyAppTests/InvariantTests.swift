@@ -30,7 +30,8 @@ struct InvariantTests {
     // MARK: Window sheet
 
     /// Every sequence of up to five presents: exactly one sheet, the last one asked
-    /// for, and Add's source only while Add is up. 7^5 = 16,807 sequences.
+    /// for, and Add's source only while Add is up. Settings is a page pushed on Today,
+    /// so it closes any sheet instead. 7^5 = 16,807 sequences.
     @Test func routerAlwaysShowsTheLastSheetAskedFor() {
         enum Move: CaseIterable { case add, addFromToday, voice, snap, checkList, settings, none }
         func expected(_ move: Move) -> AppSheet? {
@@ -40,7 +41,7 @@ struct InvariantTests {
             case .voice: .voice
             case .snap: .snap
             case .checkList: .checkList
-            case .settings: .settings
+            case .settings: nil
             case .none: nil
             }
         }
@@ -65,6 +66,9 @@ struct InvariantTests {
                 last = expected(move)
             }
             #expect(router.sheet == last, "\(sequence)")
+            if sequence.last == .settings {
+                #expect(router.todayDestination == .settings && router.selectedTab == .today, "\(sequence)")
+            }
             if case .add(let source) = router.sheet {
                 #expect(router.addSourceID == source)
             } else {

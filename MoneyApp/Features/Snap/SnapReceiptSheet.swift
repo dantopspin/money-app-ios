@@ -75,7 +75,7 @@ struct SnapReceiptSheet: View {
             }
             .navigationTitle("Snap it")
             .keyboardDoneButton { isMerchantFocused = false; isTotalFocused = false }
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }
