@@ -12,7 +12,7 @@ extension TourStop {
     static var cards: TourStop { TourStop(
         order: 1,
         title: "Your cards",
-        message: "Swipe to see each card's balance. Tap one to see its payments.",
+        message: "Each card's balance at a glance. Tap one to raise it and see its latest payments.",
         inset: 6
     ) }
 }
