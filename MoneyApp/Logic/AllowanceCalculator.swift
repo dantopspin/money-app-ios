@@ -2,9 +2,10 @@ import Foundation
 
 /// The binding money rules from the spec ("You can spend today").
 ///
-///     A = (L − S_before − B_unpaid) ÷ D
+///     A = (L − K − S_before − B_unpaid) ÷ D
 ///
 /// - L: this period's plan.
+/// - K: money put aside before payday (Plan's split). 0 when nothing is.
 /// - S_before: counted spending dated before today.
 /// - B_unpaid: bills due from today to period end that were unpaid at the start of
 ///   today, including every bill due today. Paying a bill due today doesn't lower
@@ -35,7 +36,7 @@ enum AllowanceCalculator {
         let days = daysLeft(from: today, to: plan.end, calendar: calendar)
 
         let daily = dailyAmount(
-            limit: plan.limit.minorUnits,
+            limit: plan.spendable,
             spentBefore: spentBefore,
             unpaidBills: unpaidAtStartOfDay,
             daysLeft: days
@@ -51,7 +52,7 @@ enum AllowanceCalculator {
                 .filter { !$0.isPaid && $0.dueDate >= today && $0.dueDate < plan.end }
                 .reduce(0) { $0 + $1.amount.minorUnits }
             tomorrowAmount = dailyAmount(
-                limit: plan.limit.minorUnits,
+                limit: plan.spendable,
                 spentBefore: spentThroughToday,
                 unpaidBills: stillUnpaid,
                 daysLeft: days - 1

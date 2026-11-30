@@ -97,6 +97,17 @@ final class MoneyStore {
         payments.filter { plan.contains($0.date) && $0.isSpending }.sum
     }
 
+    /// Bills due this period, in plan-currency minor units.
+    var billsTotalThisPeriod: Int {
+        billsThisPeriod.reduce(0) { $0 + $1.amount.minorUnits }
+    }
+
+    /// The most Plan's split can put aside: what isn't already billed or spent.
+    var maxSetAside: Int {
+        let everyday = payments.filter { plan.contains($0.date) && $0.isSpending && $0.isEveryday }.sum
+        return max(0, plan.limit.minorUnits - billsTotalThisPeriod - everyday)
+    }
+
     func spent(on category: SpendCategory) -> Int {
         payments.filter { plan.contains($0.date) && $0.isSpending && $0.category == category }.sum
     }
@@ -243,6 +254,13 @@ final class MoneyStore {
     }
 
     /// "Mark paid": records the bill's payment and marks it paid today.
+    /// Plan's split: put money aside before payday. Clamped to what's free; 0 clears it.
+    func setAside(_ minorUnits: Int) {
+        let value = min(max(0, minorUnits), maxSetAside)
+        plan.setAside = value == 0 ? nil : value
+        save()
+    }
+
     func markPaid(_ bill: Bill) {
         guard let index = bills.firstIndex(where: { $0.id == bill.id }), !bills[index].isPaid else { return }
         guard let cardID = cards.first?.id else { return }

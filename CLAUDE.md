@@ -34,6 +34,7 @@ The app's state machines, so you can find them:
 - `TourModel`: idle → playing (`begin` freezes a playlist) → idle (`end`). Present the tour only when `begin` returns true.
 - `HoldToConfirmSheet.Phase`: idle → holding → working → done | failed. The action throws on failure; `onFinish` runs only after success, once the sheet is gone.
 - `AddPaymentSheet.sheet: AddSheet?` (Say, Snap, New card), `PlanView.sheet`, `SettingsView.sheet`: one sheet each.
+- `PlanView.liveSetAside: Int?`: the split handle's value while dragging; the store saves once, on release.
 - `PurchaseManager.LoadState`, `SpeechCapture.Status`: loading and listening.
 
 Async work in a view: after `Task.sleep`, stop if cancelled (`do { try await Task.sleep(...) } catch { return }`), so a cancelled task never changes state.

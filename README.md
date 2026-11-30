@@ -71,7 +71,9 @@ MoneyAppTests/    Swift Testing suites for the money rules
 
 `AllowanceCalculator` implements the spec's binding rule:
 
-A = (L − S_before − B_unpaid) ÷ D
+A = (L − K − S_before − B_unpaid) ÷ D
+
+K is what Plan's split puts aside before payday (0 unless you drag the handle). It can't exceed what isn't already billed or spent.
 
 The number is fixed at the start of the day. Paying a bill that's due today doesn't lower it. When you go over, the ring turns red and the caption shows tomorrow's new number. The tests cover the worked example, bills paid today and earlier, money in and moves, going over, rounding and the last day.
 

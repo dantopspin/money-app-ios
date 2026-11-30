@@ -6,17 +6,32 @@ struct PlanView: View {
     @Environment(\.locale) private var locale
     /// The one sheet Plan shows, if any.
     @State private var sheet: PlanSheet?
+    /// The split's value while its handle is being dragged, so the number above follows.
+    @State private var liveSetAside: Int?
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    PlanSummary(
-                        limit: store.plan.limit,
-                        spent: Money(minorUnits: store.spentThisPeriod, currencyCode: store.currencyCode),
-                        forecast: store.forecast
-                    )
+                    hero
+                    VStack(alignment: .leading, spacing: 10) {
+                        PlanSplitBar(
+                            limit: store.plan.limit.minorUnits,
+                            bills: store.billsTotalThisPeriod,
+                            setAside: store.plan.setAside ?? 0,
+                            maxSetAside: store.maxSetAside,
+                            currencyCode: store.currencyCode,
+                            live: $liveSetAside
+                        ) { store.setAside($0) }
+                        Text(splitHint)
+                            .font(.rowDetail)
+                            .foregroundStyle(Palette.iron)
+                            .lineSpacing(4)
+                    }
                 }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                .listRowSeparator(.hidden)
 
                 if !store.plan.categoryLimits.isEmpty {
                     Section("What for limits") {
@@ -85,6 +100,7 @@ struct PlanView: View {
             .listStyle(.insetGrouped)
             .softTopEdge()
             .navigationTitle("Plan")
+            .navigationSubtitle(Text("Payday \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))"))
             .navigationDestination(for: PlanDestination.self) { destination in
                 switch destination {
                 case .debts: DebtsView()
@@ -98,6 +114,37 @@ struct PlanView: View {
                 }
             }
         }
+    }
+
+    /// The day's number for the rest of the period, following the split as you drag.
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(Money(minorUnits: previewDaily, currencyCode: store.currencyCode).formatted(locale: locale))
+                .font(.entryAmount)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .contentTransition(.numericText(value: Double(previewDaily)))
+                .animation(.appSnappy, value: previewDaily)
+            Text("a day for the next ^[\(store.daysUntilPayday) day](inflect: true)")
+                .font(.medeo(17, relativeTo: .body))
+                .foregroundStyle(Palette.iron)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Today's daily amount, moved by however much the handle is being dragged.
+    private var previewDaily: Int {
+        let daily = store.allowance.dailyAmount
+        guard let liveSetAside else { return daily }
+        let change = liveSetAside - (store.plan.setAside ?? 0)
+        return daily - AllowanceCalculator.divideRounded(change, by: max(1, store.daysUntilPayday))
+    }
+
+    private var splitHint: LocalizedStringResource {
+        let saved = liveSetAside ?? store.plan.setAside ?? 0
+        guard saved > 0 else { return "Drag the handle right to put money aside before payday." }
+        let amount = Money(minorUnits: saved, currencyCode: store.currencyCode).formatted(locale: locale, showsFraction: false)
+        return "Payday arrives with \(amount) put aside. Drag left to spend more."
     }
 
     /// "£40 owed to you · £25 you owe", or "None" when there are no open debts.
