@@ -79,7 +79,7 @@ struct PlanView: View {
                     } label: {
                         Label("Goals", systemImage: "star")
                     }
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.iron)
                 }
             }
             .listStyle(.insetGrouped)

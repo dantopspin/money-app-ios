@@ -19,14 +19,14 @@ struct TrialStep: View {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Your plan is set.\nMake it go further.")
-                        .font(.medeo(32, weight: .semibold, relativeTo: .largeTitle))
+                        .font(.displayTitle)
                         .lineHeight(.multiple(factor: 1.05))
                         .foregroundStyle(Palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     Text(subtitle)
                         .font(.rowTitle)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.iron)
                 }
 
                 VStack(alignment: .leading, spacing: 16) {
@@ -52,19 +52,14 @@ struct TrialStep: View {
 
     private func point(_ point: (symbol: String, title: LocalizedStringResource, detail: LocalizedStringResource)) -> some View {
         HStack(spacing: 14) {
-            Image(systemName: point.symbol)
-                .font(.rowTitle)
-                .foregroundStyle(Palette.ink)
-                .frame(width: 44, height: 44)
-                .background(Palette.ink.opacity(0.1), in: .rect(cornerRadius: Metrics.tileRadius))
-                .accessibilityHidden(true)
+            CategoryIcon(systemImage: point.symbol, tint: Palette.ink)
             VStack(alignment: .leading, spacing: 2) {
                 Text(point.title)
                     .font(.rowValue)
                     .foregroundStyle(Palette.ink)
                 Text(point.detail)
                     .font(.rowDetail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.iron)
             }
         }
         .accessibilityElement(children: .combine)

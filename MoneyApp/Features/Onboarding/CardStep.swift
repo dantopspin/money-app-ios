@@ -60,19 +60,17 @@ struct CardStep: View {
             Text(model.formatted(model.balance.minorUnits, locale: locale))
                 .font(.entryAmount)
                 .lineLimit(1)
-                .minimumScaleFactor(0.4)
+                .minimumScaleFactor(0.5)
                 .opacity(model.balance.isEmpty ? 0.4 : 1)
                 .contentTransition(.numericText())
                 .animation(.appSnappy, value: model.balance)
             Text("Balance now")
                 .font(.caption)
-                .opacity(0.8)
         }
         .foregroundStyle(model.cardTint.foreground)
         .padding(20)
         .frame(maxWidth: .infinity, minHeight: 190, alignment: .leading)
         .background(model.cardTint.background, in: .rect(cornerRadius: Metrics.cardRadius))
-        .shadow(color: Palette.obsidian.opacity(0.16), radius: 15, y: 8)
         .animation(.appSmooth, value: model.cardTint)
     }
 

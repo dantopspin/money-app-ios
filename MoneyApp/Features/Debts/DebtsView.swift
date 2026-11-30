@@ -14,16 +14,16 @@ struct DebtsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(direction == .owedToMe ? "Still owed to you" : "You still owe")
                         .font(.rowDetail)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.iron)
                     Text(store.openDebtsTotal(direction).formatted(locale: locale))
-                        .font(.medeo(40, weight: .semibold, relativeTo: .largeTitle))
+                        .font(.screenValue)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .rollingNumber(store.openDebtsTotal(direction).minorUnits)
                     if let next = nextDue {
                         Text("Next due \(next.dueDate ?? .now, format: .relative(presentation: .named)) · \(next.person)")
                             .font(.rowDetail)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.iron)
                     }
                 }
                 .padding(.vertical, 6)
@@ -63,7 +63,7 @@ struct DebtsView: View {
                 Section("Paid back") {
                     ForEach(settled) { debt in
                         DebtRow(debt: debt)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.iron)
                     }
                 }
             }

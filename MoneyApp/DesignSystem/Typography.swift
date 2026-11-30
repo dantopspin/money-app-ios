@@ -19,6 +19,12 @@ extension Font {
     static let heroAmount = medeo(76, weight: .semibold, relativeTo: .largeTitle)
     /// The amount on the Add sheet and the onboarding result.
     static let entryAmount = medeo(64, weight: .semibold, relativeTo: .largeTitle)
+    /// The main figure on a secondary screen: Plan, Debts, Net worth, a chart period.
+    static let screenValue = medeo(40, weight: .semibold, relativeTo: .largeTitle)
+    /// A figure inside a card or tile: card balance, forecast, insight.
+    static let tileValue = medeo(28, weight: .semibold, relativeTo: .title)
+    /// The one headline on a full-bleed onboarding screen (Welcome, Pro).
+    static let displayTitle = medeo(34, weight: .semibold, relativeTo: .largeTitle)
     static let sectionTitle = medeo(20, weight: .semibold, relativeTo: .title3)
     static let rowTitle = medeo(17, weight: .medium, relativeTo: .body)
     static let rowValue = medeo(17, weight: .semibold, relativeTo: .body)

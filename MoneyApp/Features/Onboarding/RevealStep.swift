@@ -27,7 +27,8 @@ struct RevealStep: View {
                         .scaleEffect(shown >= lastStage || reduceMotion ? 1 : 0.92)
                     Text("Spend under it and payday comes with money left. Spend less today, and tomorrow's number goes up.")
                         .font(.rowTitle)
-                        .foregroundStyle(.secondary)
+                        .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                        .foregroundStyle(Palette.iron)
                         .fixedSize(horizontal: false, vertical: true)
                         .opacity(shown >= lastStage ? 1 : 0)
                 }
@@ -46,7 +47,7 @@ struct RevealStep: View {
         HStack(alignment: .firstTextBaseline) {
             Text(label)
                 .font(.medeo(20, relativeTo: .title3))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.iron)
             Spacer(minLength: 8)
             Text(value)
                 .font(.sectionTitle)
@@ -64,7 +65,7 @@ struct RevealStep: View {
             Text(model.formatted(shown >= lastStage ? model.allowance.dailyAmount : 0, locale: locale))
                 .font(.heroAmount)
                 .lineLimit(1)
-                .minimumScaleFactor(0.4)
+                .minimumScaleFactor(0.5)
                 .rollingNumber(shown >= lastStage ? model.allowance.dailyAmount : 0)
             Text("every day until payday")
                 .font(.rowTitle)
@@ -73,7 +74,6 @@ struct RevealStep: View {
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.violetText, in: .rect(cornerRadius: Metrics.cardRadius))
-        .shadow(color: Palette.violetText.opacity(0.35), radius: 20, y: 12)
         .accessibilityElement(children: .combine)
     }
 

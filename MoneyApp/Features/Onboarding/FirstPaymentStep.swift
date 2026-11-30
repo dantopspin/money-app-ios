@@ -34,7 +34,7 @@ struct FirstPaymentStep: View {
                     .buttonStyle(.pressable)
                     Text("Or say your own")
                         .font(.rowDetail)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.iron)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
@@ -55,29 +55,24 @@ struct FirstPaymentStep: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Left today")
                 .font(.rowDetail)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.iron)
             Text(Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode).formatted(locale: locale, showsFraction: false))
                 .font(.entryAmount)
                 .lineLimit(1)
-                .minimumScaleFactor(0.4)
+                .minimumScaleFactor(0.5)
                 .foregroundStyle(model.firstPayment == nil ? Palette.ink : Palette.violetText)
                 .rollingNumber(store.allowance.remainingToday)
             if let payment = model.firstPayment {
                 Divider()
                     .padding(.vertical, 6)
                 HStack(spacing: 12) {
-                    Image(systemName: payment.category.systemImage)
-                        .font(.rowTitle)
-                        .foregroundStyle(Palette.violetText)
-                        .frame(width: 36, height: 36)
-                        .background(Palette.lavender, in: .rect(cornerRadius: Metrics.chipRadius))
-                        .accessibilityHidden(true)
+                    CategoryIcon(systemImage: payment.category.systemImage)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(payment.note)
                             .font(.rowTitle)
                         Text("\(model.cardName) · now")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.iron)
                     }
                     Spacer(minLength: 8)
                     Text("−\(model.formatted(payment.amount, locale: locale))")

@@ -20,7 +20,7 @@ struct AllowanceCaption: View {
         }
         .animation(.appSmooth, value: allowance.isOver)
         .font(.rowDetail)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Palette.iron)
         .multilineTextAlignment(.center)
         .padding(.horizontal)
     }

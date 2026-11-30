@@ -85,6 +85,7 @@ private struct HoldToConfirmSheet: View {
                         .accessibilityAddTraits(.isHeader)
                     Text(phase == .failed ? confirm.failureMessage : confirm.message)
                         .font(.rowDetail)
+                        .lineHeight(.multiple(factor: Metrics.readingLineHeight))
                         .foregroundStyle(phase == .failed ? Palette.over : Palette.iron)
                 }
                 .fixedSize(horizontal: false, vertical: true)

@@ -39,9 +39,9 @@ struct BillsStep: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(model.cardName) \(model.formatted(model.balance.minorUnits, locale: locale)) − bills")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.iron)
                 Text(model.formatted(model.balance.minorUnits - model.billsTotal, locale: locale))
-                    .font(.medeo(28, weight: .semibold, relativeTo: .title))
+                    .font(.tileValue)
                     .foregroundStyle(Palette.ink)
                     .contentTransition(.numericText())
             }
@@ -66,19 +66,14 @@ struct BillsStep: View {
                     editing = bill
                 } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: bill.preset.systemImage)
-                            .font(.rowTitle)
-                            .foregroundStyle(Palette.violetText)
-                            .frame(width: 36, height: 36)
-                            .background(Palette.lavender, in: .rect(cornerRadius: Metrics.chipRadius))
-                            .accessibilityHidden(true)
+                        CategoryIcon(systemImage: bill.preset.systemImage)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(bill.preset.title)
                                 .font(.rowTitle)
                                 .foregroundStyle(Palette.ink)
                             Text(bill.dueDate, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Palette.iron)
                         }
                         Spacer(minLength: 8)
                         Text(model.formatted(bill.amount, locale: locale))

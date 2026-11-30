@@ -140,7 +140,7 @@ private struct ImportRowView: View {
                     .lineLimit(1)
                 Text(row.date, format: .dateTime.day().month().year())
                     .font(.rowDetail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.iron)
             }
             Spacer(minLength: 8)
             Text((row.isMoneyIn ? "+" : "−") + Money(minorUnits: row.minorUnits, currencyCode: currencyCode).formatted(locale: locale))

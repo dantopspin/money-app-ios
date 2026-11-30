@@ -11,10 +11,10 @@ struct PlanSummary: View {
         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
             Text("This period's plan")
                 .font(.rowDetail)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.iron)
 
             Text(limit.formatted(locale: locale, showsFraction: false))
-                .font(.medeo(40, weight: .semibold, relativeTo: .largeTitle))
+                .font(.screenValue)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
 
@@ -27,7 +27,7 @@ struct PlanSummary: View {
                     .foregroundStyle(forecast.isOnTrack ? Palette.ok : Palette.careText)
                 Spacer()
                 Text("\(spent.formatted(locale: locale)) spent")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.iron)
             }
             .font(.rowDetail)
         }

@@ -14,7 +14,7 @@ struct PlanBillRow: View {
                     .font(.rowTitle)
                 (bill.isPaid ? Text("Paid") : Text(bill.dueDate, format: .dateTime.day().month()))
                     .font(.rowDetail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.iron)
             }
 
             Spacer()
@@ -22,7 +22,7 @@ struct PlanBillRow: View {
             Text(bill.amount.formatted(locale: locale))
                 .font(.rowValue)
                 .strikethrough(bill.isPaid)
-                .foregroundStyle(bill.isPaid ? .secondary : .primary)
+                .foregroundStyle(bill.isPaid ? Palette.iron : Palette.ink)
         }
         .swipeActions(edge: .leading) {
             if !bill.isPaid {

@@ -14,7 +14,8 @@ struct SubscriptionTerms: View {
             if let product {
                 Text(renewalText(for: product))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                    .foregroundStyle(Palette.iron)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 16) {

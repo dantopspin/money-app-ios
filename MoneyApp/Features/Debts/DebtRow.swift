@@ -3,6 +3,7 @@ import SwiftUI
 struct DebtRow: View {
     let debt: Debt
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: Metrics.rowSpacing) {
@@ -16,11 +17,11 @@ struct DebtRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(debt.person)
                     .font(.rowTitle)
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
                 Text(subtitle)
                     .font(.rowDetail)
-                    .foregroundStyle(isOverdue ? Palette.careText : .secondary)
-                    .lineLimit(1)
+                    .foregroundStyle(isOverdue ? Palette.careText : Palette.iron)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
             }
 
             Spacer(minLength: 8)

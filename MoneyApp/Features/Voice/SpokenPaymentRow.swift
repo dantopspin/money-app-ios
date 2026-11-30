@@ -26,7 +26,7 @@ struct SpokenPaymentRow: View {
                     .lineLimit(1)
                 Text(detail)
                     .font(.rowDetail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.iron)
                     .lineLimit(1)
             }
 
@@ -40,7 +40,7 @@ struct SpokenPaymentRow: View {
 
             Button("Remove", systemImage: "xmark.circle.fill", action: remove)
                 .labelStyle(.iconOnly)
-                .foregroundStyle(Palette.ash)
+                .foregroundStyle(Palette.iron)
                 .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
         }
         .padding(.leading)

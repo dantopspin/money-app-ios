@@ -11,6 +11,8 @@ enum Metrics {
     static let cardRadius = 22.0
     /// Corner radius for small tiles and keypad keys.
     static let tileRadius = 16.0
+    /// Line height for paragraphs (two lines or more). Headlines stay tight at 1.05–1.1.
+    static let readingLineHeight = 1.3
     /// Small labels on a card face, like the currency code. Concentric with a card's 22 at a ~14 pt inset.
     static let chipRadius = 8.0
     /// Colour swatches in legends and lists.

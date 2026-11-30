@@ -30,7 +30,7 @@ struct PaydayStep: View {
                         .font(.rowValue)
                     Text("· ^[\(model.daysToPayday) day](inflect: true) from today")
                         .font(.rowTitle)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.iron)
                 }
                 .contentTransition(.numericText())
                 .animation(.appSnappy, value: model.nextPayday)

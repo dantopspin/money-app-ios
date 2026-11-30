@@ -10,9 +10,9 @@ struct PeriodSummary: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(periodTitle)
                 .font(.rowDetail)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.iron)
             Text(Money(minorUnits: model.totalSpent, currencyCode: currencyCode).formatted(locale: locale))
-                .font(.medeo(36, weight: .semibold, relativeTo: .largeTitle))
+                .font(.screenValue)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .rollingNumber(model.totalSpent, animated: false)

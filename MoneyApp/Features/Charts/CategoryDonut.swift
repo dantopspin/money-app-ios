@@ -30,7 +30,7 @@ struct CategoryDonut: View {
                 VStack(spacing: 2) {
                     Text(selected.map { String(localized: $0.category.title) } ?? String(localized: "Total"))
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.iron)
                     Text(money(selected?.total ?? total))
                         .font(.rowValue)
                         .contentTransition(.opacity)

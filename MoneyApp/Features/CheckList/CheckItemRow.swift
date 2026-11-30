@@ -8,6 +8,7 @@ struct CheckItemRow: View {
     let fix: @MainActor () -> Void
     let reject: @MainActor () -> Void
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
@@ -17,10 +18,10 @@ struct CheckItemRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.merchant)
                         .font(.rowTitle)
-                        .lineLimit(1)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
                     Label(item.source.title, systemImage: item.source.systemImage)
                         .font(.rowDetail)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.iron)
                 }
 
                 Spacer(minLength: 8)

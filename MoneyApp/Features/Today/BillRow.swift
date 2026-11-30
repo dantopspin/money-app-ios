@@ -5,31 +5,39 @@ struct BillRow: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
     @State private var paidTrigger = 0
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    /// Amounts sit in the same trailing column as payment rows, with Mark paid under
+    /// the amount. At accessibility sizes everything stacks under the name and nothing truncates.
     var body: some View {
-        HStack(spacing: Metrics.rowSpacing) {
+        let isLarge = dynamicTypeSize.isAccessibilitySize
+
+        HStack(alignment: isLarge ? .top : .center, spacing: Metrics.rowSpacing) {
             CategoryIcon(systemImage: bill.systemImage)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(bill.name)
                     .font(.rowTitle)
-                    .lineLimit(1)
+                    .lineLimit(isLarge ? 3 : 1)
                 Text(bill.dueDate, format: .relative(presentation: .named))
                     .font(.rowDetail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.iron)
+                if isLarge {
+                    amount
+                        .padding(.top, 4)
+                    markPaidButton
+                }
             }
 
-            Spacer(minLength: 8)
+            if !isLarge {
+                Spacer(minLength: 8)
 
-            Text(bill.amount.formatted(locale: locale))
-                .font(.rowValue)
-                .lineLimit(1)
-
-            Button("Mark paid", action: markPaid)
-                .font(.caption)
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(.small)
+                VStack(alignment: .trailing, spacing: 6) {
+                    amount
+                    markPaidButton
+                }
+                .layoutPriority(1)
+            }
         }
         .padding(.horizontal)
         .padding(.vertical, 12)
@@ -43,6 +51,20 @@ struct BillRow: View {
             Button("Mark paid", systemImage: "checkmark.circle", action: markPaid)
         }
         .haptic(.success, trigger: paidTrigger)
+    }
+
+    private var amount: some View {
+        Text(bill.amount.formatted(locale: locale))
+            .font(.rowValue)
+            .lineLimit(1)
+    }
+
+    private var markPaidButton: some View {
+        Button("Mark paid", action: markPaid)
+            .font(.caption)
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.small)
     }
 
     private func markPaid() {

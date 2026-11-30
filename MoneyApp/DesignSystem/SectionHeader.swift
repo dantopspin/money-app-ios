@@ -14,7 +14,7 @@ struct SectionHeader: View {
             if let detail {
                 Text(detail)
                     .font(.rowDetail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.iron)
             }
         }
     }

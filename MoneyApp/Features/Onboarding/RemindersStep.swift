@@ -103,11 +103,12 @@ private struct ReminderBubble: View {
                     Spacer(minLength: 8)
                     Text(time)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.iron)
                 }
                 Text(detail)
                     .font(.rowDetail)
-                    .foregroundStyle(.secondary)
+                    .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                    .foregroundStyle(Palette.iron)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

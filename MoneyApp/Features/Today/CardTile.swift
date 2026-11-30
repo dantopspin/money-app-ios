@@ -7,28 +7,27 @@ struct CardTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
+                // Two lines for long names ("Bank of America Everyday"); the balance keeps its line.
                 Text(card.name)
                     .font(.rowTitle)
-                    .lineLimit(1)
+                    .lineLimit(2)
                 Spacer()
                 if let lastFour = card.lastFour {
                     Text("•• \(lastFour)")
                         .font(.caption)
-                        .opacity(0.7)
                 }
             }
 
             Spacer(minLength: 12)
 
             Text(card.balance.formatted(locale: locale))
-                .font(.medeo(28, weight: .semibold, relativeTo: .title))
+                .font(.tileValue)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .rollingNumber(card.balance.minorUnits)
 
             Text(card.caption ?? String(localized: "Money you have"))
                 .font(.caption)
-                .opacity(0.7)
         }
         .padding(18)
         .frame(minHeight: 140)

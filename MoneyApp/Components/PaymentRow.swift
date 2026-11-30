@@ -27,7 +27,7 @@ struct PaymentRow: View {
                         .lineLimit(isLarge ? 3 : 1)
                     Text(subtitle)
                         .font(.rowDetail)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.iron)
                         .lineLimit(isLarge ? 3 : 1)
                 }
             }

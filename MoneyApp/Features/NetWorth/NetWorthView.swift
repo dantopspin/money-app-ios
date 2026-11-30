@@ -15,17 +15,17 @@ struct NetWorthView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Everything you have, minus what you owe")
                         .font(.rowDetail)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.iron)
                     Text(money(worth.total))
-                        .font(.medeo(44, weight: .semibold, relativeTo: .largeTitle))
+                        .font(.screenValue)
                         .foregroundStyle(worth.total < 0 ? Palette.over : Palette.ink)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.4)
+                        .minimumScaleFactor(0.5)
                         .rollingNumber(worth.total)
                     if worth.skippedOtherCurrency > 0 {
                         Label("^[\(worth.skippedOtherCurrency) item](inflect: true) in other currencies not counted yet", systemImage: "info.circle")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.iron)
                     }
                 }
                 .padding(.vertical, 6)

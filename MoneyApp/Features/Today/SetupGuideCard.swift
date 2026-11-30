@@ -11,7 +11,7 @@ struct SetupGuideCard: View {
                 SectionHeader(title: "Get set up")
                 Text("\(doneCount) of \(steps.count)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.iron)
             }
 
             ProgressView(value: Double(doneCount), total: Double(steps.count))
@@ -23,7 +23,7 @@ struct SetupGuideCard: View {
                         Text(step.title)
                             .font(.rowDetail)
                             .strikethrough(step.isDone)
-                            .foregroundStyle(step.isDone ? .secondary : .primary)
+                            .foregroundStyle(step.isDone ? Palette.iron : Palette.ink)
                     } icon: {
                         Image(systemName: step.isDone ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(step.isDone ? Palette.ok : Palette.ash)

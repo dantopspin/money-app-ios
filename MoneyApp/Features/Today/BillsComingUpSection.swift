@@ -14,7 +14,7 @@ struct BillsComingUpSection: View {
             } empty: {
                 Text("No bills due before payday.")
                     .font(.rowDetail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.iron)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding()
             }

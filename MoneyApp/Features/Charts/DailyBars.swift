@@ -30,7 +30,7 @@ struct DailyBars: View {
                 .annotation(position: .top, alignment: .leading) {
                     Text("Daily number")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.iron)
                 }
         }
         .chartYAxis {

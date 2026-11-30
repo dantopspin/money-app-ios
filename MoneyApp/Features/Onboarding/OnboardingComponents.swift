@@ -16,7 +16,8 @@ struct StepHeader: View {
             if let subtitle {
                 Text(subtitle)
                     .font(.rowTitle)
-                    .foregroundStyle(.secondary)
+                    .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                    .foregroundStyle(Palette.iron)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

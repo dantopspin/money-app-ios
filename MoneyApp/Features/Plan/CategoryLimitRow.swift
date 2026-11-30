@@ -3,17 +3,23 @@ import SwiftUI
 struct CategoryLimitRow: View {
     let row: CategoryLimit
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout())
+
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            layout {
                 Label(row.category.title, systemImage: row.category.systemImage)
                     .font(.rowTitle)
-                Spacer()
+                Spacer(minLength: 8)
                 Text("\(money(row.spent)) of \(money(row.limit))")
                     .font(.rowDetail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.iron)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
             ProgressView(value: min(1, row.fraction))
                 .tint(tint)

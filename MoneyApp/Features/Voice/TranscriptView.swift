@@ -26,7 +26,7 @@ struct TranscriptView: View {
                         .opacity(capture.isListening ? 1 : 0)
                         .accessibilityHidden(true)
                     Text(capture.transcript.isEmpty ? placeholder : capture.transcript)
-                        .foregroundStyle(capture.transcript.isEmpty ? .secondary : .primary)
+                        .foregroundStyle(capture.transcript.isEmpty ? Palette.iron : Palette.ink)
                 }
             }
         }

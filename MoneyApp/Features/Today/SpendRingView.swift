@@ -30,7 +30,7 @@ struct SpendRingView: View {
             VStack(spacing: 4) {
                 Text(allowance.isOver ? "You're over today" : "You can spend today")
                     .font(.rowDetail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.iron)
                     // Two states blend into one morph instead of a hard swap.
                     .id(allowance.isOver)
                     .transition(.blurReplace)

@@ -18,14 +18,15 @@ struct WelcomeStep: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Know what you can spend today.")
-                        .font(.medeo(36, weight: .semibold, relativeTo: .largeTitle))
+                        .font(.displayTitle)
                         .lineHeight(.multiple(factor: 1.05))
                         .foregroundStyle(Palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     Text("Bills come off before they happen. You get one number every morning, and it's safe to spend.")
                         .font(.rowTitle)
-                        .foregroundStyle(.secondary)
+                        .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                        .foregroundStyle(Palette.iron)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .opacity(isShown ? 1 : 0)
@@ -62,7 +63,7 @@ struct WelcomeStep: View {
                     .padding(18)
             }
             .frame(width: 300, height: 186)
-            .shadow(color: Palette.obsidian.opacity(0.35), radius: 20, y: 12)
+            .shadow(color: Palette.obsidian.opacity(0.2), radius: 12, y: 6)
             .rotationEffect(.degrees(isShown ? angle : 0))
             .offset(y: isShown || reduceMotion ? y : 320)
             .opacity(isShown ? 1 : 0)
@@ -77,7 +78,7 @@ struct WelcomeStep: View {
             Text("You can spend")
                 .font(.rowDetail)
             Text(isShown ? exampleAmount : Money(minorUnits: 0, currencyCode: model.currencyCode).formatted(locale: locale, showsFraction: false))
-                .font(.medeo(40, weight: .semibold, relativeTo: .largeTitle))
+                .font(.screenValue)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .rollingNumber(isShown ? exampleMinorUnits : 0)
@@ -87,7 +88,7 @@ struct WelcomeStep: View {
         .padding(18)
         .frame(width: 300, height: 186, alignment: .leading)
         .background(Card.Tint.violet.background, in: .rect(cornerRadius: Metrics.cardRadius))
-        .shadow(color: Palette.obsidian.opacity(0.4), radius: 24, y: 14)
+        .shadow(color: Palette.obsidian.opacity(0.2), radius: 12, y: 6)
     }
 
     /// A believable daily number in the person's own currency.

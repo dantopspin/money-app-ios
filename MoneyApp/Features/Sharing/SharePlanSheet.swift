@@ -102,7 +102,7 @@ struct SharePlanSheet: View {
                     Spacer()
                     if let synced = sharing.lastSynced, !sharing.isSyncing {
                         Text(synced, format: .relative(presentation: .named))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Palette.iron)
                     }
                 }
             }

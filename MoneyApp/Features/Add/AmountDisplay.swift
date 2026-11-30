@@ -13,7 +13,7 @@ struct AmountDisplay: View {
         VStack(spacing: 4) {
             Text(expressionText ?? " ")
                 .font(.medeo(20, weight: .medium, relativeTo: .title3))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.iron)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .opacity(expressionText == nil ? 0 : 1)
@@ -22,7 +22,7 @@ struct AmountDisplay: View {
                 .font(.entryAmount)
                 .foregroundStyle(input.isEmpty ? Palette.ash : (kind == .moneyIn ? Palette.ok : Palette.ink))
                 .lineLimit(1)
-                .minimumScaleFactor(0.3)
+                .minimumScaleFactor(0.5)
                 // Typed by you, many times a day: instant, no roll.
                 .rollingNumber(input.minorUnits, animated: false)
         }

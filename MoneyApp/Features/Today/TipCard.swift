@@ -9,7 +9,7 @@ struct TipCard: View {
                     .font(.rowTitle)
                 Text("Your daily number already leaves room for rent, phone and gym.")
                     .font(.rowDetail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Palette.iron)
             }
         } icon: {
             Image(systemName: "lightbulb")
