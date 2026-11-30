@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 
 /// The system TabView gives us the real Liquid Glass tab bar: native scroll-edge
 /// effects, minimise-on-scroll, VoiceOver, Dynamic Type and iPhone Duo's vertical bar.
@@ -8,6 +9,7 @@ struct MainTabView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
     @Environment(\.undoManager) private var undoManager
+    @Environment(\.requestReview) private var requestReview
 
     var body: some View {
         @Bindable var router = router
@@ -34,9 +36,18 @@ struct MainTabView: View {
         .tabViewBottomAccessory(isEnabled: store.lastChange != nil) {
             UndoAccessory()
         }
-        .onChange(of: store.lastChange) { _, change in
+        .onChange(of: store.lastChange) { old, change in
             registerShakeToUndo(change)
+            askForReviewIfDone(after: old, now: change)
         }
+    }
+
+    /// A save's Undo window just closed on its own: a natural stopping point.
+    private func askForReviewIfDone(after old: UndoableChange?, now change: UndoableChange?) {
+        guard case .saved = old, change == nil, store.payments.contains(where: { $0.id == old?.payment.id }) else { return }
+        guard ReviewMoments.isGoodMoment(paymentCount: store.payments.count) else { return }
+        ReviewMoments.markAsked()
+        requestReview()
     }
 
     /// Shake to undo, with the system's "Undo Delete Coffee" alert.

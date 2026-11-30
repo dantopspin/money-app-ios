@@ -31,6 +31,10 @@ enum Reminders {
         return granted
     }
 
+    static func authorizationStatus() async -> UNAuthorizationStatus {
+        await center.notificationSettings().authorizationStatus
+    }
+
     static func isAllowed() async -> Bool {
         switch await center.notificationSettings().authorizationStatus {
         case .authorized, .provisional, .ephemeral: true

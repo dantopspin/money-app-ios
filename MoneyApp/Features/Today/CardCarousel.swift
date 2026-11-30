@@ -9,6 +9,8 @@ struct CardCarousel: View {
     let onEdit: @MainActor (CardFilter) -> Void
     /// Tap a card: open the Wallet stack with it raised.
     let onOpen: @MainActor (CardFilter) -> Void
+    /// Shared with Today's navigation destination for the zoom into the Wallet.
+    let zoomNamespace: Namespace.ID
     @AccessibilityFocusState private var focusedCard: CardFilter?
 
     var body: some View {
@@ -19,6 +21,10 @@ struct CardCarousel: View {
                         CardTile(card: card)
                     }
                     .buttonStyle(.pressable)
+                    // The card itself grows into the Wallet (App Store-style zoom, system transition).
+                    .matchedTransitionSource(id: card.id, in: zoomNamespace) { source in
+                        source.clipShape(.rect(cornerRadius: Metrics.cardRadius))
+                    }
                     .containerRelativeFrame(.horizontal, count: 10, span: 8, spacing: Metrics.rowSpacing)
                     .contextMenu {
                         if card.id != .all {

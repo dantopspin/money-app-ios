@@ -8,6 +8,7 @@ struct TodayView: View {
     @State private var cardFilter: CardFilter? = .all
     @State private var editingCard: CardEditorTarget?
     @State private var wallet: WalletRoute?
+    @Namespace private var walletZoom
 
     var body: some View {
         NavigationStack {
@@ -27,7 +28,8 @@ struct TodayView: View {
                         selection: $cardFilter,
                         onNewCard: { editingCard = .new },
                         onEdit: editCard,
-                        onOpen: { wallet = WalletRoute(filter: $0) }
+                        onOpen: { wallet = WalletRoute(filter: $0) },
+                        zoomNamespace: walletZoom
                     )
 
                     if store.pendingConversionCount > 0 {
@@ -71,6 +73,7 @@ struct TodayView: View {
             .navigationTitle(Text(store.now, format: .dateTime.weekday(.wide).day().month(.wide)))
             .navigationDestination(item: $wallet) { route in
                 WalletView(selection: route.cardID)
+                    .navigationTransition(.zoom(sourceID: route.source, in: walletZoom))
             }
             .sheet(item: $editingCard) { target in
                 CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode) { card in

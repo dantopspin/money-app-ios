@@ -27,6 +27,7 @@ struct MoneyApp: App {
             case .active:
                 // A new day means a new daily number.
                 store.now = .now
+                ReviewMoments.recordActiveDay(.now)
                 Task {
                     await store.refreshRates()
                     await store.syncSharedPlan()

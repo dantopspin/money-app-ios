@@ -141,6 +141,8 @@ Line and cap heights are measured from the fonts (Medeo Sans 1.3 and 0.71; SF Pr
 | **Cards** | Tap a card on Today to open your cards as a Wallet-style stack. Tap one and it rises to the top: the cards above tuck behind it, the cards below drop away, and its payments slide up underneath. Built with `visualEffect` offsets, so nothing re-lays out mid-animation. With Reduce Motion on, the other cards fade instead. Adapted from Balaji Venkatesh's Apple Wallet animation. |
 | **History week strip** | A week of days pinned above History: swipe back through weeks, tap a day to jump to it. Dots mark days with spending; future days are dimmed. Hidden while searching or filtering. Adapted from Balaji Venkatesh's horizontal calendar, without its endless-scroll trick: weeks run from your first payment to this week. |
 | **Pull to refresh** | On Today: fresh exchange rates and the shared plan, with the system refresh control. |
+| **Card zoom** | The tapped card grows into the Wallet with the system zoom transition (`matchedTransitionSource` + `.navigationTransition(.zoom)`), the native version of the App Store card effect. Swipe down or back to shrink it home. |
+| **Ratings** | The system review sheet, only when a saved payment's Undo has just closed, after 5 active days and 10 payments, once per version and 120 days apart. Never during onboarding, and no "Enjoying the app?" pre-prompt. |
 | **Undo** | Saves and deletes both show Undo in the tab bar for a few seconds. Shaking the phone also works ("Undo Delete Coffee"). An undone delete marks its bill paid again. |
 | **Purchases** | StoreKit 2. Prices, trial length and eligibility come from the App Store. It handles Restore, Manage subscription, Ask to Buy and renewals, and shows the renewal terms App Review asks for. |
 
@@ -161,6 +163,17 @@ Line and cap heights are measured from the fonts (Medeo Sans 1.3 and 0.71; SF Pr
 Samples reviewed and left out, so nobody re-adds them:
 
 - **Custom tab bars** (iOS 26 recreation, X-style, Instagram-style, prominent-button). Each hides the system tab bar and redraws it, several by reaching into `UISegmentedControl`'s private subviews. The system `TabView` already gives Liquid Glass, drag between tabs, the search tab, minimise on scroll, VoiceOver, Dynamic Type and iPhone Duo's side bar. The HIG code audit flags hand-built bars.
+- **Kavsoft folder (Nov 2026).** Taken: the App Store zoom idea (as the system transition), the rating helper (rewritten to the HIG: no custom pre-alert), and the notification priming sample (examples now arrive like banners; the button opens Settings if notifications were refused, and says Continue if they're already on). Left out:
+  - Tab and bottom bars (AnimatedTabBar, CXTabBar, FXTabbar, CustomGlassTabBar, CustomBottomBar, MorphingTabBarEffect, SafariBottomBar): they read `UITabBar`'s private subviews or replace the system bar.
+  - Toasts (LGToasts, DynamicIslandToast, MToasts): the tab bar's bottom accessory already shows Undo; the island toast uses extra windows and island guesses; MToasts is macOS.
+  - Custom menus (CustomMenu, GlassMenuEffect, PinterestMenu, MView): system `Menu` and context menus already get Liquid Glass, VoiceOver and keyboard support.
+  - Headers and toolbars (TelegramHeader, ScrollToolBarEffect, StickyHeaderList, ToolBarCustomizations, ThreadsDismiss, RSSheet): the system bars, section headers, sheets and swipe-back cover them.
+  - Onboarding and coach marks (iOSStyleOnBoarding, macOnBoarding, LPOnBoarding, XcodeOnBoarding, User-Tutorial-Screen, HView, PermissionAnimation, CompactNotificationView): the questionnaire onboarding and TipKit already do this job; coach-mark overlays teach by covering the app.
+  - Splash screen: the HIG says a launch screen isn't for branding.
+  - Theme picker (ATPicker): there's no in-app theme by design.
+  - Paywalls (MinimalPaywallView, PayWallEffect): the trial screen already follows App Review's subscription rules; a 3D effect adds nothing to them.
+  - Version check: the App Store updates apps automatically; a "please update" prompt is noise.
+  - Login, QR scanner, recorder, glass segmented control, tick picker, notes keyboard bar: no accounts, nothing to scan, Voice has its own mic, and the system segmented picker, keypad and keyboard Done already cover the rest.
 - **Gooey Dynamic Island pull-to-refresh.** It finds the `UIScrollView` by walking superviews, guesses the island from safe-area numbers and needs a Metal shader. It breaks on devices without an island and on iPhone Duo. The system refresh control is used instead.
 
 ## Licences
