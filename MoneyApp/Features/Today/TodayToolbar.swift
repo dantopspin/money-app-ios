@@ -4,6 +4,8 @@ import SwiftUI
 /// on the trailing side. Add (Type, Say, Snap) is the + in the tab bar. System toolbar items get Liquid Glass and adapt to
 /// iPhone Duo's vertical bar.
 struct TodayToolbar: ToolbarContent {
+    /// Settings, Charts and the Check list each grow out of their button (`ZoomSource`).
+    let zoom: Namespace.ID
     let checkCount: Int
     let openSettings: @MainActor () -> Void
     let openCharts: @MainActor () -> Void
@@ -19,11 +21,13 @@ struct TodayToolbar: ToolbarContent {
                 // Voice Control: say what the icon looks like, not only its name.
                 .accessibilityInputLabels([Text("Settings"), Text("Profile"), Text("Account")])
         }
+        .matchedTransitionSource(id: ZoomSource.settings, in: zoom)
 
         ToolbarItem(placement: .topBarTrailing) {
             Button(action: openCharts) { Label { Text("Charts") } icon: { Image.app("chart.bar") } }
                 .accessibilityInputLabels([Text("Charts"), Text("Spending"), Text("Graphs")])
         }
+        .matchedTransitionSource(id: ZoomSource.charts, in: zoom)
 
         ToolbarItem(placement: .topBarTrailing) {
             Button("Check list", systemImage: "tray", action: openCheckList)
@@ -34,5 +38,6 @@ struct TodayToolbar: ToolbarContent {
                 .badge(checkCount)
         }
         .visibilityPriority(.high)
+        .matchedTransitionSource(id: ZoomSource.checkList, in: zoom)
     }
 }

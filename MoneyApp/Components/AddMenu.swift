@@ -4,8 +4,10 @@ import SwiftUI
 /// The three icons are one piece of glass (`glassEffectUnion`); their labels are
 /// separate pills to the left. Lives inside AppTabBar's glass container.
 struct AddMenuItems: View {
+    /// AppTabBar's glass namespace, shared with the + so the menu's glass has an
+    /// identity to morph from and back into.
+    let glass: Namespace.ID
     let onPick: @MainActor (CaptureMode) -> Void
-    @Namespace private var glass
 
     /// Snap at the top, Type nearest the +: the one you use most is closest.
     private let modes: [CaptureMode] = [.snap, .say, .type]
@@ -23,6 +25,7 @@ struct AddMenuItems: View {
                             .padding(.horizontal, 16)
                             .frame(minHeight: 50)
                             .glassEffect(.regular.interactive(), in: .capsule)
+                            .glassEffectID("menu.label.\(mode.rawValue)", in: glass)
                             // Words fade in place; only the icons grow up out of the +.
                             .glassEffectTransition(.materialize)
                         Image.app(mode.systemImage)
@@ -35,6 +38,7 @@ struct AddMenuItems: View {
                             .padding(.horizontal, 6)
                             .glassEffect(.regular.interactive(), in: .capsule)
                             .glassEffectUnion(id: "icons", namespace: glass)
+                            .glassEffectID("menu.icon.\(mode.rawValue)", in: glass)
                             .accessibilityHidden(true)
                     }
                 }

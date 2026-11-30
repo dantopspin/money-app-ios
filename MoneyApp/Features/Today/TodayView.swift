@@ -8,6 +8,10 @@ struct TodayView: View {
     /// The card raised in the stack, if any.
     @State private var raisedCard: CardFilter?
     @State private var editingCard: CardEditorTarget?
+    /// How far the page is pulled down past its top; only the card stack reads it.
+    @State private var stretch = StackStretch()
+    @Environment(\.zoomNamespace) private var rootZoom
+    @Namespace private var localZoom
     @State private var tour = TourModel()
     @State private var isTourShown = false
     @State private var visibleFrame: CGRect = .zero
@@ -33,11 +37,15 @@ struct TodayView: View {
 
                     TodayCardStack(
                         cards: store.cardSummaries,
+                        stretch: stretch,
+                        zoom: zoom,
                         raised: $raisedCard,
                         onNewCard: { editingCard = .new },
                         onEdit: editCard
                     )
                     .padding(.horizontal, 16)
+                    // Spread cards may overhang the next section while pulled; keep them on top.
+                    .zIndex(1)
                     .tourStop(.cards)
 
                     if store.pendingConversionCount > 0 {
@@ -67,6 +75,13 @@ struct TodayView: View {
                 .padding(.bottom, Metrics.sectionSpacing)
             }
             .softTopEdge()
+            // Pull past the top and the stack fans out, as in Wallet. Only the overscroll
+            // is stored, in an object the stack alone reads, so Today's body doesn't rerun.
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                max(0, -(geometry.contentOffset.y + geometry.contentInsets.top))
+            } action: { _, pulled in
+                stretch.pulled = pulled
+            }
             // Pull down: fresh exchange rates and the shared plan. The system
             // refresh control, not a custom one (see README › Not adopted).
             .refreshable {
@@ -83,17 +98,25 @@ struct TodayView: View {
             .toolbarTitleDisplayMode(.inline)
             .navigationDestination(item: $router.todayDestination) { destination in
                 switch destination {
-                case .charts: ChartsView()
-                case .settings: SettingsView()
+                // Each page grows out of its toolbar button and back into it.
+                case .charts:
+                    ChartsView()
+                        .navigationTransition(.zoom(sourceID: ZoomSource.charts, in: zoom))
+                case .settings:
+                    SettingsView()
+                        .navigationTransition(.zoom(sourceID: ZoomSource.settings, in: zoom))
                 }
             }
             .sheet(item: $editingCard) { target in
                 CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode) { card in
                     withAnimation(.appCard) { raisedCard = .card(card.id) }
                 }
+                // The editor grows out of the card it edits (or the + Card button).
+                .navigationTransition(.zoom(sourceID: ZoomSource.card(target.id), in: zoom))
             }
             .toolbar {
                 TodayToolbar(
+                    zoom: zoom,
                     checkCount: store.checkItems.count,
                     openSettings: router.presentSettings,
                     openCharts: { router.todayDestination = .charts },
@@ -132,6 +155,12 @@ struct TodayView: View {
 
     private func openCheckList() {
         router.presentCheckList()
+    }
+
+    /// The window's zoom namespace when there is one (always, under RootView);
+    /// a local one in previews, so the transitions still pair up.
+    private var zoom: Namespace.ID {
+        rootZoom ?? localZoom
     }
 
     private func editCard(_ filter: CardFilter) {

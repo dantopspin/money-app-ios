@@ -22,6 +22,9 @@ extension Animation {
     static let appSnappy = Animation.spring(duration: 0.22, bounce: 0)
     /// Things appearing, leaving or moving: rows, empty states, the ring fill.
     static let appSmooth = Animation.spring(duration: 0.3, bounce: 0)
+    /// A glass control morphing into a menu and back (the + menu): one piece of glass
+    /// changing shape, so slightly longer than a state change, still no bounce.
+    static let appMorph = Animation.spring(duration: 0.32, bounce: 0)
     /// Follow-through after a gesture (card stack). A touch of bounce sells the physics.
     static let appCard = Animation.spring(duration: 0.35, bounce: 0.12)
     /// Rare good moments: plan ready, all checked.

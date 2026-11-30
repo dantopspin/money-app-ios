@@ -8,6 +8,7 @@ struct AppTabBar: View {
     @Binding var isAddMenuOpen: Bool
     let onPick: @MainActor (CaptureMode) -> Void
     @Namespace private var glass
+    @Environment(\.zoomNamespace) private var zoomNamespace
 
     private let tabs: [(tab: AppTab, title: LocalizedStringResource, icon: String)] = [
         (.today, "Today", "circle"),
@@ -31,22 +32,23 @@ struct AppTabBar: View {
                 // The menu hangs above the + as an overlay, so the tab pill keeps its size.
                 plusButton
                     .overlay(alignment: .bottomTrailing) {
+                        // No view transition of our own: inside the container the menu's glass
+                        // morphs out of the + and back into it (Apple's "Applying Liquid Glass to
+                        // custom views" pattern); a scale on top would fight that morph.
                         if isAddMenuOpen {
-                            AddMenuItems { mode in
+                            AddMenuItems(glass: glass) { mode in
                                 isAddMenuOpen = false
                                 onPick(mode)
                             }
                             .fixedSize()
                             .padding(.bottom, 62 + 12)
-                            .padding(.trailing, 0)
-                            .transition(.scale(scale: 0.3, anchor: .bottomTrailing).combined(with: .opacity))
                         }
                     }
             }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 4)
-        .animation(.appSnappy, value: isAddMenuOpen)
+        .animation(.appMorph, value: isAddMenuOpen)
         .animation(.appSnappy, value: selection)
     }
 
@@ -88,8 +90,11 @@ struct AppTabBar: View {
                 .rotationEffect(.degrees(isAddMenuOpen ? 45 : 0))
                 .frame(width: 62, height: 62)
                 .glassEffect(.regular.tint(isAddMenuOpen ? Palette.ink : Palette.violetText).interactive(), in: .circle)
+                .glassEffectID("plus", in: glass)
         }
         .buttonStyle(.pressable)
+        // The Add, Say and Snap sheets grow out of the + and shrink back into it.
+        .matchedTransitionSource(id: ZoomSource.add, in: zoomNamespace ?? glass)
         .accessibilityLabel(isAddMenuOpen ? Text("Close") : Text("Add payment"))
         .accessibilityInputLabels([Text("Add payment"), Text("Add"), Text("Plus")])
     }
