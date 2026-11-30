@@ -392,6 +392,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
 				MARKETING_VERSION = 0.1;
+				CODE_SIGN_ENTITLEMENTS = MoneyApp/MoneyApp.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dantopspin.moneyapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -421,6 +422,7 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
 				MARKETING_VERSION = 0.1;
+				CODE_SIGN_ENTITLEMENTS = MoneyApp/MoneyApp.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dantopspin.moneyapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

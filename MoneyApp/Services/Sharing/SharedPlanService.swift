@@ -64,7 +64,11 @@ final class SharedPlanService {
     private(set) var lastSynced: Date?
     var lastError: String?
 
-    let container = CKContainer(identifier: SharedPlanService.containerID)
+    /// Made on first use, not at launch: creating a CKContainer without the iCloud
+    /// entitlement traps, and most people never share a plan.
+    var container: CKContainer {
+        CKContainer(identifier: SharedPlanService.containerID)
+    }
 
     init() {
         state = Self.loadState()
