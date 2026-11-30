@@ -44,12 +44,22 @@ struct SettingsView: View {
                 HStack {
                     SettingsHeader("Cards")
                     Spacer()
+                    // Today's "+ Card" pill. The plain Label picked up the settings rows'
+                    // icon-tile style, leaving a black + in a grey box apart from its word.
                     Button { sheet = .card(.new) } label: {
                         Label { Text("Card") } icon: { Image.app("plus") }
+                            .labelStyle(.titleAndIcon)
+                            .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+                            .foregroundStyle(Palette.violetText)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 34)
+                            .background(Palette.lavender, in: .capsule)
+                            .frame(minHeight: Metrics.minTapTarget)
+                            .contentShape(.rect)
                     }
-                    .font(.rowDetail.weight(.semibold))
+                    .buttonStyle(.pressable)
                     .textCase(nil)
-                    .tint(Palette.violetText)
+                    .accessibilityLabel(Text("New card"))
                 }
             } footer: {
                 Text("Tap a card to rename it, change its colour or currency.")
