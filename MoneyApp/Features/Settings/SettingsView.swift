@@ -195,7 +195,7 @@ private enum SettingsSheet: Identifiable {
 }
 
 private extension HoldToConfirm {
-    static let deleteAllData = HoldToConfirm(
+    static var deleteAllData: HoldToConfirm { HoldToConfirm(
         symbol: "trash",
         title: "Delete all data?",
         message: "Every payment, bill and card on this iPhone will be removed.",
@@ -204,7 +204,7 @@ private extension HoldToConfirm {
         doneLabel: "Deleted",
         failureMessage: "Couldn't delete. Nothing was removed. Try again.",
         caution: "This can't be undone."
-    )
+    ) }
 }
 
 #Preview {
