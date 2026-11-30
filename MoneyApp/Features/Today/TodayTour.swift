@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The three stops of the first-run tour on Today. Replaces the old daily-number
+/// The two stops of the first-run tour on Today. Replaces the old daily-number
 /// and Check list tips, so new people get one short tour, not tips on top of it.
 extension TourStop {
     static var todaysMoney: TourStop { TourStop(
@@ -14,11 +14,5 @@ extension TourStop {
         title: "Your cards",
         message: "Swipe to see each card's balance. Tap one to see its payments.",
         inset: 6
-    ) }
-    static var checkList: TourStop { TourStop(
-        order: 2,
-        title: "Check",
-        message: "Apple Pay payments wait here. Keep the ones that are yours.",
-        shape: .circle
     ) }
 }

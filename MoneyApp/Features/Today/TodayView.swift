@@ -100,13 +100,7 @@ struct TodayView: View {
         .environment(\.tour, tour)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { visibleFrame = $0 }
         .tourOverlay(tour, isPresented: $isTourShown) { hasSeenTour = true }
-        #if DEBUG
-        .overlay(alignment: .topLeading) {
-            if UserDefaults.standard.bool(forKey: "debugTourFrames") {
-                TourFrameProbe(tour: tour, screen: visibleFrame)
-            }
-        }
-        #endif
+
         // Once, after onboarding; again if Settings → Show the tour again resets it.
         // Re-checked after the pause: switching tabs or opening a sheet cancels it.
         .task(id: canOfferTour) {
@@ -169,38 +163,3 @@ struct TodayView: View {
         .environment(AppRouter())
 }
 
-#if DEBUG
-/// CI screenshots only (`-debugTourFrames YES`): outlines each tour stop where the
-/// tour thinks it is, in red, with the numbers, so a misplaced highlight can be seen.
-private struct TourFrameProbe: View {
-    let tour: TourModel
-    let screen: CGRect
-    @State private var tick = 0
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            ForEach(Array(tour.debugFrames.keys.sorted()), id: \.self) { order in
-                if let frame = tour.debugFrames[order] {
-                    Rectangle()
-                        .stroke(Color.red, lineWidth: 2) // design-lint: ignore (debug probe)
-                        .frame(width: frame.width, height: frame.height)
-                        .offset(x: frame.minX - screen.minX, y: frame.minY - screen.minY)
-                }
-            }
-            Text(verbatim: "screen \(Int(screen.minY)) h\(Int(screen.height)) · " + tour.debugFrames.keys.sorted().map { "\($0):\(Int(tour.debugFrames[$0]?.minY ?? -1))" }.joined(separator: " ") + " · \(tick)")
-                .font(.caption2)
-                .foregroundStyle(Color.red) // design-lint: ignore (debug probe)
-                .background(Color.white) // design-lint: ignore (debug probe)
-                .offset(y: 300)
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .task {
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(1)) } catch { return }
-                tick += 1
-            }
-        }
-    }
-}
-#endif

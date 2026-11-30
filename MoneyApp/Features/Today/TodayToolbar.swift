@@ -30,7 +30,6 @@ struct TodayToolbar: ToolbarContent {
                 .symbolEffect(.bounce, value: checkCount)
                 .accessibilityValue(Text("\(checkCount) to check"))
                 .accessibilityInputLabels([Text("Check list"), Text("Inbox"), Text("Tray")])
-                .tourStop(.checkList)
                 // The badge goes on the item's content, not on the ToolbarItem.
                 .badge(checkCount)
         }

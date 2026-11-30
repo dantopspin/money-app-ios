@@ -35,8 +35,6 @@ private struct TourOverlay: View {
     @State private var index = 0
     @State private var isShown = false
     @State private var isFinishing = false
-    /// The dimmer's frame in window coordinates (it ignores the safe area).
-    @State private var dimFrame: CGRect = .zero
     /// The safe area's frame in window coordinates: the card stays inside it.
     @State private var safeFrame: CGRect = .zero
     @AccessibilityFocusState private var focusedStop: Int?
@@ -53,11 +51,6 @@ private struct TourOverlay: View {
         ZStack {
             dimmer
                 .ignoresSafeArea()
-                .onGeometryChange(for: CGRect.self) { proxy in
-                    proxy.frame(in: .global)
-                } action: { frame in
-                    dimFrame = frame
-                }
             cardLayer
         }
         .opacity(isShown ? 1 : 0)
@@ -115,16 +108,22 @@ private struct TourOverlay: View {
         Rectangle()
             .fill(Palette.obsidian.opacity(0.62))
             .mask {
-                Rectangle()
-                    .overlay(alignment: .topLeading) {
-                        if let stop, let frame = model.frame(for: stop) {
-                            stop.shape.shape
-                                .frame(width: frame.width + stop.inset * 2, height: frame.height + stop.inset * 2)
-                                .offset(x: frame.minX - dimFrame.minX - stop.inset, y: frame.minY - dimFrame.minY - stop.inset)
-                                .blendMode(.destinationOut)
+                // Measured right here, where the hole is drawn: the dimmer's own origin
+                // in window coordinates. (Fixed: a frame read elsewhere came back before
+                // the safe-area expansion, 62 pt off, so the hole sat above the number.)
+                GeometryReader { proxy in
+                    let origin = proxy.frame(in: .global).origin
+                    Rectangle()
+                        .overlay(alignment: .topLeading) {
+                            if let stop, let frame = model.frame(for: stop) {
+                                stop.shape.shape
+                                    .frame(width: frame.width + stop.inset * 2, height: frame.height + stop.inset * 2)
+                                    .offset(x: frame.minX - origin.x - stop.inset, y: frame.minY - origin.y - stop.inset)
+                                    .blendMode(.destinationOut)
+                            }
                         }
-                    }
-                    .compositingGroup()
+                        .compositingGroup()
+                }
             }
             .animation(reduceMotion ? nil : .appSmooth, value: current)
             .accessibilityHidden(true)
