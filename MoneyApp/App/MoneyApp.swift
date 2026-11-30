@@ -20,6 +20,7 @@ struct MoneyApp: App {
                 .environment(router)
                 .environment(purchases)
                 .task { await purchases.load() }
+                .task { ScreenshotMode.apply(to: router) }
                 .tint(Palette.violetText)
         }
         .onChange(of: scenePhase) { _, phase in

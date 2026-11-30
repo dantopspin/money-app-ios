@@ -43,6 +43,9 @@ struct MainTabView: View {
                 }
             }
         }
+        .onAppear {
+            if router.showsAddMenuForScreenshot { isAddMenuOpen = true }
+        }
         .onChange(of: router.sheet) {
             if router.sheet != nil { isAddMenuOpen = false }
         }
