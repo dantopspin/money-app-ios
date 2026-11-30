@@ -69,6 +69,13 @@ final class OnboardingModel {
         balance = AmountInput(fractionDigits: CurrencyInfo.fractionDigits(for: currencyCode))
         let start = calendar.startOfDay(for: now)
         nextPayday = calendar.date(byAdding: .day, value: PayRhythm.monthly.defaultDaysToPayday, to: start) ?? start
+        #if DEBUG
+        // CI screenshots: -screenshotOnboardingStep trial opens on that step.
+        if let name = UserDefaults.standard.string(forKey: "screenshotOnboardingStep"),
+           let jump = OnboardingStep.allCases.first(where: { "\($0)" == name }) {
+            step = jump
+        }
+        #endif
     }
 
     var today: Date { calendar.startOfDay(for: now) }

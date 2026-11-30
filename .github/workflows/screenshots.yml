@@ -59,11 +59,18 @@ jobs:
             sleep 6
             xcrun simctl io "$ID" screenshot "shots/$screen.png"
           done
-          # Onboarding from the start.
+          # Onboarding steps, the paywall included.
+          for step in welcome card payday bills reveal firstPayment reminders trial; do
+            xcrun simctl terminate "$ID" "$BUNDLE" || true
+            xcrun simctl launch "$ID" "$BUNDLE" -hasFinishedOnboarding NO -screenshotOnboardingStep "$step"
+            sleep 5
+            xcrun simctl io "$ID" screenshot "shots/onboarding-$step.png"
+          done
+          # The first-run tour on Today.
           xcrun simctl terminate "$ID" "$BUNDLE" || true
-          xcrun simctl launch "$ID" "$BUNDLE" -hasFinishedOnboarding NO
-          sleep 6
-          xcrun simctl io "$ID" screenshot shots/onboarding.png
+          xcrun simctl launch "$ID" "$BUNDLE" -hasFinishedOnboarding YES -hasSeenTour NO
+          sleep 7
+          xcrun simctl io "$ID" screenshot shots/tour.png
           ls -la shots
 
       - name: Publish to the screenshots branch
