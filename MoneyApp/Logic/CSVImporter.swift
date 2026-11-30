@@ -155,10 +155,6 @@ enum CSVImporter {
         }
     }
 
-    static func parseDate(_ raw: String, format: String) -> Date? {
-        makeFormatter(format).date(from: raw.trimmingCharacters(in: .whitespaces))
-    }
-
     /// Fixed formats for reading files, so en_US_POSIX on purpose.
     static func makeFormatter(_ format: String) -> DateFormatter {
         let formatter = DateFormatter()

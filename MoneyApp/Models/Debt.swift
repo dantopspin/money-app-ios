@@ -47,9 +47,4 @@ struct Debt: Identifiable, Hashable, Codable, Sendable {
     }
 
     var isOpen: Bool { settledOn == nil }
-
-    /// Positive when someone owes you, negative when you owe.
-    var signedMinorUnits: Int {
-        direction == .owedToMe ? amount.minorUnits : -amount.minorUnits
-    }
 }

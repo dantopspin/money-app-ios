@@ -5,10 +5,10 @@ import Observation
 @MainActor
 @Observable
 final class MoneyStore {
-    var cards: [Card]
-    var payments: [Payment]
-    var bills: [Bill]
-    var plan: SpendingPlan
+    var cards: [Card] { didSet { revision &+= 1 } }
+    var payments: [Payment] { didSet { revision &+= 1 } }
+    var bills: [Bill] { didSet { revision &+= 1 } }
+    var plan: SpendingPlan { didSet { revision &+= 1 } }
     var checkItems: [CheckItem]
     var debts: [Debt]
     var things: [OwnedThing]
@@ -21,8 +21,18 @@ final class MoneyStore {
     var saveError: String?
 
     /// Injected so previews and tests can pin "today".
-    var now: Date
-    var calendar: Calendar
+    var now: Date { didSet { revision &+= 1 } }
+    var calendar: Calendar { didSet { revision &+= 1 } }
+
+    /// Bumped when anything the derived numbers read changes. Views re-read
+    /// `allowance`, `forecast` and balances many times per change (every key press
+    /// in Add); with this they're worked out once per change instead.
+    @ObservationIgnored private var revision = 0
+    @ObservationIgnored private var allowanceCache: (revision: Int, value: DailyAllowance)?
+    @ObservationIgnored private var forecastCache: (revision: Int, value: PaydayForecast)?
+    @ObservationIgnored private var balancesCache: (revision: Int, value: [Card.ID: Int])?
+    /// The widget's last published data, so saving doesn't read the widget file back each time.
+    @ObservationIgnored var lastWidgetSnapshot: WidgetSnapshot?
 
     @ObservationIgnored private var undoTask: Task<Void, Never>?
     /// Something the person asked for failed. Shown under Undo's place, then clears itself.
@@ -65,11 +75,21 @@ final class MoneyStore {
     var currencyCode: String { plan.currencyCode }
 
     var allowance: DailyAllowance {
-        AllowanceCalculator.compute(plan: plan, payments: payments, bills: bills, now: now, calendar: calendar)
+        // Read every input first, even on a cache hit, so Observation still
+        // tracks them and views update when they change.
+        let (plan, payments, bills, now, calendar) = (self.plan, self.payments, self.bills, self.now, self.calendar)
+        if let cached = allowanceCache, cached.revision == revision { return cached.value }
+        let value = AllowanceCalculator.compute(plan: plan, payments: payments, bills: bills, now: now, calendar: calendar)
+        allowanceCache = (revision, value)
+        return value
     }
 
     var forecast: PaydayForecast {
-        PaydayForecast.compute(plan: plan, payments: payments, bills: bills, now: now, calendar: calendar)
+        let (plan, payments, bills, now, calendar) = (self.plan, self.payments, self.bills, self.now, self.calendar)
+        if let cached = forecastCache, cached.revision == revision { return cached.value }
+        let value = PaydayForecast.compute(plan: plan, payments: payments, bills: bills, now: now, calendar: calendar)
+        forecastCache = (revision, value)
+        return value
     }
 
     var startOfToday: Date { calendar.startOfDay(for: now) }
@@ -93,10 +113,6 @@ final class MoneyStore {
             .sorted { $0.date > $1.date }
     }
 
-    var spentThisPeriod: Int {
-        payments.filter { plan.contains($0.date) && $0.isSpending }.sum
-    }
-
     /// Bills due this period, in plan-currency minor units.
     var billsTotalThisPeriod: Int {
         billsThisPeriod.reduce(0) { $0 + $1.amount.minorUnits }
@@ -113,15 +129,23 @@ final class MoneyStore {
     }
 
     func balance(of card: Card) -> Money {
-        var total = card.openingBalance
-        for payment in payments where payment.cardID == card.id {
-            switch payment.kind {
-            case .moneyIn: total += payment.amount.minorUnits
-            case .moneyOut: total -= payment.amount.minorUnits
-            case .move: total -= payment.amount.minorUnits
-            }
+        let movement = paymentMovements[card.id] ?? 0
+        return Money(minorUnits: card.openingBalance + movement, currencyCode: card.currencyCode)
+    }
+
+    /// Each card's payments added up, in one pass over all payments rather than one
+    /// pass per card. In the card's own currency (payments are typed in it).
+    private var paymentMovements: [Card.ID: Int] {
+        let payments = self.payments
+        _ = self.cards
+        if let cached = balancesCache, cached.revision == revision { return cached.value }
+        var totals: [Card.ID: Int] = [:]
+        for payment in payments {
+            let signed = payment.kind == .moneyIn ? payment.amount.minorUnits : -payment.amount.minorUnits
+            totals[payment.cardID, default: 0] += signed
         }
-        return Money(minorUnits: total, currencyCode: card.currencyCode)
+        balancesCache = (revision, totals)
+        return totals
     }
 
     /// The stack's tiles: "All cards" first, then each card.
@@ -187,11 +211,6 @@ final class MoneyStore {
         let categories = counts.sorted { $0.value > $1.value }.prefix(4).map { HistoryToken.category($0.key) }
         let cardTokens = cards.count > 1 ? cards.map { HistoryToken.card($0.id, name: $0.name) } : []
         return (categories + cardTokens).filter { !chosen.contains($0) }
-    }
-
-    /// Days with at least one payment this period, for chart thresholds.
-    var trackedPaymentCount: Int {
-        payments.count { plan.contains($0.date) }
     }
 
     // MARK: Changes

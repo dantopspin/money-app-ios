@@ -17,8 +17,6 @@ enum Palette {
     static let obsidian = Color("Obsidian")
     /// Ring fill and accents. Not for text: fails contrast on white.
     static let violet = Color("Violet")
-    /// Strokes and selected outlines.
-    static let violetLine = Color("VioletLine")
     /// Violet that passes 4.5:1 contrast, for links and tinted text.
     static let violetText = Color("VioletText")
     /// Secondary text.
