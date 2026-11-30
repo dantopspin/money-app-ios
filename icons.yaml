@@ -1,0 +1,19 @@
+product: Money, a daily-budget iPhone app that tells you how much you can spend today
+personality: [calm, friendly, precise]
+sizes: [20, 22]                # settings rows at 20pt, tab bar at 22pt
+dir: Design/Icons
+avoid: [letters or numbers inside icons, dollar sign for money (use coins or a card), 3D or perspective]
+
+dna:
+  style: outline
+  stroke: 1.75                 # matches the 1.8 strokes already on the canvas next to Medeo Sans medium
+  grid: 24
+  padding: 1
+  keylines: { circle: 20, square: 18, portrait: [16, 20], landscape: [20, 16] }
+  corners: { family: circular, radius: { large: 3, small: 1.5 }, largeThreshold: 8 }   # rounder than plain to echo the pill UI
+  caps: round
+  joins: round
+  angles: [0, 45, 90]
+  detail: low
+  minGap: 2
+  badge: { position: bottom-right, size: 8, gap: 2 }
