@@ -29,8 +29,9 @@ struct TodayToolbar: ToolbarContent {
                 .accessibilityValue(Text("\(checkCount) to check"))
                 .accessibilityInputLabels([Text("Check list"), Text("Inbox"), Text("Tray")])
                 .popoverTip(CheckListTip())
+                // The badge goes on the item's content, not on the ToolbarItem.
+                .badge(checkCount)
         }
-        .badge(checkCount)
         .visibilityPriority(.high)
 
         // The screen's one primary action: tinted, last, never pushed into overflow.
