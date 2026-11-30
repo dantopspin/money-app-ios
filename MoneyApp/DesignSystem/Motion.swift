@@ -28,6 +28,11 @@ extension Animation {
     static let appCelebrate = Animation.spring(duration: 0.4, bounce: 0.15)
     /// Once per install: the onboarding ring and result reveal.
     static let appHero = Animation.spring(duration: 0.7, bounce: 0)
+    /// A hold-to-confirm fill. Linear on purpose: it is a timer, so its speed
+    /// has to match the time left exactly.
+    static func appHold(_ duration: Duration) -> Animation {
+        .linear(duration: duration / .seconds(1))
+    }
 }
 
 extension AnyTransition {

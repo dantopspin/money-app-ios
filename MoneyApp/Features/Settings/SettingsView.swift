@@ -126,10 +126,10 @@ struct SettingsView: View {
                     Button("Delete all data", role: .destructive) {
                         isDeleteConfirmationShown = true
                     }
-                    .confirmationDialog("Delete all data?", isPresented: $isDeleteConfirmationShown, titleVisibility: .visible) {
-                        Button("Delete all data", role: .destructive, action: deleteAll)
-                    } message: {
-                        Text("This removes every payment, bill and card from this iPhone.")
+                    .holdToConfirm(.deleteAllData, isPresented: $isDeleteConfirmationShown) {
+                        store.deleteAll()
+                    } onFinish: {
+                        finishDeleteAll()
                     }
                 }
 
@@ -166,11 +166,22 @@ struct SettingsView: View {
         hasFinishedOnboarding = false
     }
 
-    private func deleteAll() {
-        store.deleteAll()
+    private func finishDeleteAll() {
         dismiss()
         hasFinishedOnboarding = false
     }
+}
+
+private extension HoldToConfirm {
+    static let deleteAllData = HoldToConfirm(
+        symbol: "trash",
+        title: "Delete all data?",
+        message: "Every payment, bill and card on this iPhone will be removed.",
+        holdLabel: "Hold to delete",
+        workingLabel: "Deleting…",
+        doneLabel: "Deleted",
+        caution: "This can't be undone."
+    )
 }
 
 #Preview {
