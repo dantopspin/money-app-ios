@@ -73,7 +73,7 @@ final class SpeechCapture {
             }
             self.request = request
 
-            SpeechCapture.installTap(on: engine.inputNode, request: request) { [weak self] level in
+            try SpeechCapture.installTap(on: engine.inputNode, request: request) { [weak self] level in
                 Task { @MainActor in self?.level = level }
             }
             engine.prepare()
@@ -138,13 +138,17 @@ final class SpeechCapture {
         on input: AVAudioInputNode,
         request: SFSpeechAudioBufferRecognitionRequest,
         onLevel: @escaping @Sendable (Double) -> Void
-    ) {
+    ) throws {
         let format = input.outputFormat(forBus: 0)
+        // The iOS 27 tap takes 100–400 ms buffers; 100 ms keeps the level meter lively.
+        let frames = AVAudioFrameCount(max(4_800, format.sampleRate * 0.1))
         // The request is only appended to from the audio thread while it's live.
         nonisolated(unsafe) let request = request
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-            request.append(buffer)
-            onLevel(SpeechCapture.rmsLevel(of: buffer))
+        try input.installAudioTap(onBus: 0, bufferSize: frames, format: format) { buffer, _ in
+            // The tap hands over a read-only buffer; the recogniser takes a mutable copy.
+            let copy = AVAudioPCMBuffer(copying: buffer)
+            request.append(copy)
+            onLevel(SpeechCapture.rmsLevel(of: copy))
         }
     }
 
