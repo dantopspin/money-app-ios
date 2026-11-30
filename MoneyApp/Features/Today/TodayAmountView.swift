@@ -32,8 +32,7 @@ struct TodayAmountView: View {
                 .minimumScaleFactor(0.4)
                 .rollingNumber(shownAmount)
 
-            ProgressView(value: allowance.ringProgress)
-                .progressViewStyle(TodayBarStyle(tint: allowance.isOver ? Palette.over : Palette.violet))
+            TodayBar(progress: allowance.ringProgress, tint: allowance.isOver ? Palette.over : Palette.violet)
                 .animation(.appSmooth, value: allowance.ringProgress)
                 .padding(.top, 6)
         }
@@ -57,11 +56,24 @@ struct TodayAmountView: View {
         Money(minorUnits: abs(allowance.remainingToday), currencyCode: currencyCode).formatted(locale: locale)
     }
 
-    private var lastSeenKey: String { "today.lastSeenAmount.\(currencyCode)" }
+    private var lastSeenKey: String { Self.lastSeenKey(currencyCode) }
+
+    private static func lastSeenKey(_ currencyCode: String) -> String {
+        "today.lastSeenAmount.\(currencyCode)"
+    }
 
     private func remember(_ amount: Int) {
         UserDefaults.standard.set(amount, forKey: lastSeenKey)
     }
+
+    /// Onboarding ends on this exact number, so Today's first open doesn't roll it up
+    /// from zero as if it were new: the figure arrives already known.
+    static func markSeen(_ amount: Int, currencyCode: String) {
+        UserDefaults.standard.set(amount, forKey: lastSeenKey(currencyCode))
+        UserDefaults.standard.set(true, forKey: arrivesKnownKey)
+    }
+
+    private static let arrivesKnownKey = "today.arrivesKnown"
 
     private func rollForOpen() {
         guard router.rolledForOpen != router.opens else { return }
@@ -69,6 +81,11 @@ struct TodayAmountView: View {
         let current = allowance.remainingToday
         let lastSeen = UserDefaults.standard.object(forKey: lastSeenKey) as? Int
         remember(current)
+        // Straight from onboarding's reveal: the number is already known, don't roll it.
+        if UserDefaults.standard.bool(forKey: Self.arrivesKnownKey) {
+            UserDefaults.standard.removeObject(forKey: Self.arrivesKnownKey)
+            return
+        }
         guard !reduceMotion else { return }
 
         let start = lastSeen.flatMap { $0 == current ? nil : $0 } ?? 0
@@ -83,25 +100,6 @@ struct TodayAmountView: View {
         }
     }
 
-}
-
-/// A 10 pt bar: lavender track, violet fill for what's left today.
-private struct TodayBarStyle: ProgressViewStyle {
-    let tint: Color
-
-    func makeBody(configuration: Configuration) -> some View {
-        Capsule()
-            .fill(Palette.lavender)
-            .frame(height: 10)
-            .overlay(alignment: .leading) {
-                GeometryReader { proxy in
-                    Capsule()
-                        .fill(tint)
-                        .frame(width: proxy.size.width * (configuration.fractionCompleted ?? 0))
-                }
-            }
-            .clipShape(.capsule)
-    }
 }
 
 #Preview {

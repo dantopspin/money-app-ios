@@ -28,6 +28,9 @@ struct PlanSplitBar: View {
     @State private var dragStart: Int?
     /// Counts arrivals at £0 or the most you can put aside, for a firmer tick there.
     @State private var edgeHits = 0
+    /// True only while the finger is down. Resets by itself when the system cancels the
+    /// drag (a call, Control Center, a scroll taking over), when `onEnded` never runs.
+    @GestureState private var isDragging = false
 
     private let height: CGFloat = 200
     private let gap: CGFloat = 3
@@ -67,6 +70,11 @@ struct PlanSplitBar: View {
             .animation(.appPress, value: dragStart != nil)
         }
         .frame(height: height)
+        // A cancelled drag: put the handle back where the store has it, save nothing.
+        .onChange(of: isDragging) { _, dragging in
+            if !dragging { endDrag() }
+        }
+        .onDisappear(perform: endDrag)
         // One tick per tenth of the plan, not per step: a fast drag stays smooth.
         .haptic(.selection, trigger: limit > 0 ? saved * 10 / limit : 0)
         .haptic(.impact(weight: .medium), trigger: edgeHits)
@@ -86,6 +94,7 @@ struct PlanSplitBar: View {
 
     private func drag(geometry: PlanSplit.Geometry, saved: Int) -> some Gesture {
         DragGesture(minimumDistance: 2)
+            .updating($isDragging) { _, state, _ in state = true }
             .onChanged { value in
                 let start = dragStart ?? setAside
                 if dragStart == nil { dragStart = start }
@@ -100,11 +109,25 @@ struct PlanSplitBar: View {
                 if next != saved, next == 0 || next == maxSetAside { edgeHits += 1 }
                 live = next
             }
-            .onEnded { _ in
-                if let live { onCommit(live) }
-                live = nil
-                dragStart = nil
+            // Worked out again from the gesture, not from `live`: if the cancel path
+            // above ran first and cleared it, the release still saves where you let go.
+            .onEnded { value in
+                let final = PlanSplit.setAside(
+                    from: dragStart ?? setAside,
+                    dragged: value.translation.width,
+                    track: geometry.track,
+                    room: max(0, limit - bills),
+                    max: maxSetAside,
+                    step: step
+                )
+                endDrag()
+                onCommit(final)
             }
+    }
+
+    private func endDrag() {
+        live = nil
+        dragStart = nil
     }
 
     // MARK: Pieces

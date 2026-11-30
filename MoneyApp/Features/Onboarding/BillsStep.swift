@@ -1,11 +1,16 @@
 import SwiftUI
 
-/// Real amounts only: tapping a bill opens a keypad. The strip on top shows the
-/// money left after bills, live, so the cost of each bill is visible as it's added.
+/// Real amounts only: tapping a bill opens a keypad. The card on top is your money
+/// as one bar, and each bill you add carves its own red segment out of it, so the cost
+/// of each bill is visible as it's added and the violet rest is what's free.
+///
+/// Motion: the card from Payday opens into this money card (`OnboardingHero.money`);
+/// the reveal picks it up next and divides it into days.
 struct BillsStep: View {
     let model: OnboardingModel
     @State private var editing: BillDraft?
     @Environment(\.locale) private var locale
+    @Environment(\.heroNamespace) private var heroes
 
     var body: some View {
         ScrollView {
@@ -35,28 +40,14 @@ struct BillsStep: View {
     }
 
     private var leftStrip: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(model.cardName) \(model.formatted(model.balance.minorUnits, locale: locale)) − bills")
-                    .font(.caption)
-                    .foregroundStyle(Palette.iron)
-                Text(model.formatted(model.balance.minorUnits - model.billsTotal, locale: locale))
-                    .font(.tileValue)
-                    .foregroundStyle(Palette.ink)
-                    .contentTransition(.numericText())
-            }
-            Spacer(minLength: 8)
-            if model.billsTotal > 0 {
-                Text("−\(model.formatted(model.billsTotal, locale: locale))")
-                    .font(.rowValue)
-                    .foregroundStyle(Palette.care)
-                    .contentTransition(.numericText())
-            }
-        }
-        .padding(16)
-        .background(Palette.obsidian, in: .rect(cornerRadius: Metrics.cardRadius))
-        .environment(\.colorScheme, .dark)
-        .accessibilityElement(children: .combine)
+        MoneyAllocationCard(
+            caption: String(localized: "\(model.cardName) \(model.formatted(model.balance.minorUnits, locale: locale)) − bills"),
+            balance: model.balance.minorUnits,
+            bills: model.bills,
+            days: model.daysToPayday,
+            format: { model.formatted($0, locale: locale) },
+            hero: heroes?.hero(OnboardingHero.money)
+        )
     }
 
     private var billList: some View {

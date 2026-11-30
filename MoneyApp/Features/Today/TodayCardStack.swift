@@ -19,10 +19,22 @@ struct TodayCardStack: View {
     let onEdit: @MainActor (CardFilter) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let cardHeight: CGFloat = 196
-    private let peek: CGFloat = 56
-    /// Where the other cards wait while one is raised.
-    private let tuckedTop: CGFloat = 400
+    /// Card height and the strip each stacked card shows grow with Dynamic Type, so the
+    /// name and balance never clip; capped so the deck still fits a screen at AX sizes.
+    @ScaledMetric(relativeTo: .body) private var scaledCardHeight: CGFloat = 196
+    @ScaledMetric(relativeTo: .body) private var scaledPeek: CGFloat = 56
+    /// The raised card's payments, measured: they decide where the other cards wait.
+    /// (Was a fixed 400 pt, which three rows at large text sizes ran into.)
+    @State private var paymentsHeight: CGFloat = 190
+    /// Bumped once, on the first Today after onboarding: the cards rise into place one
+    /// by one, the way the Card step stacked them.
+    @State private var assembly = 0
+    @Environment(AppRouter.self) private var router
+
+    private var cardHeight: CGFloat { min(scaledCardHeight, 300) }
+    private var peek: CGFloat { min(scaledPeek, 96) }
+    /// Where the other cards wait while one is raised: under its payments.
+    private var tuckedTop: CGFloat { cardHeight + 12 + paymentsHeight + 16 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -35,13 +47,19 @@ struct TodayCardStack: View {
                     // Under the raised card (z 100), over the tucked ones (z ≤ 50): it
                     // slides down out from behind the card that owns these payments.
                     RaisedCardPayments(filter: raised)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { paymentsHeight = $0 }
                         .padding(.top, cardHeight + 12)
                         .zIndex(75)
+                        .accessibilitySortPriority(75)
                         .transition(reduceMotion ? .opacity : .offset(y: -(cardHeight + 12)).combined(with: .opacity))
                 }
             }
             .frame(height: stackHeight, alignment: .top)
+            // VoiceOver reads by height in the pile: the raised card, its payments, then
+            // the tucked ones (`accessibilitySortPriority` = z), not left-to-right order.
+            .accessibilityElement(children: .contain)
         }
+        .onAppear(perform: assembleIfArriving)
         .animation(reduceMotion ? .appSmooth : .appCard, value: raised)
         .haptic(.selection, trigger: raised)
     }
@@ -91,6 +109,8 @@ struct TodayCardStack: View {
         .scaleEffect(position.scale, anchor: .top)
         .offset(y: position.top)
         .zIndex(position.z)
+        .accessibilitySortPriority(position.z)
+        .modifier(StackAssembly(trigger: assembly, index: index, reduceMotion: reduceMotion))
         .contextMenu {
             if card.id != .all {
                 Button { onEdit(card.id) } label: {
@@ -132,11 +152,54 @@ struct TodayCardStack: View {
     }
 
     private var stackHeight: CGFloat {
-        raised == nil ? cardHeight + CGFloat(max(0, cards.count - 1)) * peek : tuckedTop + 56
+        let tucked = CGFloat(max(0, cards.count - 2)) * 10
+        return raised == nil ? cardHeight + CGFloat(max(0, cards.count - 1)) * peek : tuckedTop + peek + tucked
+    }
+
+    /// Runs once, on the Today that follows onboarding (`AppRouter.isArrivingFromOnboarding`).
+    private func assembleIfArriving() {
+        guard router.isArrivingFromOnboarding else { return }
+        router.isArrivingFromOnboarding = false
+        assembly += 1
     }
 
     private var raisedName: String? {
         cards.first { $0.id == raised }?.name
+    }
+}
+
+/// The arrival choreography for one card: jump below its place (MoveKeyframe, so
+/// there's no frame-ordering trick), wait its turn, then spring up. Top card first,
+/// 60 ms apart. With Reduce Motion it only fades in.
+private struct StackAssembly: ViewModifier {
+    let trigger: Int
+    let index: Int
+    let reduceMotion: Bool
+
+    private struct Values {
+        var y: CGFloat = 0
+        var opacity: Double = 1
+    }
+
+    func body(content: Content) -> some View {
+        let wait = Double(index) * 0.06
+        let rise = reduceMotion ? 0 : 120 + CGFloat(index) * 24
+        return content.keyframeAnimator(initialValue: Values(), trigger: trigger) { view, value in
+            view
+                .offset(y: value.y)
+                .opacity(value.opacity)
+        } keyframes: { _ in
+            KeyframeTrack(\.y) {
+                MoveKeyframe(rise)
+                LinearKeyframe(rise, duration: wait)
+                SpringKeyframe(0, duration: 0.45, spring: Spring(duration: 0.45, bounce: 0.12))
+            }
+            KeyframeTrack(\.opacity) {
+                MoveKeyframe(0)
+                LinearKeyframe(0, duration: wait)
+                LinearKeyframe(1, duration: 0.2)
+            }
+        }
     }
 }
 

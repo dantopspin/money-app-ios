@@ -69,6 +69,12 @@ final class AppRouter {
 
     /// What Today has pushed, if anything. Settings hides the tab bar.
     var todayDestination: TodayDestination?
+    /// Set by RootView when onboarding finishes; Today's card stack reads it once to
+    /// play its arrival (cards rising into place) and clears it.
+    @ObservationIgnored var isArrivingFromOnboarding = false
+    /// True while the first-run tour is on screen. The tab bar dims and stops taking
+    /// taps and VoiceOver focus, so the tour is modal across the whole window.
+    var isTouring = false
 
     /// Nothing outside the app may open a screen before onboarding is done.
     private var isReady: Bool {

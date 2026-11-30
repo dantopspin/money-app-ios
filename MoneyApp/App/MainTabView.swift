@@ -12,6 +12,9 @@ struct MainTabView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The + menu. Closed whenever a sheet opens.
     @State private var isAddMenuOpen = false
+    /// +1 per new payment saved; the + acknowledges each one. Only goes up, so the
+    /// Undo window closing later doesn't bounce it again.
+    @State private var saveCount = 0
 
     var body: some View {
         @Bindable var router = router
@@ -19,12 +22,15 @@ struct MainTabView: View {
         TabView(selection: $router.selectedTab) {
             Tab(value: AppTab.today) {
                 TodayView().toolbarVisibility(.hidden, for: .tabBar)
+                    .accessibilityHidden(isAddMenuOpen)
             }
             Tab(value: AppTab.history) {
                 HistoryView().toolbarVisibility(.hidden, for: .tabBar)
+                    .accessibilityHidden(isAddMenuOpen)
             }
             Tab(value: AppTab.plan) {
                 PlanView().toolbarVisibility(.hidden, for: .tabBar)
+                    .accessibilityHidden(isAddMenuOpen)
             }
         }
         // Dims the screen while the + menu is open; a tap anywhere closes it.
@@ -47,7 +53,7 @@ struct MainTabView: View {
                 }
                 // Settings is a full page: no tab bar under it, as on the board.
                 if !isSettingsShown {
-                    AppTabBar(selection: $router.selectedTab, isAddMenuOpen: $isAddMenuOpen) { mode in
+                    AppTabBar(selection: $router.selectedTab, isAddMenuOpen: $isAddMenuOpen, saves: saveCount) { mode in
                         switch mode {
                         case .type: router.presentAdd()
                         case .say: router.presentVoice()
@@ -55,6 +61,11 @@ struct MainTabView: View {
                         }
                     }
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    // Under the tour's dimmer: the tour is modal, so the bar can't be used.
+                    .opacity(router.isTouring ? 0.3 : 1)
+                    .allowsHitTesting(!router.isTouring)
+                    .accessibilityHidden(router.isTouring)
+                    .animation(.appSmooth, value: router.isTouring)
                 }
             }
             .animation(.appSmooth, value: isSettingsShown)
@@ -69,6 +80,7 @@ struct MainTabView: View {
             if router.sheet != nil { isAddMenuOpen = false }
         }
         .onChange(of: store.lastChange) { old, change in
+            if case .saved = change { saveCount += 1 }
             registerShakeToUndo(change)
             askForReviewIfDone(after: old, now: change)
         }
@@ -105,6 +117,6 @@ private extension View {
             .frame(minHeight: 48)
             .glassEffect(.regular, in: .capsule)
             .padding(.horizontal, 16)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(.appRise(distance: 24))
     }
 }

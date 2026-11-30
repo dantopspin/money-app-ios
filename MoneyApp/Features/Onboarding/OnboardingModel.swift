@@ -74,6 +74,17 @@ final class OnboardingModel {
         if let name = UserDefaults.standard.string(forKey: "screenshotOnboardingStep"),
            let jump = OnboardingStep.allCases.first(where: { "\($0)" == name }) {
             step = jump
+            // Steps after Card need a balance and bills to show anything real: without
+            // them the reveal can only be photographed as "bills are more than your money".
+            if jump > .card {
+                let unit = minorUnitScale
+                balance = AmountInput(money: money(1_240 * unit))
+                for (preset, whole) in zip(presetsNotAdded, [550, 45]) {
+                    var bill = draft(for: preset)
+                    bill.amount = whole * unit
+                    save(bill)
+                }
+            }
         }
         #endif
     }
@@ -120,6 +131,15 @@ final class OnboardingModel {
         if let lastMove, now - lastMove < .milliseconds(350) { return false }
         lastMove = now
         return true
+    }
+
+    /// Steps whose arrival motion has played (Card's stack rising, Payday's calendar
+    /// opening). Going back shows them settled: an introduction plays once.
+    @ObservationIgnored private var introduced: Set<OnboardingStep> = []
+
+    /// True the first time it's asked for `step`, false after.
+    func isFirstVisit(_ step: OnboardingStep) -> Bool {
+        introduced.insert(step).inserted
     }
 
     /// From the number screen when bills are more than the money.

@@ -127,6 +127,8 @@ struct TodayView: View {
         .environment(\.tour, tour)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { visibleFrame = $0 }
         .tourOverlay(tour, isPresented: $isTourShown) { hasSeenTour = true }
+        .onChange(of: isTourShown) { _, shown in router.isTouring = shown }
+        .onDisappear { router.isTouring = false }
 
         // Once, after onboarding; again if Settings → Show the tour again resets it.
         // Re-checked after the pause: switching tabs or opening a sheet cancels it.

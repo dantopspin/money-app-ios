@@ -1,10 +1,18 @@
 import SwiftUI
 
-/// The promise, shown before anything is asked: three cards fan in, Wallet style
-/// (after Kavsoft's AWCAnimation stack), and the top one counts up to a daily number.
+/// The promise, shown before anything is asked, as a small story of clarity: three
+/// cards land scattered, the top one counts up to a daily number, and as it lands the
+/// loose cards square up into a tidy stack behind it. Many balances → one number.
+/// Each beat starts when the last one finishes (`Animation.run`), never on a timer.
+/// The top card is the hero that becomes your card on the next step.
 struct WelcomeStep: View {
     let model: OnboardingModel
     @State private var isShown = false
+    /// The example number has rolled up.
+    @State private var isCounted = false
+    /// The loose cards have squared up behind it.
+    @State private var isSettled = false
+    @Environment(\.heroNamespace) private var heroes
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
 
@@ -36,15 +44,31 @@ struct WelcomeStep: View {
             .padding(.horizontal, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .task { isShown = true }
+        .task { await play() }
+    }
+
+    private func play() async {
+        guard !isSettled else { return }
+        isShown = true
+        if reduceMotion {
+            isCounted = true
+            isSettled = true
+            return
+        }
+        // The number starts as the top card lands (its fly-in is 0.18 s late, 0.35 s long).
+        await Animation.appHero.delay(0.45).run { isCounted = true }
+        guard !Task.isCancelled else { return }
+        await Animation.appCard.run { isSettled = true }
     }
 
     private var cardFan: some View {
         ZStack {
-            fanCard(.bone, title: "Cash", order: 0, angle: -7, y: -44)
-            fanCard(.mint, title: "Savings", order: 1, angle: 5, y: -12)
+            // Settled, each back card shows a 48 pt strip: enough for its name, as on Today.
+            fanCard(.sun, title: "Cash", order: 0, angle: -7, y: -44, settledY: -60)
+            fanCard(.mint, title: "Savings", order: 1, angle: 5, y: -12, settledY: -12)
             promiseCard
-                .rotationEffect(.degrees(isShown ? -2 : 0))
+                .hero(heroes?.hero(OnboardingHero.money))
+                .rotationEffect(.degrees(isShown && !isSettled ? -2 : 0))
                 .offset(y: isShown || reduceMotion ? 36 : 320)
                 .opacity(isShown ? 1 : 0)
                 .animation(reduceMotion ? .appSmooth : .appCard.delay(0.18), value: isShown)
@@ -53,7 +77,7 @@ struct WelcomeStep: View {
         .accessibilityLabel(Text("Example: you can spend \(exampleAmount) today"))
     }
 
-    private func fanCard(_ tint: Card.Tint, title: LocalizedStringKey, order: Int, angle: Double, y: CGFloat) -> some View {
+    private func fanCard(_ tint: Card.Tint, title: LocalizedStringKey, order: Int, angle: Double, y: CGFloat, settledY: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: Metrics.cardRadius)
             .fill(tint.background)
             .overlay(alignment: .topLeading) {
@@ -64,8 +88,9 @@ struct WelcomeStep: View {
             }
             .frame(width: 300, height: 186)
             .shadow(color: Palette.obsidian.opacity(0.2), radius: 12, y: 6)
-            .rotationEffect(.degrees(isShown ? angle : 0))
-            .offset(y: isShown || reduceMotion ? y : 320)
+            // Scattered while the number is unknown; squared up, Today-style, once it lands.
+            .rotationEffect(.degrees(isShown && !isSettled ? angle : 0))
+            .offset(y: isSettled ? settledY : (isShown || reduceMotion ? y : 320))
             .opacity(isShown ? 1 : 0)
             .animation(reduceMotion ? .appSmooth : .appCard.delay(Double(order) * 0.09), value: isShown)
     }
@@ -77,12 +102,12 @@ struct WelcomeStep: View {
             Spacer(minLength: 0)
             Text("You can spend")
                 .font(.rowDetail)
-            Text(isShown ? exampleAmount : Money(minorUnits: 0, currencyCode: model.currencyCode).formatted(locale: locale, showsFraction: false))
+            // Rolls inside the beat's own animation (no animation modifier of its own here).
+            Text(isCounted ? exampleAmount : Money(minorUnits: 0, currencyCode: model.currencyCode).formatted(locale: locale, showsFraction: false))
                 .font(.screenValue)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                .rollingNumber(isShown ? exampleMinorUnits : 0)
-                .animation(.appHero.delay(reduceMotion ? 0 : 0.5), value: isShown)
+                .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(isCounted ? exampleMinorUnits : 0)))
         }
         .foregroundStyle(Card.Tint.violet.foreground)
         .padding(18)

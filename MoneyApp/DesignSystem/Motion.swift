@@ -25,11 +25,17 @@ extension Animation {
     /// A glass control morphing into a menu and back (the + menu): one piece of glass
     /// changing shape, so slightly longer than a state change, still no bounce.
     static let appMorph = Animation.spring(duration: 0.32, bounce: 0)
+    /// One whole screen handing over to the next (onboarding steps): 0.4 s, no bounce.
+    /// The shared heroes ride on it, so it sets the pace of every flight between steps.
+    static let appStep = Animation.spring(duration: 0.4, bounce: 0)
+    /// A container opening out of the thing that stood for it: the calendar tile into
+    /// the calendar, your money dividing into days. 0.45 s, a trace of bounce.
+    static let appExpand = Animation.spring(duration: 0.45, bounce: 0.08)
     /// Follow-through after a gesture (card stack). A touch of bounce sells the physics.
     static let appCard = Animation.spring(duration: 0.35, bounce: 0.12)
     /// Rare good moments: plan ready, all checked.
     static let appCelebrate = Animation.spring(duration: 0.4, bounce: 0.15)
-    /// Once per install: the onboarding ring and result reveal.
+    /// Once per install: the onboarding result reveal (your daily number landing).
     static let appHero = Animation.spring(duration: 0.7, bounce: 0)
     /// A hold-to-confirm fill. Linear on purpose: it is a timer, so its speed
     /// has to match the time left exactly.
@@ -38,9 +44,73 @@ extension Animation {
     }
 }
 
+extension Animation {
+    /// Runs `body` in this animation and returns once it has logically finished.
+    /// Sequences (the onboarding reveal) step on completion, not on sleeps that can
+    /// drift out of step with the springs. Cancel the calling task to stop the sequence.
+    ///
+    /// If SwiftUI never calls the completion (it can skip it when the view goes away
+    /// mid-flight), it carries on after 2.5 s, longer than any token plus its delay,
+    /// so a sequence can't stall with today's number still hidden.
+    @MainActor
+    func run(_ body: () -> Void) async {
+        let gate = ResumeOnce()
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            gate.continuation = done
+            withAnimation(self, completionCriteria: .logicallyComplete, body) {
+                gate.resume()
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2.5))
+                gate.resume()
+            }
+        }
+    }
+}
+
+/// Resumes `run`'s continuation exactly once: on completion or the fallback, first wins.
+@MainActor
+private final class ResumeOnce {
+    var continuation: CheckedContinuation<Void, Never>?
+
+    func resume() {
+        continuation?.resume()
+        continuation = nil
+    }
+}
+
 extension AnyTransition {
     /// Enter and leave with a short rise, never from far away and never from scale 0.
-    static var appRise: AnyTransition {
-        .opacity.combined(with: .offset(y: 8)).combined(with: .scale(scale: 0.98))
+    /// With Reduce Motion it's a plain fade: the check is inside the transition, so
+    /// every caller gets it without its own `reduceMotion ?` branch.
+    static var appRise: AnyTransition { AnyTransition(AppRise()) }
+
+    /// A larger rise for things that come up from a bar (Undo, notices).
+    static func appRise(distance: CGFloat, scale: CGFloat = 1) -> AnyTransition {
+        AnyTransition(AppRise(distance: distance, scale: scale))
+    }
+}
+
+struct AppRise: Transition {
+    var distance: CGFloat = 8
+    var scale: CGFloat = 0.98
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content.modifier(AppRiseEffect(isIdentity: phase.isIdentity, distance: distance, scale: scale))
+    }
+}
+
+private struct AppRiseEffect: ViewModifier {
+    let isIdentity: Bool
+    let distance: CGFloat
+    let scale: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let moves = !isIdentity && !reduceMotion
+        content
+            .opacity(isIdentity ? 1 : 0)
+            .scaleEffect(moves ? scale : 1)
+            .offset(y: moves ? distance : 0)
     }
 }

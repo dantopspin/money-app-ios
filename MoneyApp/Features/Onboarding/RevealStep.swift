@@ -1,14 +1,36 @@
 import SwiftUI
 
-/// The peak of onboarding: the sum builds line by line (money, minus bills, over
-/// days) and lands on the daily number. Real numbers, so no fake "building" wait.
+/// The peak of onboarding: your own money turns into your daily number in front of
+/// you, with every step of the sum visible as a change to one object.
+///
+/// 1. **Arrive.** The money card from Bills lands here (`OnboardingHero.money`):
+///    "On your card £1,240".
+/// 2. **Bills out.** The red bill segments leave the bar and the free part widens to
+///    fill it: "Bills before payday −£600".
+/// 3. **Divide.** Gaps open in what's free, one slice per day: "Days until payday ÷ 13".
+/// 4. **Today.** The first slice lifts off the bar and becomes the fill of Today's bar
+///    (`OnboardingHero.day`) under the number, which rolls up to the daily amount. It is
+///    drawn exactly as Today draws it, and it carries on into First payment and Today.
+///
+/// Real numbers, no fake "calculating" wait. Each beat starts when the previous one's
+/// animation finishes (`Animation.run`), with a short pause to read it: about 2.2 s in all.
+/// The footer button works throughout. With Reduce Motion or VoiceOver the finished sum
+/// shows at once, and VoiceOver reads it as one sentence.
 struct RevealStep: View {
     let model: OnboardingModel
-    @State private var shown = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.locale) private var locale
 
-    private let lastStage = 4
+    private enum Beat: Int, Comparable {
+        case arrived, billsOut, divided, today
+        static func < (lhs: Beat, rhs: Beat) -> Bool { lhs.rawValue < rhs.rawValue }
+    }
+
+    @State private var beat = Beat.arrived
+    @State private var hasPlayed = false
+    @State private var scroll = ScrollPosition(edge: .top)
+    @Environment(\.heroNamespace) private var heroes
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.locale) private var locale
 
     var body: some View {
         ScrollView {
@@ -16,65 +38,98 @@ struct RevealStep: View {
                 if model.billsExceedMoney {
                     overBudget
                 } else {
-                    line(1, label: "On your card", value: model.formatted(model.balance.minorUnits, locale: locale), color: Palette.ink)
-                    line(2, label: "Bills before payday", value: "−" + model.formatted(model.billsTotal, locale: locale), color: Palette.careText)
-                    line(3, label: "Days until payday", value: "÷ \(model.daysToPayday)", color: Palette.ink)
-                    Divider()
-                        .opacity(shown >= 3 ? 1 : 0)
-                    numberCard
-                        .padding(.top, 12)
-                        .opacity(shown >= lastStage ? 1 : 0)
-                        .scaleEffect(shown >= lastStage || reduceMotion ? 1 : 0.92)
-                    Text("Spend under it and payday comes with money left. Spend less today, and tomorrow's number goes up.")
-                        .font(.rowTitle)
-                        .lineHeight(.multiple(factor: Metrics.readingLineHeight))
-                        .foregroundStyle(Palette.iron)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .opacity(shown >= lastStage ? 1 : 0)
+                    sum
+                    figureCard
                 }
             }
             .padding(.horizontal, 24)
-            .padding(.top, 24)
+            .padding(.top, 16)
             .padding(.bottom, 24)
         }
+        .scrollPosition($scroll)
         .scrollBounceBehavior(.basedOnSize)
-        .haptic(.impact(weight: .light), trigger: shown)
-        .haptic(.success, trigger: shown >= lastStage)
-        .task { await reveal() }
+        .task { await play() }
+        .haptic(.impact(weight: .light), trigger: beat)
+        .haptic(.success, trigger: beat == .today)
     }
 
-    private func line(_ stage: Int, label: LocalizedStringKey, value: String, color: Color) -> some View {
+    // MARK: The sum
+
+    private var sum: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            MoneyAllocationCard(
+                caption: String(localized: "\(model.cardName) \(model.formatted(model.balance.minorUnits, locale: locale)) − bills"),
+                balance: model.balance.minorUnits,
+                bills: model.bills,
+                days: model.daysToPayday,
+                format: { model.formatted($0, locale: locale) },
+                stage: allocationStage,
+                hero: heroes?.hero(OnboardingHero.money),
+                dayHero: beat < .today ? heroes?.hero(OnboardingHero.day) : nil
+            )
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 6) {
+                line(label: "On your card", value: model.formatted(model.balance.minorUnits, locale: locale), color: Palette.ink)
+                line(label: "Bills before payday", value: "−" + model.formatted(model.billsTotal, locale: locale), color: Palette.careText)
+                    .opacity(beat >= .billsOut ? 1 : 0)
+                line(label: "Days until payday", value: "÷ \(model.daysToPayday)", color: Palette.ink)
+                    .opacity(beat >= .divided ? 1 : 0)
+            }
+            .accessibilityHidden(true)
+        }
+        // The whole sum, once, in reading order, whatever beat the picture is on.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(model.formatted(model.balance.minorUnits, locale: locale)) on your card, minus \(model.formatted(model.billsTotal, locale: locale)) of bills before payday, over \(model.daysToPayday) days."))
+    }
+
+    private var allocationStage: MoneyAllocationCard.Stage {
+        switch beat {
+        case .arrived: .allocated
+        case .billsOut: .billsOut
+        case .divided: .divided
+        case .today: .todayLifted
+        }
+    }
+
+    private func line(label: LocalizedStringKey, value: String, color: Color) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(label)
-                .font(.medeo(20, relativeTo: .title3))
+                .font(.rowTitle)
                 .foregroundStyle(Palette.iron)
             Spacer(minLength: 8)
             Text(value)
                 .font(.sectionTitle)
                 .foregroundStyle(color)
         }
-        .opacity(shown >= stage ? 1 : 0)
-        .offset(y: shown >= stage || reduceMotion ? 0 : 12)
-        .accessibilityElement(children: .combine)
     }
 
-    private var numberCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("You can spend")
-                .font(.rowTitle)
-            Text(model.formatted(shown >= lastStage ? model.allowance.dailyAmount : 0, locale: locale))
-                .font(.heroAmount)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .rollingNumber(shown >= lastStage ? model.allowance.dailyAmount : 0)
-            Text("every day until payday")
-                .font(.rowTitle)
+    // MARK: Today's number
+
+    private var figureCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            OnboardingFigure(
+                title: Text("You can spend today"),
+                amount: model.formatted(beat >= .today ? model.allowance.dailyAmount : 0, locale: locale),
+                value: beat >= .today ? model.allowance.dailyAmount : 0,
+                progress: beat >= .today ? 1 : 0,
+                showsAmount: beat >= .today,
+                barHero: beat >= .today ? heroes?.hero(OnboardingHero.day) : nil
+            )
+            Text("Spend under it and payday comes with money left. Spend less today, and tomorrow's number goes up.")
+                .font(.rowDetail)
+                .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                .foregroundStyle(Palette.iron)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(Palette.inkInverse)
-        .padding(24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.violetText, in: .rect(cornerRadius: Metrics.cardRadius))
+        .padding(20)
+        .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
+        .hero(heroes?.hero(OnboardingHero.figure))
+        // The empty track waits from the divide on, so the day has somewhere to land.
+        // The amount stays hidden until then: never "You can spend £0".
+        .opacity(beat >= .divided ? 1 : 0)
         .accessibilityElement(children: .combine)
+        .accessibilityHidden(beat < .today)
     }
 
     private var overBudget: some View {
@@ -88,16 +143,31 @@ struct RevealStep: View {
         }
     }
 
-    private func reveal() async {
-        guard shown == 0 else { return }
-        if reduceMotion {
-            shown = lastStage
+    // MARK: The beats
+
+    private func play() async {
+        guard !hasPlayed, !model.billsExceedMoney else { return }
+        hasPlayed = true
+        #if DEBUG
+        // CI photographs each step a few seconds after launch: show the finished sum.
+        if UserDefaults.standard.string(forKey: "screenshotOnboardingStep") != nil {
+            beat = .today
             return
         }
-        for stage in 1...lastStage {
-            try? await Task.sleep(for: .milliseconds(stage == lastStage ? 650 : 500))
-            guard !Task.isCancelled else { return }
-            withAnimation(stage == lastStage ? .appCelebrate : .appCard) { shown = stage }
+        #endif
+        if reduceMotion || voiceOver {
+            withAnimation(.appSmooth) { beat = .today }
+            return
+        }
+        // Beat 1 waits for the money card to land from Bills (one step transition).
+        await Animation.appExpand.delay(0.45).run { beat = .billsOut }
+        guard !Task.isCancelled else { return }
+        await Animation.appExpand.delay(0.2).run { beat = .divided }
+        guard !Task.isCancelled else { return }
+        await Animation.appHero.delay(0.25).run {
+            beat = .today
+            // On a small screen the number may sit below the fold: bring it up as it lands.
+            scroll.scrollTo(edge: .bottom)
         }
     }
 }

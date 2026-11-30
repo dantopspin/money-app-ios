@@ -1,15 +1,31 @@
 import SwiftUI
 
 /// The card is the form: the balance is typed straight onto it.
+///
+/// Motion: the card is Welcome's top card, flown down (`OnboardingHero.money`).
+/// Behind it, Today's "All cards" card rises into place so the stack you'll see on
+/// Today is assembled here, its total rolling as you type. Once per onboarding.
 struct CardStep: View {
     @Bindable var model: OnboardingModel
     @State private var isCurrencyPickerShown = false
+    /// The All cards card has risen behind yours.
+    @State private var isStacked = false
     @Environment(\.locale) private var locale
+    @Environment(\.heroNamespace) private var heroes
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// How much of the All cards card shows above yours: its name and total.
+    private let peek: CGFloat = 26
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             StepHeader(title: "What's on your main card?", subtitle: "Rough is fine. You can add more cards later.")
-            cardFace
+            ZStack(alignment: .top) {
+                allCardsBehind
+                cardFace
+                    .hero(heroes?.hero(OnboardingHero.money))
+                    .padding(.top, peek)
+            }
             bankChips
             Spacer(minLength: 8)
             Keypad(allowsDecimal: model.balance.fractionDigits > 0, showsOperators: false) { key in
@@ -20,6 +36,15 @@ struct CardStep: View {
         .padding(.top, 8)
         .padding(.bottom, 8)
         .haptic(.impact(weight: .light, intensity: 0.6), trigger: model.balance)
+        .task {
+            guard !isStacked else { return }
+            guard model.isFirstVisit(.card), !reduceMotion else {
+                isStacked = true
+                return
+            }
+            // Rises as your card finishes landing: the stack builds itself, top down.
+            await Animation.appCard.delay(0.25).run { isStacked = true }
+        }
         .sheet(isPresented: $isCurrencyPickerShown) {
             NavigationStack {
                 Form {
@@ -72,6 +97,29 @@ struct CardStep: View {
         .frame(maxWidth: .infinity, minHeight: 190, alignment: .leading)
         .background(model.cardTint.background, in: .rect(cornerRadius: Metrics.cardRadius))
         .animation(.appSmooth, value: model.cardTint)
+    }
+
+    /// Today's top card, peeking above yours: same ink card, same total.
+    private var allCardsBehind: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("All cards")
+                .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+            Spacer(minLength: 8)
+            Text(model.formatted(model.balance.minorUnits, locale: locale))
+                .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .animation(.appSnappy, value: model.balance)
+        }
+        .lineLimit(1)
+        .foregroundStyle(Card.Tint.ink.foreground)
+        .padding(.horizontal, 20)
+        .padding(.top, 7)
+        .frame(maxWidth: .infinity, minHeight: 80, alignment: .top)
+        .background(Card.Tint.ink.background, in: .rect(cornerRadius: Metrics.cardRadius))
+        .offset(y: isStacked ? 0 : peek)
+        .opacity(isStacked ? 1 : 0)
+        .accessibilityHidden(true)
     }
 
     private var bankChips: some View {
