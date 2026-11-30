@@ -148,6 +148,13 @@ struct RevealStep: View {
     private func play() async {
         guard !hasPlayed, !model.billsExceedMoney else { return }
         hasPlayed = true
+        #if DEBUG
+        // CI photographs each step a few seconds after launch: show the finished sum.
+        if UserDefaults.standard.string(forKey: "screenshotOnboardingStep") != nil {
+            beat = .today
+            return
+        }
+        #endif
         if reduceMotion || voiceOver {
             withAnimation(.appSmooth) { beat = .today }
             return

@@ -64,7 +64,7 @@ struct WelcomeStep: View {
     private var cardFan: some View {
         ZStack {
             // Settled, each back card shows a 48 pt strip: enough for its name, as on Today.
-            fanCard(.bone, title: "Cash", order: 0, angle: -7, y: -44, settledY: -60)
+            fanCard(.sun, title: "Cash", order: 0, angle: -7, y: -44, settledY: -60)
             fanCard(.mint, title: "Savings", order: 1, angle: 5, y: -12, settledY: -12)
             promiseCard
                 .hero(heroes?.hero(OnboardingHero.money))

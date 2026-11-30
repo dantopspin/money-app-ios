@@ -48,13 +48,34 @@ extension Animation {
     /// Runs `body` in this animation and returns once it has logically finished.
     /// Sequences (the onboarding reveal) step on completion, not on sleeps that can
     /// drift out of step with the springs. Cancel the calling task to stop the sequence.
+    ///
+    /// If SwiftUI never calls the completion (it can skip it when the view goes away
+    /// mid-flight), it carries on after 2.5 s, longer than any token plus its delay,
+    /// so a sequence can't stall with today's number still hidden.
     @MainActor
     func run(_ body: () -> Void) async {
+        let gate = ResumeOnce()
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            gate.continuation = done
             withAnimation(self, completionCriteria: .logicallyComplete, body) {
-                done.resume()
+                gate.resume()
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2.5))
+                gate.resume()
             }
         }
+    }
+}
+
+/// Resumes `run`'s continuation exactly once: on completion or the fallback, first wins.
+@MainActor
+private final class ResumeOnce {
+    var continuation: CheckedContinuation<Void, Never>?
+
+    func resume() {
+        continuation?.resume()
+        continuation = nil
     }
 }
 
