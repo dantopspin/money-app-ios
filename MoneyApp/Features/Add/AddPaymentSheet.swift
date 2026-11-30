@@ -50,8 +50,13 @@ struct AddPaymentSheet: View {
                 VStack(spacing: 10) {
                     detailsRow
 
-                    if model.kind == .moneyOut {
-                        CategoryChips(selection: $model.category)
+                    switch model.kind {
+                    case .moneyOut:
+                        CategoryChips(selection: $model.category, suggested: model.suggestedCategory)
+                    case .moneyIn:
+                        CategoryChips(selection: $model.incomeCategory, options: SpendCategory.incoming, suggested: model.suggestedCategory)
+                    case .move:
+                        EmptyView()
                     }
 
                     PrimaryActionButton(saveTitle, action: save)
@@ -84,6 +89,20 @@ struct AddPaymentSheet: View {
                 switch sheet {
                 case .say: VoiceEntrySheet { dismiss() }
                 case .snap: SnapReceiptSheet { dismiss() }
+                case .date:
+                    NavigationStack {
+                        DatePicker("When", selection: $model.date, displayedComponents: [.date])
+                            .datePickerStyle(.graphical)
+                            .padding(.horizontal)
+                            .navigationTitle("When")
+                            .navigationBarTitleDisplayMode(.inline)
+                            .toolbar {
+                                ToolbarItem(placement: .confirmationAction) {
+                                    Button("Done", role: .confirm) { self.sheet = nil }
+                                }
+                            }
+                    }
+                    .presentationDetents([.medium, .large])
                 case .newCard:
                     CardEditorSheet(defaultCurrency: store.currencyCode) { card in
                         model.cardID = card.id
@@ -116,8 +135,16 @@ struct AddPaymentSheet: View {
         @Bindable var model = model
 
         return HStack(spacing: 8) {
-            DatePicker("Date", selection: $model.date, displayedComponents: [.date])
-                .labelsHidden()
+            Menu {
+                Button("Today") { model.date = store.now }
+                Button("Yesterday") { model.date = yesterday }
+                Button("Another day…") { sheet = .date }
+            } label: {
+                PillLabel(verbatim: dayLabel, systemImage: "clock", weight: .semibold, vertical: 12.25)
+                    .background(Palette.bone, in: .capsule)
+            }
+            .tint(Palette.ink)
+            .accessibilityLabel(Text("When: \(dayLabel)"))
 
             HStack(spacing: 8) {
                 Image.app("pencil")
@@ -226,6 +253,19 @@ struct AddPaymentSheet: View {
         return Money(minorUnits: balance.minorUnits + undo, currencyCode: card.currencyCode)
     }
 
+    /// "Today", "Yesterday" or "Sat 28 Nov".
+    private var dayLabel: String {
+        let calendar = store.calendar
+        if calendar.isDate(model.date, inSameDayAs: store.now) { return String(localized: "Today") }
+        if calendar.isDate(model.date, inSameDayAs: yesterday) { return String(localized: "Yesterday") }
+        return model.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    }
+
+    /// This time yesterday.
+    private var yesterday: Date {
+        store.calendar.date(byAdding: .day, value: -1, to: store.now) ?? store.now
+    }
+
     private func planMoney(_ minorUnits: Int) -> String {
         Money(minorUnits: minorUnits, currencyCode: store.currencyCode).formatted(locale: locale)
     }
@@ -252,8 +292,9 @@ private struct MeterLine {
 }
 
 /// The one sheet Add can show on top of itself.
+/// `date` is the calendar for days before yesterday.
 private enum AddSheet: String, Identifiable {
-    case say, snap, newCard
+    case say, snap, newCard, date
 
     var id: Self { self }
 }

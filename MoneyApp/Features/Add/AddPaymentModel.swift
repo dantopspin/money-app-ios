@@ -8,6 +8,11 @@ final class AddPaymentModel {
     var kind: Payment.Kind
     var input: AmountInput
     var category: SpendCategory
+    /// What money in was: pay, a refund, a gift. Kept apart so switching back and
+    /// forth between Expense and Income doesn't lose either choice.
+    var incomeCategory: SpendCategory
+    /// Picked from the note (a past payment with the same note). Marked on its chip.
+    private(set) var suggestedCategory: SpendCategory?
     var cardID: Card.ID?
     var note: String
     var date: Date
@@ -22,7 +27,8 @@ final class AddPaymentModel {
     init(editing payment: Payment?, currencyCode: String) {
         kind = payment?.kind ?? .moneyOut
         input = payment.map { AmountInput(money: $0.amount) } ?? AmountInput(fractionDigits: CurrencyInfo.fractionDigits(for: currencyCode))
-        category = payment?.category ?? .groceries
+        category = payment.flatMap { saved -> SpendCategory? in saved.kind == .moneyIn ? nil : saved.category } ?? .groceries
+        incomeCategory = payment.flatMap { saved -> SpendCategory? in saved.kind == .moneyIn ? saved.category : nil } ?? .income
         cardID = payment?.cardID
         note = payment?.note ?? ""
         date = payment?.date ?? .now
@@ -46,9 +52,13 @@ final class AddPaymentModel {
     func suggestCategory(from payments: [Payment]) {
         let trimmed = note.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, !isEditing else { return }
-        if let match = payments.last(where: { $0.note.localizedStandardContains(trimmed) }) {
+        guard let match = payments.last(where: { $0.note.localizedStandardContains(trimmed) }) else { return }
+        if match.kind == .moneyIn {
+            incomeCategory = match.category
+        } else {
             category = match.category
         }
+        suggestedCategory = match.category
     }
 
     /// Cards can have their own currency. When the picked card's currency has
@@ -66,7 +76,7 @@ final class AddPaymentModel {
             id: editingID ?? UUID(),
             kind: kind,
             amount: amount,
-            category: kind == .moneyIn ? .income : category,
+            category: kind == .moneyIn ? incomeCategory : category,
             cardID: cardID,
             note: note.trimmingCharacters(in: .whitespaces),
             date: date,

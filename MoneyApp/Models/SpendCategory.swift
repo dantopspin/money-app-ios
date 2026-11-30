@@ -12,6 +12,9 @@ enum SpendCategory: String, CaseIterable, Codable, Hashable, Identifiable, Senda
     case shopping
     case income
     case other
+    // Added later, so they go last: charts pick patterns by position.
+    case refund
+    case gift
 
     var id: Self { self }
 
@@ -27,6 +30,8 @@ enum SpendCategory: String, CaseIterable, Codable, Hashable, Identifiable, Senda
         case .shopping: "Shopping"
         case .income: "Pay"
         case .other: "Other"
+        case .refund: "Refund"
+        case .gift: "Gift"
         }
     }
 
@@ -42,9 +47,14 @@ enum SpendCategory: String, CaseIterable, Codable, Hashable, Identifiable, Senda
         case .shopping: "bag"
         case .income: "arrow.down.left"
         case .other: "square.grid.2x2"
+        case .refund: "arrow.uturn.backward"
+        case .gift: "gift"
         }
     }
 
     /// Categories offered when adding money out.
+    /// Categories offered when adding money in. Pay is the default.
+    static let incoming: [SpendCategory] = [.income, .refund, .gift, .other]
+
     static let spending: [SpendCategory] = [.groceries, .eatingOut, .transport, .shopping, .fun, .home, .health, .bills, .other]
 }

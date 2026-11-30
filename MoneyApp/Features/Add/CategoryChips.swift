@@ -1,18 +1,29 @@
 import SwiftUI
 
-/// "What for" chips. Horizontal scroll that runs edge to edge.
+/// "What for" chips. Horizontal scroll that runs edge to edge. A chip picked
+/// for you from the note carries a small sparkle until you pick another.
 struct CategoryChips: View {
     @Binding var selection: SpendCategory
+    var options: [SpendCategory] = SpendCategory.spending
+    var suggested: SpendCategory?
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                ForEach(SpendCategory.spending) { category in
+                ForEach(options) { category in
                     Button {
                         selection = category
                     } label: {
                         // 36 pt pill (19.5 pt line + 8.25 pt above and below), 44 pt tap area.
                         PillLabel(category.title, systemImage: category.systemImage, vertical: 8.25)
+                            .overlay(alignment: .topTrailing) {
+                                if isSuggested(category) {
+                                    Image.app("sparkle")
+                                        .font(.caption2)
+                                        .padding(4)
+                                        .accessibilityHidden(true)
+                                }
+                            }
                             .foregroundStyle(selection == category ? Palette.inkInverse : Palette.ink)
                             .background(selection == category ? Palette.ink : Palette.bone, in: .capsule)
                             .frame(minHeight: Metrics.minTapTarget)
@@ -20,6 +31,7 @@ struct CategoryChips: View {
                     }
                     .buttonStyle(.pressable)
                     .accessibilityAddTraits(selection == category ? .isSelected : [])
+                    .accessibilityHint(isSuggested(category) ? Text("Suggested from your note") : Text(""))
                 }
             }
             .padding(.vertical, 4)
@@ -28,5 +40,9 @@ struct CategoryChips: View {
         .contentMargins(.horizontal, 16, for: .scrollContent)
         .padding(.horizontal, -16)
         .haptic(.selection, trigger: selection)
+    }
+
+    private func isSuggested(_ category: SpendCategory) -> Bool {
+        suggested == category && selection == category
     }
 }

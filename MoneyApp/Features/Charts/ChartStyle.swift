@@ -22,7 +22,7 @@ enum ChartStyle {
         case .fun: Card.Tint.berry.background
         case .health: Palette.over
         case .shopping: Palette.violet
-        case .income: Palette.ok
+        case .income, .refund, .gift: Palette.ok
         case .other: Palette.ash
         }
     }
