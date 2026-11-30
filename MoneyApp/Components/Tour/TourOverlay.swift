@@ -48,27 +48,19 @@ private struct TourOverlay: View {
         ZStack {
             dimmer
                 .ignoresSafeArea()
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dimFrame = $0 }
-            Color.clear
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { safeFrame = $0 }
-                .overlay(alignment: placement.alignment) {
-                    if let stop {
-                        ViewThatFits(in: .vertical) {
-                            card(for: stop)
-                            ScrollView { card(for: stop) }
-                                .scrollBounceBehavior(.basedOnSize)
-                        }
-                        .frame(maxHeight: placement.room, alignment: placement.alignment)
-                        .padding(.horizontal, 16)
-                        .padding(placement.edge, placement.padding)
-                        .id(current)
-                        .transition(reduceMotion ? .opacity : .appRise)
-                    }
+                .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .global)
+                } action: { frame in
+                    dimFrame = frame
                 }
+            cardLayer
         }
         .opacity(isShown ? 1 : 0)
         .task {
-            guard !stops.isEmpty else { return dismiss() }
+            if stops.isEmpty {
+                dismiss()
+                return
+            }
             withAnimation(.appSmooth) { isShown = true }
         }
         // Moves VoiceOver to each new stop's title once its card is in place.
@@ -77,7 +69,39 @@ private struct TourOverlay: View {
             focusedStop = stop?.order
         }
         .haptic(.selection, trigger: current)
-        .accessibilityAction(.escape, finish)
+        .accessibilityAction(.escape) { finish() }
+    }
+
+    /// The safe-area layer the card sits in. Its frame is read so the card can be
+    /// placed against the highlight in the same coordinates.
+    private var cardLayer: some View {
+        let placement = self.placement
+        return Color.clear
+            .onGeometryChange(for: CGRect.self) { proxy in
+                proxy.frame(in: .global)
+            } action: { frame in
+                safeFrame = frame
+            }
+            .overlay(alignment: placement.alignment) {
+                if let stop {
+                    fittedCard(for: stop, placement: placement)
+                }
+            }
+    }
+
+    private func fittedCard(for stop: TourStop, placement: Placement) -> some View {
+        ViewThatFits(in: .vertical) {
+            card(for: stop)
+            ScrollView {
+                card(for: stop)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .frame(maxHeight: placement.room, alignment: placement.alignment)
+        .padding(.horizontal, 16)
+        .padding(placement.edge, placement.padding)
+        .id(current)
+        .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.appRise)
     }
 
     // MARK: The dim layer with a hole
@@ -114,14 +138,14 @@ private struct TourOverlay: View {
     /// safe area. If neither side has enough, the card covers the bottom half.
     private var placement: Placement {
         guard let stop, let frame = model.frame(for: stop), safeFrame.height > 0 else { return Placement() }
-        let gap = 16.0
-        let target = frame
+        let gap: CGFloat = 16
+        let minimum: CGFloat = 140
+        let target: CGRect = frame
             .offsetBy(dx: -safeFrame.minX, dy: -safeFrame.minY)
             .insetBy(dx: -stop.inset, dy: -stop.inset)
-        let above = target.minY - gap
-        let below = safeFrame.height - target.maxY - gap
-        let minimum = 140.0
-        if below >= above, below >= minimum {
+        let above: CGFloat = target.minY - gap
+        let below: CGFloat = safeFrame.height - target.maxY - gap
+        if below >= above && below >= minimum {
             return Placement(alignment: .top, edge: .top, padding: max(target.maxY + gap, 0), room: below)
         }
         if above >= minimum {
@@ -172,7 +196,11 @@ private struct TourOverlay: View {
                     .frame(minHeight: Metrics.minTapTarget)
             }
             Spacer(minLength: 0)
-            Button(isLast ? LocalizedStringKey("Done") : "Next", action: isLast ? finish : next)
+            Button {
+                if isLast { finish() } else { next() }
+            } label: {
+                isLast ? Text("Done") : Text("Next")
+            }
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.capsule)
                 .font(.buttonLabel)
