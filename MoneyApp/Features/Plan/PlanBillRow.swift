@@ -6,8 +6,13 @@ struct PlanBillRow: View {
     let bill: Bill
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
-    @State private var editSchedule = false
-    @State private var stopSchedule = false
+    /// The edit sheet or the stop question. One value, so only one can be open.
+    @State private var presented: Presented?
+
+    private enum Presented: Identifiable {
+        case edit, stop
+        var id: Self { self }
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -47,8 +52,8 @@ struct PlanBillRow: View {
         }
         .contextMenu {
             if bill.seriesClosed != true {
-                Button("Edit future bills") { editSchedule = true }
-                Button("Stop recurring bill", role: .destructive) { stopSchedule = true }
+                Button("Edit future bills") { presented = .edit }
+                Button("Stop recurring bill", role: .destructive) { presented = .stop }
             }
             if !bill.isPaid {
                 Button { markPaid() } label: {
@@ -56,8 +61,10 @@ struct PlanBillRow: View {
                 }
             }
         }
-        .sheet(isPresented: $editSchedule) { AddBillSheet(editing: bill) }
-        .confirmationDialog("Stop future bills?", isPresented: $stopSchedule, titleVisibility: .visible) {
+        .sheet(item: Binding { presented == .edit ? presented : nil } set: { presented = $0 }) { _ in
+            AddBillSheet(editing: bill, nextDue: store.nextEditableDue(for: bill))
+        }
+        .confirmationDialog("Stop future bills?", isPresented: Binding { presented == .stop } set: { if !$0 { presented = nil } }, titleVisibility: .visible) {
             Button("Stop future bills", role: .destructive) { _ = store.stopBillSeries(bill) }
         } message: {
             Text("Paid and overdue bills will be kept. Future unpaid bills will be removed.")
@@ -86,6 +93,6 @@ struct PlanBillRow: View {
 
     private func markPaid() {
         guard !bill.isPaid else { return }
-        withAnimation(.appSmooth) { store.markPaid(bill) }
+        _ = withAnimation(.appSmooth) { store.markPaid(bill) }
     }
 }

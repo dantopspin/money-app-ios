@@ -73,7 +73,13 @@ final class MoneyStore {
     /// The shared plan, when there is one. Observable on its own.
     @ObservationIgnored let sharing: SharedPlanService
 
-    init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current, writer: SnapshotWriter? = nil) {
+    /// Why the last `save` refused, so the sheet that asked can say so: a notice
+    /// would show behind it.
+    @ObservationIgnored private(set) var saveProblem: PaymentProblem?
+    /// A queued change was replaced by a durable write before it could ask for a sync.
+    @ObservationIgnored private(set) var hasUnsyncedWrite = false
+
+    init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current, writer: SnapshotWriter? = nil, sharing: SharedPlanService? = nil) {
         self.writer = writer
         cards = snapshot.cards
         payments = snapshot.payments
@@ -86,9 +92,10 @@ final class MoneyStore {
         unseenCycleSummary = snapshot.unseenCycleSummary
         defaultCardID = snapshot.defaultCardID
         rates = ExchangeRateService.cached()
-        sharing = SharedPlanService()
+        self.sharing = sharing ?? SharedPlanService()
         self.now = now
         self.calendar = calendar
+        valueBills()
     }
 
     /// The app's one store. Siri and Shortcuts intents run in the app process
@@ -162,7 +169,7 @@ final class MoneyStore {
     /// Gives up on a file this build can't read and starts again. The only way
     /// past a blocked write, and it is the person's call, not the app's.
     func startFresh() throws {
-        try deleteAll()
+        try deleteAll(leavingShare: true)
         isWriteBlocked = false
     }
 
@@ -526,18 +533,25 @@ final class MoneyStore {
     /// Inserts a new payment or replaces the one with the same id.
     @discardableResult
     func save(_ payment: Payment) -> Bool {
+        saveProblem = isWriteBlocked ? .unavailable : .cardOrCurrency
         guard var payment = validatedPayment(payment) else { return false }
         let old = payments.first(where: { $0.id == payment.id })
-        if let old, old.addedBy != nil || (old.kind == .move) != (payment.kind == .move) { return false }
+        if let old {
+            if old.addedBy != nil { saveProblem = .addedBySomeoneElse; return false }
+            if (old.kind == .move) != (payment.kind == .move) { saveProblem = .changesKind; return false }
+        }
         // A linked payment settles a specific obligation. A generic edit
         // must not change its amount, direction or identity behind that bill.
-        if old?.billID != payment.billID { return false }
+        if old?.billID != payment.billID { saveProblem = .settlesBill; return false }
         if let billID = payment.billID {
-            guard let old, payment.kind == .moneyOut, payment.amount == old.amount,
-                  let billIndex = bills.firstIndex(where: { $0.id == billID && $0.paidOn == old.date }),
-                  !payments.contains(where: { $0.id != payment.id && $0.billID == billID }),
-                  payment.date <= now else { return false }
-            bills[billIndex].paidOn = payment.date
+            guard let old, payment.kind == .moneyOut else { saveProblem = .settlesBill; return false }
+            // Only the payment that marks the bill paid is tied to it. One from a
+            // cycle that closed before occurrences existed edits like any other.
+            if let billIndex = bills.firstIndex(where: { $0.id == billID && $0.paidOn == old.date }) {
+                guard payment.amount == old.amount else { saveProblem = .settlesBill; return false }
+                guard payment.date == old.date || payment.date <= now else { saveProblem = .billPaidInFuture; return false }
+                bills[billIndex].paidOn = payment.date
+            }
         }
         if let old = payments.first(where: { $0.id == payment.id }), old.amount.currencyCode == payment.amount.currencyCode, old.planAmount.currencyCode == currencyCode, old.date == payment.date {
             payment.planRate = old.planRate
@@ -545,6 +559,7 @@ final class MoneyStore {
         }
         if payment.kind == .move {
             guard let valued = valuedTransfer(payment, previous: payments.first { $0.id == payment.id }) else {
+                saveProblem = .needsRate
                 post(.paymentNeedsMatchingCard)
                 return false
             }
@@ -558,6 +573,7 @@ final class MoneyStore {
             payments.append(payment)
             offerUndo(.saved(payment))
         }
+        saveProblem = nil
         persist()
         return true
     }
@@ -694,6 +710,11 @@ final class MoneyStore {
         save()
     }
 
+    /// The occurrence kept beyond payday is shown, but belongs to the next cycle.
+    func canMarkPaid(_ bill: Bill) -> Bool {
+        !bill.isPaid && bill.dueDate < plan.end
+    }
+
     @discardableResult
     func markPaid(_ bill: Bill) -> Bool {
         guard let index = bills.firstIndex(where: { $0.id == bill.id }), !bills[index].isPaid, bills[index].dueDate < plan.end else { return false }
@@ -767,20 +788,56 @@ final class MoneyStore {
         return true
     }
 
+    private func isOpenAndUpcoming(_ bill: Bill) -> Bool {
+        !bill.isPaid && bill.dueDate >= startOfToday
+    }
+
+    /// Where an edit to this bill's schedule starts: the bill itself while it is
+    /// still to come, else the next one that is. Never the date of a bill already
+    /// paid or overdue: those stay, so it would be charged twice.
+    func nextEditableDue(for bill: Bill) -> Date {
+        if isOpenAndUpcoming(bill) { return bill.dueDate }
+        let series = bills.filter { $0.recurringID == bill.recurringID }
+        if let next = series.filter(isOpenAndUpcoming).map(\.dueDate).min() { return next }
+        var due = series.map(\.dueDate).max() ?? bill.dueDate
+        repeat {
+            let next = nextDueDate(after: due, repeats: bill.repeats)
+            guard next > due else { return startOfToday }
+            due = next
+        } while due < startOfToday
+        return due
+    }
+
     /// Schedule changes take effect prospectively, never editing historical debt.
+    /// Bills due before the one edited keep what they were.
     func replaceBillSeries(_ old: Bill, with replacement: Bill) -> Bool {
         guard !isWriteBlocked, replacement.amount.minorUnits > 0,
               let value = toPlanCurrency(replacement.amount),
               replacement.dueDate >= startOfToday,
               bills.contains(where: { $0.recurringID == old.recurringID && $0.seriesClosed != true }) else { return false }
         let series = old.recurringID
-        bills.removeAll { $0.recurringID == series && !$0.isPaid && $0.dueDate >= startOfToday }
+        let editedDue = nextEditableDue(for: old)
+        let edited = bills.first { $0.recurringID == series && $0.dueDate == editedDue }
+        let cutoff = calendar.startOfDay(for: editedDue)
+        bills.removeAll { $0.recurringID == series && isOpenAndUpcoming($0) && $0.dueDate >= cutoff }
         for index in bills.indices where bills[index].recurringID == series {
             bills[index].seriesClosed = true
         }
         var replacement = replacement
         replacement.planValuation = value
+        replacement.systemImage = old.systemImage
+        // Same schedule: keep its anchor, so rent on the 31st edited in February
+        // doesn't become rent on the 28th.
+        if let edited, edited.repeats == replacement.repeats,
+           calendar.isDate(edited.dueDate, inSameDayAs: replacement.dueDate) {
+            replacement.scheduleAnchor = edited.scheduleAnchor
+            replacement.occurrenceIndex = edited.occurrenceIndex
+        }
         bills.append(replacement)
+        // A later bill already paid early must not be asked for again.
+        bills = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
+        let paidDays = Set(bills.filter { $0.recurringID == series && $0.isPaid }.map { calendar.startOfDay(for: $0.dueDate) })
+        bills.removeAll { $0.recurringID == replacement.recurringID && $0.dueDate < plan.end && paidDays.contains(calendar.startOfDay(for: $0.dueDate)) }
         persist()
         return true
     }
@@ -853,6 +910,23 @@ final class MoneyStore {
         pendingConversionCount > 0 || cards.contains { $0.currencyCode != currencyCode } || bills.contains { !$0.isPaid && $0.amount.currencyCode != currencyCode }
     }
 
+    /// Unpaid bills this cycle that can't be counted until rates arrive.
+    var pendingBillCount: Int {
+        bills.count { !$0.isPaid && $0.dueDate < plan.end && $0.isValuationPending(planCurrency: currencyCode) }
+    }
+
+    /// Values bills saved before valuations existed, with the rates already here.
+    @discardableResult
+    private func valueBills() -> Bool {
+        var changed = false
+        for index in bills.indices where bills[index].isValuationPending(planCurrency: currencyCode) {
+            guard let value = toPlanCurrency(bills[index].amount) else { continue }
+            bills[index].planValuation = value
+            changed = true
+        }
+        return changed
+    }
+
     var pendingConversionCount: Int {
         payments.count { $0.isConversionPending(planCurrency: currencyCode) }
     }
@@ -861,16 +935,11 @@ final class MoneyStore {
     /// False when a fetch was needed and failed.
     @discardableResult
     func refreshRates(force: Bool = false) async -> Bool {
+        if valueBills() { persist() }
         if !force, let rates, now.timeIntervalSince(rates.updatedAt) < RateTable.maxAge { return true }
         guard let fresh = try? await ExchangeRateService.fetch() else { return false }
         rates = fresh
-        var repairedBills = false
-        for index in bills.indices where bills[index].amount.currencyCode != currencyCode && bills[index].planValuation?.currencyCode != currencyCode {
-            if let value = toPlanCurrency(bills[index].amount) {
-                bills[index].planValuation = value
-                repairedBills = true
-            }
-        }
+        let repairedBills = valueBills()
         if pendingConversionCount > 0 {
             payments = payments.map { $0.isConversionPending(planCurrency: currencyCode) ? withPlanAmount($0) : $0 }
             persist()
@@ -915,8 +984,9 @@ final class MoneyStore {
             lastChange = nil
         }
         cards.removeAll { $0.id == id }
-        let removed = payments.filter { $0.touchesCard(id) }
-        for payment in removed { delete(payment, offersUndo: false) }
+        // Not `delete`: that reopens the bill a payment settled. The bills were
+        // paid, whatever happens to the card they were paid from.
+        payments.removeAll { $0.touchesCard(id) }
         checkItems.removeAll { $0.suggestedCardID == id }
         if defaultCardID == id { defaultCardID = nil }
         refreshOpeningCash()
@@ -1104,11 +1174,15 @@ final class MoneyStore {
     ///
     /// What is left is empty. Loading the sample month here means someone who asked
     /// to erase their records is handed invented ones that look like theirs.
-    func deleteAll() throws {
-        guard !sharing.isActive else { throw SharedPlanService.SharingError.leaveBeforeDeleting }
+    ///
+    /// `leavingShare` is for a file that can't be opened: Settings is out of reach
+    /// then, so this phone also forgets the shared plan, once the files are gone.
+    func deleteAll(leavingShare: Bool = false) throws {
+        guard leavingShare || !sharing.isActive else { throw SharedPlanService.SharingError.leaveBeforeDeleting }
         pendingWrite?.cancel()
         writeSequence += 1
         try writer?.delete(sequence: writeSequence)
+        if leavingShare { sharing.forget() }
         apply(.empty(currencyCode: currencyCode, now: now, calendar: calendar))
         loadFailure = nil
         isWriteBlocked = false
@@ -1156,6 +1230,7 @@ final class MoneyStore {
     }
 
     private func didPersist(scheduleSharing: Bool = true) {
+        if scheduleSharing { hasUnsyncedWrite = false }
         publishWidgetSnapshot()
         if self === MoneyStore.shared {
             // A paid bill or a new payment changes tomorrow's reminders.
@@ -1169,6 +1244,7 @@ final class MoneyStore {
     /// Hands the file to `SnapshotWriter` and lets the main actor carry on.
     private func enqueueWrite() {
         guard let writer else { return }
+        hasUnsyncedWrite = true
         writeSequence += 1
         let sequence = writeSequence
         pendingWrite?.cancel()
@@ -1194,7 +1270,33 @@ final class MoneyStore {
     }
 
     /// A sync checkpoint must not advance until the applied records are durable.
-    func commitDurably(scheduleSharing: Bool = true) throws {
+    /// Waits for the write, but encodes and writes away from the main actor.
+    func commitInBackground() async throws {
+        guard !isWriteBlocked, let writer else { throw CocoaError(.fileWriteUnknown) }
+        let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
+        if expanded != bills { bills = expanded }
+        syncDerivedLimit()
+        writeSequence += 1
+        let sequence = writeSequence
+        pendingWrite?.cancel()
+        let value = snapshot
+        let result = await Task.detached(priority: .utility) {
+            Result { try writer.write(value, sequence: sequence) }
+        }.value
+        // A newer change landed meanwhile; its own write reports for itself.
+        let isNewest = sequence == writeSequence
+        switch result {
+        case .success:
+            guard isNewest else { return }
+            saveError = nil
+            didPersist(scheduleSharing: false)
+        case .failure(let error):
+            if isNewest { saveError = error.localizedDescription }
+            throw error
+        }
+    }
+
+    private func commitDurably() throws {
         guard !isWriteBlocked, let writer else { throw CocoaError(.fileWriteUnknown) }
         let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
         if expanded != bills { bills = expanded }
@@ -1205,7 +1307,7 @@ final class MoneyStore {
         do {
             try writer.write(snapshot, sequence: sequence)
             saveError = nil
-            didPersist(scheduleSharing: scheduleSharing)
+            didPersist()
         } catch {
             saveError = error.localizedDescription
             throw error
@@ -1225,6 +1327,7 @@ final class MoneyStore {
         archivedCycles = snapshot.archivedCycles
         unseenCycleSummary = snapshot.unseenCycleSummary
         defaultCardID = snapshot.defaultCardID
+        valueBills()
     }
 
     private func offerUndo(_ change: UndoableChange) {

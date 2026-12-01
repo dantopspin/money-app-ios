@@ -13,12 +13,13 @@ struct AddBillSheet: View {
     private let editing: Bill?
     @State private var errorShown = false
 
-    init(editing: Bill? = nil) {
+    /// `nextDue` is where the edited schedule picks up: `MoneyStore.nextEditableDue`.
+    init(editing: Bill? = nil, nextDue: Date? = nil) {
         self.editing = editing
         _name = State(initialValue: editing?.name ?? "")
         _amount = State(initialValue: editing?.amount.decimalValue)
         _billCurrency = State(initialValue: editing?.amount.currencyCode ?? "")
-        _dueDate = State(initialValue: max(editing?.dueDate ?? .now, Calendar.current.startOfDay(for: .now)))
+        _dueDate = State(initialValue: max(nextDue ?? editing?.dueDate ?? .now, Calendar.current.startOfDay(for: .now)))
         _repeats = State(initialValue: editing?.repeats ?? .monthly)
     }
 

@@ -11,6 +11,7 @@ struct AddPaymentSheet: View {
     @State private var model: AddPaymentModel
     /// Say, Snap or New card while its sheet is up. One value, so only one can be open.
     @State private var sheet: AddSheet?
+    @State private var problem: PaymentProblem?
     /// The payment being edited, so its old amount isn't counted twice.
     private let original: Payment?
 
@@ -108,6 +109,11 @@ struct AddPaymentSheet: View {
                     }
                 }
             }
+        }
+        .alert("Payment not saved", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, presenting: problem) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { problem in
+            Text(problem.message)
         }
         .horizontalBarsOnly()
         .presentationDetents([.large])
@@ -327,7 +333,7 @@ struct AddPaymentSheet: View {
         // shrinks back into the +: the row rises into Today's payments, the number and
         // the card's balance roll, the bar shortens, Undo comes up. Saved first, then
         // dismissed: the money is right even if the animation is interrupted.
-        if withAnimation(.appSmooth, { store.save(payment) }) { dismiss() }
+        if withAnimation(.appSmooth, { store.save(payment) }) { dismiss() } else { problem = store.saveProblem }
     }
 }
 
