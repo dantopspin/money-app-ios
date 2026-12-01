@@ -51,8 +51,9 @@ final class AddPaymentModel {
     /// Picks "what for" from the note when it matches a past payment's note.
     func suggestCategory(from payments: [Payment]) {
         let trimmed = note.trimmingCharacters(in: .whitespaces)
+        suggestedCategory = nil
         guard !trimmed.isEmpty, !isEditing else { return }
-        guard let match = payments.last(where: { $0.note.localizedStandardContains(trimmed) }) else { return }
+        guard let match = payments.filter({ $0.kind == kind && $0.note.localizedStandardContains(trimmed) }).max(by: { $0.date < $1.date }) else { return }
         if match.kind == .moneyIn {
             incomeCategory = match.category
         } else {

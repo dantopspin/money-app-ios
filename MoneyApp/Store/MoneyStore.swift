@@ -35,6 +35,7 @@ final class MoneyStore {
 
     /// Counts changes so a queued write can tell whether it is still the newest.
     @ObservationIgnored private var writeSequence = 0
+    @ObservationIgnored private var pendingWrite: Task<Void, Never>?
     /// Set when the saved file was written by a newer version of the app. Nothing
     /// is written while it is on, so a downgrade can't truncate newer records.
     private(set) var isWriteBlocked = false
@@ -417,6 +418,7 @@ final class MoneyStore {
 
     /// Removes a payment. Offers Undo unless the delete is itself an undo.
     func delete(_ payment: Payment, offersUndo: Bool = true) {
+        guard payments.contains(where: { $0.id == payment.id }) else { return }
         payments.removeAll { $0.id == payment.id }
         var billPaidOn: Date?
         if let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID }) {
@@ -715,6 +717,8 @@ final class MoneyStore {
 
     /// Replaces everything with the plan built in onboarding.
     func start(with plan: SpendingPlan, bills: [Bill], card: Card) {
+        undoTask?.cancel()
+        lastChange = nil
         var plan = plan
         // The cycle opens with the cash that is on the card, and the rhythm is
         // what makes the next cycle open by itself.
@@ -790,7 +794,9 @@ final class MoneyStore {
     /// What is left is empty. Loading the sample month here means someone who asked
     /// to erase their records is handed invented ones that look like theirs.
     func deleteAll() throws {
-        try MoneySnapshot.deleteSaved()
+        pendingWrite?.cancel()
+        writeSequence += 1
+        try SnapshotWriter.shared.delete(sequence: writeSequence)
         apply(.empty(currencyCode: currencyCode, now: now, calendar: calendar))
         loadFailure = nil
         isWriteBlocked = false
@@ -842,14 +848,17 @@ final class MoneyStore {
     private func enqueueWrite() {
         writeSequence += 1
         let sequence = writeSequence
-        Task { @MainActor [weak self] in
-            // Another change landed while this was waiting; that one will write.
-            guard let self, sequence == self.writeSequence else { return }
-            do {
-                try await SnapshotWriter.shared.write(self.snapshot, sequence: sequence)
-                self.saveError = nil
-            } catch {
-                self.saveError = error.localizedDescription
+        pendingWrite?.cancel()
+        let value = snapshot
+        pendingWrite = Task { @MainActor [weak self] in
+            guard let self, !Task.isCancelled, sequence == self.writeSequence else { return }
+            let result = await Task.detached(priority: .utility) {
+                Result { try SnapshotWriter.shared.write(value, sequence: sequence) }
+            }.value
+            guard sequence == self.writeSequence else { return }
+            switch result {
+            case .success: self.saveError = nil
+            case .failure(let error): self.saveError = error.localizedDescription
             }
         }
     }
@@ -858,16 +867,18 @@ final class MoneyStore {
         guard !isWriteBlocked else { return }
         writeSequence += 1
         let sequence = writeSequence
+        pendingWrite?.cancel()
         do {
-            try snapshot.save()
+            try SnapshotWriter.shared.write(snapshot, sequence: sequence)
             saveError = nil
-            Task { await SnapshotWriter.shared.recordDirectWrite(sequence: sequence) }
         } catch {
             saveError = error.localizedDescription
         }
     }
 
     private func apply(_ snapshot: MoneySnapshot) {
+        undoTask?.cancel()
+        lastChange = nil
         cards = snapshot.cards
         payments = snapshot.payments
         bills = snapshot.bills

@@ -79,7 +79,7 @@ RULES = [
 ]
 
 ICON_ONLY_LABEL = re.compile(r"label:\s*\{\s*$")
-IMAGE_LINE = re.compile(r"^\s*Image\((systemName:|\.)")
+IMAGE_LINE = re.compile(r"^\s*Image(?:\(systemName:|\.app\(|\(\.)")
 
 
 def allowed(rule: Rule, rel: str) -> bool:
