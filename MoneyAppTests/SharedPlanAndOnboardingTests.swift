@@ -72,6 +72,7 @@ struct CSVHardeningTests {
         #expect(CSVImporter.parseAmount("£-12.50", fractionDigits: 2) == -1_250)
         #expect(CSVImporter.parseAmount("12.50-", fractionDigits: 2) == -1_250)
         #expect(CSVImporter.parseAmount("1,000,000", fractionDigits: 3) == 1_000_000_000)
+        #expect(CSVImporter.parseAmount("12.50 ref A-1", fractionDigits: 2) == 1_250)
     }
 }
 
