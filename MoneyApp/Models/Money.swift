@@ -20,6 +20,18 @@ struct Money: Hashable, Codable, Sendable {
         self.init(minorUnits: NSDecimalNumber(decimal: rounded).intValue, currencyCode: currencyCode)
     }
 
+    /// Strict input boundary for user-entered and converted values. Reject
+    /// out-of-range amounts instead of accepting NSNumber's lossy conversion.
+    static func checked(major: Decimal, currencyCode: String) -> Money? {
+        guard !major.isNaN else { return nil }
+        var scaled = major * scale(CurrencyInfo.fractionDigits(for: currencyCode))
+        guard !scaled.isNaN else { return nil }
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &scaled, 0, .plain)
+        guard !rounded.isNaN, rounded >= Decimal(Int.min), rounded <= Decimal(Int.max) else { return nil }
+        return Money(minorUnits: NSDecimalNumber(decimal: rounded).intValue, currencyCode: currencyCode)
+    }
+
     static func zero(_ currencyCode: String) -> Money {
         Money(minorUnits: 0, currencyCode: currencyCode)
     }
@@ -35,7 +47,7 @@ struct Money: Hashable, Codable, Sendable {
     var isNegative: Bool { minorUnits < 0 }
 
     var magnitude: Money {
-        Money(minorUnits: abs(minorUnits), currencyCode: currencyCode)
+        Money(minorUnits: minorUnits == Int.min ? Int.max : abs(minorUnits), currencyCode: currencyCode)
     }
 
     /// Region-aware formatting: $12,926.01, £12,926.01, 12.926,01 €, ₹12,34,567.00.

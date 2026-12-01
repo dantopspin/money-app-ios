@@ -58,7 +58,7 @@ struct AddPaymentSheet: View {
                         destinationPicker
                     }
 
-                    PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil && (model.kind != .move || eligibleDestinations.contains { $0.id == model.destinationCardID }), action: save)
+                    PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil && (model.kind != .move || transferReady), action: save)
 
                     // Three columns, as on the board: no calculator keys here.
                     Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, keyFill: Palette.paper, onKey: model.press)
@@ -122,6 +122,10 @@ struct AddPaymentSheet: View {
         }
         .onChange(of: model.cardID) {
             model.matchCurrency(currencyCode)
+            model.receivedMajor = nil
+        }
+        .onChange(of: model.destinationCardID) {
+            model.receivedMajor = nil
         }
         .onChange(of: model.note) {
             model.suggestCategory(from: store.payments)
@@ -241,8 +245,7 @@ struct AddPaymentSheet: View {
     private var eligibleDestinations: [Card] {
         guard let source = selectedCard else { return [] }
         return store.cards.filter {
-            $0.id != source.id && $0.currencyCode == source.currencyCode &&
-            ($0.isSpendable == source.isSpendable || source.currencyCode == store.currencyCode)
+            $0.id != source.id
         }
     }
 
@@ -252,14 +255,30 @@ struct AddPaymentSheet: View {
             Picker("To account", selection: $model.destinationCardID) {
                 Text("Choose destination").tag(Optional<Card.ID>.none)
                 ForEach(eligibleDestinations) { card in
-                    Text(card.name).tag(Optional(card.id))
+                    Text("\(card.name) · \(card.currencyCode)").tag(Optional(card.id))
                 }
             }
-            if eligibleDestinations.isEmpty {
-                Text("Choose two compatible accounts in the same currency.")
+            if let destination, destination.currencyCode != currencyCode {
+                TextField("Amount received (\(destination.currencyCode))", value: $model.receivedMajor, format: .number)
+                    .keyboardType(.decimalPad)
+                    .font(.rowTitle)
+                Text("Enter the actual credited amount. Record any separate bank fee as an expense.")
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.iron)
+            } else if eligibleDestinations.isEmpty {
+                Text("Add another account to move money.")
                     .font(.rowDetail)
             }
         }
+    }
+
+    private var destination: Card? {
+        eligibleDestinations.first { $0.id == model.destinationCardID }
+    }
+
+    private var transferReady: Bool {
+        guard let destination else { return false }
+        return model.makePayment(currencyCode: currencyCode, destinationCurrency: destination.currencyCode) != nil
     }
 
     private var selectedCard: Card? {
@@ -303,7 +322,7 @@ struct AddPaymentSheet: View {
     }
 
     private func save() {
-        guard let payment = model.makePayment(currencyCode: currencyCode) else { return }
+        guard let payment = model.makePayment(currencyCode: currencyCode, destinationCurrency: destination?.currencyCode) else { return }
         // One transaction for every consequence, so they move together while the sheet
         // shrinks back into the +: the row rises into Today's payments, the number and
         // the card's balance roll, the bar shortens, Undo comes up. Saved first, then

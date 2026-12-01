@@ -30,6 +30,9 @@ struct Payment: Identifiable, Hashable, Codable, Sendable {
     /// Both legs of a transfer live in one record. Nil denotes a legacy one-sided move.
     var destinationCardID: Card.ID?
     var destinationAmount: Money?
+    /// Frozen plan-currency valuation of the credited leg, not an inferred exchange amount.
+    var destinationPlanAmount: Money?
+    var destinationPlanRate: Decimal?
     var note: String
     var date: Date
     /// Set when this payment pays a bill.

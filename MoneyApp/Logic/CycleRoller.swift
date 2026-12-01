@@ -181,7 +181,9 @@ enum CycleRoller {
             let sourceSpendable = spendableIDs.contains(payment.cardID)
             let destinationSpendable = spendableIDs.contains(destination)
             if sourceSpendable == destinationSpendable { return total }
-            return sourceSpendable ? total.subtractingClamped(payment.planAmount.minorUnits) : total.addingClamped(payment.planAmount.minorUnits)
+            let receivedValue = payment.destinationPlanAmount ?? payment.planAmount
+            guard receivedValue.currencyCode == plan.currencyCode else { return total }
+            return sourceSpendable ? total.subtractingClamped(payment.planAmount.minorUnits) : total.addingClamped(receivedValue.minorUnits)
         }
         return Money(minorUnits: max(0, opening.addingClamped(arrived).addingClamped(adjustment)), currencyCode: plan.currencyCode)
     }

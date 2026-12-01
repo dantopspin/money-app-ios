@@ -241,3 +241,35 @@ struct AtomicTransferTests {
         #expect(store.payments.count == 1)
     }
 }
+
+@MainActor
+struct ForeignTransferTests {
+    @Test func actualCreditAndFrozenValuation() throws {
+        let store = CurrencyIntegrityTests().makeStore()
+        let source = try #require(store.cards.first)
+        let destination = try #require(store.cards.last)
+        let sent = Money(minorUnits: 10000, currencyCode: "GBP")
+        let received = Money(minorUnits: 18750, currencyCode: "JPY")
+        let payment = Payment(kind: .move, amount: sent, category: .other, cardID: source.id, date: store.now, destinationCardID: destination.id, destinationAmount: received)
+        #expect(store.save(payment))
+        let saved = try #require(store.payments.first)
+        #expect(store.balance(of: source).minorUnits == 90000)
+        #expect(store.balance(of: destination).minorUnits == 68750)
+        #expect(saved.destinationPlanAmount == sent)
+        #expect(saved.destinationAmount == received)
+        #expect(!saved.isSpending)
+        store.rates = nil
+        var edited = payment
+        edited.note = "Changed note"
+        #expect(store.save(edited))
+        #expect(store.payments.first?.destinationPlanRate == saved.destinationPlanRate)
+        #expect(store.payments.first?.destinationPlanAmount == saved.destinationPlanAmount)
+        store.delete(payment)
+        store.undoLastChange()
+        #expect(store.balance(of: destination).minorUnits == 68750)
+    }
+    @Test func rejectsUnrepresentableAmounts() {
+        #expect(Money.checked(major: Decimal(Int.max), currencyCode: "GBP") == nil)
+        #expect(Money.checked(major: Decimal(1), currencyCode: "JPY")?.minorUnits == 1)
+    }
+}

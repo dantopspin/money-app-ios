@@ -431,7 +431,15 @@ final class MoneyStore {
             payment.planRate = old.planRate
             payment.addedBy = old.addedBy
         }
-        payment = withPlanAmount(payment)
+        if payment.kind == .move {
+            guard let valued = valuedTransfer(payment, previous: payments.first { $0.id == payment.id }) else {
+                post(.paymentNeedsMatchingCard)
+                return false
+            }
+            payment = valued
+        } else {
+            payment = withPlanAmount(payment)
+        }
         if let index = payments.firstIndex(where: { $0.id == payment.id }) {
             payments[index] = payment
         } else {
@@ -450,20 +458,56 @@ final class MoneyStore {
             return nil
         }
         if payment.kind == .move {
-            // Initial supported flow: same-currency transfers. Crossing the
-            // spendable boundary requires a known plan-currency valuation.
+            // Both actual account amounts must be present. Equal-currency moves
+            // must conserve their units; fees are separate expense records.
             guard payment.billID == nil, payment.addedBy == nil,
                   let destinationID = payment.destinationCardID, destinationID != card.id,
                   let destination = self.card(id: destinationID),
                   let credited = payment.destinationAmount,
-                  credited == payment.amount, destination.currencyCode == credited.currencyCode,
-                  card.isSpendable == destination.isSpendable || payment.amount.currencyCode == currencyCode
+                  credited.minorUnits > 0, destination.currencyCode == credited.currencyCode,
+                  credited.currencyCode != payment.amount.currencyCode || credited == payment.amount
             else { post(.paymentNeedsMatchingCard); return nil }
         } else if payment.destinationCardID != nil || payment.destinationAmount != nil {
             post(.paymentNeedsMatchingCard)
             return nil
         }
         return payment
+    }
+
+    /// Freeze both valuations at entry. If one leg is in the plan currency,
+    /// the actual exchange defines the other leg's value; otherwise a usable
+    /// reference rate is needed. A note-only edit needs no live FX lookup.
+    private func valuedTransfer(_ transfer: Payment, previous: Payment?) -> Payment? {
+        guard let received = transfer.destinationAmount else { return nil }
+        var result = transfer
+        let sent = transfer.amount
+        if let previous, previous.date == transfer.date,
+           previous.amount == sent, previous.destinationAmount == received,
+           previous.planAmount.currencyCode == currencyCode,
+           let priorDestination = previous.destinationPlanAmount, priorDestination.currencyCode == currencyCode {
+            result.planAmount = previous.planAmount
+            result.planRate = previous.planRate
+            result.destinationPlanAmount = priorDestination
+            result.destinationPlanRate = previous.destinationPlanRate
+            return result
+        }
+        let value: Money
+        if sent.currencyCode == currencyCode { value = sent }
+        else if received.currencyCode == currencyCode { value = received }
+        else {
+            let historicalRate = previous.flatMap { old in
+                old.date == transfer.date && old.amount.currencyCode == sent.currencyCode && old.planAmount.currencyCode == currencyCode ? old.planRate : nil
+            }
+            guard let rate = historicalRate ?? rates?.rate(from: sent.currencyCode, to: currencyCode),
+                  let converted = Money.checked(major: sent.decimalValue * rate, currencyCode: currencyCode),
+                  converted.minorUnits > 0 else { return nil }
+            value = converted
+        }
+        result.planAmount = value
+        result.destinationPlanAmount = value
+        result.planRate = sent.currencyCode == currencyCode ? nil : value.decimalValue / sent.decimalValue
+        result.destinationPlanRate = received.currencyCode == currencyCode ? nil : value.decimalValue / received.decimalValue
+        return result
     }
 
     /// Removes a payment. Offers Undo unless the delete is itself an undo.

@@ -15,6 +15,7 @@ final class AddPaymentModel {
     private(set) var suggestedCategory: SpendCategory?
     var cardID: Card.ID?
     var destinationCardID: Card.ID?
+    var receivedMajor: Decimal?
     var note: String
     var date: Date
     /// Set when editing an existing payment (or fixing a caught one).
@@ -32,6 +33,7 @@ final class AddPaymentModel {
         incomeCategory = payment.flatMap { saved -> SpendCategory? in saved.kind == .moneyIn ? saved.category : nil } ?? .income
         cardID = payment?.cardID
         destinationCardID = payment?.destinationCardID
+        receivedMajor = payment?.destinationAmount?.decimalValue
         note = payment?.note ?? ""
         date = payment?.date ?? .now
         editingID = payment?.id
@@ -72,9 +74,18 @@ final class AddPaymentModel {
         input = AmountInput(fractionDigits: digits)
     }
 
-    func makePayment(currencyCode: String) -> Payment? {
+    func makePayment(currencyCode: String, destinationCurrency: String? = nil) -> Payment? {
         guard canSave, let cardID else { return nil }
         let amount = Money(minorUnits: input.minorUnits, currencyCode: currencyCode)
+        var destinationAmount: Money?
+        if kind == .move {
+            guard let destinationCardID, destinationCardID != cardID, let destinationCurrency else { return nil }
+            if destinationCurrency == currencyCode { destinationAmount = amount }
+            else {
+                guard let receivedMajor, let received = Money.checked(major: receivedMajor, currencyCode: destinationCurrency), received.minorUnits > 0 else { return nil }
+                destinationAmount = received
+            }
+        }
         return Payment(
             id: editingID ?? UUID(),
             kind: kind,
@@ -85,7 +96,7 @@ final class AddPaymentModel {
             date: date,
             billID: billID,
             destinationCardID: kind == .move ? destinationCardID : nil,
-            destinationAmount: kind == .move ? amount : nil
+            destinationAmount: destinationAmount
         )
     }
 }

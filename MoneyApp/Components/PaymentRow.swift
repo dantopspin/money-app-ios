@@ -60,7 +60,11 @@ struct PaymentRow: View {
         switch payment.kind {
         case .moneyIn: "+\(formattedAmount)"
         case .moneyOut: "−\(formattedAmount)"
-        case .move: formattedAmount
+        case .move:
+            if let received = payment.destinationAmount, received.currencyCode != payment.amount.currencyCode {
+                return "\(formattedAmount) → \(received.formatted(locale: locale))"
+            }
+            return formattedAmount
         }
     }
 
