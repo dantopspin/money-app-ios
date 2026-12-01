@@ -1,0 +1,138 @@
+import SwiftUI
+import Testing
+import UIKit
+@testable import MoneyApp
+
+/// Draws real screens in a window and looks at them, for what unit tests can't see:
+/// a card that lost its face, a page with no way back.
+@MainActor
+@Suite(.serialized)
+struct ScreenRenderingTests {
+    /// A window over the app's own, gone when the test is.
+    func show(_ view: some View, _ body: (UIWindow) async throws -> Void) async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.overrideUserInterfaceStyle = .light
+        window.windowLevel = .alert + 1
+        window.rootViewController = UIHostingController(rootView: view)
+        window.isHidden = false
+        defer { window.isHidden = true; window.rootViewController = nil }
+        try await body(window)
+    }
+
+    func until(_ seconds: Double = 6, _ condition: () -> Bool) async throws -> Bool {
+        let deadline = ContinuousClock.now + .seconds(seconds)
+        while ContinuousClock.now < deadline {
+            if condition() { return true }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        return condition()
+    }
+
+    /// 0 black, 1 white.
+    func brightness(of window: UIWindow, at point: CGPoint) -> Double {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1), format: format).image { _ in
+            window.drawHierarchy(in: CGRect(origin: CGPoint(x: -point.x, y: -point.y), size: window.bounds.size), afterScreenUpdates: true)
+        }
+        var pixel: [UInt8] = [0, 0, 0, 0]
+        guard let cgImage = image.cgImage,
+              let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return -1 }
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return (Double(pixel[0]) + Double(pixel[1]) + Double(pixel[2])) / 765
+    }
+
+    struct Stack: View {
+        let cards: [CardSummary]
+        @Namespace private var zoom
+        @State private var raised: CardFilter?
+
+        var body: some View {
+            TodayCardStack(cards: cards, stretch: StackStretch(), zoom: zoom, raised: $raised, onNewCard: {}, onEdit: { _ in })
+                .frame(maxHeight: .infinity, alignment: .top)
+                .padding(16)
+                .background(.white)
+                .ignoresSafeArea()
+        }
+    }
+
+    @Test("Every card keeps its face, after onboarding and without it", arguments: [true, false])
+    func cardsKeepTheirFaces(arriving: Bool) async throws {
+        let router = AppRouter()
+        router.isArrivingFromOnboarding = arriving
+        let tints: [Card.Tint] = [.ink, .ink, .ink, .ink]
+        let cards = tints.enumerated().map { index, tint in
+            CardSummary(id: index == 0 ? .all : .card(UUID()), name: "Card", balance: Money(minorUnits: 100, currencyCode: "GBP"), tint: tint, lastFour: nil, caption: nil)
+        }
+        try await show(Stack(cards: cards).environment(router).environment(MoneyStore.sample())) { window in
+            try await Task.sleep(for: .seconds(2))
+            // Under the header (44 + 12 + 16), between the name and the balance of each strip.
+            for index in cards.indices {
+                let light = brightness(of: window, at: CGPoint(x: window.bounds.midX, y: 72 + CGFloat(index) * 56 + 28))
+                #expect(light >= 0 && light < 0.4, "Card \(index) has no face: \(light)")
+            }
+        }
+    }
+
+    struct Today: View {
+        let router: AppRouter
+        @Namespace private var zoom
+
+        var body: some View {
+            TodayView()
+                .environment(MoneyStore.sample())
+                .environment(router)
+                .environment(PurchaseManager())
+                .environment(\.zoomNamespace, zoom)
+        }
+    }
+
+    /// Back's chevron, as drawn: something dark where the bar's leading button goes.
+    func hasBackButton(in window: UIWindow) -> Bool {
+        var darkest = 1.0
+        for x in stride(from: 28.0, through: 48, by: 1) {
+            darkest = min(darkest, brightness(of: window, at: CGPoint(x: x, y: window.safeAreaInsets.top + 22)))
+        }
+        return darkest < 0.4
+    }
+
+    @Test("Settings and Charts opened from Today have a Back button", arguments: [TodayDestination.settings, .charts])
+    func pagesHaveBack(destination: TodayDestination) async throws {
+        UserDefaults.standard.set(true, forKey: "hasSeenTour")
+        let router = AppRouter()
+        try await show(Today(router: router)) { window in
+            try await Task.sleep(for: .seconds(1.5))
+            router.todayDestination = destination
+            try await Task.sleep(for: .seconds(2))
+            #expect(hasBackButton(in: window), "\(destination) has no way back")
+        }
+    }
+
+    @Test("A card's turn to rise never makes it vanish", arguments: [true, false])
+    func assemblyStaysFinite(reduceMotion: Bool) {
+        for index in 0..<20 {
+            #expect(StackAssembly.wait(index: index) > 0)
+            let timeline = KeyframeTimeline(initialValue: StackAssembly.Values()) {
+                StackAssembly.keyframes(index: index, reduceMotion: reduceMotion)
+            }
+            for step in 0...100 {
+                let value = timeline.value(time: timeline.duration * Double(step) / 100)
+                #expect(value.y.isFinite && value.opacity.isFinite)
+            }
+            let end = timeline.value(time: timeline.duration)
+            // A spring's last few points settle after its keyframe ends.
+            #expect(abs(end.y) < 12)
+            #expect(abs(end.opacity - 1) < 0.01)
+        }
+    }
+
+    @Test("Words on every card colour clear 4.5:1", arguments: [Card.Tint.violet, .ink, .lavender, .bone, .mint, .ocean, .sun, .berry])
+    func cardTextIsReadable(tint: Card.Tint) {
+        for trait in ContrastTests.traits {
+            let ratio = ContrastTests.ratio(tint.foreground, on: tint.background, in: trait.value)
+            #expect(ratio >= 4.5, "\(tint) in \(trait.name): \(ContrastTests.rounded(ratio))")
+        }
+    }
+}

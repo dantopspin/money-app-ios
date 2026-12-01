@@ -171,34 +171,44 @@ struct TodayCardStack: View {
 /// The arrival choreography for one card: jump below its place (MoveKeyframe, so
 /// there's no frame-ordering trick), wait its turn, then spring up. Top card first,
 /// 60 ms apart. With Reduce Motion it only fades in.
-private struct StackAssembly: ViewModifier {
+struct StackAssembly: ViewModifier {
     let trigger: Int
     let index: Int
     let reduceMotion: Bool
 
-    private struct Values {
+    struct Values: Equatable {
         var y: CGFloat = 0
         var opacity: Double = 1
     }
 
     func body(content: Content) -> some View {
-        let wait = Double(index) * 0.06
-        let rise = reduceMotion ? 0 : 120 + CGFloat(index) * 24
-        return content.keyframeAnimator(initialValue: Values(), trigger: trigger) { view, value in
+        content.keyframeAnimator(initialValue: Values(), trigger: trigger) { view, value in
             view
                 .offset(y: value.y)
                 .opacity(value.opacity)
         } keyframes: { _ in
-            KeyframeTrack(\.y) {
-                MoveKeyframe(rise)
-                LinearKeyframe(rise, duration: wait)
-                SpringKeyframe(0, duration: 0.45, spring: Spring(duration: 0.45, bounce: 0.12))
-            }
-            KeyframeTrack(\.opacity) {
-                MoveKeyframe(0)
-                LinearKeyframe(0, duration: wait)
-                LinearKeyframe(1, duration: 0.2)
-            }
+            Self.keyframes(index: index, reduceMotion: reduceMotion)
+        }
+    }
+
+    /// Each card's turn. Never 0, not even the first card's: a keyframe that takes no
+    /// time gives an offset that isn't a number, and the card loses its whole layout.
+    static func wait(index: Int) -> TimeInterval {
+        max(1.0 / 120, Double(index) * 0.06)
+    }
+
+    @KeyframesBuilder<Values>
+    static func keyframes(index: Int, reduceMotion: Bool) -> some Keyframes<Values> {
+        let rise: CGFloat = reduceMotion ? 0 : 120 + CGFloat(index) * 24
+        KeyframeTrack(\.y) {
+            MoveKeyframe(rise)
+            LinearKeyframe(rise, duration: wait(index: index))
+            SpringKeyframe(0, duration: 0.45, spring: Spring(duration: 0.45, bounce: 0.12))
+        }
+        KeyframeTrack(\.opacity) {
+            MoveKeyframe(0)
+            LinearKeyframe(0, duration: wait(index: index))
+            LinearKeyframe(1, duration: 0.2)
         }
     }
 }

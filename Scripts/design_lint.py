@@ -82,6 +82,12 @@ ICON_ONLY_LABEL = re.compile(r"label:\s*\{\s*$")
 IMAGE_LINE = re.compile(r"^\s*Image(?:\(systemName:|\.app\(|\(\.)")
 
 
+# A keyframe's duration: a number above 0, or StackAssembly.wait, which is never 0.
+KEYFRAME = re.compile(r"\b(?:Linear|Cubic|Spring)Keyframe\(.*?duration:\s*([^,)]+)")
+SAFE_DURATION = re.compile(r"^(?=.*[1-9])[0-9.]+$|^wait\(index: index$")
+LEADING_ITEM = re.compile(r"ToolbarItem(?:Group)?\(placement: \.(topBarLeading|navigation|cancellationAction)\)")
+
+
 def allowed(rule: Rule, rel: str) -> bool:
     return any(rel.startswith(prefix) for prefix in rule.allow)
 
@@ -109,6 +115,29 @@ def lint_file(path: Path) -> list[str]:
             if rule.pattern.search(line) and not allowed(rule, rel):
                 problems.append(f"{rel}:{number}: {rule.name}: {raw.strip()}\n    fix: {rule.fix}")
 
+    # no-zero-keyframe: a computed duration can come out 0, and then the view loses its layout.
+    for number, raw in enumerate(lines, start=1):
+        match = KEYFRAME.search(strip_comment(raw))
+        if match and not SAFE_DURATION.match(match.group(1).strip()) and "design-lint: ignore" not in raw:
+            problems.append(
+                f"{rel}:{number}: no-zero-keyframe: {raw.strip()}\n"
+                "    fix: use a number above 0, or a duration that can't be 0 (see StackAssembly.wait)."
+            )
+
+    # no-leading-zoom-source: zooming a page out of the leading item hides that page's Back button.
+    for i, raw in enumerate(lines):
+        if not LEADING_ITEM.search(strip_comment(raw)):
+            continue
+        indent = len(raw) - len(raw.lstrip())
+        end = next((j for j in range(i + 1, len(lines)) if lines[j].startswith(" " * indent + "}")), None)
+        while end is not None and end + 1 < len(lines) and lines[end + 1].strip().startswith((".", "//")):
+            end += 1
+            if strip_comment(lines[end]).strip().startswith(".matchedTransitionSource") and "design-lint: ignore" not in lines[end]:
+                problems.append(
+                    f"{rel}:{end + 1}: no-leading-zoom-source: {lines[end].strip()}\n"
+                    "    fix: put matchedTransitionSource on the button inside the item, so Back isn't hidden with it."
+                )
+
     # icon-button-label: a Button whose label is only an Image needs words for VoiceOver.
     for i, raw in enumerate(lines):
         if not ICON_ONLY_LABEL.search(raw):
@@ -135,6 +164,8 @@ def main() -> int:
         for rule in RULES:
             print(f"{rule.name}: {rule.fix}")
         print("icon-button-label: a Button whose label is only an Image needs a name for VoiceOver.")
+        print("no-zero-keyframe: a keyframe's duration is a number above 0.")
+        print("no-leading-zoom-source: a zoom grows from the button in the leading item, not from the item.")
         print("\nSilence one line with a trailing  // design-lint: ignore (say why).")
         return 0
 
