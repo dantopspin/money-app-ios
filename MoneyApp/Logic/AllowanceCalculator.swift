@@ -32,7 +32,7 @@ enum AllowanceCalculator {
                 guard let paidOn = bill.paidOn else { return true }
                 return paidOn >= today
             }
-            .reduce(0) { $0 + $1.amount.minorUnits }
+            .reduce(0) { $0.addingClamped($1.amount.minorUnits) }
         let days = daysLeft(from: today, to: plan.end, calendar: calendar)
 
         let daily = dailyAmount(
@@ -46,11 +46,11 @@ enum AllowanceCalculator {
         let everydayToday = todays.filter(\.isEveryday).sum
 
         var tomorrowAmount: Int?
-        if daily - everydayToday < 0, days > 1 {
-            let spentThroughToday = spentBefore + todays.sum
+        if daily.subtractingClamped(everydayToday) < 0, days > 1 {
+            let spentThroughToday = spentBefore.addingClamped(todays.sum)
             let stillUnpaid = bills
                 .filter { !$0.isPaid && $0.dueDate >= today && $0.dueDate < plan.end }
-                .reduce(0) { $0 + $1.amount.minorUnits }
+                .reduce(0) { $0.addingClamped($1.amount.minorUnits) }
             tomorrowAmount = dailyAmount(
                 limit: plan.spendable,
                 spentBefore: spentThroughToday,
@@ -65,7 +65,7 @@ enum AllowanceCalculator {
     /// A, rounded half away from zero to the nearest minor unit
     /// (the spec's worked example: £700 ÷ 13 = £53.85).
     static func dailyAmount(limit: Int, spentBefore: Int, unpaidBills: Int, daysLeft: Int) -> Int {
-        divideRounded(limit - spentBefore - unpaidBills, by: max(1, daysLeft))
+        divideRounded(limit.subtractingClamped(spentBefore).subtractingClamped(unpaidBills), by: max(1, daysLeft))
     }
 
     /// Days from `today` up to `end` (exclusive), counting today. Never below 1.
@@ -80,7 +80,7 @@ enum AllowanceCalculator {
         precondition(denominator > 0, "Divide by a positive number of days")
         let quotient = numerator / denominator
         let remainder = numerator % denominator
-        guard abs(remainder) * 2 >= denominator else { return quotient }
+        guard abs(remainder) >= denominator / 2 + denominator % 2 else { return quotient }
         return quotient + (numerator < 0 ? -1 : 1)
     }
 }

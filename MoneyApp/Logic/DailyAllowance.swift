@@ -12,7 +12,7 @@ struct DailyAllowance: Equatable, Sendable {
     let tomorrowAmount: Int?
 
     /// What the ring shows. Negative means over.
-    var remainingToday: Int { dailyAmount - spentToday }
+    var remainingToday: Int { dailyAmount.subtractingClamped(spentToday) }
     var isOver: Bool { remainingToday < 0 }
 
     /// Share of today's money still left, 0...1, for the ring.

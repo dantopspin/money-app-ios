@@ -333,3 +333,33 @@ struct CycleRolloverTests {
         #expect(result.plan.end > end)
     }
 }
+
+@MainActor
+struct CycleCatchUpRegressionTests {
+    @Test func intermediateCycleIncludesIncomeAndLargeHistory() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 1, day: 1)))
+        let end = try #require(calendar.date(byAdding: .day, value: 7, to: start))
+        let secondIncomeDate = try #require(calendar.date(byAdding: .day, value: 9, to: start))
+        let now = try #require(calendar.date(byAdding: .day, value: 15, to: start))
+        let card = Card(name: "Cash", currencyCode: "GBP", tint: .violet, openingBalance: 100_000)
+        let plan = SpendingPlan(limit: Money(minorUnits: 100_000, currencyCode: "GBP"), start: start, end: end, rhythm: .weekly, cycleOpeningCash: 100_000)
+        var payments = (0..<10_000).map { _ in
+            Payment(amount: Money(minorUnits: 1, currencyCode: "GBP"), category: .groceries, cardID: card.id, date: start)
+        }
+        payments.append(Payment(kind: .moneyIn, amount: Money(minorUnits: 20_000, currencyCode: "GBP"), category: .income, cardID: card.id, date: secondIncomeDate))
+        let result = try #require(CycleRoller.roll(plan: plan, bills: [], payments: payments, cards: [card], now: now, calendar: calendar))
+        #expect(result.archived.count == 2)
+        #expect(result.archived.first?.spent.minorUnits == 10_000)
+        #expect(result.archived.last?.limit.minorUnits == 110_000)
+        #expect(result.plan.limit.minorUnits == 110_000)
+    }
+
+    @Test func extremeAllowanceArithmeticDoesNotTrap() {
+        #expect(AllowanceCalculator.divideRounded(Int.max - 1, by: Int.max) == 1)
+        #expect(AllowanceCalculator.dailyAmount(limit: 0, spentBefore: Int.max, unpaidBills: Int.max, daysLeft: 1) == Int.min)
+        let allowance = DailyAllowance(dailyAmount: Int.min, spentToday: 1, daysLeft: 1, tomorrowAmount: nil)
+        #expect(allowance.remainingToday == Int.min)
+    }
+}

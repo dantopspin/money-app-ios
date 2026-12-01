@@ -41,8 +41,6 @@ enum CycleRoller {
         while today >= calendar.startOfDay(for: plan.end), rolls < maxCyclesPerRoll {
             rolls += 1
             let closing = plan
-            archived.append(summary(of: closing, payments: payments, bills: bills))
-
             let nextStart = closing.end
             let rhythm = closing.rhythm ?? PayRhythm.inferred(fromDays: closing.days(calendar: calendar))
             let nextEnd = rhythm.nextPayday(
@@ -51,6 +49,8 @@ enum CycleRoller {
                 calendar: calendar
             )
 
+            guard nextEnd > nextStart else { break }
+            archived.append(summary(of: closing, payments: payments, bills: bills))
             bills = advanced(bills, to: nextStart, calendar: calendar)
 
             let opening = spendableCash(
@@ -68,9 +68,11 @@ enum CycleRoller {
             plan.limit = Money(minorUnits: opening, currencyCode: closing.currencyCode)
             // Money put aside belongs to the cycle that held it.
             plan.setAside = nil
+            // Include income in each intermediate cycle before archiving it.
+            if let derived = limit(for: plan, payments: payments, cards: cards) { plan.limit = derived }
         }
 
-        return Result(plan: plan, bills: bills, archived: archived)
+        return archived.isEmpty ? nil : Result(plan: plan, bills: bills, archived: archived)
     }
 
     /// How the cycle that is closing went.
