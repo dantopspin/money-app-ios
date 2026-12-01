@@ -228,7 +228,7 @@ final class SharedPlanService {
             while moreComing {
                 let batch = try await database.recordZoneChanges(inZoneWith: zoneID, since: token)
                 for (_, result) in batch.modificationResultsByID {
-                    guard let record = try? result.get().record else { continue }
+                    let record = try result.get().record
                     // Your own uploads come back too; you already have them.
                     let isMine = record.creatorUserRecordID?.recordName == CKCurrentUserDefaultName
                     if record.recordType == CloudRecords.planType {

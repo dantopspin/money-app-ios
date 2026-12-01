@@ -429,7 +429,7 @@ final class MoneyStore {
 
     /// Reject invalid local payment references rather than corrupt card balances.
     private func validatedPayment(_ payment: Payment) -> Payment? {
-        guard !isWriteBlocked, payment.amount.minorUnits > 0,
+        guard !isWriteBlocked, payment.kind != .move, payment.amount.minorUnits > 0,
               let card = card(id: payment.cardID), card.currencyCode == payment.amount.currencyCode else {
             post(.paymentNeedsMatchingCard)
             return nil
@@ -439,10 +439,10 @@ final class MoneyStore {
 
     /// Removes a payment. Offers Undo unless the delete is itself an undo.
     func delete(_ payment: Payment, offersUndo: Bool = true) {
-        guard payments.contains(where: { $0.id == payment.id }) else { return }
+        guard let payment = payments.first(where: { $0.id == payment.id }) else { return }
         payments.removeAll { $0.id == payment.id }
         var billPaidOn: Date?
-        if let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID }) {
+        if let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == payment.date }) {
             billPaidOn = bills[index].paidOn
             bills[index].paidOn = nil
         }
@@ -477,7 +477,7 @@ final class MoneyStore {
         case .deleted(let payment, let billPaidOn):
             guard validatedPayment(payment) != nil, !payments.contains(where: { $0.id == payment.id }) else { return }
             payments.append(payment)
-            if let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID }) {
+            if let billPaidOn, let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == nil && $0.dueDate < plan.end && plan.contains(billPaidOn) }) {
                 bills[index].paidOn = billPaidOn
             }
             persist()

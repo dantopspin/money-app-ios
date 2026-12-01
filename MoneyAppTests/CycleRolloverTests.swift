@@ -363,3 +363,20 @@ struct CycleCatchUpRegressionTests {
         #expect(allowance.remainingToday == Int.min)
     }
 }
+
+@MainActor
+struct HistoricalBillRegressionTests {
+    @Test func deletingOldBillPaymentDoesNotClearNewPaidMark() throws {
+        let store = MoneyStore.sample()
+        let bill = try #require(store.bills.first)
+        let card = try #require(store.cards.first)
+        let oldDate = store.now.addingTimeInterval(-86400 * 30)
+        let old = Payment(amount: bill.amount, category: .bills, cardID: card.id, date: oldDate, billID: bill.id)
+        store.payments.append(old)
+        store.bills[0].paidOn = store.now
+        store.delete(old)
+        #expect(store.bills[0].paidOn == store.now)
+        store.undoLastChange()
+        #expect(store.bills[0].paidOn == store.now)
+    }
+}

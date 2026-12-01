@@ -58,7 +58,7 @@ struct AddPaymentSheet: View {
                         EmptyView()
                     }
 
-                    PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil, action: save)
+                    PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil && model.kind != .move, action: save)
 
                     // Three columns, as on the board: no calculator keys here.
                     Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, keyFill: Palette.paper, onKey: model.press)
@@ -167,9 +167,6 @@ struct AddPaymentSheet: View {
                     Label { Text(CaptureMode.snap.title) } icon: { Image.app(CaptureMode.snap.systemImage) }
                 }
                 Divider()
-            }
-            Button { model.kind = .move } label: {
-                Label { Text("Move between cards") } icon: { Image.app("arrow.left.arrow.right") }
             }
             Button { sheet = .newCard } label: {
                 Label { Text("New card") } icon: { Image.app("plus") }
