@@ -122,6 +122,22 @@ struct CSVImporterTests {
         #expect(result.rows.count == 1)
     }
 
+    @Test("Explicit currencies preserve minor units and transfers are not income")
+    func currencyAndTransfers() throws {
+        let csv = """
+        Date,Amount,Currency,Type,Description
+        2026-11-01,-1200,JPY,expense,Ramen
+        2026-11-02,-1.234,KWD,expense,Coffee
+        2026-11-03,50,GBP,move,Transfer
+        2026-11-04,25,GBP,income,Refund
+        """
+        let result = try CSVImporter.parse(csv, fractionDigits: 2)
+        #expect(result.skippedLines == 1)
+        #expect(result.rows.map(\.minorUnits) == [1200, 1234, 2500])
+        #expect(result.rows.map(\.currencyCode) == ["JPY", "KWD", "GBP"])
+        #expect(result.rows.last?.isMoneyIn == true)
+    }
+
     @Test("Quoted fields keep commas and escaped quotes")
     func quotedFields() {
         #expect(CSVImporter.fields(of: #"a,"b, c","say ""hi""",d"#, delimiter: ",") == ["a", "b, c", #"say "hi""#, "d"])

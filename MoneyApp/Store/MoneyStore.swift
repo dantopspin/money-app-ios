@@ -365,7 +365,14 @@ final class MoneyStore {
     func confirmAll() {
         let items = checkItems
         checkItems.removeAll()
-        payments.append(contentsOf: items.map(\.asPayment))
+        for item in items {
+            let payment = withPlanAmount(item.asPayment)
+            if let index = payments.firstIndex(where: { $0.id == payment.id }) {
+                payments[index] = payment
+            } else {
+                payments.append(payment)
+            }
+        }
         persist()
     }
 
@@ -515,27 +522,34 @@ final class MoneyStore {
     /// (same day, amount and note). Returns how many were added.
     @discardableResult
     func importPayments(_ rows: [ImportedRow], into cardID: Card.ID) -> Int {
+        guard let card = card(id: cardID) else { return 0 }
         var added = 0
-        for row in rows where !isLikelyCopy(row) {
-            let money = Money(minorUnits: row.minorUnits, currencyCode: currencyCode)
+        for row in rows where !isLikelyCopy(row, cardID: cardID) {
+            let sourceCode = row.currencyCode ?? currencyCode
+            // Card balances use the card's own units. Never assign foreign units to it.
+            guard sourceCode == card.currencyCode else { continue }
+            let money = Money(minorUnits: row.minorUnits, currencyCode: sourceCode)
             let kind: Payment.Kind = row.isMoneyIn ? .moneyIn : .moneyOut
-            payments.append(Payment(
+            payments.append(withPlanAmount(Payment(
                 kind: kind,
                 amount: money,
                 category: kind == .moneyIn ? .income : row.category,
                 cardID: cardID,
                 note: row.note,
                 date: row.date
-            ))
+            )))
             added += 1
         }
         persist()
         return added
     }
 
-    func isLikelyCopy(_ row: ImportedRow) -> Bool {
+    func isLikelyCopy(_ row: ImportedRow, cardID: Card.ID? = nil) -> Bool {
         payments.contains { payment in
             calendar.isDate(payment.date, inSameDayAs: row.date)
+                && (cardID == nil || payment.cardID == cardID)
+                && payment.kind == (row.isMoneyIn ? .moneyIn : .moneyOut)
+                && payment.amount.currencyCode == (row.currencyCode ?? currencyCode)
                 && payment.amount.minorUnits == row.minorUnits
                 && payment.note.localizedCaseInsensitiveCompare(row.note) == .orderedSame
         }

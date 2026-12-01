@@ -44,9 +44,22 @@ enum CSVImporter {
         var rows: [ImportedRow] = []
         var skipped = 0
         for record in records {
+            let type = columns.type.flatMap { record[safe: $0] }?.lowercased() ?? ""
+            // A single-card CSV import cannot safely reconstruct both sides of a transfer.
+            if ["move", "transfer", "internal transfer", "перевод"].contains(type) {
+                skipped += 1
+                continue
+            }
+            let code = columns.currency.flatMap { record[safe: $0] }?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            if let code, !code.isEmpty, !Locale.commonISOCurrencyCodes.contains(code) {
+                skipped += 1
+                continue
+            }
+            let sourceCurrency = code.flatMap { $0.isEmpty ? nil : $0 }
+            let digits = sourceCurrency.map { CurrencyInfo.fractionDigits(for: $0) } ?? fractionDigits
             guard
                 let date = dateFormatter.date(from: (record[safe: dateColumn] ?? "").trimmingCharacters(in: .whitespaces)),
-                let signed = signedAmount(record, columns: columns, fractionDigits: fractionDigits),
+                let signed = signedAmount(record, columns: columns, fractionDigits: digits),
                 signed != 0
             else {
                 skipped += 1
@@ -56,7 +69,7 @@ enum CSVImporter {
             let categoryText = columns.category.flatMap { record[safe: $0] }?.lowercased() ?? ""
             let isIn = signed > 0
             let category: SpendCategory = isIn ? .income : SpokenPaymentParser.guessCategory(for: (categoryText + " " + note).lowercased())
-            rows.append(ImportedRow(date: date, minorUnits: abs(signed), isMoneyIn: isIn, note: note, category: category))
+            rows.append(ImportedRow(date: date, minorUnits: abs(signed), isMoneyIn: isIn, note: note, category: category, currencyCode: sourceCurrency))
         }
         return Result(rows: rows, skippedLines: skipped)
     }
@@ -71,6 +84,7 @@ enum CSVImporter {
         var note: Int?
         var category: Int?
         var type: Int?
+        var currency: Int?
 
         init(header: [String]) {
             func find(_ names: [String]) -> Int? {
@@ -84,6 +98,7 @@ enum CSVImporter {
             note = find(["description", "merchant", "payee", "name", "note", "details", "reference", "memo", "описание", "назначение"])
             category = find(["category", "категория"])
             type = find(["type", "тип"])
+            currency = header.firstIndex { ["currency", "currency code", "валюта"].contains($0) }
         }
     }
 

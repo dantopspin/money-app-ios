@@ -36,14 +36,17 @@ struct ImportSheet: View {
                         if copyCount(in: result) > 0 {
                             LabeledContent("Copies skipped", value: "\(copyCount(in: result))")
                         }
+                        if incompatibleCount(in: result) > 0 {
+                            LabeledContent("Different currency (not imported)", value: "\(incompatibleCount(in: result))")
+                        }
                         if result.skippedLines > 0 {
-                            LabeledContent("Lines we couldn't read", value: "\(result.skippedLines)")
+                            LabeledContent("Unreadable or unsupported lines", value: "\(result.skippedLines)")
                         }
                     }
 
                     Section("Preview") {
                         ForEach(newRows(in: result).prefix(30)) { row in
-                            ImportRowView(row: row, currencyCode: store.currencyCode)
+                            ImportRowView(row: row, currencyCode: row.currencyCode ?? store.currencyCode)
                         }
                     }
                 } else if let errorMessage {
@@ -90,11 +93,20 @@ struct ImportSheet: View {
     }
 
     private func newRows(in result: CSVImporter.Result) -> [ImportedRow] {
-        result.rows.filter { !store.isLikelyCopy($0) }
+        compatibleRows(in: result).filter { !store.isLikelyCopy($0, cardID: cardID) }
     }
 
     private func copyCount(in result: CSVImporter.Result) -> Int {
-        result.rows.count - newRows(in: result).count
+        compatibleRows(in: result).count - newRows(in: result).count
+    }
+
+    private func compatibleRows(in result: CSVImporter.Result) -> [ImportedRow] {
+        guard let cardID, let card = store.card(id: cardID) else { return [] }
+        return result.rows.filter { ($0.currencyCode ?? store.currencyCode) == card.currencyCode }
+    }
+
+    private func incompatibleCount(in result: CSVImporter.Result) -> Int {
+        result.rows.count - compatibleRows(in: result).count
     }
 
     private func read(_ picked: Result<URL, any Error>) {
