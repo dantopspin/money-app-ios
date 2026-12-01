@@ -11,6 +11,7 @@ struct VoiceEntrySheet: View {
     @State private var typed = ""
     @State private var items: [SpokenPayment] = []
     @State private var savedTicks = 0
+    @State private var saveFailed = false
 
     var body: some View {
         NavigationStack {
@@ -73,6 +74,11 @@ struct VoiceEntrySheet: View {
             .haptic(.success, trigger: savedTicks)
             .haptic(.impact(weight: .light), trigger: items.count)
         }
+        .alert("Payments not saved", isPresented: $saveFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Check the amounts. A repeating bill in another currency also needs today's exchange rate.")
+        }
         .horizontalBarsOnly()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -94,7 +100,7 @@ struct VoiceEntrySheet: View {
     private func saveAll() {
         guard let cardID = store.defaultCard?.id else { return }
         capture.stop()
-        guard store.saveSpoken(items, cardID: cardID) else { return }
+        guard store.saveSpoken(items, cardID: cardID) else { saveFailed = true; return }
         savedTicks += 1
         dismiss()
         onFinish()

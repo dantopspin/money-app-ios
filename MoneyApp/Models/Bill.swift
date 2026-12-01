@@ -56,8 +56,13 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
     func reservedUnits(in currency: String) -> Int {
         if amount.currencyCode == currency { return amount.minorUnits }
         if let planValuation, planValuation.currencyCode == currency { return planValuation.minorUnits }
-        // Unvalued legacy obligations must not inflate the daily allowance.
-        return Int.max
+        // No rate yet. Counted as 0, as a payment without a rate is; Today says so.
+        return 0
+    }
+
+    /// In another currency with no value in the plan's: it reserves nothing yet.
+    func isValuationPending(planCurrency: String) -> Bool {
+        amount.currencyCode != planCurrency && planValuation?.currencyCode != planCurrency
     }
 
     var isPaid: Bool { paidOn != nil }

@@ -77,8 +77,8 @@ final class SharedPlanService {
         CKContainer(identifier: SharedPlanService.containerID)
     }
 
-    init() {
-        state = Self.loadState()
+    init(state: State? = nil) {
+        self.state = state ?? Self.loadState()
     }
 
     var isActive: Bool { state != nil }
@@ -245,23 +245,10 @@ final class SharedPlanService {
                     let record = try result.get().record
                     // Your own uploads come back too; you already have them.
                     let isMine = record.creatorUserRecordID?.recordName == CKCurrentUserDefaultName
-                    if record.recordType == CloudRecords.planType {
-                        if state.role == .participant {
-                            guard let plan = CloudRecords.plan(from: record) else { throw SharingError.incompleteSync }
-                            changes.plan = plan
-                        }
-                    } else if record.recordType == CloudRecords.paymentType, !isMine {
-                        // Older clients uploaded private, one-sided moves. They
-                        // are intentionally excluded from shared budgets.
-                        if record["kind"] as? String == Payment.Kind.move.rawValue { continue }
-                        guard let payment = CloudRecords.payment(from: record, remoteCardID: Self.remoteCardID) else { throw SharingError.incompleteSync }
-                        changes.deletions.removeAll { $0 == payment.id }
-                        changes.upserts.removeAll { $0.id == payment.id }
-                        changes.upserts.append(payment)
-                    }
+                    Self.add(record, isMine: isMine, role: state.role, to: &changes)
                 }
                 for deletion in batch.deletions where deletion.recordType == CloudRecords.paymentType {
-                    guard let id = UUID(uuidString: deletion.recordID.recordName) else { throw SharingError.incompleteSync }
+                    guard let id = UUID(uuidString: deletion.recordID.recordName) else { continue }
                     changes.upserts.removeAll { $0.id == id }
                     changes.deletions.append(id)
                 }
@@ -277,6 +264,22 @@ final class SharedPlanService {
         changes.checkpoint = try token.map { try NSKeyedArchiver.archivedData(withRootObject: $0, requiringSecureCoding: true) }
         changes.session = session
         return changes
+    }
+
+    /// A record that failed to download is retried, but one that arrived and can't
+    /// be read never will be readable. It is skipped, or sync would stop there for good.
+    static func add(_ record: CKRecord, isMine: Bool, role: State.Role, to changes: inout Changes) {
+        if record.recordType == CloudRecords.planType {
+            if role == .participant, let plan = CloudRecords.plan(from: record) { changes.plan = plan }
+        } else if record.recordType == CloudRecords.paymentType, !isMine {
+            // Older clients uploaded private, one-sided moves. They
+            // are intentionally excluded from shared budgets.
+            if record["kind"] as? String == Payment.Kind.move.rawValue { return }
+            guard let payment = CloudRecords.payment(from: record, remoteCardID: remoteCardID) else { return }
+            changes.deletions.removeAll { $0 == payment.id }
+            changes.upserts.removeAll { $0.id == payment.id }
+            changes.upserts.append(payment)
+        }
     }
 
     /// Called only after the local snapshot has been written successfully.
@@ -310,6 +313,12 @@ final class SharedPlanService {
 
     func report(_ error: any Error) {
         lastError = error.localizedDescription
+    }
+
+    /// Drops the shared plan from this phone only. Nothing changes in iCloud.
+    func forget() {
+        guard isActive else { return }
+        clear()
     }
 
     // MARK: Persistence

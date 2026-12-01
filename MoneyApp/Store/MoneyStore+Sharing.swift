@@ -8,11 +8,17 @@ extension MoneyStore {
         guard !isWriteBlocked, sharing.isActive, sharing.beginSync() else { return }
         var failure: (any Error)?
         do {
-            try commitDurably(scheduleSharing: false)
+            try await commitInBackground()
             try await sharing.upload(payments: payments, plan: plan)
             let changes = try await sharing.download()
-            try applyShared(changes)
-            try commitDurably(scheduleSharing: false)
+            if !changes.isEmpty {
+                applyShared(changes)
+                // This write replaces any queued since the upload, and with it that
+                // change's own request to sync. Ask for another pass instead.
+                let missedUpload = hasUnsyncedWrite
+                try await commitInBackground()
+                if missedUpload { _ = sharing.beginSync() }
+            }
             try sharing.acknowledge(changes)
         } catch {
             failure = error
@@ -47,16 +53,20 @@ extension MoneyStore {
         payments.count { $0.addedBy != nil }
     }
 
-    private func applyShared(_ changes: SharedPlanService.Changes) throws {
+    /// Takes what fits this plan and leaves out what can't be counted in it. One
+    /// record that doesn't fit must not hold back every one after it.
+    func applyShared(_ changes: SharedPlanService.Changes) {
         guard !changes.isEmpty else { return }
-        guard changes.plan.map({ $0.currencyCode == currencyCode }) ?? true,
-              changes.upserts.allSatisfy({ incoming in
-                  incoming.planAmount.currencyCode == currencyCode && incoming.kind != .move &&
-                  !payments.contains(where: { $0.id == incoming.id && $0.addedBy == nil })
-              }) else {
-            throw SharedPlanService.SharingError.incompleteSync
-        }
         for payment in changes.upserts {
+            // A move is private, and a shared record never replaces your own.
+            guard payment.kind != .move,
+                  !payments.contains(where: { $0.id == payment.id && $0.addedBy == nil }) else { continue }
+            guard payment.planAmount.currencyCode == currencyCode else {
+                // An earlier version of it is no longer true either.
+                payments.removeAll { $0.id == payment.id }
+                post(.sharedCurrencyMismatch(shared: payment.planAmount.currencyCode, mine: currencyCode))
+                continue
+            }
             if let index = payments.firstIndex(where: { $0.id == payment.id }) {
                 payments[index] = payment
             } else {
