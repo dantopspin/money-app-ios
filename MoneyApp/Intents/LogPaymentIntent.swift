@@ -19,7 +19,7 @@ struct LogPaymentIntent: AppIntent {
         let store = MoneyStore.shared
         store.now = .now
         let items = SpokenPaymentParser.parse(sentence, fractionDigits: CurrencyInfo.fractionDigits(for: store.currencyCode))
-        guard !items.isEmpty, let cardID = store.cards.first?.id else {
+        guard !items.isEmpty, let cardID = store.defaultCard?.id else {
             return .result(dialog: "I didn't catch an amount. Try \"coffee 4.50\".")
         }
         store.saveSpoken(items, cardID: cardID)

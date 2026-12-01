@@ -19,6 +19,9 @@ struct MoneyApp: App {
                 .environment(store)
                 .environment(router)
                 .environment(purchases)
+                // The first thing that happens, before anything is shown: a payday
+                // may have passed while the app was closed.
+                .task { store.rollCyclesIfNeeded() }
                 .task { await purchases.load() }
                 .task { ScreenshotMode.apply(to: router) }
                 .tint(Palette.violetText)
@@ -27,8 +30,10 @@ struct MoneyApp: App {
             switch phase {
             case .active:
                 router.sceneDidBecomeActive()
-                // A new day means a new daily number.
+                // A new day means a new daily number, and a payday that passed
+                // while the app was shut means a new cycle.
                 store.now = .now
+                store.rollCyclesIfNeeded()
                 ReviewMoments.recordActiveDay(.now)
                 Task {
                     await store.refreshRates()

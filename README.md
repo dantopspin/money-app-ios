@@ -77,6 +77,26 @@ K is what Plan's split puts aside before payday (0 unless you drag the handle). 
 
 The number is fixed at the start of the day. Paying a bill that's due today doesn't lower it. When you go over, the ring turns red and the caption shows tomorrow's new number. The tests cover the worked example, bills paid today and earlier, money in and moves, going over, rounding and the last day.
 
+### Pay cycles
+
+A pay period is a cycle, not a one-off. `CycleRoller` runs when the app opens and when it comes back to the front: if payday has passed it closes the cycle, keeps a summary of it, moves every repeating bill to its next due date with its paid mark cleared, and opens the next cycle. It loops, so a phone left closed across three paydays catches up in one go.
+
+Payday and its rhythm are set in onboarding and can be changed afterwards in Settings › Your plan.
+
+### Where L comes from
+
+L is derived, not typed: the spendable cash the cycle opened with, plus money that has arrived since. So a refund or a side payment mid-cycle raises the daily number instead of only showing on a card, and the next cycle opens with whatever is actually left.
+
+Only cards marked *money you live on* count. A credit card or a savings pot still shows in Cards and in History; it just isn't money to share out. Overdrawn opens the cycle at 0, never below.
+
+Plans saved before this keep the figure that was typed in, and take up the derived one at their first rollover.
+
+A move between cards is recorded against one card, so it lowers that card's balance without raising another's. It is left out of L for now.
+
+### If the saved file can't be read
+
+A file that is there and won't open is never treated as a first run. It is moved aside under a dated name, the backup written at the last good load is tried, and failing that the app starts empty and says so. Nothing is overwritten. "Delete all data" leaves nothing behind — not the sample month.
+
 ## Invariants
 
 The rules the code relies on but nothing enforced, now written down and tested.
@@ -96,6 +116,17 @@ The rules the code relies on but nothing enforced, now written down and tested.
 - Putting K aside lowers each day by K ÷ D.
 - The split handle stays in range, snaps to a step, and further right never puts less aside.
 - Card balances equal a plain sum, and a change shows straight away rather than a cached number.
+
+**Checked across time** (`CycleRolloverTests`; every other suite pins `now` inside one plan window, which is how a frozen number went unnoticed):
+- Walking 120 days through four paydays, the daily number is never the whole cycle limit, today always falls inside the plan, and spending still moves the number.
+- Repeating bills advance exactly once per cycle and come back unpaid; a bill not yet due is left where it is.
+- A cycle opens with the cash that is actually there, income mid-cycle raises it, cards not lived on stay out, and overdrawn opens at 0.
+- Each rhythm rolls its own length, "Varies" carries the last cycle's, and a plan with no rhythm saved infers one.
+
+**Checked against damage** (`PersistenceSafetyTests`):
+- Truncating the saved file at any point never reads as a first run.
+- An unreadable file is kept aside, not overwritten; a good backup is used instead.
+- Deleting all data leaves nothing, and files saved before cycles existed still open.
 
 **Counterexamples found and fixed:**
 - 999,999,999,999 × 999,999,999,999 on the keypad overflowed `Int`: a wrong amount, and a crash on the next +. Results are now capped.

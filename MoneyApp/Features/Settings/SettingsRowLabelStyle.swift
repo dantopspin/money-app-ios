@@ -28,6 +28,8 @@ struct SettingsValueRow: View {
     let icon: String
     let title: LocalizedStringResource
     let value: String
+    /// Set on a row that opens something, so it reads as a way in rather than a label.
+    var showsChevron = false
 
     var body: some View {
         HStack {
@@ -39,6 +41,12 @@ struct SettingsValueRow: View {
                 .foregroundStyle(Palette.iron)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+            if showsChevron {
+                Image.app("chevron.right")
+                    .font(.medeo(13, weight: .semibold, relativeTo: .footnote))
+                    .foregroundStyle(Palette.ash)
+                    .accessibilityHidden(true)
+            }
         }
         .accessibilityElement(children: .combine)
     }

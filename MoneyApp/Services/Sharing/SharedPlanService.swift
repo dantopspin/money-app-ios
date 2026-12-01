@@ -170,8 +170,12 @@ final class SharedPlanService {
         guard var state, let zoneID else { return }
         let mine = payments.filter { $0.addedBy == nil && $0.date >= state.joinedOn && plan.contains($0.date) }
         let changed = mine.filter { state.uploaded[$0.id] != CloudRecords.signature(of: $0) }
-        let mineIDs = Set(mine.map(\.id))
-        let removed = state.uploaded.keys.filter { !mineIDs.contains($0) }
+        // Delete remotely only what this phone actually deleted. Matching against
+        // the current cycle instead would wipe everyone's history from the zone the
+        // moment payday rolls the window forward, because last cycle's payments all
+        // stop being "mine" at once.
+        let stillHere = Set(payments.filter { $0.addedBy == nil }.map(\.id))
+        let removed = state.uploaded.keys.filter { !stillHere.contains($0) }
 
         var records = changed.map { CloudRecords.record(for: $0, addedBy: displayName, zoneID: zoneID) }
         let planSignature = CloudRecords.signature(of: plan)

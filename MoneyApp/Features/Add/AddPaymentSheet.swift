@@ -114,7 +114,7 @@ struct AddPaymentSheet: View {
         .haptic(.error, trigger: model.refusedTicks)
         .task {
             if model.cardID == nil {
-                model.cardID = store.cards.first?.id
+                model.cardID = store.defaultCard?.id
             }
         }
         .onChange(of: model.cardID) {

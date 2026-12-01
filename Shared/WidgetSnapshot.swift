@@ -21,6 +21,10 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var nextBillName: String?
     var nextBillAmount: Int?
     var nextBillDue: Date?
+    /// The payday this cycle ends on. Past it these numbers mean nothing until the
+    /// app opens and rolls the cycle, so the widget says so instead of showing a
+    /// figure that has stopped moving. `nil` in files written before cycles rolled.
+    var cycleEnd: Date?
 
     static let fileName = "widget.json"
 
@@ -38,6 +42,12 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     }
 
     var isOver: Bool { remainingToday < 0 }
+
+    /// Payday has passed and the app has not opened since, so nothing here is true.
+    func isExpired(at date: Date, calendar: Calendar) -> Bool {
+        guard let cycleEnd else { return false }
+        return calendar.startOfDay(for: date) >= calendar.startOfDay(for: cycleEnd)
+    }
 
     var ringProgress: Double {
         guard dailyAmount > 0 else { return 0 }
@@ -75,6 +85,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         daysUntilPayday: 13,
         nextBillName: "Rent",
         nextBillAmount: 55_000,
-        nextBillDue: Calendar.current.date(byAdding: .day, value: 2, to: .now)
+        nextBillDue: Calendar.current.date(byAdding: .day, value: 2, to: .now),
+        cycleEnd: Calendar.current.date(byAdding: .day, value: 13, to: .now)
     )
 }

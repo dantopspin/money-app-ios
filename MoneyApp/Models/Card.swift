@@ -13,6 +13,9 @@ struct Card: Identifiable, Hashable, Codable, Sendable {
     var lastFour: String?
     /// Sets the card's starting point. It is never money in.
     var openingBalance: Int
+    /// Whether this card's money is part of the daily number. A credit card or a
+    /// savings pot is usually tracked but not lived on.
+    var isSpendable: Bool
 
     init(
         id: UUID = UUID(),
@@ -20,7 +23,8 @@ struct Card: Identifiable, Hashable, Codable, Sendable {
         currencyCode: String,
         tint: Tint,
         lastFour: String? = nil,
-        openingBalance: Int
+        openingBalance: Int,
+        isSpendable: Bool = true
     ) {
         self.id = id
         self.name = name
@@ -28,5 +32,22 @@ struct Card: Identifiable, Hashable, Codable, Sendable {
         self.tint = tint
         self.lastFour = lastFour
         self.openingBalance = openingBalance
+        self.isSpendable = isSpendable
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, currencyCode, tint, lastFour, openingBalance, isSpendable
+    }
+
+    /// Cards saved before spendable existed were all lived on, so they stay that way.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        currencyCode = try container.decode(String.self, forKey: .currencyCode)
+        tint = try container.decode(Tint.self, forKey: .tint)
+        lastFour = try container.decodeIfPresent(String.self, forKey: .lastFour)
+        openingBalance = try container.decode(Int.self, forKey: .openingBalance)
+        isSpendable = try container.decodeIfPresent(Bool.self, forKey: .isSpendable) ?? true
     }
 }

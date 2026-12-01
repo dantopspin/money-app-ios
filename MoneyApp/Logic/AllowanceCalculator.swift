@@ -88,6 +88,6 @@ enum AllowanceCalculator {
 extension Sequence where Element == Payment {
     /// Sum of plan-currency amounts.
     var sum: Int {
-        reduce(0) { $0 + $1.planAmount.minorUnits }
+        reduce(0) { $0.addingClamped($1.planAmount.minorUnits) }
     }
 }

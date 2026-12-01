@@ -129,7 +129,7 @@ struct SnapReceiptSheet: View {
     }
 
     private func save() {
-        guard let total, total > 0, let cardID = store.cards.first?.id else { return }
+        guard let total, total > 0, let cardID = store.defaultCard?.id else { return }
         let payment = Payment(
             amount: Money(major: total, currencyCode: store.currencyCode),
             category: category,

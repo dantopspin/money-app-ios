@@ -1,0 +1,40 @@
+import SwiftUI
+
+/// Saved data was there and could not be read. It says so plainly rather than
+/// starting again in silence: the file is kept, not overwritten, so whatever was
+/// in it can still be recovered.
+struct DataRecoveryCard: View {
+    let failure: MoneyStore.LoadFailure
+    let onDismiss: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label {
+                Text("We couldn't open your saved data")
+                    .font(.rowTitle)
+            } icon: {
+                Image.app("exclamationmark.triangle")
+                    .foregroundStyle(Palette.careText)
+            }
+
+            Text(detail)
+                .font(.rowDetail)
+                .foregroundStyle(Palette.iron)
+
+            Button("OK") { onDismiss() }
+                .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+                .buttonStyle(.pressable)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var detail: String {
+        guard let keptAs = failure.keptAs else {
+            return String(localized: "Nothing has been overwritten. Set the app up again to carry on.")
+        }
+        return String(localized: "The file was kept as \(keptAs) and nothing has been overwritten. Set the app up again to carry on.")
+    }
+}
