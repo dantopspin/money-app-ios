@@ -36,6 +36,7 @@ final class MoneyStore {
     /// Counts changes so a queued write can tell whether it is still the newest.
     @ObservationIgnored private var writeSequence = 0
     @ObservationIgnored private var pendingWrite: Task<Void, Never>?
+    @ObservationIgnored private let writer: SnapshotWriter?
     /// Set when the saved file was written by a newer version of the app. Nothing
     /// is written while it is on, so a downgrade can't truncate newer records.
     private(set) var isWriteBlocked = false
@@ -68,7 +69,8 @@ final class MoneyStore {
     /// The shared plan, when there is one. Observable on its own.
     @ObservationIgnored let sharing: SharedPlanService
 
-    init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current) {
+    init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current, writer: SnapshotWriter? = nil) {
+        self.writer = writer
         cards = snapshot.cards
         payments = snapshot.payments
         bills = snapshot.bills
@@ -100,9 +102,9 @@ final class MoneyStore {
         case .loaded(let saved):
             // Rolling here would re-enter `shared`'s own initialisation, because
             // `persist()` reads it. The app rolls on its first task instead.
-            return MoneyStore(snapshot: saved, now: now, calendar: calendar)
+            return MoneyStore(snapshot: saved, now: now, calendar: calendar, writer: .shared)
         case .empty:
-            return sample(now: now, calendar: calendar)
+            return MoneyStore(snapshot: sampleSnapshot(now: now, calendar: calendar), now: now, calendar: calendar, writer: .shared)
         case .tooNew(let version):
             // Their records are fine; this build is too old to read them. Start
             // empty, say so, and write nothing until they decide.
@@ -110,7 +112,8 @@ final class MoneyStore {
             let store = MoneyStore(
                 snapshot: .empty(currencyCode: currency, now: now, calendar: calendar),
                 now: now,
-                calendar: calendar
+                calendar: calendar,
+                writer: .shared
             )
             store.loadFailure = LoadFailure(
                 reason: String(localized: "It was saved by a newer version of Money (file version \(version))."),
@@ -125,7 +128,8 @@ final class MoneyStore {
             let store = MoneyStore(
                 snapshot: .empty(currencyCode: currency, now: now, calendar: calendar),
                 now: now,
-                calendar: calendar
+                calendar: calendar,
+                writer: .shared
             )
             store.loadFailure = LoadFailure(reason: reason, keptAs: keptAs)
             // There is nothing to show, so the app has to be set up again.
@@ -796,11 +800,11 @@ final class MoneyStore {
     func deleteAll() throws {
         pendingWrite?.cancel()
         writeSequence += 1
-        try SnapshotWriter.shared.delete(sequence: writeSequence)
+        try writer?.delete(sequence: writeSequence)
         apply(.empty(currencyCode: currencyCode, now: now, calendar: calendar))
         loadFailure = nil
         isWriteBlocked = false
-        UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
+        if writer != nil { UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding") }
     }
 
     // MARK: Persistence
@@ -832,7 +836,7 @@ final class MoneyStore {
 
     func persist() {
         syncDerivedLimit()
-        guard !isWriteBlocked else { return }
+        guard !isWriteBlocked, writer != nil else { return }
         publishWidgetSnapshot()
         if self === MoneyStore.shared {
             // A paid bill or a new payment changes tomorrow's reminders.
@@ -846,6 +850,7 @@ final class MoneyStore {
 
     /// Hands the file to `SnapshotWriter` and lets the main actor carry on.
     private func enqueueWrite() {
+        guard let writer else { return }
         writeSequence += 1
         let sequence = writeSequence
         pendingWrite?.cancel()
@@ -853,7 +858,7 @@ final class MoneyStore {
         pendingWrite = Task { @MainActor [weak self] in
             guard let self, !Task.isCancelled, sequence == self.writeSequence else { return }
             let result = await Task.detached(priority: .utility) {
-                Result { try SnapshotWriter.shared.write(value, sequence: sequence) }
+                Result { try writer.write(value, sequence: sequence) }
             }.value
             guard sequence == self.writeSequence else { return }
             switch result {
@@ -864,12 +869,12 @@ final class MoneyStore {
     }
 
     private func flush() {
-        guard !isWriteBlocked else { return }
+        guard !isWriteBlocked, let writer else { return }
         writeSequence += 1
         let sequence = writeSequence
         pendingWrite?.cancel()
         do {
-            try SnapshotWriter.shared.write(snapshot, sequence: sequence)
+            try writer.write(snapshot, sequence: sequence)
             saveError = nil
         } catch {
             saveError = error.localizedDescription

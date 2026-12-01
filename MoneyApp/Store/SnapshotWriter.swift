@@ -8,11 +8,19 @@ final class SnapshotWriter: @unchecked Sendable {
     static let shared = SnapshotWriter()
     private let lock = NSLock()
     private var lastWritten = 0
+    private let saveSnapshot: @Sendable (MoneySnapshot) throws -> Void
+    private let removeSnapshot: @Sendable () throws -> Void
+
+    init(save: @escaping @Sendable (MoneySnapshot) throws -> Void = { try $0.save() },
+         remove: @escaping @Sendable () throws -> Void = { try MoneySnapshot.deleteSaved() }) {
+        saveSnapshot = save
+        removeSnapshot = remove
+    }
 
     func write(_ snapshot: MoneySnapshot, sequence: Int) throws {
         try lock.withLock {
             guard sequence > lastWritten else { return }
-            try snapshot.save()
+            try saveSnapshot(snapshot)
             lastWritten = sequence
         }
     }
@@ -21,7 +29,7 @@ final class SnapshotWriter: @unchecked Sendable {
         try lock.withLock {
             // Invalidate queued writes even if deletion partly fails.
             lastWritten = max(lastWritten, sequence)
-            try MoneySnapshot.deleteSaved()
+            try removeSnapshot()
         }
     }
 }

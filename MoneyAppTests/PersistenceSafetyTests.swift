@@ -212,3 +212,30 @@ struct SchemaVersionTests {
         cleanDirectory()
     }
 }
+
+@MainActor
+struct SnapshotOrderingTests {
+    @Test func olderWritesCannotResurrectDeletedData() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "snapshot.json")
+        let writer = SnapshotWriter(save: { snapshot in
+            try JSONEncoder().encode(snapshot).write(to: file, options: .atomic)
+        }, remove: {
+            try FileManager.default.removeItem(at: file)
+        })
+        let snapshot = MoneyStore.sampleSnapshot(now: .now, calendar: .current)
+        try writer.write(snapshot, sequence: 2)
+        let original = try Data(contentsOf: file)
+        var stale = snapshot
+        stale.payments = []
+        try writer.write(stale, sequence: 1)
+        #expect(try Data(contentsOf: file) == original)
+        try writer.delete(sequence: 3)
+        for sequence in 1...3 { try writer.write(stale, sequence: sequence) }
+        #expect(!FileManager.default.fileExists(atPath: file.path()))
+        try writer.write(snapshot, sequence: 4)
+        #expect(FileManager.default.fileExists(atPath: file.path()))
+    }
+}
