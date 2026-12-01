@@ -8,14 +8,18 @@ struct DailyBars: View {
     let currencyCode: String
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColor
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
+    /// How many leading bars have risen to their full height in the current wave.
+    @State private var revealedCount = 0
 
     var body: some View {
         Chart {
-            ForEach(days) { day in
+            ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
+                let shownTotal = index < revealedCount ? day.total : 0
                 BarMark(
                     x: .value("Day", day.day, unit: .day),
-                    y: .value("Spent", major(day.total))
+                    y: .value("Spent", major(shownTotal))
                 )
                 .foregroundStyle(barFill(isOver: day.total > dailyAllowance))
                 .cornerRadius(Metrics.chartMarkRadius)
@@ -33,6 +37,7 @@ struct DailyBars: View {
                         .foregroundStyle(Palette.iron)
                 }
         }
+        .chartYScale(domain: 0...yUpperBound)
         .chartYAxis {
             AxisMarks { value in
                 AxisGridLine()
@@ -43,8 +48,66 @@ struct DailyBars: View {
                 }
             }
         }
+        .animation(reduceMotion ? nil : .appSmooth, value: revealedCount)
+        .animation(reduceMotion ? nil : .appSmooth, value: dailyAllowance)
         .frame(height: 200)
         .padding(.vertical, 8)
+        .task(id: seriesSignature) {
+            await runBarWave()
+        }
+        .onChange(of: reduceMotion) { _, reduced in
+            if reduced { revealedCount = days.count }
+        }
+    }
+
+    private struct SeriesSignature: Equatable {
+        let firstDay: Date?
+        let lastDay: Date?
+        let count: Int
+        let totalSum: Int
+    }
+
+    private var seriesSignature: SeriesSignature {
+        SeriesSignature(
+            firstDay: days.first?.day,
+            lastDay: days.last?.day,
+            count: days.count,
+            totalSum: days.reduce(0) { $0 &+ $1.total }
+        )
+    }
+
+    /// Stable Y-axis ceiling so the scale and "Daily number" rule don't jump while bars rise.
+    private var yUpperBound: Double {
+        let maxSpent = days.map(\.total).max() ?? 0
+        let peak = max(0, max(maxSpent, dailyAllowance))
+        return max(1, major(peak) * 1.12)
+    }
+
+    /// Left-to-right height ripple on first appear and period changes (at most 8 batches).
+    @MainActor
+    private func runBarWave() async {
+        let count = days.count
+        guard count > 0 else {
+            revealedCount = 0
+            return
+        }
+        if reduceMotion {
+            revealedCount = count
+            return
+        }
+
+        // Commit the zero-height frame without animating the reset so the wave rises cleanly.
+        var reset = Transaction()
+        reset.disablesAnimations = true
+        withTransaction(reset) { revealedCount = 0 }
+
+        let batches = min(count, 8)
+        for batch in 1...batches {
+            do { try await Task.sleep(for: .milliseconds(22)) } catch { return }
+            guard !Task.isCancelled else { return }
+            let nextCount = (batch * count + batches - 1) / batches
+            revealedCount = min(count, nextCount)
+        }
     }
 
     /// Over-the-number days are amber; with Differentiate Without Color they're also striped.

@@ -6,6 +6,7 @@ import SwiftUI
 /// Averages use tracked days only; comparisons wait for 7 tracked days and 10 payments.
 struct ChartsView: View {
     @Environment(MoneyStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var offset = 0
 
     var body: some View {
@@ -48,10 +49,14 @@ struct ChartsView: View {
         .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("Earlier period", systemImage: "chevron.backward") { offset -= 1 }
-                    .disabled(!hasEarlierPayments(before: model.interval.start))
-                Button("Later period", systemImage: "chevron.forward") { offset += 1 }
-                    .disabled(offset >= 0)
+                Button("Earlier period", systemImage: "chevron.backward") {
+                    withAnimation(reduceMotion ? nil : .appSmooth) { offset -= 1 }
+                }
+                .disabled(!hasEarlierPayments(before: model.interval.start))
+                Button("Later period", systemImage: "chevron.forward") {
+                    withAnimation(reduceMotion ? nil : .appSmooth) { offset += 1 }
+                }
+                .disabled(offset >= 0)
             }
         }
         .haptic(.selection, trigger: offset)

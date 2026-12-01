@@ -7,6 +7,7 @@ import SwiftUI
 struct PlanView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The one sheet Plan shows, if any.
     @State private var sheet: PlanSheet?
     /// The split's value while its handle is being dragged, so the number above follows.
@@ -43,6 +44,8 @@ struct PlanView: View {
                             .font(.rowDetail)
                             .foregroundStyle(Palette.iron)
                             .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                            .contentTransition(.numericText())
+                            .animation(reduceMotion ? nil : .appSmooth, value: liveSetAside ?? store.plan.setAside ?? 0)
                             .padding(.horizontal, 4)
                     }
 

@@ -51,6 +51,7 @@ struct PlanSetAsideStepper: View {
                 .background(Palette.bone, in: .circle)
         }
         .buttonStyle(.pressable)
+        .buttonRepeatBehavior(.enabled)
     }
 
     private func less() {
