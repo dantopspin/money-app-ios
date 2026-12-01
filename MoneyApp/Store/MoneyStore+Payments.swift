@@ -1,0 +1,351 @@
+import Foundation
+
+extension MoneyStore {
+    // MARK: Payments
+
+    /// Inserts a new payment or replaces the one with the same id.
+    @discardableResult
+    func save(_ payment: Payment) -> Bool {
+        saveProblem = isWriteBlocked ? .unavailable : .cardOrCurrency
+        guard var payment = validatedPayment(payment) else { return false }
+        let old = payments.first(where: { $0.id == payment.id })
+        if let old {
+            if old.addedBy != nil { saveProblem = .addedBySomeoneElse; return false }
+            if (old.kind == .move) != (payment.kind == .move) { saveProblem = .changesKind; return false }
+        }
+        // A linked payment settles a specific obligation. A generic edit
+        // must not change its amount, direction or identity behind that bill.
+        if old?.billID != payment.billID { saveProblem = .settlesBill; return false }
+        if let billID = payment.billID {
+            guard let old, payment.kind == .moneyOut else { saveProblem = .settlesBill; return false }
+            // Only the payment that marks the bill paid is tied to it. One from a
+            // cycle that closed before occurrences existed edits like any other.
+            if let billIndex = bills.firstIndex(where: { $0.id == billID && $0.paidOn == old.date }) {
+                guard payment.amount == old.amount else { saveProblem = .settlesBill; return false }
+                guard payment.date == old.date || payment.date <= now else { saveProblem = .billPaidInFuture; return false }
+                bills[billIndex].paidOn = payment.date
+            }
+        }
+        if let old = payments.first(where: { $0.id == payment.id }), old.amount.currencyCode == payment.amount.currencyCode, old.planAmount.currencyCode == currencyCode, old.date == payment.date {
+            payment.planRate = old.planRate
+            payment.addedBy = old.addedBy
+        }
+        if payment.kind == .move {
+            guard let valued = valuedTransfer(payment, previous: payments.first { $0.id == payment.id }) else {
+                saveProblem = .needsRate
+                post(.paymentNeedsMatchingCard)
+                return false
+            }
+            payment = valued
+        } else {
+            payment = withPlanAmount(payment)
+        }
+        if let index = payments.firstIndex(where: { $0.id == payment.id }) {
+            payments[index] = payment
+        } else {
+            payments.append(payment)
+            offerUndo(.saved(payment))
+        }
+        saveProblem = nil
+        persist()
+        return true
+    }
+
+    /// Reject invalid local payment references rather than corrupt card balances.
+    ///
+    /// The card must exist and must be denominated in the payment's currency.
+    /// A euro purchase on a sterling card debits sterling at the bank's rate,
+    /// not euros, so recording EUR against that card would make its balance
+    /// describe money the account never held.
+    ///
+    /// Cross-currency is still supported, and this is what supports it: a card
+    /// may be denominated in any currency, and `withPlanAmount` converts its
+    /// payments into the plan's currency, holding `planRate` so the figure
+    /// stays fixed at what it was worth on the day.
+    private func validatedPayment(_ payment: Payment) -> Payment? {
+        guard !isWriteBlocked, payment.amount.minorUnits > 0,
+              let card = card(id: payment.cardID), card.currencyCode == payment.amount.currencyCode else {
+            post(.paymentNeedsMatchingCard)
+            return nil
+        }
+        if payment.kind == .move {
+            // Both actual account amounts must be present. Equal-currency moves
+            // must conserve their units; fees are separate expense records.
+            guard payment.billID == nil, payment.addedBy == nil,
+                  let destinationID = payment.destinationCardID, destinationID != card.id,
+                  let destination = self.card(id: destinationID),
+                  let credited = payment.destinationAmount,
+                  credited.minorUnits > 0, destination.currencyCode == credited.currencyCode,
+                  credited.currencyCode != payment.amount.currencyCode || credited == payment.amount
+            else { post(.paymentNeedsMatchingCard); return nil }
+        } else if payment.destinationCardID != nil || payment.destinationAmount != nil {
+            post(.paymentNeedsMatchingCard)
+            return nil
+        }
+        return payment
+    }
+
+    /// Freeze both valuations at entry. If one leg is in the plan currency,
+    /// the actual exchange defines the other leg's value; otherwise a usable
+    /// reference rate is needed. A note-only edit needs no live FX lookup.
+    private func valuedTransfer(_ transfer: Payment, previous: Payment?) -> Payment? {
+        guard let received = transfer.destinationAmount else { return nil }
+        var result = transfer
+        let sent = transfer.amount
+        if let previous, previous.date == transfer.date,
+           previous.amount == sent, previous.destinationAmount == received,
+           previous.planAmount.currencyCode == currencyCode,
+           let priorDestination = previous.destinationPlanAmount, priorDestination.currencyCode == currencyCode {
+            result.planAmount = previous.planAmount
+            result.planRate = previous.planRate
+            result.destinationPlanAmount = priorDestination
+            result.destinationPlanRate = previous.destinationPlanRate
+            return result
+        }
+        let value: Money
+        if sent.currencyCode == currencyCode { value = sent }
+        else if received.currencyCode == currencyCode { value = received }
+        else {
+            let historicalRate = previous.flatMap { old in
+                old.date == transfer.date && old.amount.currencyCode == sent.currencyCode && old.planAmount.currencyCode == currencyCode ? old.planRate : nil
+            }
+            guard let rate = historicalRate ?? rates?.rate(from: sent.currencyCode, to: currencyCode),
+                  let converted = Money.checked(major: sent.decimalValue * rate, currencyCode: currencyCode),
+                  converted.minorUnits > 0 else { return nil }
+            value = converted
+        }
+        result.planAmount = value
+        result.destinationPlanAmount = value
+        result.planRate = sent.currencyCode == currencyCode ? nil : value.decimalValue / sent.decimalValue
+        result.destinationPlanRate = received.currencyCode == currencyCode ? nil : value.decimalValue / received.decimalValue
+        return result
+    }
+
+    /// Removes a payment. Offers Undo unless the delete is itself an undo.
+    func delete(_ payment: Payment, offersUndo: Bool = true) {
+        guard !isWriteBlocked, let payment = payments.first(where: { $0.id == payment.id }), payment.addedBy == nil else { return }
+        payments.removeAll { $0.id == payment.id }
+        var billPaidOn: Date?
+        if let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == payment.date }) {
+            billPaidOn = bills[index].paidOn
+            bills[index].paidOn = nil
+        }
+        if offersUndo {
+            offerUndo(.deleted(payment, billPaidOn: billPaidOn))
+        }
+        persist()
+    }
+
+    /// Swipe right in History: copy a payment to now.
+    func duplicate(_ payment: Payment) {
+        let copy = Payment(
+            kind: payment.kind,
+            amount: payment.amount,
+            planAmount: payment.planAmount,
+            category: payment.category,
+            cardID: payment.cardID,
+            note: payment.note,
+            date: now,
+            destinationCardID: payment.destinationCardID,
+            destinationAmount: payment.destinationAmount
+        )
+        save(copy)
+    }
+
+    /// Reverses the last save or delete: from the tab bar's Undo, or a shake.
+    func undoLastChange() {
+        guard let change = lastChange else { return }
+        clearUndo()
+        switch change {
+        case .saved(let payment):
+            delete(payment, offersUndo: false)
+        case .deleted(let payment, let billPaidOn):
+            let legacyMove = payment.kind == .move && payment.destinationCardID == nil && payment.destinationAmount == nil
+            guard !isWriteBlocked, (legacyMove ? card(id: payment.cardID)?.currencyCode == payment.amount.currencyCode : validatedPayment(payment) != nil), !payments.contains(where: { $0.id == payment.id }) else { return }
+            if let billID = payment.billID, billPaidOn != nil {
+                guard bills.contains(where: { $0.id == billID && !$0.isPaid }),
+                      !payments.contains(where: { $0.billID == billID }) else { return }
+            }
+            payments.append(payment)
+            if let billPaidOn, let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == nil }) {
+                bills[index].paidOn = billPaidOn
+            }
+            persist()
+        }
+    }
+
+    /// "Mark paid": records the bill's payment and marks it paid today.
+    /// Plan's split: put money aside before payday. Clamped to what's free; 0 clears it.
+    func setAside(_ minorUnits: Int) {
+        let value = min(max(0, minorUnits), maxSetAside)
+        plan.setAside = value == 0 ? nil : value
+        save()
+    }
+
+    /// The occurrence kept beyond payday is shown, but belongs to the next cycle.
+    func canMarkPaid(_ bill: Bill) -> Bool {
+        !bill.isPaid && bill.dueDate < plan.end
+    }
+
+    @discardableResult
+    func markPaid(_ bill: Bill) -> Bool {
+        guard let index = bills.firstIndex(where: { $0.id == bill.id }), !bills[index].isPaid, bills[index].dueDate < plan.end else { return false }
+        let current = bills[index]
+        guard let cardID = (defaultCard.flatMap { $0.currencyCode == current.amount.currencyCode ? $0 : nil } ?? cards.first(where: { $0.currencyCode == current.amount.currencyCode }))?.id else { post(.paymentNeedsMatchingCard); return false }
+        let payment = Payment(amount: current.amount, category: .bills, cardID: cardID, note: current.name, date: now, billID: current.id)
+        guard validatedPayment(payment) != nil else { return false }
+        bills[index].paidOn = now
+        payments.append(withPlanAmount(payment))
+        persist()
+        return true
+    }
+
+    /// "Save all": payments said out loud. Repeating ones also become bills,
+    /// next due one period from now.
+    @discardableResult
+    func saveSpoken(_ items: [SpokenPayment], cardID: Card.ID) -> Bool {
+        // Said out loud, an amount is in the currency of the card it goes on.
+        guard !isWriteBlocked, let code = card(id: cardID)?.currencyCode, !items.isEmpty,
+              items.allSatisfy({ $0.minorUnits > 0 && $0.kind != .move }),
+              items.allSatisfy({ item in
+                  item.repeats == nil || item.kind != .moneyOut || toPlanCurrency(Money(minorUnits: item.minorUnits, currencyCode: code)) != nil
+              })
+        else { post(.paymentNeedsMatchingCard); return false }
+        for item in items {
+            let amount = Money(minorUnits: item.minorUnits, currencyCode: code)
+            payments.append(withPlanAmount(Payment(kind: item.kind, amount: amount, category: item.category, cardID: cardID, note: item.note, date: now)))
+            if let repeats = item.repeats, item.kind == .moneyOut {
+                var bill = Bill(name: item.note, amount: amount, dueDate: nextDueDate(after: now, repeats: repeats), repeats: repeats, systemImage: item.category.systemImage)
+                bill.planValuation = toPlanCurrency(amount)
+                bills.append(bill)
+            }
+        }
+        persist()
+        return true
+    }
+
+    func nextDueDate(after date: Date, repeats: Bill.Repeat) -> Date {
+        CycleRoller.nextDueDate(after: date, repeats: repeats, calendar: calendar)
+    }
+
+    /// Siri / Shortcuts: a payment caught from Apple Pay waits in the Check list.
+    func catchPayment(amount: Money, merchant: String) {
+        guard let cardID = defaultCard?.id else { return }
+        let category = SpokenPaymentParser.guessCategory(for: merchant.lowercased())
+        let duplicate = checkItems.contains { $0.amount == amount && $0.merchant == merchant }
+            || payments.contains { $0.amount == amount && $0.note == merchant && calendar.isDate($0.date, inSameDayAs: now) }
+        checkItems.append(CheckItem(amount: amount, merchant: merchant, source: .applePay, suggestedCategory: category, suggestedCardID: cardID, date: now, isMaybeDuplicate: duplicate))
+        persist()
+    }
+
+    @discardableResult
+    func addBill(_ bill: Bill) -> Bool {
+        guard !isWriteBlocked, bill.amount.minorUnits > 0, let value = toPlanCurrency(bill.amount) else { return false }
+        var bill = bill
+        bill.planValuation = value
+        bills.append(bill)
+        persist()
+        return true
+    }
+
+    /// Close only future unpaid occurrences. Overdue and paid records survive.
+    func stopBillSeries(_ bill: Bill) -> Bool {
+        guard !isWriteBlocked, bills.contains(where: { $0.recurringID == bill.recurringID && $0.seriesClosed != true }) else { return false }
+        let series = bill.recurringID
+        bills.removeAll { $0.recurringID == series && !$0.isPaid && $0.dueDate >= startOfToday }
+        for index in bills.indices where bills[index].recurringID == series {
+            bills[index].seriesClosed = true
+        }
+        persist()
+        return true
+    }
+
+    private func isOpenAndUpcoming(_ bill: Bill) -> Bool {
+        !bill.isPaid && bill.dueDate >= startOfToday
+    }
+
+    /// Where an edit to this bill's schedule starts: the bill itself while it is
+    /// still to come, else the next one that is. Never the date of a bill already
+    /// paid or overdue: those stay, so it would be charged twice.
+    func nextEditableDue(for bill: Bill) -> Date {
+        if isOpenAndUpcoming(bill) { return bill.dueDate }
+        let series = bills.filter { $0.recurringID == bill.recurringID }
+        if let next = series.filter(isOpenAndUpcoming).map(\.dueDate).min() { return next }
+        var due = series.map(\.dueDate).max() ?? bill.dueDate
+        repeat {
+            let next = nextDueDate(after: due, repeats: bill.repeats)
+            guard next > due else { return startOfToday }
+            due = next
+        } while due < startOfToday
+        return due
+    }
+
+    /// Schedule changes take effect prospectively, never editing historical debt.
+    /// Bills due before the one edited keep what they were.
+    func replaceBillSeries(_ old: Bill, with replacement: Bill) -> Bool {
+        guard !isWriteBlocked, replacement.amount.minorUnits > 0,
+              let value = toPlanCurrency(replacement.amount),
+              replacement.dueDate >= startOfToday,
+              bills.contains(where: { $0.recurringID == old.recurringID && $0.seriesClosed != true }) else { return false }
+        let series = old.recurringID
+        let editedDue = nextEditableDue(for: old)
+        let edited = bills.first { $0.recurringID == series && $0.dueDate == editedDue }
+        let cutoff = calendar.startOfDay(for: editedDue)
+        bills.removeAll { $0.recurringID == series && isOpenAndUpcoming($0) && $0.dueDate >= cutoff }
+        for index in bills.indices where bills[index].recurringID == series {
+            bills[index].seriesClosed = true
+        }
+        var replacement = replacement
+        replacement.planValuation = value
+        replacement.systemImage = old.systemImage
+        // Same schedule: keep its anchor, so rent on the 31st edited in February
+        // doesn't become rent on the 28th.
+        if let edited, edited.repeats == replacement.repeats,
+           calendar.isDate(edited.dueDate, inSameDayAs: replacement.dueDate) {
+            replacement.scheduleAnchor = edited.scheduleAnchor
+            replacement.occurrenceIndex = edited.occurrenceIndex
+        }
+        bills.append(replacement)
+        // A later bill already paid early must not be asked for again.
+        bills = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
+        let paidDays = Set(bills.filter { $0.recurringID == series && $0.isPaid }.map { calendar.startOfDay(for: $0.dueDate) })
+        bills.removeAll { $0.recurringID == replacement.recurringID && $0.dueDate < plan.end && paidDays.contains(calendar.startOfDay(for: $0.dueDate)) }
+        persist()
+        return true
+    }
+
+    // MARK: Check list
+
+    func confirm(_ item: CheckItem) {
+        guard checkItems.contains(where: { $0.id == item.id }) else { return }
+        if !payments.contains(where: { $0.id == item.id }), !save(item.asPayment) { return }
+        checkItems.removeAll { $0.id == item.id }
+        persist()
+    }
+
+    func reject(_ item: CheckItem) {
+        checkItems.removeAll { $0.id == item.id }
+        persist()
+    }
+
+    func confirmAll() {
+        let items = checkItems
+        var confirmed = Set<UUID>()
+        for item in items {
+            guard let payment = validatedPayment(item.asPayment) else { continue }
+            if !payments.contains(where: { $0.id == payment.id }) {
+                payments.append(withPlanAmount(payment))
+            }
+            confirmed.insert(item.id)
+        }
+        checkItems.removeAll { confirmed.contains($0.id) }
+        if !confirmed.isEmpty { persist() }
+    }
+
+    /// After "Fix it", drop the item if the edited payment was saved.
+    func resolveIfSaved(_ item: CheckItem) {
+        guard payments.contains(where: { $0.id == item.id }) else { return }
+        checkItems.removeAll { $0.id == item.id }
+        persist()
+    }
+}

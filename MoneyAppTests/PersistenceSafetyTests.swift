@@ -261,3 +261,24 @@ struct RecoveryFileTests {
         } else { Issue.record("Newer backup must be preserved") }
     }
 }
+
+@MainActor
+struct RefactorRecoveryRegressionTests {
+    @Test("A newer backup survives loading an older primary snapshot")
+    func newerBackupSurvives() throws {
+        let helper = PersistenceSafetyTests()
+        helper.cleanDirectory()
+        defer { helper.cleanDirectory() }
+        var backup = helper.sampleSnapshot()
+        backup.version = MoneySnapshot.currentVersion + 1
+        let bytes = try JSONEncoder().encode(backup)
+        try helper.sampleSnapshot().save()
+        try bytes.write(to: MoneySnapshot.backupURL)
+        guard case .tooNew(let version) = MoneySnapshot.load() else {
+            Issue.record("Newer backup must block older writes")
+            return
+        }
+        #expect(version == backup.version)
+        #expect(try Data(contentsOf: MoneySnapshot.backupURL) == bytes)
+    }
+}
