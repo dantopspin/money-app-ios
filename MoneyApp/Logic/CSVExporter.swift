@@ -5,7 +5,7 @@ import Foundation
 enum CSVExporter {
     static func csv(payments: [Payment], cards: [Card]) -> String {
         let cardNames = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0.name) })
-        var lines = ["Date,Amount,Currency,Type,What for,Card,Description"]
+        var lines = ["Date,Amount,Currency,Type,What for,Card,Description,Destination account,Destination amount,Destination currency"]
         for payment in payments.sorted(by: { $0.date < $1.date }) {
             let sign = payment.kind == .moneyOut ? "-" : ""
             let fields = [
@@ -16,6 +16,9 @@ enum CSVExporter {
                 String(localized: payment.category.title),
                 cardNames[payment.cardID] ?? "",
                 payment.note,
+                payment.destinationCardID.flatMap { cardNames[$0] } ?? "",
+                payment.destinationAmount.map { plain($0) } ?? "",
+                payment.destinationAmount?.currencyCode ?? "",
             ]
             lines.append(fields.map(escape).joined(separator: ","))
         }

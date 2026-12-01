@@ -36,16 +36,30 @@ struct RateTableTests {
 
 @MainActor
 struct CurrencyConversionTests {
-    func eurPayment(_ store: MoneyStore) -> Payment {
-        Payment(amount: Money(minorUnits: 1_000, currencyCode: "EUR"), category: .eatingOut, cardID: store.cards[0].id, date: store.now)
+    /// A euro account, held alongside the sterling plan. A payment goes on a
+    /// card in its own currency: the balance is kept in the account's money, so
+    /// EUR on a GBP card would describe money the account never held.
+    /// Converting to the plan's currency is `planAmount`'s job, not the card's.
+    ///
+    /// Added before the figure under test is read, so the allowance both sides
+    /// of the save is measured against the same set of cards.
+    func eurAccount(_ store: MoneyStore) -> Card {
+        let euro = Card(name: "Euro account", currencyCode: "EUR", tint: .violet, openingBalance: 100_000)
+        store.cards.append(euro)
+        return euro
+    }
+
+    func eurPayment(on card: Card, in store: MoneyStore) -> Payment {
+        Payment(amount: Money(minorUnits: 1_000, currencyCode: "EUR"), category: .eatingOut, cardID: card.id, date: store.now)
     }
 
     @Test("A euro payment is fixed in pounds at today's rate and lowers the ring")
     func convertsOnSave() {
         let store = MoneyStore.sample()
         store.rates = RateTable(base: "GBP", rates: ["EUR": Decimal(string: "1.25") ?? 0], updatedAt: .now)
+        let euro = eurAccount(store)
         let before = store.allowance.remainingToday
-        store.save(eurPayment(store))
+        store.save(eurPayment(on: euro, in: store))
         let saved = store.payments.last
         #expect(saved?.planAmount == Money(minorUnits: 800, currencyCode: "GBP"))
         #expect(saved?.planRate == Decimal(string: "0.8"))
@@ -56,8 +70,9 @@ struct CurrencyConversionTests {
     func pendingWithoutRates() {
         let store = MoneyStore.sample()
         store.rates = nil
+        let euro = eurAccount(store)
         let before = store.allowance.remainingToday
-        store.save(eurPayment(store))
+        store.save(eurPayment(on: euro, in: store))
         #expect(store.pendingConversionCount == 1)
         #expect(store.allowance.remainingToday == before)
     }
@@ -155,5 +170,34 @@ struct PillGeometryTests {
         let inset = PillLabel.textInset(height: 44, base: 12)
         #expect(abs(inset - (12 + 22 * (1 - Double.pi / 4))) < 0.0001)
         #expect(abs(inset - 16.72) < 0.01)
+    }
+}
+
+/// What the save guard may and may not reject.
+///
+/// A card's currency and its payments' currency are the same thing — the
+/// balance is kept in the account's own money. Cross-currency support lives one
+/// level up, in `planAmount`. These two tests pin down that boundary, which
+/// four tests above depend on without stating.
+@MainActor
+struct PaymentValidationTests {
+    @Test("A card in another currency converts into the plan")
+    func foreignCardConverts() throws {
+        let store = MoneyStore.sample()
+        store.rates = RateTable(base: "GBP", rates: ["EUR": Decimal(string: "1.25") ?? 0], updatedAt: .now)
+        let euro = Card(name: "Euro account", currencyCode: "EUR", tint: .violet, openingBalance: 100_000)
+        store.cards.append(euro)
+        #expect(store.save(Payment(amount: Money(minorUnits: 1_000, currencyCode: "EUR"), category: .eatingOut, cardID: euro.id, date: store.now)))
+        #expect(store.payments.last?.planAmount == Money(minorUnits: 800, currencyCode: store.currencyCode))
+    }
+
+    @Test("A payment in a currency the card does not hold is refused")
+    func mismatchedPaymentIsRejected() throws {
+        let store = MoneyStore.sample()
+        let card = try #require(store.cards.first)
+        #expect(card.currencyCode == store.currencyCode)
+        let wrong = Payment(amount: Money(minorUnits: 1_000, currencyCode: "EUR"), category: .eatingOut, cardID: card.id, date: store.now)
+        #expect(!store.save(wrong))
+        #expect(store.payments.contains { $0.id == wrong.id } == false)
     }
 }

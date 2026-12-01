@@ -11,6 +11,7 @@ struct VoiceEntrySheet: View {
     @State private var typed = ""
     @State private var items: [SpokenPayment] = []
     @State private var savedTicks = 0
+    @State private var saveFailed = false
 
     var body: some View {
         NavigationStack {
@@ -28,7 +29,7 @@ struct VoiceEntrySheet: View {
                         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
                             SectionHeader(title: "Check these")
                             ForEach($items) { $item in
-                                SpokenPaymentRow(item: $item, currencyCode: store.currencyCode) {
+                                SpokenPaymentRow(item: $item, currencyCode: store.defaultCard?.currencyCode ?? store.currencyCode) {
                                     withAnimation(.appSmooth) { items.removeAll { $0.id == item.id } }
                                 }
                             }
@@ -73,6 +74,11 @@ struct VoiceEntrySheet: View {
             .haptic(.success, trigger: savedTicks)
             .haptic(.impact(weight: .light), trigger: items.count)
         }
+        .alert("Payments not saved", isPresented: $saveFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Check the amounts. A repeating bill in another currency also needs today's exchange rate.")
+        }
         .horizontalBarsOnly()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -88,13 +94,13 @@ struct VoiceEntrySheet: View {
     }
 
     private func parse(_ text: String) {
-        items = SpokenPaymentParser.parse(text, fractionDigits: CurrencyInfo.fractionDigits(for: store.currencyCode))
+        items = SpokenPaymentParser.parse(text, fractionDigits: CurrencyInfo.fractionDigits(for: store.defaultCard?.currencyCode ?? store.currencyCode))
     }
 
     private func saveAll() {
         guard let cardID = store.defaultCard?.id else { return }
         capture.stop()
-        store.saveSpoken(items, cardID: cardID)
+        guard store.saveSpoken(items, cardID: cardID) else { saveFailed = true; return }
         savedTicks += 1
         dismiss()
         onFinish()

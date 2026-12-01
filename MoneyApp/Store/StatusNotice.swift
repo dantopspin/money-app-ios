@@ -6,6 +6,7 @@ import Foundation
 enum StatusNotice: Equatable, Sendable {
     case ratesFailed
     case syncFailed
+    case paymentNeedsMatchingCard
     /// A shared plan kept in another currency. Its number can't cross over.
     case sharedCurrencyMismatch(shared: String, mine: String)
 
@@ -13,6 +14,7 @@ enum StatusNotice: Equatable, Sendable {
         switch self {
         case .ratesFailed: "Couldn't update exchange rates"
         case .syncFailed: "Couldn't sync the shared plan"
+        case .paymentNeedsMatchingCard: "Payment not saved. Check the card and currency."
         case .sharedCurrencyMismatch(let shared, let mine):
             "That plan is in \(shared) and yours is in \(mine), so its number stays separate"
         }
@@ -22,7 +24,7 @@ enum StatusNotice: Equatable, Sendable {
         switch self {
         case .ratesFailed: "arrow.triangle.2.circlepath"
         case .syncFailed: "person.2.slash"
-        case .sharedCurrencyMismatch: "exclamationmark.triangle"
+        case .sharedCurrencyMismatch, .paymentNeedsMatchingCard: "exclamationmark.triangle"
         }
     }
 
@@ -31,7 +33,7 @@ enum StatusNotice: Equatable, Sendable {
     var isRetryable: Bool {
         switch self {
         case .ratesFailed, .syncFailed: true
-        case .sharedCurrencyMismatch: false
+        case .sharedCurrencyMismatch, .paymentNeedsMatchingCard: false
         }
     }
 }

@@ -24,6 +24,12 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
     /// When it was paid this period. `nil` means unpaid.
     var paidOn: Date?
     var systemImage: String
+    /// Stable series identity and original calendar anchor; legacy bills seed their own series.
+    var seriesID: UUID?
+    var scheduleAnchor: Date?
+    var occurrenceIndex: Int?
+    /// A closed series retains its historical obligations but generates no more.
+    var seriesClosed: Bool?
 
     init(
         id: UUID = UUID(),
@@ -43,5 +49,22 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
         self.systemImage = systemImage
     }
 
+    /// Frozen estimate for the obligation, in the plan currency.
+    /// Original units remain authoritative for settlement.
+    var planValuation: Money?
+
+    func reservedUnits(in currency: String) -> Int {
+        if amount.currencyCode == currency { return amount.minorUnits }
+        if let planValuation, planValuation.currencyCode == currency { return planValuation.minorUnits }
+        // No rate yet. Counted as 0, as a payment without a rate is; Today says so.
+        return 0
+    }
+
+    /// In another currency with no value in the plan's: it reserves nothing yet.
+    func isValuationPending(planCurrency: String) -> Bool {
+        amount.currencyCode != planCurrency && planValuation?.currencyCode != planCurrency
+    }
+
     var isPaid: Bool { paidOn != nil }
+    var recurringID: UUID { seriesID ?? id }
 }

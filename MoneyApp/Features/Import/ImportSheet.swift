@@ -41,6 +41,9 @@ struct ImportSheet: View {
                             }
                         }
                         LabeledContent("New payments", value: "\(newRows(in: result).count)")
+                        if otherCurrencyCount(in: result) > 0 {
+                            LabeledContent("Different currency", value: "\(otherCurrencyCount(in: result))")
+                        }
                         if copyCount(in: result) > 0 {
                             LabeledContent("Copies skipped", value: "\(copyCount(in: result))")
                         }
@@ -103,7 +106,8 @@ struct ImportSheet: View {
 
     private func newRows(in result: CSVImporter.Result) -> [ImportedRow] {
         result.rows.filter {
-            store.importable($0, onto: importCurrencyCode) && !store.isLikelyCopy($0, currencyCode: importCurrencyCode)
+            store.importable($0, onto: importCurrencyCode)
+                && !store.isLikelyCopy($0, currencyCode: importCurrencyCode, cardID: cardID)
         }
     }
 

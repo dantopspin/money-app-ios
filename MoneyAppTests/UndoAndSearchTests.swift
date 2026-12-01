@@ -67,6 +67,36 @@ struct HistoryTokenTests {
 }
 
 @MainActor
+struct TransactionInteractionTests {
+    @Test func deletingMissingPaymentDoesNotOfferUndo() throws {
+        let store = MoneyStore.sample()
+        let card = try #require(store.cards.first)
+        let absent = Payment(amount: Money(minorUnits: 100, currencyCode: store.currencyCode), category: .groceries, cardID: card.id)
+        let count = store.payments.count
+        store.delete(absent)
+        #expect(store.lastChange == nil)
+        #expect(store.payments.count == count)
+    }
+
+    @Test func categorySuggestionUsesNewestMatchingKind() throws {
+        let card = UUID()
+        let now = Date.now
+        let model = AddPaymentModel(editing: nil, currencyCode: "GBP")
+        model.note = "Market"
+        let payments = [
+            Payment(amount: Money(minorUnits: 100, currencyCode: "GBP"), category: .groceries, cardID: card, note: "Market", date: now),
+            Payment(amount: Money(minorUnits: 100, currencyCode: "GBP"), category: .shopping, cardID: card, note: "Market", date: now.addingTimeInterval(-100)),
+            Payment(kind: .moneyIn, amount: Money(minorUnits: 100, currencyCode: "GBP"), category: .income, cardID: card, note: "Market", date: now.addingTimeInterval(100))
+        ]
+        model.suggestCategory(from: payments)
+        #expect(model.suggestedCategory == .groceries)
+        model.note = "Unknown"
+        model.suggestCategory(from: payments)
+        #expect(model.suggestedCategory == nil)
+    }
+}
+
+@MainActor
 struct HistoryCacheTests {
     @Test func historyUpdatesAfterPaymentsAndFiltersChange() throws {
         let store = MoneyStore.sample()

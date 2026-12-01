@@ -17,8 +17,10 @@ struct PrimaryActionButton: View {
         self.action = action
     }
 
+    @Environment(\.isEnabled) private var environmentEnabled
+
     var body: some View {
-        if isEnabled {
+        if isEnabled && environmentEnabled {
             available
         } else {
             Button(action: action) {

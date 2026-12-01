@@ -23,7 +23,7 @@ struct RateTable: Codable, Equatable, Sendable {
     /// Converts and rounds half up to the target currency's own minor units.
     func convert(_ money: Money, to code: String) -> Money? {
         guard let rate = rate(from: money.currencyCode, to: code) else { return nil }
-        return Money(major: money.decimalValue * rate, currencyCode: code)
+        return Money.checked(major: money.decimalValue * rate, currencyCode: code)
     }
 
     /// Rates older than this are refreshed when the app opens.

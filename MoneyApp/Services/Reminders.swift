@@ -74,8 +74,8 @@ enum Reminders {
 
             let content = UNMutableNotificationContent()
             content.title = String(localized: "\(bill.name) is due tomorrow")
-            let amount = (store.toPlanCurrency(bill.amount) ?? bill.amount).formatted()
-            content.body = String(localized: "\(amount) is already counted in your daily number.")
+            let amount = bill.amount.formatted()
+            content.body = String(localized: "\(amount) is due tomorrow.")
             content.sound = .default
             content.threadIdentifier = "bills"
             content.interruptionLevel = .active

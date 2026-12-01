@@ -33,6 +33,7 @@ struct MoneyApp: App {
                 // A new day means a new daily number, and a payday that passed
                 // while the app was shut means a new cycle.
                 store.now = .now
+                store.retryLoad()
                 store.rollCyclesIfNeeded()
                 ReviewMoments.recordActiveDay(.now)
                 Task {

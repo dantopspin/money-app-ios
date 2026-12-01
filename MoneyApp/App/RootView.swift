@@ -10,13 +10,27 @@ struct RootView: View {
     @AppStorage("importAfterOnboarding") private var importAfterOnboarding = false
     /// Pairs window-level sheets with the buttons they grow out of (`ZoomSource`).
     @Namespace private var zoom
+    @State private var confirmReset = false
+    @State private var resetError: String?
 
     var body: some View {
         @Bindable var router = router
         @Bindable var store = store
 
         ZStack {
-            if hasFinishedOnboarding {
+            if store.isWriteBlocked {
+                VStack(spacing: 16) {
+                    Text("Your saved data is unavailable")
+                        .font(.sectionTitle)
+                    Text("Your records are protected. Try again after unlocking your iPhone, or update Money if your data was saved by a newer version.")
+                        .font(.rowDetail)
+                        .multilineTextAlignment(.center)
+                    PrimaryActionButton("Try again") { store.retryLoad() }
+                    Button("Delete saved data and start again", role: .destructive) { confirmReset = true }
+                    if let resetError { Text(resetError).font(.rowDetail) }
+                }
+                .padding()
+            } else if hasFinishedOnboarding {
                 MainTabView()
                     .transition(.opacity)
             } else {
@@ -49,7 +63,21 @@ struct RootView: View {
         .sheet(item: $store.sharedWelcome) { welcome in
             SharedPlanWelcomeSheet(welcome: welcome)
         }
-        .onOpenURL(perform: router.open)
+        .confirmationDialog("Permanently delete your saved data?", isPresented: $confirmReset, titleVisibility: .visible) {
+            Button("Delete saved data", role: .destructive) {
+                do { try store.startFresh() } catch { resetError = error.localizedDescription }
+            }
+        } message: {
+            if store.sharing.isActive {
+                Text("This removes your financial records and recovery copies from this iPhone, and it stops syncing your shared plan. The plan stays in iCloud for the others. It cannot be undone.")
+            } else {
+                Text("This removes your financial records and recovery copies from this iPhone. It cannot be undone.")
+            }
+        }
+        .onOpenURL { url in
+            guard !store.isWriteBlocked else { return }
+            router.open(url)
+        }
         .environment(\.hapticsEnabled, hapticsEnabled)
         .preferredColorScheme(appearance.colorScheme)
     }

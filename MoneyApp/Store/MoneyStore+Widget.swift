@@ -18,7 +18,9 @@ extension MoneyStore {
             tomorrowAmount: tomorrow,
             daysUntilPayday: daysUntilPayday,
             nextBillName: nextBill?.name,
-            nextBillAmount: nextBill.flatMap { toPlanCurrency($0.amount)?.minorUnits },
+            nextBillAmount: nextBill.flatMap { bill in
+                bill.amount.currencyCode == currencyCode ? bill.amount.minorUnits : bill.planValuation?.minorUnits
+            },
             nextBillDue: nextBill?.dueDate,
             cycleEnd: plan.end
         )

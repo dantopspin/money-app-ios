@@ -6,6 +6,13 @@ struct PlanBillRow: View {
     let bill: Bill
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
+    /// The edit sheet or the stop question. One value, so only one can be open.
+    @State private var presented: Presented?
+
+    private enum Presented: Identifiable {
+        case edit, stop
+        var id: Self { self }
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -44,11 +51,23 @@ struct PlanBillRow: View {
             }
         }
         .contextMenu {
+            if bill.seriesClosed != true {
+                Button("Edit future bills") { presented = .edit }
+                Button("Stop recurring bill", role: .destructive) { presented = .stop }
+            }
             if !bill.isPaid {
                 Button { markPaid() } label: {
                     Label { Text("Mark paid") } icon: { Image.app("checkmark") }
                 }
             }
+        }
+        .sheet(item: Binding { presented == .edit ? presented : nil } set: { presented = $0 }) { _ in
+            AddBillSheet(editing: bill, nextDue: store.nextEditableDue(for: bill))
+        }
+        .confirmationDialog("Stop future bills?", isPresented: Binding { presented == .stop } set: { if !$0 { presented = nil } }, titleVisibility: .visible) {
+            Button("Stop future bills", role: .destructive) { _ = store.stopBillSeries(bill) }
+        } message: {
+            Text("Paid and overdue bills will be kept. Future unpaid bills will be removed.")
         }
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: Text("Mark paid")) { markPaid() }
@@ -65,7 +84,8 @@ struct PlanBillRow: View {
         if bill.isPaid { return String(localized: "Paid") }
         let date = bill.dueDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
         switch days {
-        case ..<1: return String(localized: "Today · \(date)")
+        case ..<0: return String(localized: "Overdue · \(date)")
+        case 0: return String(localized: "Today · \(date)")
         case 1: return String(localized: "Tomorrow · \(date)")
         default: return String(localized: "\(date) · in \(days) days")
         }
@@ -73,6 +93,6 @@ struct PlanBillRow: View {
 
     private func markPaid() {
         guard !bill.isPaid else { return }
-        withAnimation(.appSmooth) { store.markPaid(bill) }
+        _ = withAnimation(.appSmooth) { store.markPaid(bill) }
     }
 }

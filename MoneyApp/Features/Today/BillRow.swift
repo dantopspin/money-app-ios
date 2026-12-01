@@ -25,7 +25,7 @@ struct BillRow: View {
                 if isLarge {
                     amount
                         .padding(.top, 4)
-                    markPaidButton
+                    if canMarkPaid { markPaidButton }
                 }
             }
 
@@ -34,7 +34,7 @@ struct BillRow: View {
 
                 VStack(alignment: .trailing, spacing: 6) {
                     amount
-                    markPaidButton
+                    if canMarkPaid { markPaidButton }
                 }
                 .layoutPriority(1)
             }
@@ -44,14 +44,20 @@ struct BillRow: View {
         .frame(minHeight: Metrics.minTapTarget)
         .background(Palette.paper)
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            Button("Mark paid", systemImage: "checkmark", action: markPaid)
-                .tint(Palette.ok)
+            if canMarkPaid {
+                Button("Mark paid", systemImage: "checkmark", action: markPaid)
+                    .tint(Palette.ok)
+            }
         }
         .contextMenu {
-            Button("Mark paid", systemImage: "checkmark.circle", action: markPaid)
+            if canMarkPaid {
+                Button("Mark paid", systemImage: "checkmark.circle", action: markPaid)
+            }
         }
         .haptic(.success, trigger: paidTrigger)
     }
+
+    private var canMarkPaid: Bool { store.canMarkPaid(bill) }
 
     private var amount: some View {
         Text(bill.amount.formatted(locale: locale))
@@ -68,9 +74,6 @@ struct BillRow: View {
     }
 
     private func markPaid() {
-        withAnimation(.appSmooth) {
-            store.markPaid(bill)
-        }
-        paidTrigger += 1
+        if withAnimation(.appSmooth, { store.markPaid(bill) }) { paidTrigger += 1 }
     }
 }

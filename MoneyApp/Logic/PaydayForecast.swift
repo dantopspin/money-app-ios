@@ -31,8 +31,8 @@ struct PaydayForecast: Equatable, Sendable {
         let spentSoFar = spending.sum
 
         let unpaid = bills
-            .filter { !$0.isPaid && $0.dueDate >= today && $0.dueDate < plan.end }
-            .reduce(0) { $0 + $1.amount.minorUnits }
+            .filter { !$0.isPaid && $0.dueDate < plan.end }
+            .reduce(0) { $0.addingClamped($1.reservedUnits(in: plan.currencyCode)) }
 
         let firstPayment = payments.filter { plan.contains($0.date) }.map(\.date).min()
         let trackingStart = calendar.startOfDay(for: max(plan.start, firstPayment ?? today))
@@ -42,10 +42,10 @@ struct PaydayForecast: Equatable, Sendable {
         let pace = AllowanceCalculator.divideRounded(everyday, by: trackedDays)
         let daysAfterToday = AllowanceCalculator.daysLeft(from: today, to: plan.end, calendar: calendar) - 1
 
-        let projected = spentSoFar + unpaid + pace * max(0, daysAfterToday)
+        let projected = spentSoFar.addingClamped(unpaid).addingClamped(pace.multipliedClamped(by: max(0, daysAfterToday)))
         let hasAnyPayment = firstPayment != nil
         return PaydayForecast(
-            projectedLeft: plan.limit.minorUnits - projected,
+            projectedLeft: plan.limit.minorUnits.subtractingClamped(projected),
             everydayPace: pace,
             trackedDays: hasAnyPayment ? trackedDays : 0
         )

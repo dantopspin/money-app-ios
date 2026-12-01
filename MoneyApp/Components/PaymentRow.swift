@@ -60,9 +60,15 @@ struct PaymentRow: View {
 
     private var amountText: String {
         switch payment.kind {
-        case .moneyIn: "+\(formattedAmount)"
-        case .moneyOut: "−\(formattedAmount)"
-        case .move: formattedAmount
+        // Every case returns explicitly: one of them is more than a single
+        // expression, so the implicit-return form doesn't compile here.
+        case .moneyIn: return "+\(formattedAmount)"
+        case .moneyOut: return "−\(formattedAmount)"
+        case .move:
+            if let received = payment.destinationAmount, received.currencyCode != payment.amount.currencyCode {
+                return "\(formattedAmount) → \(received.formatted(locale: locale))"
+            }
+            return formattedAmount
         }
     }
 
@@ -87,6 +93,11 @@ struct PaymentRow: View {
     /// the least of the three; VoiceOver still reads it from custom content, and
     /// tapping the row shows it in full.
     private var subtitle: String {
+        if payment.kind == .move {
+            let from = cardName ?? String(localized: "Unknown account")
+            let to = payment.destinationCardID.flatMap { store.card(id: $0)?.name } ?? String(localized: "Unknown destination")
+            return "\(from) → \(to)"
+        }
         let category = String(localized: payment.category.title)
         // One card means naming it on every row says nothing.
         let source = payment.addedBy ?? (store.cards.count > 1 ? cardName : nil)

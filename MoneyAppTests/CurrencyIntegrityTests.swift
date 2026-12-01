@@ -104,6 +104,40 @@ struct CurrencyIntegrityTests {
         #expect(store.defaultCard?.id == cash.id)
     }
 
+    @Test func editingPreservesHistoricalRate() throws {
+        let store = makeStore()
+        let card = try #require(store.cards.last)
+        let payment = Payment(amount: Money(minorUnits: 1900, currencyCode: "JPY"), category: .groceries, cardID: card.id, date: store.now)
+        #expect(store.save(payment))
+        let old = try #require(store.payments.first)
+        store.rates = RateTable(base: "GBP", rates: ["JPY": 200], updatedAt: .now)
+        var edited = payment
+        edited.note = "Edited note"
+        #expect(store.save(edited))
+        #expect(store.payments.first?.planAmount == old.planAmount)
+        #expect(store.payments.first?.planRate == old.planRate)
+    }
+
+    @Test func invalidAccountCannotReceivePayment() throws {
+        let store = makeStore()
+        let card = try #require(store.cards.last)
+        #expect(!store.save(Payment(amount: Money(minorUnits: 100, currencyCode: "GBP"), category: .groceries, cardID: card.id)))
+        #expect(!store.save(Payment(amount: Money(minorUnits: 100, currencyCode: "GBP"), category: .groceries, cardID: UUID())))
+        #expect(store.payments.isEmpty)
+    }
+
+    @Test func bulkConfirmationKeepsInvalidItemsForCorrection() throws {
+        let store = makeStore()
+        let card = try #require(store.cards.last)
+        let valid = CheckItem(amount: Money(minorUnits: 1900, currencyCode: "JPY"), merchant: "Lunch", source: .applePay, suggestedCategory: .eatingOut, suggestedCardID: card.id, date: store.now)
+        let invalid = CheckItem(amount: Money(minorUnits: 500, currencyCode: "GBP"), merchant: "Coffee", source: .applePay, suggestedCategory: .eatingOut, suggestedCardID: card.id, date: store.now)
+        store.checkItems = [valid, invalid]
+        store.confirmAll()
+        #expect(store.checkItems.map(\.id) == [invalid.id])
+        #expect(store.payments.map(\.id) == [valid.id])
+        #expect(store.payments.first?.planAmount.minorUnits == 1000)
+    }
+
     @Test("Money arithmetic saturates rather than trapping")
     func moneyDoesNotOverflow() {
         let huge = Money(minorUnits: .max, currencyCode: "GBP")
@@ -172,5 +206,130 @@ struct SpendableTotalTests {
         let summaries = store.cardSummaries
         #expect(try #require(summaries.first).balance.minorUnits == 100_000)
         #expect(try #require(summaries.first { $0.name == "Savings" }).caption != nil)
+    }
+}
+
+@MainActor
+struct AtomicTransferTests {
+    @Test func balancesAndBudgetAreConserved() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = Date.now
+        let start = calendar.startOfDay(for: now)
+        let end = try #require(calendar.date(byAdding: .day, value: 30, to: start))
+        let a = Card(name: "Cash", currencyCode: "GBP", tint: .violet, openingBalance: 100_000)
+        let b = Card(name: "Savings", currencyCode: "GBP", tint: .mint, openingBalance: 0, isSpendable: false)
+        let plan = SpendingPlan(limit: Money(minorUnits: 100_000, currencyCode: "GBP"), start: start, end: end, rhythm: .monthly, cycleOpeningCash: 100_000)
+        let store = MoneyStore(snapshot: MoneySnapshot(cards: [a,b], payments: [], bills: [], plan: plan, checkItems: []), now: now, calendar: calendar)
+        let amount = Money(minorUnits: 20_000, currencyCode: "GBP")
+        let transfer = Payment(kind: .move, amount: amount, category: .other, cardID: a.id, date: now, destinationCardID: b.id, destinationAmount: amount)
+        #expect(store.save(transfer))
+        #expect(store.balance(of: a).minorUnits == 80_000)
+        #expect(store.balance(of: b).minorUnits == 20_000)
+        #expect(store.plan.limit.minorUnits == 80_000)
+        #expect(store.payments.filter(\.isSpending).isEmpty)
+        #expect(CardFilter.card(b.id).includes(transfer))
+        let decoded = try JSONDecoder().decode(Payment.self, from: JSONEncoder().encode(transfer))
+        #expect(decoded == transfer)
+        store.delete(transfer)
+        #expect(store.balance(of: a).minorUnits == 100_000)
+        #expect(store.balance(of: b).minorUnits == 0)
+        store.undoLastChange()
+        #expect(store.balance(of: b).minorUnits == 20_000)
+        #expect(store.plan.limit.minorUnits == 80_000)
+        let invalid = Payment(kind: .move, amount: amount, category: .other, cardID: a.id, date: now)
+        #expect(!store.save(invalid))
+        #expect(store.payments.count == 1)
+    }
+}
+
+@MainActor
+struct ForeignTransferTests {
+    @Test func actualCreditAndFrozenValuation() throws {
+        let store = CurrencyIntegrityTests().makeStore()
+        let source = try #require(store.cards.first)
+        let destination = try #require(store.cards.last)
+        let sent = Money(minorUnits: 10000, currencyCode: "GBP")
+        let received = Money(minorUnits: 18750, currencyCode: "JPY")
+        let payment = Payment(kind: .move, amount: sent, category: .other, cardID: source.id, date: store.now, destinationCardID: destination.id, destinationAmount: received)
+        #expect(store.save(payment))
+        let saved = try #require(store.payments.first)
+        #expect(store.balance(of: source).minorUnits == 90000)
+        #expect(store.balance(of: destination).minorUnits == 68750)
+        #expect(saved.destinationPlanAmount == sent)
+        #expect(saved.destinationAmount == received)
+        #expect(!saved.isSpending)
+        store.rates = nil
+        var edited = payment
+        edited.note = "Changed note"
+        #expect(store.save(edited))
+        #expect(store.payments.first?.destinationPlanRate == saved.destinationPlanRate)
+        #expect(store.payments.first?.destinationPlanAmount == saved.destinationPlanAmount)
+        store.delete(payment)
+        store.undoLastChange()
+        #expect(store.balance(of: destination).minorUnits == 68750)
+    }
+    @Test func rejectsUnrepresentableAmounts() {
+        #expect(Money.checked(major: Decimal(Int.max), currencyCode: "GBP") == nil)
+        #expect(Money.checked(major: Decimal(1), currencyCode: "JPY")?.minorUnits == 1)
+    }
+}
+
+@MainActor
+struct FinalFinancialIntegrityTests {
+    @Test func voiceRejectsUnvaluedForeignRecurringWithoutPartialSave() throws {
+        let store = CurrencyIntegrityTests().makeStore()
+        let yen = try #require(store.cards.first { $0.currencyCode == "JPY" })
+        let items = [SpokenPayment(note: "Lunch", minorUnits: 1900, kind: .moneyOut, category: .eatingOut, repeats: nil),
+                     SpokenPayment(note: "Rent", minorUnits: 10000, kind: .moneyOut, category: .bills, repeats: .monthly)]
+        store.rates = nil
+        #expect(!store.saveSpoken(items, cardID: yen.id))
+        #expect(store.payments.isEmpty)
+        #expect(store.bills.isEmpty)
+        store.rates = RateTable(base: "GBP", rates: ["JPY": 190], updatedAt: .now)
+        #expect(store.saveSpoken([items[0]], cardID: yen.id))
+        #expect(store.payments.first?.planAmount.minorUnits == 1000)
+    }
+
+    @Test func linkedPaymentCannotChangeAmountOrKind() throws {
+        let store = CurrencyIntegrityTests().makeStore()
+        let bill = Bill(name: "Rent", amount: Money(minorUnits: 1000, currencyCode: "GBP"), dueDate: store.now)
+        store.addBill(bill)
+        #expect(store.markPaid(bill))
+        let original = try #require(store.payments.first)
+        var changed = original
+        changed.amount.minorUnits = 2000
+        #expect(!store.save(changed))
+        changed = original
+        changed.kind = .moneyIn
+        #expect(!store.save(changed))
+        changed = original
+        changed.note = "Rent paid"
+        #expect(store.save(changed))
+        #expect(store.bills.first(where: { $0.id == bill.id })?.paidOn == changed.date)
+        store.delete(changed)
+        #expect(store.bills.first(where: { $0.id == bill.id })?.paidOn == nil)
+        store.undoLastChange()
+        #expect(store.bills.first(where: { $0.id == bill.id })?.paidOn == changed.date)
+    }
+
+    @Test func overflowingConversionIsNotAccepted() {
+        let rate = RateTable(base: "GBP", rates: ["USD": 100], updatedAt: .now)
+        #expect(rate.convert(Money(minorUnits: Int.max, currencyCode: "GBP"), to: "USD") == nil)
+    }
+}
+
+@MainActor
+struct ForeignBillValuationTests {
+    @Test func foreignObligationUsesPlanUnitsAndActualAccountCurrency() throws {
+        let store = CurrencyIntegrityTests().makeStore()
+        let yen = try #require(store.cards.first { $0.currencyCode == "JPY" })
+        let bill = Bill(name: "Subscription", amount: Money(minorUnits: 1900, currencyCode: "JPY"), dueDate: store.now)
+        #expect(store.addBill(bill))
+        let saved = try #require(store.bills.first { $0.id == bill.id })
+        #expect(saved.planValuation?.minorUnits == 1000)
+        #expect(store.billsTotalThisPeriod == 1000)
+        #expect(store.markPaid(saved))
+        #expect(store.balance(of: yen).minorUnits == 48100)
+        #expect(store.payments.first?.planAmount.minorUnits == 1000)
     }
 }

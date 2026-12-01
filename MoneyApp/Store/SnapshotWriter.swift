@@ -1,30 +1,37 @@
 import Foundation
 
-/// Puts the saved file on disk away from the main actor.
-///
-/// Every change encoded the whole file and wrote it inline on the main actor:
-/// each payment saved, each imported row, each tick of a dragged split. At a few
-/// thousand payments that is a stall in the middle of whatever the person is
-/// doing, and it grows with the length of their history.
-///
-/// Writes are serialised by the actor and carry a sequence number, because two
-/// tasks awaiting the same actor may run in either order — without it an older
-/// snapshot could land on top of a newer one.
-actor SnapshotWriter {
+/// One serialization boundary for queued writes, synchronous lifecycle flushes
+/// and deletion. Encoding stays off the main actor for ordinary writes.
+/// The lock also covers the physical write: sequence checks alone cannot stop
+/// an older write that was already in flight when a direct flush began.
+final class SnapshotWriter: @unchecked Sendable {
     static let shared = SnapshotWriter()
-
+    private let lock = NSLock()
     private var lastWritten = 0
+    private let saveSnapshot: @Sendable (MoneySnapshot) throws -> Void
+    private let removeSnapshot: @Sendable () throws -> Void
 
-    func write(_ snapshot: MoneySnapshot, sequence: Int) throws {
-        // A newer state is already on disk; this one is history.
-        guard sequence > lastWritten else { return }
-        try snapshot.save()
-        lastWritten = sequence
+    init(save: @escaping @Sendable (MoneySnapshot) throws -> Void = { try $0.save() },
+         remove: @escaping @Sendable () throws -> Void = { try MoneySnapshot.deleteSaved() }) {
+        saveSnapshot = save
+        removeSnapshot = remove
     }
 
-    /// Tells the writer that the store wrote this sequence itself, so a queued
-    /// older write doesn't overwrite it.
-    func recordDirectWrite(sequence: Int) {
-        lastWritten = max(lastWritten, sequence)
+    func write(_ snapshot: MoneySnapshot, sequence: Int) throws {
+        try lock.withLock {
+            guard sequence > lastWritten else { return }
+            try saveSnapshot(snapshot)
+            // Only once it landed: a failed write must not make an older one that
+            // is skipped because of it look saved.
+            lastWritten = sequence
+        }
+    }
+
+    func delete(sequence: Int) throws {
+        try lock.withLock {
+            // Invalidate queued writes even if deletion partly fails.
+            lastWritten = max(lastWritten, sequence)
+            try removeSnapshot()
+        }
     }
 }

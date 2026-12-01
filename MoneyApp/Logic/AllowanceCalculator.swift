@@ -27,12 +27,12 @@ enum AllowanceCalculator {
 
         let spentBefore = inPlan.filter { $0.date < today }.sum
         let unpaidAtStartOfDay = bills
-            .filter { $0.dueDate >= today && $0.dueDate < plan.end }
+            .filter { $0.dueDate < plan.end }
             .filter { bill in
                 guard let paidOn = bill.paidOn else { return true }
                 return paidOn >= today
             }
-            .reduce(0) { $0 + $1.amount.minorUnits }
+            .reduce(0) { $0.addingClamped($1.reservedUnits(in: plan.currencyCode)) }
         let days = daysLeft(from: today, to: plan.end, calendar: calendar)
 
         let daily = dailyAmount(
@@ -43,14 +43,18 @@ enum AllowanceCalculator {
         )
 
         let todays = inPlan.filter { $0.date >= today && $0.date < tomorrow }
-        let everydayToday = todays.filter(\.isEveryday).sum
+        let reservedIDs = Set(bills.filter { $0.dueDate < plan.end && ($0.paidOn.map { $0 >= today } ?? true) }.map(\.id))
+        let everydayToday = todays.reduce(0) { total, payment in
+            guard let id = payment.billID, reservedIDs.contains(id), let bill = bills.first(where: { $0.id == id }) else { return total.addingClamped(payment.planAmount.minorUnits) }
+            return total.addingClamped(payment.planAmount.minorUnits.subtractingClamped(bill.reservedUnits(in: plan.currencyCode)))
+        }
 
         var tomorrowAmount: Int?
-        if daily - everydayToday < 0, days > 1 {
-            let spentThroughToday = spentBefore + todays.sum
+        if daily.subtractingClamped(everydayToday) < 0, days > 1 {
+            let spentThroughToday = spentBefore.addingClamped(todays.sum)
             let stillUnpaid = bills
-                .filter { !$0.isPaid && $0.dueDate >= today && $0.dueDate < plan.end }
-                .reduce(0) { $0 + $1.amount.minorUnits }
+                .filter { !$0.isPaid && $0.dueDate < plan.end }
+                .reduce(0) { $0.addingClamped($1.reservedUnits(in: plan.currencyCode)) }
             tomorrowAmount = dailyAmount(
                 limit: plan.spendable,
                 spentBefore: spentThroughToday,
@@ -65,7 +69,7 @@ enum AllowanceCalculator {
     /// A, rounded half away from zero to the nearest minor unit
     /// (the spec's worked example: £700 ÷ 13 = £53.85).
     static func dailyAmount(limit: Int, spentBefore: Int, unpaidBills: Int, daysLeft: Int) -> Int {
-        divideRounded(limit - spentBefore - unpaidBills, by: max(1, daysLeft))
+        divideRounded(limit.subtractingClamped(spentBefore).subtractingClamped(unpaidBills), by: max(1, daysLeft))
     }
 
     /// Days from `today` up to `end` (exclusive), counting today. Never below 1.

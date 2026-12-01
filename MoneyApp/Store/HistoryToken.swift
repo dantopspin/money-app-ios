@@ -33,6 +33,6 @@ enum HistoryToken: Hashable, Identifiable, Sendable {
             }
         }
         return (categories.isEmpty || categories.contains(payment.category))
-            && (cards.isEmpty || cards.contains(payment.cardID))
+            && (cards.isEmpty || cards.contains(where: { payment.touchesCard($0) }))
     }
 }

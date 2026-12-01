@@ -30,11 +30,12 @@ enum CloudRecords {
             record.recordType == paymentType,
             let id = UUID(uuidString: record.recordID.recordName),
             let kind = (record["kind"] as? String).flatMap(Payment.Kind.init(rawValue:)),
-            let amount = record["amount"] as? Int,
+            let amount = record["amount"] as? Int, amount > 0,
             let currency = record["currency"] as? String,
             let date = record["date"] as? Date
         else { return nil }
         let planAmount = (record["planAmount"] as? Int).map { Money(minorUnits: $0, currencyCode: record["planCurrency"] as? String ?? currency) }
+        guard planAmount.map({ $0.minorUnits >= 0 }) ?? true else { return nil }
         var payment = Payment(
             id: id,
             kind: kind,
@@ -67,10 +68,10 @@ enum CloudRecords {
     static func plan(from record: CKRecord) -> SpendingPlan? {
         guard
             record.recordType == planType,
-            let limit = record["limit"] as? Int,
+            let limit = record["limit"] as? Int, limit >= 0,
             let currency = record["currency"] as? String,
             let start = record["start"] as? Date,
-            let end = record["end"] as? Date
+            let end = record["end"] as? Date, end > start
         else { return nil }
         return SpendingPlan(limit: Money(minorUnits: limit, currencyCode: currency), start: start, end: end)
     }

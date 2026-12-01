@@ -35,6 +35,8 @@ final class MoneyStore {
 
     /// Counts changes so a queued write can tell whether it is still the newest.
     @ObservationIgnored private var writeSequence = 0
+    @ObservationIgnored private var pendingWrite: Task<Void, Never>?
+    @ObservationIgnored private let writer: SnapshotWriter?
     /// Set when the saved file was written by a newer version of the app. Nothing
     /// is written while it is on, so a downgrade can't truncate newer records.
     private(set) var isWriteBlocked = false
@@ -71,10 +73,17 @@ final class MoneyStore {
     /// The shared plan, when there is one. Observable on its own.
     @ObservationIgnored let sharing: SharedPlanService
 
-    init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current) {
+    /// Why the last `save` refused, so the sheet that asked can say so: a notice
+    /// would show behind it.
+    @ObservationIgnored private(set) var saveProblem: PaymentProblem?
+    /// A queued change was replaced by a durable write before it could ask for a sync.
+    @ObservationIgnored private(set) var hasUnsyncedWrite = false
+
+    init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current, writer: SnapshotWriter? = nil, sharing: SharedPlanService? = nil) {
+        self.writer = writer
         cards = snapshot.cards
         payments = snapshot.payments
-        bills = snapshot.bills
+        bills = CycleRoller.materialize(snapshot.bills, before: snapshot.plan.end, calendar: calendar)
         plan = snapshot.plan
         checkItems = snapshot.checkItems
         debts = snapshot.debts
@@ -83,9 +92,10 @@ final class MoneyStore {
         unseenCycleSummary = snapshot.unseenCycleSummary
         defaultCardID = snapshot.defaultCardID
         rates = ExchangeRateService.cached()
-        sharing = SharedPlanService()
+        self.sharing = sharing ?? SharedPlanService()
         self.now = now
         self.calendar = calendar
+        valueBills()
     }
 
     /// The app's one store. Siri and Shortcuts intents run in the app process
@@ -103,9 +113,9 @@ final class MoneyStore {
         case .loaded(let saved):
             // Rolling here would re-enter `shared`'s own initialisation, because
             // `persist()` reads it. The app rolls on its first task instead.
-            return MoneyStore(snapshot: saved, now: now, calendar: calendar)
+            return MoneyStore(snapshot: saved, now: now, calendar: calendar, writer: .shared)
         case .empty:
-            return sample(now: now, calendar: calendar)
+            return MoneyStore(snapshot: sampleSnapshot(now: now, calendar: calendar), now: now, calendar: calendar, writer: .shared)
         case .tooNew(let version):
             // Their records are fine; this build is too old to read them. Start
             // empty, say so, and write nothing until they decide.
@@ -113,7 +123,8 @@ final class MoneyStore {
             let store = MoneyStore(
                 snapshot: .empty(currencyCode: currency, now: now, calendar: calendar),
                 now: now,
-                calendar: calendar
+                calendar: calendar,
+                writer: .shared
             )
             store.loadFailure = LoadFailure(
                 reason: String(localized: "It was saved by a newer version of Money (file version \(version))."),
@@ -121,30 +132,44 @@ final class MoneyStore {
                 needsNewerApp: true
             )
             store.isWriteBlocked = true
-            UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
             return store
         case .damaged(let reason, let keptAs):
             let currency = Locale.current.currency?.identifier ?? "USD"
             let store = MoneyStore(
                 snapshot: .empty(currencyCode: currency, now: now, calendar: calendar),
                 now: now,
-                calendar: calendar
+                calendar: calendar,
+                writer: .shared
             )
             store.loadFailure = LoadFailure(reason: reason, keptAs: keptAs)
-            // There is nothing to show, so the app has to be set up again.
-            UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
+            store.isWriteBlocked = true
             return store
         }
     }
 
     func clearLoadFailure() {
+        guard !isWriteBlocked else { return }
         loadFailure = nil
+    }
+
+    /// Re-read after protected storage becomes available. Never accept a missing
+    /// file as recovery if we already knew that records existed.
+    func retryLoad() {
+        guard isWriteBlocked else { return }
+        switch MoneySnapshot.load() {
+        case .loaded(let saved):
+            apply(saved)
+            loadFailure = nil
+            isWriteBlocked = false
+            saveError = nil
+        default: break
+        }
     }
 
     /// Gives up on a file this build can't read and starts again. The only way
     /// past a blocked write, and it is the person's call, not the app's.
     func startFresh() throws {
-        try deleteAll()
+        try deleteAll(leavingShare: true)
         isWriteBlocked = false
     }
 
@@ -158,6 +183,7 @@ final class MoneyStore {
     /// and the daily number freezes at the whole limit for ever.
     @discardableResult
     func rollCyclesIfNeeded() -> Bool {
+        guard !isWriteBlocked else { return false }
         let currencyCode = self.currencyCode
         let rates = self.rates
         guard let result = CycleRoller.roll(
@@ -255,11 +281,11 @@ final class MoneyStore {
 
     /// Next three unpaid bills, soonest first.
     var upcomingBills: [Bill] {
-        Array(bills.filter { !$0.isPaid && $0.dueDate >= startOfToday }.sorted { $0.dueDate < $1.dueDate }.prefix(3))
+        Array(bills.filter { !$0.isPaid }.sorted { $0.dueDate < $1.dueDate }.prefix(3))
     }
 
     var billsThisPeriod: [Bill] {
-        bills.filter { plan.contains($0.dueDate) }.sorted { $0.dueDate < $1.dueDate }
+        bills.filter { $0.dueDate < plan.end && (!$0.isPaid || plan.contains($0.dueDate) || $0.paidOn.map { plan.contains($0) } == true) }.sorted { $0.dueDate < $1.dueDate }
     }
 
     func todaysPayments(for filter: CardFilter) -> [Payment] {
@@ -270,7 +296,7 @@ final class MoneyStore {
 
     /// Bills due this period, in plan-currency minor units.
     var billsTotalThisPeriod: Int {
-        billsThisPeriod.map(\.amount.minorUnits).clampedSum
+        billsThisPeriod.map { $0.reservedUnits(in: currencyCode) }.clampedSum
     }
 
     /// The most Plan's split can put aside: what isn't already billed or spent.
@@ -296,8 +322,7 @@ final class MoneyStore {
         if let cached = balancesCache, cached.revision == revision { return cached.value }
         var totals: [Card.ID: Int] = [:]
         for payment in payments {
-            let signed = payment.kind == .moneyIn ? payment.amount.minorUnits : -payment.amount.minorUnits
-            totals[payment.cardID] = (totals[payment.cardID] ?? 0).addingClamped(signed)
+            payment.accumulateMovements(into: &totals)
         }
         balancesCache = (revision, totals)
         return totals
@@ -419,7 +444,16 @@ final class MoneyStore {
                 categoryTitles[payment.category] = title
             }
             // A separator no one can type, so a match can't span two fields.
-            let parts = [payment.note, title, payment.amount.decimalValue.description, cardNames[payment.cardID] ?? ""]
+            let parts = [
+                payment.note,
+                title,
+                payment.amount.decimalValue.description,
+                cardNames[payment.cardID] ?? "",
+                // A transfer is findable by the card it went to, not just the
+                // one it left. This was a fifth comparison per payment per
+                // keystroke on the scan the index replaced.
+                payment.destinationCardID.flatMap { cardNames[$0] } ?? "",
+            ]
             value.append(IndexedPayment(payment: payment, key: Self.folded(parts.joined(separator: "\u{1F}"))))
         }
         searchIndexCache = (revision, value)
@@ -497,22 +531,129 @@ final class MoneyStore {
     // MARK: Changes
 
     /// Inserts a new payment or replaces the one with the same id.
-    func save(_ payment: Payment) {
-        let payment = withPlanAmount(payment)
+    @discardableResult
+    func save(_ payment: Payment) -> Bool {
+        saveProblem = isWriteBlocked ? .unavailable : .cardOrCurrency
+        guard var payment = validatedPayment(payment) else { return false }
+        let old = payments.first(where: { $0.id == payment.id })
+        if let old {
+            if old.addedBy != nil { saveProblem = .addedBySomeoneElse; return false }
+            if (old.kind == .move) != (payment.kind == .move) { saveProblem = .changesKind; return false }
+        }
+        // A linked payment settles a specific obligation. A generic edit
+        // must not change its amount, direction or identity behind that bill.
+        if old?.billID != payment.billID { saveProblem = .settlesBill; return false }
+        if let billID = payment.billID {
+            guard let old, payment.kind == .moneyOut else { saveProblem = .settlesBill; return false }
+            // Only the payment that marks the bill paid is tied to it. One from a
+            // cycle that closed before occurrences existed edits like any other.
+            if let billIndex = bills.firstIndex(where: { $0.id == billID && $0.paidOn == old.date }) {
+                guard payment.amount == old.amount else { saveProblem = .settlesBill; return false }
+                guard payment.date == old.date || payment.date <= now else { saveProblem = .billPaidInFuture; return false }
+                bills[billIndex].paidOn = payment.date
+            }
+        }
+        if let old = payments.first(where: { $0.id == payment.id }), old.amount.currencyCode == payment.amount.currencyCode, old.planAmount.currencyCode == currencyCode, old.date == payment.date {
+            payment.planRate = old.planRate
+            payment.addedBy = old.addedBy
+        }
+        if payment.kind == .move {
+            guard let valued = valuedTransfer(payment, previous: payments.first { $0.id == payment.id }) else {
+                saveProblem = .needsRate
+                post(.paymentNeedsMatchingCard)
+                return false
+            }
+            payment = valued
+        } else {
+            payment = withPlanAmount(payment)
+        }
         if let index = payments.firstIndex(where: { $0.id == payment.id }) {
             payments[index] = payment
         } else {
             payments.append(payment)
             offerUndo(.saved(payment))
         }
+        saveProblem = nil
         persist()
+        return true
+    }
+
+    /// Reject invalid local payment references rather than corrupt card balances.
+    ///
+    /// The card must exist and must be denominated in the payment's currency.
+    /// A euro purchase on a sterling card debits sterling at the bank's rate,
+    /// not euros, so recording EUR against that card would make its balance
+    /// describe money the account never held.
+    ///
+    /// Cross-currency is still supported, and this is what supports it: a card
+    /// may be denominated in any currency, and `withPlanAmount` converts its
+    /// payments into the plan's currency, holding `planRate` so the figure
+    /// stays fixed at what it was worth on the day.
+    private func validatedPayment(_ payment: Payment) -> Payment? {
+        guard !isWriteBlocked, payment.amount.minorUnits > 0,
+              let card = card(id: payment.cardID), card.currencyCode == payment.amount.currencyCode else {
+            post(.paymentNeedsMatchingCard)
+            return nil
+        }
+        if payment.kind == .move {
+            // Both actual account amounts must be present. Equal-currency moves
+            // must conserve their units; fees are separate expense records.
+            guard payment.billID == nil, payment.addedBy == nil,
+                  let destinationID = payment.destinationCardID, destinationID != card.id,
+                  let destination = self.card(id: destinationID),
+                  let credited = payment.destinationAmount,
+                  credited.minorUnits > 0, destination.currencyCode == credited.currencyCode,
+                  credited.currencyCode != payment.amount.currencyCode || credited == payment.amount
+            else { post(.paymentNeedsMatchingCard); return nil }
+        } else if payment.destinationCardID != nil || payment.destinationAmount != nil {
+            post(.paymentNeedsMatchingCard)
+            return nil
+        }
+        return payment
+    }
+
+    /// Freeze both valuations at entry. If one leg is in the plan currency,
+    /// the actual exchange defines the other leg's value; otherwise a usable
+    /// reference rate is needed. A note-only edit needs no live FX lookup.
+    private func valuedTransfer(_ transfer: Payment, previous: Payment?) -> Payment? {
+        guard let received = transfer.destinationAmount else { return nil }
+        var result = transfer
+        let sent = transfer.amount
+        if let previous, previous.date == transfer.date,
+           previous.amount == sent, previous.destinationAmount == received,
+           previous.planAmount.currencyCode == currencyCode,
+           let priorDestination = previous.destinationPlanAmount, priorDestination.currencyCode == currencyCode {
+            result.planAmount = previous.planAmount
+            result.planRate = previous.planRate
+            result.destinationPlanAmount = priorDestination
+            result.destinationPlanRate = previous.destinationPlanRate
+            return result
+        }
+        let value: Money
+        if sent.currencyCode == currencyCode { value = sent }
+        else if received.currencyCode == currencyCode { value = received }
+        else {
+            let historicalRate = previous.flatMap { old in
+                old.date == transfer.date && old.amount.currencyCode == sent.currencyCode && old.planAmount.currencyCode == currencyCode ? old.planRate : nil
+            }
+            guard let rate = historicalRate ?? rates?.rate(from: sent.currencyCode, to: currencyCode),
+                  let converted = Money.checked(major: sent.decimalValue * rate, currencyCode: currencyCode),
+                  converted.minorUnits > 0 else { return nil }
+            value = converted
+        }
+        result.planAmount = value
+        result.destinationPlanAmount = value
+        result.planRate = sent.currencyCode == currencyCode ? nil : value.decimalValue / sent.decimalValue
+        result.destinationPlanRate = received.currencyCode == currencyCode ? nil : value.decimalValue / received.decimalValue
+        return result
     }
 
     /// Removes a payment. Offers Undo unless the delete is itself an undo.
     func delete(_ payment: Payment, offersUndo: Bool = true) {
+        guard !isWriteBlocked, let payment = payments.first(where: { $0.id == payment.id }), payment.addedBy == nil else { return }
         payments.removeAll { $0.id == payment.id }
         var billPaidOn: Date?
-        if let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID }) {
+        if let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == payment.date }) {
             billPaidOn = bills[index].paidOn
             bills[index].paidOn = nil
         }
@@ -531,7 +672,9 @@ final class MoneyStore {
             category: payment.category,
             cardID: payment.cardID,
             note: payment.note,
-            date: now
+            date: now,
+            destinationCardID: payment.destinationCardID,
+            destinationAmount: payment.destinationAmount
         )
         save(copy)
     }
@@ -545,8 +688,14 @@ final class MoneyStore {
         case .saved(let payment):
             delete(payment, offersUndo: false)
         case .deleted(let payment, let billPaidOn):
+            let legacyMove = payment.kind == .move && payment.destinationCardID == nil && payment.destinationAmount == nil
+            guard !isWriteBlocked, (legacyMove ? card(id: payment.cardID)?.currencyCode == payment.amount.currencyCode : validatedPayment(payment) != nil), !payments.contains(where: { $0.id == payment.id }) else { return }
+            if let billID = payment.billID, billPaidOn != nil {
+                guard bills.contains(where: { $0.id == billID && !$0.isPaid }),
+                      !payments.contains(where: { $0.billID == billID }) else { return }
+            }
             payments.append(payment)
-            if let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID }) {
+            if let billPaidOn, let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == nil }) {
                 bills[index].paidOn = billPaidOn
             }
             persist()
@@ -561,28 +710,46 @@ final class MoneyStore {
         save()
     }
 
-    func markPaid(_ bill: Bill) {
-        guard let index = bills.firstIndex(where: { $0.id == bill.id }), !bills[index].isPaid else { return }
-        guard let cardID = defaultCard?.id else { return }
+    /// The occurrence kept beyond payday is shown, but belongs to the next cycle.
+    func canMarkPaid(_ bill: Bill) -> Bool {
+        !bill.isPaid && bill.dueDate < plan.end
+    }
+
+    @discardableResult
+    func markPaid(_ bill: Bill) -> Bool {
+        guard let index = bills.firstIndex(where: { $0.id == bill.id }), !bills[index].isPaid, bills[index].dueDate < plan.end else { return false }
+        let current = bills[index]
+        guard let cardID = (defaultCard.flatMap { $0.currencyCode == current.amount.currencyCode ? $0 : nil } ?? cards.first(where: { $0.currencyCode == current.amount.currencyCode }))?.id else { post(.paymentNeedsMatchingCard); return false }
+        let payment = Payment(amount: current.amount, category: .bills, cardID: cardID, note: current.name, date: now, billID: current.id)
+        guard validatedPayment(payment) != nil else { return false }
         bills[index].paidOn = now
-        let payment = Payment(amount: bill.amount, category: .bills, cardID: cardID, note: bill.name, date: now, billID: bill.id)
-        payments.append(payment)
+        payments.append(withPlanAmount(payment))
         persist()
+        return true
     }
 
     /// "Save all": payments said out loud. Repeating ones also become bills,
     /// next due one period from now.
-    func saveSpoken(_ items: [SpokenPayment], cardID: Card.ID) {
+    @discardableResult
+    func saveSpoken(_ items: [SpokenPayment], cardID: Card.ID) -> Bool {
         // Said out loud, an amount is in the currency of the card it goes on.
-        let code = card(id: cardID)?.currencyCode ?? currencyCode
+        guard !isWriteBlocked, let code = card(id: cardID)?.currencyCode, !items.isEmpty,
+              items.allSatisfy({ $0.minorUnits > 0 && $0.kind != .move }),
+              items.allSatisfy({ item in
+                  item.repeats == nil || item.kind != .moneyOut || toPlanCurrency(Money(minorUnits: item.minorUnits, currencyCode: code)) != nil
+              })
+        else { post(.paymentNeedsMatchingCard); return false }
         for item in items {
             let amount = Money(minorUnits: item.minorUnits, currencyCode: code)
             payments.append(withPlanAmount(Payment(kind: item.kind, amount: amount, category: item.category, cardID: cardID, note: item.note, date: now)))
             if let repeats = item.repeats, item.kind == .moneyOut {
-                bills.append(Bill(name: item.note, amount: amount, dueDate: nextDueDate(after: now, repeats: repeats), repeats: repeats, systemImage: item.category.systemImage))
+                var bill = Bill(name: item.note, amount: amount, dueDate: nextDueDate(after: now, repeats: repeats), repeats: repeats, systemImage: item.category.systemImage)
+                bill.planValuation = toPlanCurrency(amount)
+                bills.append(bill)
             }
         }
         persist()
+        return true
     }
 
     func nextDueDate(after date: Date, repeats: Bill.Repeat) -> Date {
@@ -599,16 +766,89 @@ final class MoneyStore {
         persist()
     }
 
-    func addBill(_ bill: Bill) {
+    @discardableResult
+    func addBill(_ bill: Bill) -> Bool {
+        guard !isWriteBlocked, bill.amount.minorUnits > 0, let value = toPlanCurrency(bill.amount) else { return false }
+        var bill = bill
+        bill.planValuation = value
         bills.append(bill)
         persist()
+        return true
+    }
+
+    /// Close only future unpaid occurrences. Overdue and paid records survive.
+    func stopBillSeries(_ bill: Bill) -> Bool {
+        guard !isWriteBlocked, bills.contains(where: { $0.recurringID == bill.recurringID && $0.seriesClosed != true }) else { return false }
+        let series = bill.recurringID
+        bills.removeAll { $0.recurringID == series && !$0.isPaid && $0.dueDate >= startOfToday }
+        for index in bills.indices where bills[index].recurringID == series {
+            bills[index].seriesClosed = true
+        }
+        persist()
+        return true
+    }
+
+    private func isOpenAndUpcoming(_ bill: Bill) -> Bool {
+        !bill.isPaid && bill.dueDate >= startOfToday
+    }
+
+    /// Where an edit to this bill's schedule starts: the bill itself while it is
+    /// still to come, else the next one that is. Never the date of a bill already
+    /// paid or overdue: those stay, so it would be charged twice.
+    func nextEditableDue(for bill: Bill) -> Date {
+        if isOpenAndUpcoming(bill) { return bill.dueDate }
+        let series = bills.filter { $0.recurringID == bill.recurringID }
+        if let next = series.filter(isOpenAndUpcoming).map(\.dueDate).min() { return next }
+        var due = series.map(\.dueDate).max() ?? bill.dueDate
+        repeat {
+            let next = nextDueDate(after: due, repeats: bill.repeats)
+            guard next > due else { return startOfToday }
+            due = next
+        } while due < startOfToday
+        return due
+    }
+
+    /// Schedule changes take effect prospectively, never editing historical debt.
+    /// Bills due before the one edited keep what they were.
+    func replaceBillSeries(_ old: Bill, with replacement: Bill) -> Bool {
+        guard !isWriteBlocked, replacement.amount.minorUnits > 0,
+              let value = toPlanCurrency(replacement.amount),
+              replacement.dueDate >= startOfToday,
+              bills.contains(where: { $0.recurringID == old.recurringID && $0.seriesClosed != true }) else { return false }
+        let series = old.recurringID
+        let editedDue = nextEditableDue(for: old)
+        let edited = bills.first { $0.recurringID == series && $0.dueDate == editedDue }
+        let cutoff = calendar.startOfDay(for: editedDue)
+        bills.removeAll { $0.recurringID == series && isOpenAndUpcoming($0) && $0.dueDate >= cutoff }
+        for index in bills.indices where bills[index].recurringID == series {
+            bills[index].seriesClosed = true
+        }
+        var replacement = replacement
+        replacement.planValuation = value
+        replacement.systemImage = old.systemImage
+        // Same schedule: keep its anchor, so rent on the 31st edited in February
+        // doesn't become rent on the 28th.
+        if let edited, edited.repeats == replacement.repeats,
+           calendar.isDate(edited.dueDate, inSameDayAs: replacement.dueDate) {
+            replacement.scheduleAnchor = edited.scheduleAnchor
+            replacement.occurrenceIndex = edited.occurrenceIndex
+        }
+        bills.append(replacement)
+        // A later bill already paid early must not be asked for again.
+        bills = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
+        let paidDays = Set(bills.filter { $0.recurringID == series && $0.isPaid }.map { calendar.startOfDay(for: $0.dueDate) })
+        bills.removeAll { $0.recurringID == replacement.recurringID && $0.dueDate < plan.end && paidDays.contains(calendar.startOfDay(for: $0.dueDate)) }
+        persist()
+        return true
     }
 
     // MARK: Check list
 
     func confirm(_ item: CheckItem) {
+        guard checkItems.contains(where: { $0.id == item.id }) else { return }
+        if !payments.contains(where: { $0.id == item.id }), !save(item.asPayment) { return }
         checkItems.removeAll { $0.id == item.id }
-        save(item.asPayment)
+        persist()
     }
 
     func reject(_ item: CheckItem) {
@@ -618,9 +858,16 @@ final class MoneyStore {
 
     func confirmAll() {
         let items = checkItems
-        checkItems.removeAll()
-        payments.append(contentsOf: items.map(\.asPayment))
-        persist()
+        var confirmed = Set<UUID>()
+        for item in items {
+            guard let payment = validatedPayment(item.asPayment) else { continue }
+            if !payments.contains(where: { $0.id == payment.id }) {
+                payments.append(withPlanAmount(payment))
+            }
+            confirmed.insert(item.id)
+        }
+        checkItems.removeAll { confirmed.contains($0.id) }
+        if !confirmed.isEmpty { persist() }
     }
 
     /// After "Fix it", drop the item if the edited payment was saved.
@@ -646,10 +893,13 @@ final class MoneyStore {
             payment.planRate = nil
             return payment
         }
-        if let rate = payment.planRate ?? rates?.rate(from: payment.amount.currencyCode, to: currencyCode) {
+        if let rate = payment.planRate ?? rates?.rate(from: payment.amount.currencyCode, to: currencyCode),
+           !rate.isNaN, rate > 0,
+           let converted = Money.checked(major: payment.amount.decimalValue * rate, currencyCode: currencyCode) {
             payment.planRate = rate
-            payment.planAmount = Money(major: payment.amount.decimalValue * rate, currencyCode: currencyCode)
+            payment.planAmount = converted
         } else {
+            payment.planRate = nil
             payment.planAmount = .zero(currencyCode)
         }
         return payment
@@ -657,7 +907,24 @@ final class MoneyStore {
 
     /// Rates matter only when some money isn't in the plan's currency.
     var needsRates: Bool {
-        pendingConversionCount > 0 || cards.contains { $0.currencyCode != currencyCode }
+        pendingConversionCount > 0 || cards.contains { $0.currencyCode != currencyCode } || bills.contains { !$0.isPaid && $0.amount.currencyCode != currencyCode }
+    }
+
+    /// Unpaid bills this cycle that can't be counted until rates arrive.
+    var pendingBillCount: Int {
+        bills.count { !$0.isPaid && $0.dueDate < plan.end && $0.isValuationPending(planCurrency: currencyCode) }
+    }
+
+    /// Values bills saved before valuations existed, with the rates already here.
+    @discardableResult
+    private func valueBills() -> Bool {
+        var changed = false
+        for index in bills.indices where bills[index].isValuationPending(planCurrency: currencyCode) {
+            guard let value = toPlanCurrency(bills[index].amount) else { continue }
+            bills[index].planValuation = value
+            changed = true
+        }
+        return changed
     }
 
     var pendingConversionCount: Int {
@@ -668,13 +935,15 @@ final class MoneyStore {
     /// False when a fetch was needed and failed.
     @discardableResult
     func refreshRates(force: Bool = false) async -> Bool {
+        if valueBills() { persist() }
         if !force, let rates, now.timeIntervalSince(rates.updatedAt) < RateTable.maxAge { return true }
         guard let fresh = try? await ExchangeRateService.fetch() else { return false }
         rates = fresh
+        let repairedBills = valueBills()
         if pendingConversionCount > 0 {
             payments = payments.map { $0.isConversionPending(planCurrency: currencyCode) ? withPlanAmount($0) : $0 }
             persist()
-        }
+        } else if repairedBills { persist() }
         return true
     }
 
@@ -698,6 +967,7 @@ final class MoneyStore {
     /// Adds a new card or replaces the one with the same id.
     func upsertCard(_ card: Card) {
         if let index = cards.firstIndex(where: { $0.id == card.id }) {
+            guard cards[index].currencyCode == card.currencyCode || !payments.contains(where: { $0.touchesCard(card.id) }) else { post(.paymentNeedsMatchingCard); return }
             cards[index] = card
         } else {
             cards.append(card)
@@ -708,9 +978,15 @@ final class MoneyStore {
 
     /// Deletes a card and its payments. The last card can't be deleted.
     func deleteCard(id: Card.ID) {
-        guard cards.count > 1 else { return }
+        guard !isWriteBlocked, cards.count > 1, cards.contains(where: { $0.id == id }) else { return }
+        if lastChange?.payment.touchesCard(id) == true {
+            undoTask?.cancel()
+            lastChange = nil
+        }
         cards.removeAll { $0.id == id }
-        payments.removeAll { $0.cardID == id }
+        // Not `delete`: that reopens the bill a payment settled. The bills were
+        // paid, whatever happens to the card they were paid from.
+        payments.removeAll { $0.touchesCard(id) }
         checkItems.removeAll { $0.suggestedCardID == id }
         if defaultCardID == id { defaultCardID = nil }
         refreshOpeningCash()
@@ -775,12 +1051,12 @@ final class MoneyStore {
         // Rows are read in the card's own currency: a statement from a dollar card
         // holds dollars, whatever the plan is in. Stamping the plan's currency on
         // them corrupts the card's balance and misreads the decimals.
-        let code = card(id: cardID)?.currencyCode ?? currencyCode
+        guard !isWriteBlocked, let code = card(id: cardID)?.currencyCode else { post(.paymentNeedsMatchingCard); return 0 }
         var added = 0
         // A file that names its own currency is read in that currency, so a row
         // in another one can't go on this card without mixing two currencies
         // into one balance. `importable(_:onto:)` is what the sheet counts.
-        for row in rows where importable(row, onto: code) && !isLikelyCopy(row, currencyCode: code) {
+        for row in rows where importable(row, onto: code) && !isLikelyCopy(row, currencyCode: code, cardID: cardID) {
             let money = Money(minorUnits: row.minorUnits, currencyCode: code)
             let kind: Payment.Kind = row.isMoneyIn ? .moneyIn : .moneyOut
             payments.append(withPlanAmount(Payment(
@@ -804,10 +1080,14 @@ final class MoneyStore {
         return rowCode.caseInsensitiveCompare(code) == .orderedSame
     }
 
-    func isLikelyCopy(_ row: ImportedRow, currencyCode code: String? = nil) -> Bool {
+    /// `cardID` narrows the match: the same amount and note on a different card
+    /// is a second real payment, not a re-import of the first.
+    func isLikelyCopy(_ row: ImportedRow, currencyCode code: String? = nil, cardID: Card.ID? = nil) -> Bool {
         let code = code ?? currencyCode
         return payments.contains { payment in
             calendar.isDate(payment.date, inSameDayAs: row.date)
+                && (cardID == nil || payment.cardID == cardID)
+                && payment.kind == (row.isMoneyIn ? .moneyIn : .moneyOut)
                 && payment.amount.currencyCode == code
                 && payment.amount.minorUnits == row.minorUnits
                 && payment.note.localizedCaseInsensitiveCompare(row.note) == .orderedSame
@@ -818,6 +1098,8 @@ final class MoneyStore {
 
     /// Replaces everything with the plan built in onboarding.
     func start(with plan: SpendingPlan, bills: [Bill], card: Card) {
+        undoTask?.cancel()
+        lastChange = nil
         var plan = plan
         // The cycle opens with the cash that is on the card, and the rhythm is
         // what makes the next cycle open by itself.
@@ -828,7 +1110,7 @@ final class MoneyStore {
             plan.rhythm = PayRhythm.inferred(fromDays: plan.days(calendar: calendar))
         }
         self.plan = plan
-        self.bills = bills
+        self.bills = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
         cards = [card]
         defaultCardID = card.id
         payments = []
@@ -892,12 +1174,23 @@ final class MoneyStore {
     ///
     /// What is left is empty. Loading the sample month here means someone who asked
     /// to erase their records is handed invented ones that look like theirs.
-    func deleteAll() throws {
-        try MoneySnapshot.deleteSaved()
+    ///
+    /// `leavingShare` is for a file that can't be opened: Settings is out of reach
+    /// then, so this phone also forgets the shared plan, once the files are gone.
+    func deleteAll(leavingShare: Bool = false) throws {
+        guard leavingShare || !sharing.isActive else { throw SharedPlanService.SharingError.leaveBeforeDeleting }
+        pendingWrite?.cancel()
+        writeSequence += 1
+        try writer?.delete(sequence: writeSequence)
+        if leavingShare { sharing.forget() }
         apply(.empty(currencyCode: currencyCode, now: now, calendar: calendar))
         loadFailure = nil
         isWriteBlocked = false
-        UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
+        if writer != nil {
+            UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
+            publishWidgetSnapshot()
+            Task { await Reminders.reschedule(for: self) }
+        }
     }
 
     // MARK: Persistence
@@ -928,52 +1221,105 @@ final class MoneyStore {
     }
 
     func persist() {
-        syncDerivedLimit()
         guard !isWriteBlocked else { return }
+        let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
+        if expanded != bills { bills = expanded }
+        syncDerivedLimit()
+        guard !isWriteBlocked, writer != nil else { return }
+        enqueueWrite()
+    }
+
+    private func didPersist(scheduleSharing: Bool = true) {
+        if scheduleSharing { hasUnsyncedWrite = false }
         publishWidgetSnapshot()
         if self === MoneyStore.shared {
             // A paid bill or a new payment changes tomorrow's reminders.
             Task { await Reminders.reschedule(for: self) }
         }
-        if sharing.isActive {
+        if scheduleSharing, sharing.isActive {
             Task { await syncSharedPlan() }
         }
-        enqueueWrite()
     }
 
     /// Hands the file to `SnapshotWriter` and lets the main actor carry on.
     private func enqueueWrite() {
+        guard let writer else { return }
+        hasUnsyncedWrite = true
         writeSequence += 1
         let sequence = writeSequence
-        Task { @MainActor [weak self] in
-            // Another change landed while this was waiting; that one will write.
-            guard let self, sequence == self.writeSequence else { return }
-            do {
-                try await SnapshotWriter.shared.write(self.snapshot, sequence: sequence)
+        pendingWrite?.cancel()
+        let value = snapshot
+        pendingWrite = Task { @MainActor [weak self] in
+            guard let self, !Task.isCancelled, sequence == self.writeSequence else { return }
+            let result = await Task.detached(priority: .utility) {
+                Result { try writer.write(value, sequence: sequence) }
+            }.value
+            guard sequence == self.writeSequence else { return }
+            switch result {
+            case .success:
                 self.saveError = nil
-            } catch {
-                self.saveError = error.localizedDescription
+                self.didPersist()
+            case .failure(let error): self.saveError = error.localizedDescription
             }
         }
     }
 
     private func flush() {
-        guard !isWriteBlocked else { return }
+        guard !isWriteBlocked, writer != nil else { return }
+        do { try commitDurably() } catch { saveError = error.localizedDescription }
+    }
+
+    /// A sync checkpoint must not advance until the applied records are durable.
+    /// Waits for the write, but encodes and writes away from the main actor.
+    func commitInBackground() async throws {
+        guard !isWriteBlocked, let writer else { throw CocoaError(.fileWriteUnknown) }
+        let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
+        if expanded != bills { bills = expanded }
+        syncDerivedLimit()
         writeSequence += 1
         let sequence = writeSequence
-        do {
-            try snapshot.save()
+        pendingWrite?.cancel()
+        let value = snapshot
+        let result = await Task.detached(priority: .utility) {
+            Result { try writer.write(value, sequence: sequence) }
+        }.value
+        // A newer change landed meanwhile; its own write reports for itself.
+        let isNewest = sequence == writeSequence
+        switch result {
+        case .success:
+            guard isNewest else { return }
             saveError = nil
-            Task { await SnapshotWriter.shared.recordDirectWrite(sequence: sequence) }
+            didPersist(scheduleSharing: false)
+        case .failure(let error):
+            if isNewest { saveError = error.localizedDescription }
+            throw error
+        }
+    }
+
+    private func commitDurably() throws {
+        guard !isWriteBlocked, let writer else { throw CocoaError(.fileWriteUnknown) }
+        let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
+        if expanded != bills { bills = expanded }
+        syncDerivedLimit()
+        writeSequence += 1
+        let sequence = writeSequence
+        pendingWrite?.cancel()
+        do {
+            try writer.write(snapshot, sequence: sequence)
+            saveError = nil
+            didPersist()
         } catch {
             saveError = error.localizedDescription
+            throw error
         }
     }
 
     private func apply(_ snapshot: MoneySnapshot) {
+        undoTask?.cancel()
+        lastChange = nil
         cards = snapshot.cards
         payments = snapshot.payments
-        bills = snapshot.bills
+        bills = CycleRoller.materialize(snapshot.bills, before: snapshot.plan.end, calendar: calendar)
         plan = snapshot.plan
         checkItems = snapshot.checkItems
         debts = snapshot.debts
@@ -981,6 +1327,7 @@ final class MoneyStore {
         archivedCycles = snapshot.archivedCycles
         unseenCycleSummary = snapshot.unseenCycleSummary
         defaultCardID = snapshot.defaultCardID
+        valueBills()
     }
 
     private func offerUndo(_ change: UndoableChange) {
