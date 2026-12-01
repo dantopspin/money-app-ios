@@ -111,7 +111,7 @@ final class OnboardingModel {
     }
 
     func next() {
-        guard let next = step.next, settled() else { return }
+        guard canContinue, let next = step.next, settled() else { return }
         isMovingBack = false
         step = next
     }
@@ -144,6 +144,7 @@ final class OnboardingModel {
 
     /// From the number screen when bills are more than the money.
     func goToBills() {
+        lastMove = ContinuousClock.now
         isMovingBack = true
         step = .bills
     }
@@ -219,7 +220,7 @@ final class OnboardingModel {
     }
 
     var billsTotal: Int {
-        bills.reduce(0) { $0 + $1.amount }
+        bills.reduce(0) { $0.addingClamped($1.amount) }
     }
 
     var allowance: DailyAllowance {
@@ -244,27 +245,32 @@ final class OnboardingModel {
     }
 
     private var minorUnitScale: Int {
-        Int(pow(10, Double(CurrencyInfo.fractionDigits(for: currencyCode))))
+        let digits = max(0, min(CurrencyInfo.fractionDigits(for: currencyCode), 9))
+        var scale = 1
+        for _ in 0..<digits { scale *= 10 }
+        return scale
     }
 
     // MARK: First payment
 
     /// Coffee, a taxi and lunch, sized to this person's own daily number.
     var examples: [ExamplePayment] {
-        let daily = max(allowance.dailyAmount, 0)
+        let daily = Double(max(allowance.dailyAmount, 0))
         return [
-            ExamplePayment(id: 0, note: String(localized: "Coffee"), category: .eatingOut, amount: rounded(daily * 6 / 100)),
-            ExamplePayment(id: 1, note: String(localized: "Taxi home"), category: .transport, amount: rounded(daily * 9 / 100)),
-            ExamplePayment(id: 2, note: String(localized: "Lunch"), category: .eatingOut, amount: rounded(daily * 15 / 100)),
+            ExamplePayment(id: 0, note: String(localized: "Coffee"), category: .eatingOut, amount: rounded(daily * 0.06)),
+            ExamplePayment(id: 1, note: String(localized: "Taxi home"), category: .transport, amount: rounded(daily * 0.09)),
+            ExamplePayment(id: 2, note: String(localized: "Lunch"), category: .eatingOut, amount: rounded(daily * 0.15)),
         ]
     }
 
     /// A price people actually pay: 1,500 rather than 1,584. Never below one whole unit.
-    private func rounded(_ minorUnits: Int) -> Int {
+    private func rounded(_ minorUnits: Double) -> Int {
         let scale = Double(minorUnitScale)
-        let whole = max(Double(minorUnits) / scale, 1)
+        let whole = max(minorUnits / scale, 1)
         let step = max(pow(10, floor(log10(whole))) / 2, 1)
-        return Int((whole / step).rounded() * step * scale)
+        let result = (whole / step).rounded() * step * scale
+        guard result.isFinite, result < Double(Int.max) else { return Int.max }
+        return max(minorUnitScale, Int(result))
     }
 
     /// Saves one example as a real payment. Tapping another replaces it, so only one is ever kept.
@@ -272,8 +278,9 @@ final class OnboardingModel {
         if let firstPaymentID, let previous = store.payments.first(where: { $0.id == firstPaymentID }) {
             store.delete(previous, offersUndo: false)
         }
-        let payment = Payment(amount: money(example.amount), category: example.category, cardID: cardID, note: example.note)
+        let payment = Payment(amount: money(example.amount), category: example.category, cardID: cardID, note: example.note, date: now)
         store.save(payment)
+        store.clearUndo()
         firstPaymentID = payment.id
         firstPayment = example
     }

@@ -6,9 +6,19 @@ extension MoneyStore {
     /// Safe to call often: overlapping calls are dropped and nothing is sent when nothing changed.
     func syncSharedPlan() async {
         guard !isWriteBlocked, sharing.isActive, sharing.beginSync() else { return }
+        var runsAgain = true
+        while runsAgain {
+            runsAgain = await syncOnce() && !isWriteBlocked && sharing.isActive && sharing.beginSync()
+        }
+    }
+
+    /// One pass. True when changes arrived during it and another is needed.
+    private func syncOnce() async -> Bool {
         var failure: (any Error)?
         do {
             try await commitInBackground()
+            // The upload sends everything up to here.
+            hasUnsyncedWrite = false
             try await sharing.upload(payments: payments, plan: plan)
             let changes = try await sharing.download()
             if !changes.isEmpty {
@@ -24,9 +34,7 @@ extension MoneyStore {
             failure = error
             if !sharing.isActive { removeSharedPayments() }
         }
-        if sharing.endSync(error: failure) {
-            await syncSharedPlan()
-        }
+        return sharing.endSync(error: failure)
     }
 
     func acceptShare(_ metadata: CKShare.Metadata) async {
@@ -75,6 +83,10 @@ extension MoneyStore {
         }
         let deleted = Set(changes.deletions)
         payments.removeAll { $0.addedBy != nil && deleted.contains($0.id) }
+        if changes.isEverything {
+            let present = Set(changes.upserts.map(\.id))
+            payments.removeAll { $0.addedBy != nil && !present.contains($0.id) }
+        }
         if let shared = changes.plan {
             if shared.currencyCode == plan.currencyCode {
                 plan.limit = shared.limit
@@ -84,6 +96,9 @@ extension MoneyStore {
                 // A participant's limit is the owner's, not derived from this
                 // phone's cards, so it must not be recomputed on the next save.
                 plan.cycleOpeningCash = nil
+                // A smaller plan can't have more put aside than it has free.
+                let setAside = min(plan.setAside ?? 0, maxSetAside)
+                plan.setAside = setAside == 0 ? nil : setAside
             } else {
                 // Taking the owner's limit would reinterpret every amount already
                 // saved here as if it had been in their currency all along.
@@ -95,6 +110,7 @@ extension MoneyStore {
     private func removeSharedPayments() {
         guard sharedPaymentCount > 0 else { return }
         payments.removeAll { $0.addedBy != nil }
-        persist()
+        // Nothing here is ours to send.
+        persist(syncShared: false)
     }
 }

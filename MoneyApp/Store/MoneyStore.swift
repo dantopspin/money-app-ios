@@ -33,10 +33,10 @@ final class MoneyStore {
         var needsNewerApp = false
     }
 
-    /// Counts changes so a queued write can tell whether it is still the newest.
     /// Shared by every store: they can share one writer, which skips anything that
     /// isn't newer than the last it wrote.
     private static var nextWriteSequence = 0
+    /// Counts changes so a queued write can tell whether it is still the newest.
     @ObservationIgnored private var writeSequence = 0
     @ObservationIgnored private var pendingWrite: Task<Void, Never>?
     @ObservationIgnored private let writer: SnapshotWriter?
@@ -80,7 +80,7 @@ final class MoneyStore {
     /// would show behind it.
     @ObservationIgnored var saveProblem: PaymentProblem?
     /// A queued change was replaced by a durable write before it could ask for a sync.
-    @ObservationIgnored private(set) var hasUnsyncedWrite = false
+    @ObservationIgnored var hasUnsyncedWrite = false
 
     init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current, writer: SnapshotWriter? = nil, sharing: SharedPlanService? = nil) {
         self.writer = writer
@@ -275,13 +275,14 @@ final class MoneyStore {
         flush()
     }
 
-    func persist() {
+    /// `syncShared` is false for a change that came from the shared plan itself.
+    func persist(syncShared: Bool = true) {
         guard !isWriteBlocked else { return }
         let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
         if expanded != bills { bills = expanded }
         syncDerivedLimit()
         guard !isWriteBlocked, writer != nil else { return }
-        enqueueWrite()
+        enqueueWrite(syncShared: syncShared)
     }
 
     private func didPersist(scheduleSharing: Bool = true) {
@@ -303,9 +304,10 @@ final class MoneyStore {
     }
 
     /// Hands the file to `SnapshotWriter` and lets the main actor carry on.
-    private func enqueueWrite() {
+    private func enqueueWrite(syncShared: Bool) {
         guard let writer else { return }
-        hasUnsyncedWrite = true
+        // Never cleared here: this write may replace one still waiting to be synced.
+        if syncShared { hasUnsyncedWrite = true }
         let sequence = allocateWriteSequence()
         pendingWrite?.cancel()
         let value = snapshot
@@ -318,7 +320,7 @@ final class MoneyStore {
             switch result {
             case .success:
                 self.saveError = nil
-                self.didPersist()
+                self.didPersist(scheduleSharing: self.hasUnsyncedWrite)
             case .failure(let error): self.saveError = error.localizedDescription
             }
         }

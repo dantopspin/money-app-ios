@@ -37,8 +37,10 @@ final class SharedPlanService {
         var plan: SpendingPlan?
         var checkpoint: Data?
         var session: UUID?
+        /// Everything in the plan rather than what changed, so what isn't here is gone.
+        var isEverything = false
 
-        var isEmpty: Bool { upserts.isEmpty && deletions.isEmpty && plan == nil }
+        var isEmpty: Bool { !isEverything && upserts.isEmpty && deletions.isEmpty && plan == nil }
     }
 
     enum SharingError: LocalizedError {
@@ -63,6 +65,8 @@ final class SharedPlanService {
     nonisolated static let remoteCardID = UUID(uuidString: "5A5A5A5A-0000-4000-8000-000000000001") ?? UUID()
     static let displayNameKey = "sharedPlanDisplayName"
     private static let stateKey = "sharedPlanState"
+    /// Safely below CloudKit's limit of 400 records in one request.
+    nonisolated static let maxBatchSize = 200
 
     private var session = UUID()
     private(set) var state: State?
@@ -168,8 +172,11 @@ final class SharedPlanService {
     /// Fetches the share so the participant list and "Invite" work after a relaunch.
     func loadShare() async {
         guard share == nil, let zoneID else { return }
+        let session = self.session
         let id = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
-        share = try? await database.record(for: id) as? CKShare
+        let fetched = try? await database.record(for: id) as? CKShare
+        guard self.session == session else { return }
+        share = fetched
     }
 
     // MARK: Sync
@@ -187,55 +194,95 @@ final class SharedPlanService {
         let stillHere = Set(payments.filter { $0.addedBy == nil }.map(\.id))
         let removed = state.uploaded.keys.filter { !stillHere.contains($0) }
 
-        var records = changed.map { CloudRecords.record(for: $0, addedBy: displayName, zoneID: zoneID) }
         let planSignature = CloudRecords.signature(of: plan)
-        if state.role == .owner, state.uploadedPlan != planSignature {
-            records.append(CloudRecords.record(for: plan, name: state.planName, zoneID: zoneID))
+        var saves: [(payment: Payment?, record: CKRecord)] = changed.map {
+            ($0, CloudRecords.record(for: $0, addedBy: displayName, zoneID: zoneID))
         }
-        guard !records.isEmpty || !removed.isEmpty else { return }
+        if state.role == .owner, state.uploadedPlan != planSignature {
+            saves.append((nil, CloudRecords.record(for: plan, name: state.planName, zoneID: zoneID)))
+        }
+        let deletes = removed.map { (id: $0, recordID: CKRecord.ID(recordName: $0.uuidString, zoneID: zoneID)) }
 
-        let deletions = removed.map { CKRecord.ID(recordName: $0.uuidString, zoneID: zoneID) }
-        let result = try await database.modifyRecords(saving: records, deleting: deletions, savePolicy: .allKeys)
-
-        // An awaited request may finish after the share was stopped or replaced.
-        guard self.session == session, self.zoneID == zoneID else { throw SharingError.stopped }
-        // Only what actually landed is recorded as uploaded. Marking a record
-        // sent because the batch returned means a failure inside that batch is
-        // never retried, and the other phone never sees that payment.
         var incomplete = false
-        for payment in changed {
-            let id = CKRecord.ID(recordName: payment.id.uuidString, zoneID: zoneID)
-            if let saved = result.saveResults[id], (try? saved.get()) != nil {
-                state.uploaded[payment.id] = CloudRecords.signature(of: payment)
-            } else { incomplete = true }
-        }
-        for id in removed {
-            let recordID = CKRecord.ID(recordName: id.uuidString, zoneID: zoneID)
-            switch result.deleteResults[recordID] {
-            case .some(.success): state.uploaded[id] = nil
-            case .some(.failure(let error)) where (error as? CKError)?.code == .unknownItem:
-                // Already gone is the outcome we wanted.
-                state.uploaded[id] = nil
-            default: incomplete = true
+        for batch in Self.uploadBatches(saves: saves.count, deletes: deletes.count) {
+            let result = try await database.modifyRecords(
+                saving: saves[batch.saves].map(\.record),
+                deleting: deletes[batch.deletes].map(\.recordID),
+                savePolicy: .allKeys
+            )
+
+            // An awaited request may finish after the share was stopped or replaced.
+            guard self.session == session, self.zoneID == zoneID else { throw SharingError.stopped }
+            // Only what actually landed is recorded as uploaded. Marking a record
+            // sent because the batch returned means a failure inside that batch is
+            // never retried, and the other phone never sees that payment.
+            for (payment, record) in saves[batch.saves] {
+                guard let saved = result.saveResults[record.recordID], (try? saved.get()) != nil else {
+                    incomplete = true
+                    continue
+                }
+                if let payment {
+                    state.uploaded[payment.id] = CloudRecords.signature(of: payment)
+                } else {
+                    state.uploadedPlan = planSignature
+                }
             }
+            for (id, recordID) in deletes[batch.deletes] {
+                switch result.deleteResults[recordID] {
+                case .some(.success): state.uploaded[id] = nil
+                case .some(.failure(let error)) where (error as? CKError)?.code == .unknownItem:
+                    // Already gone is the outcome we wanted.
+                    state.uploaded[id] = nil
+                default: incomplete = true
+                }
+            }
+            // Kept batch by batch, so a later failure doesn't resend what landed.
+            self.state = state
+            saveState()
         }
-        if state.role == .owner, state.uploadedPlan != planSignature {
-            let id = CKRecord.ID(recordName: CloudRecords.planRecordName, zoneID: zoneID)
-            if let saved = result.saveResults[id], (try? saved.get()) != nil {
-                state.uploadedPlan = planSignature
-            } else { incomplete = true }
-        }
-        self.state = state
-        saveState()
         if incomplete { throw SharingError.incompleteSync }
+    }
+
+    struct UploadBatch: Equatable, Sendable {
+        var saves: Range<Int>
+        var deletes: Range<Int>
+    }
+
+    /// Saves first, then deletes, at most `maxBatchSize` of both in a request.
+    nonisolated static func uploadBatches(saves: Int, deletes: Int) -> [UploadBatch] {
+        var batches: [UploadBatch] = []
+        var save = 0
+        var delete = 0
+        while save < saves || delete < deletes {
+            let saveEnd = min(save + maxBatchSize, saves)
+            let deleteEnd = min(delete + maxBatchSize - (saveEnd - save), deletes)
+            batches.append(UploadBatch(saves: save..<saveEnd, deletes: delete..<deleteEnd))
+            save = saveEnd
+            delete = deleteEnd
+        }
+        return batches
     }
 
     /// Everything other people changed since the last sync.
     func download() async throws -> Changes {
+        let session = self.session
+        do {
+            return try await download(since: state?.changeToken)
+        } catch let error as CKError where error.code == .changeTokenExpired {
+            // CloudKit no longer knows what changed since then: start over. The old
+            // token stays saved until the result is, so a failure here starts over too.
+            guard self.session == session else { throw SharingError.stopped }
+            var changes = try await download(since: nil)
+            changes.isEverything = changes.session != nil
+            return changes
+        }
+    }
+
+    private func download(since savedToken: Data?) async throws -> Changes {
         guard let state, let zoneID else { return Changes() }
         let session = self.session
         var changes = Changes()
-        var token = state.changeToken.flatMap { try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: $0) }
+        var token = savedToken.flatMap { try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: $0) }
 
         do {
             var moreComing = true
