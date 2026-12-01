@@ -65,3 +65,21 @@ struct HistoryTokenTests {
         #expect(HistoryToken.matches(payment(.transport, card: cardB), all: []))
     }
 }
+
+@MainActor
+struct HistoryCacheTests {
+    @Test func historyUpdatesAfterPaymentsAndFiltersChange() throws {
+        let store = MoneyStore.sample()
+        let card = try #require(store.cards.first)
+        let original = store.daySections(matching: "", filter: .all)
+        #expect(store.daySections(matching: "", filter: .all) == original)
+        let payment = Payment(amount: Money(minorUnits: 123, currencyCode: store.currencyCode), category: .groceries, cardID: card.id, note: "Cache regression fixture", date: store.now)
+        store.payments.append(payment)
+        #expect(store.daySections(matching: "Cache regression fixture", filter: .all).flatMap(\.payments).map(\.id) == [payment.id])
+        #expect(store.daySections(matching: "Cache regression fixture", filter: .moneyIn).isEmpty)
+        let before = store.historySpendingByDay[store.startOfToday]?.minorUnits
+        store.payments.removeAll { $0.id == payment.id }
+        #expect(store.daySections(matching: "Cache regression fixture", filter: .all).isEmpty)
+        #expect(store.historySpendingByDay[store.startOfToday]?.minorUnits != before)
+    }
+}
