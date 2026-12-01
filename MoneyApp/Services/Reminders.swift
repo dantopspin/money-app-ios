@@ -42,8 +42,13 @@ enum Reminders {
         }
     }
 
+    static func clearFinancialNotifications() {
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+    }
+
     static func reschedule(for store: MoneyStore) async {
-        guard await isAllowed() else { return }
+        guard !store.isWriteBlocked, !store.cards.isEmpty, await isAllowed(), !store.cards.isEmpty else { return }
         let pending = await center.pendingNotificationRequests()
         let stale = pending.map(\.identifier).filter { $0.hasPrefix(billPrefix) || $0 == morningID }
         center.removePendingNotificationRequests(withIdentifiers: stale)

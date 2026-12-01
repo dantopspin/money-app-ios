@@ -29,7 +29,9 @@ struct RateTableTests {
 @MainActor
 struct CurrencyConversionTests {
     func eurPayment(_ store: MoneyStore) -> Payment {
-        Payment(amount: Money(minorUnits: 1_000, currencyCode: "EUR"), category: .eatingOut, cardID: store.cards[0].id, date: store.now)
+        let card = Card(name: "Euro account", currencyCode: "EUR", tint: .ocean, openingBalance: 10_000)
+        store.cards.append(card)
+        return Payment(amount: Money(minorUnits: 1_000, currencyCode: "EUR"), category: .eatingOut, cardID: card.id, date: store.now)
     }
 
     @Test("A euro payment is fixed in pounds at today's rate and lowers the ring")

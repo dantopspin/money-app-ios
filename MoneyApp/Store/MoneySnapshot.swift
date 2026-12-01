@@ -200,8 +200,12 @@ struct MoneySnapshot: Codable, Sendable {
 
     /// Throws if a file is there and couldn't be removed; nothing saved counts as deleted.
     static func deleteSaved() throws {
+        // Persist an empty tombstone before removing backup copies. A crash
+        // during deletion must not make the previous backup authoritative.
+        let empty = MoneySnapshot.empty(currencyCode: Locale.current.currency?.identifier ?? "USD", now: .now, calendar: .current)
+        try empty.save()
         let damaged = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.hasPrefix("money-damaged-") && $0.pathExtension == "json" }
-        for url in damaged + [backupURL, fileURL] {
+        for url in damaged + [backupURL] {
             do {
                 try FileManager.default.removeItem(at: url)
             } catch CocoaError.fileNoSuchFile {

@@ -50,7 +50,9 @@ extension MoneyStore {
     private func applyShared(_ changes: SharedPlanService.Changes) throws {
         guard !changes.isEmpty else { return }
         guard changes.plan.map({ $0.currencyCode == currencyCode }) ?? true,
-              changes.upserts.allSatisfy({ $0.planAmount.currencyCode == currencyCode && $0.kind != .move }) else {
+              changes.upserts.allSatisfy({ payment in
+                  payment.planAmount.currencyCode == currencyCode && payment.kind != .move && payment.amount.minorUnits > 0 && !payments.contains { $0.id == payment.id && $0.addedBy == nil }
+              }) else {
             throw SharedPlanService.SharingError.incompleteSync
         }
         for payment in changes.upserts {

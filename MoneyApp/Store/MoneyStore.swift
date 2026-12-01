@@ -512,6 +512,7 @@ final class MoneyStore {
 
     /// Removes a payment. Offers Undo unless the delete is itself an undo.
     func delete(_ payment: Payment, offersUndo: Bool = true) {
+        guard !isWriteBlocked else { return }
         guard let payment = payments.first(where: { $0.id == payment.id }) else { return }
         payments.removeAll { $0.id == payment.id }
         var billPaidOn: Date?
@@ -949,8 +950,8 @@ final class MoneyStore {
         isWriteBlocked = false
         if writer != nil {
             UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
-            publishWidgetSnapshot()
-            Task { await Reminders.reschedule(for: self) }
+            try clearWidgetSnapshot()
+            Reminders.clearFinancialNotifications()
         }
     }
 

@@ -155,13 +155,21 @@ final class SharedPlanService {
     /// Participant: leaves; the owner's data is untouched.
     func stop() async throws {
         guard let state, let zoneID else { return }
+        let session = self.session
         switch state.role {
         case .owner:
-            _ = try await container.privateCloudDatabase.modifyRecordZones(saving: [], deleting: [zoneID])
+            let result = try await container.privateCloudDatabase.modifyRecordZones(saving: [], deleting: [zoneID])
+            guard let deletion = result.deleteResults[zoneID] else { throw SharingError.incompleteSync }
+            do { try deletion.get() }
+            catch let error as CKError where error.code == .zoneNotFound || error.code == .unknownItem {}
         case .participant:
             let shareID = share?.recordID ?? CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
-            _ = try await container.sharedCloudDatabase.modifyRecords(saving: [], deleting: [shareID])
+            let result = try await container.sharedCloudDatabase.modifyRecords(saving: [], deleting: [shareID])
+            guard let deletion = result.deleteResults[shareID] else { throw SharingError.incompleteSync }
+            do { try deletion.get() }
+            catch let error as CKError where error.code == .unknownItem || error.code == .zoneNotFound {}
         }
+        guard self.session == session else { throw SharingError.stopped }
         clear()
     }
 
@@ -241,14 +249,23 @@ final class SharedPlanService {
                     // Your own uploads come back too; you already have them.
                     let isMine = record.creatorUserRecordID?.recordName == CKCurrentUserDefaultName
                     if record.recordType == CloudRecords.planType {
-                        if state.role == .participant, let plan = CloudRecords.plan(from: record) { changes.plan = plan }
-                    } else if !isMine, let payment = CloudRecords.payment(from: record, remoteCardID: Self.remoteCardID) {
+                        if state.role == .participant {
+                            guard let plan = CloudRecords.plan(from: record) else { throw SharingError.incompleteSync }
+                            changes.plan = plan
+                        }
+                    } else if record.recordType == CloudRecords.paymentType && !isMine {
+                        // Legacy shared transfers lack a destination, so they cannot
+                        // affect the shared spending plan.
+                        if record["kind"] as? String == Payment.Kind.move.rawValue { continue }
+                        guard let payment = CloudRecords.payment(from: record, remoteCardID: Self.remoteCardID) else { throw SharingError.incompleteSync }
+                        changes.deletions.removeAll { $0 == payment.id }
+                        changes.upserts.removeAll { $0.id == payment.id }
                         changes.upserts.append(payment)
                     }
                 }
-                changes.deletions += batch.deletions
-                    .filter { $0.recordType == CloudRecords.paymentType }
-                    .compactMap { UUID(uuidString: $0.recordID.recordName) }
+                let deleted = batch.deletions.filter { $0.recordType == CloudRecords.paymentType }.compactMap { UUID(uuidString: $0.recordID.recordName) }
+                changes.upserts.removeAll { deleted.contains($0.id) }
+                changes.deletions.append(contentsOf: deleted)
                 token = batch.changeToken
                 moreComing = batch.moreComing
             }

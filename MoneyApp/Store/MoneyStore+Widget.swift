@@ -25,6 +25,13 @@ extension MoneyStore {
     }
 
     /// Writes the widget's numbers and asks WidgetKit to redraw, only when they changed.
+    func clearWidgetSnapshot() throws {
+        do { try FileManager.default.removeItem(at: WidgetSnapshot.fileURL) }
+        catch CocoaError.fileNoSuchFile {}
+        lastWidgetSnapshot = nil
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.widgetKind)
+    }
+
     func publishWidgetSnapshot() {
         let snapshot = widgetSnapshot
         guard snapshot != (lastWidgetSnapshot ?? WidgetSnapshot.load()) else { return }
