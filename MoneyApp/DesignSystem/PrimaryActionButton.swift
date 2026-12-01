@@ -18,16 +18,27 @@ struct PrimaryActionButton: View {
     }
 
     var body: some View {
+        if isEnabled {
+            available
+        } else {
+            Button(action: action) {
+                WaitingButtonLabel(title: title)
+            }
+            .buttonStyle(.pressable)
+            .disabled(true)
+        }
+    }
+
+    private var available: some View {
         Button(action: action) {
             Text(title)
                 .font(.buttonLabel)
                 .frame(maxWidth: .infinity, minHeight: Metrics.primaryButtonHeight - 20)
         }
         .buttonStyle(.glassProminent)
-        .tint(Palette.ink.opacity(isEnabled ? 1 : Metrics.waitingOpacity))
-        .foregroundStyle(Palette.inkInverse.opacity(isEnabled ? 1 : 0.7))
+        .tint(Palette.ink)
+        .foregroundStyle(Palette.inkInverse)
         .controlSize(.large)
-        .disabled(!isEnabled)
         .animation(.appSnappy, value: isEnabled)
     }
 }
