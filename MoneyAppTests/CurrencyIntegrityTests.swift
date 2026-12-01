@@ -113,3 +113,64 @@ struct CurrencyIntegrityTests {
         #expect([Int.max, 1, 1].clampedSum == Int.max)
     }
 }
+
+/// The top tile of Today's stack answers "how much money is on my cards".
+/// Netting a credit card's debt into it made that total come out lower than a
+/// single card beneath it, which is what the screenshots showed.
+@MainActor
+struct SpendableTotalTests {
+    let calendar = Calendar(identifier: .gregorian)
+
+    func store(cards: [Card], payments: [Payment] = []) -> MoneyStore {
+        let start = calendar.startOfDay(for: .now)
+        let snapshot = MoneySnapshot(
+            cards: cards,
+            payments: payments,
+            bills: [],
+            plan: SpendingPlan(
+                limit: Money(minorUnits: 0, currencyCode: "GBP"),
+                start: start,
+                end: calendar.date(byAdding: .day, value: 30, to: start) ?? start
+            ),
+            checkItems: []
+        )
+        return MoneyStore(snapshot: snapshot, now: .now, calendar: calendar)
+    }
+
+    @Test("The total is never less than the largest single card")
+    func totalNeverUndercutsACard() throws {
+        let everyday = Card(name: "Everyday", currencyCode: "GBP", tint: .violet, openingBalance: 334_990)
+        let credit = Card(name: "Credit card", currencyCode: "GBP", tint: .ink, openingBalance: -12_380)
+        let cash = Card(name: "Cash", currencyCode: "GBP", tint: .lavender, openingBalance: 4_190)
+        let store = store(cards: [everyday, credit, cash])
+
+        let summaries = store.cardSummaries
+        let total = try #require(summaries.first).balance.minorUnits
+        let largest = summaries.dropFirst().map(\.balance.minorUnits).max() ?? 0
+
+        #expect(total >= largest, "The total (\(total)) came out under a single card (\(largest))")
+        #expect(total == 334_990 + 4_190)
+    }
+
+    @Test("A card in the red is not described as money you have")
+    func debtIsLabelled() throws {
+        let everyday = Card(name: "Everyday", currencyCode: "GBP", tint: .violet, openingBalance: 100_000)
+        let credit = Card(name: "Credit card", currencyCode: "GBP", tint: .ink, openingBalance: -5_000)
+        let store = store(cards: [everyday, credit])
+
+        let creditTile = try #require(store.cardSummaries.first { $0.name == "Credit card" })
+        #expect(creditTile.caption != nil, "A negative balance kept the default 'Money you have'")
+        #expect(try #require(store.cardSummaries.first { $0.name == "Everyday" }).caption == nil)
+    }
+
+    @Test("A card not lived on stays out of the total and says so")
+    func trackedCardsExcluded() throws {
+        let everyday = Card(name: "Everyday", currencyCode: "GBP", tint: .violet, openingBalance: 100_000)
+        let savings = Card(name: "Savings", currencyCode: "GBP", tint: .mint, openingBalance: 500_000, isSpendable: false)
+        let store = store(cards: [everyday, savings])
+
+        let summaries = store.cardSummaries
+        #expect(try #require(summaries.first).balance.minorUnits == 100_000)
+        #expect(try #require(summaries.first { $0.name == "Savings" }).caption != nil)
+    }
+}

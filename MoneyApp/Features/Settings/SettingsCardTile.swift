@@ -12,10 +12,10 @@ struct SettingsCardTile: View {
                 .font(.caption)
                 .lineLimit(1)
             Spacer(minLength: 0)
-            Text(balance.formatted(locale: locale, showsFraction: false))
+            Text(balance.formatted(locale: locale))
                 .font(.rowValue)
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
+                .minimumScaleFactor(0.5)
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 10)

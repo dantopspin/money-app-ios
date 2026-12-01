@@ -3,12 +3,12 @@ import SwiftUI
 /// The card is the form: the balance is typed straight onto it.
 ///
 /// Motion: the card is Welcome's top card, flown down (`OnboardingHero.money`).
-/// Behind it, Today's "All cards" card rises into place so the stack you'll see on
+/// Behind it, Today's "To spend" card rises into place so the stack you'll see on
 /// Today is assembled here, its total rolling as you type. Once per onboarding.
 struct CardStep: View {
     @Bindable var model: OnboardingModel
     @State private var isCurrencyPickerShown = false
-    /// The All cards card has risen behind yours.
+    /// The To spend card has risen behind yours.
     @State private var isStacked = false
     @Environment(\.locale) private var locale
     @Environment(\.heroNamespace) private var heroes

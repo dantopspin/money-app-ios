@@ -141,8 +141,13 @@ final class MoneyStore {
         if archivedCycles.count > 24 {
             archivedCycles.removeFirst(archivedCycles.count - 24)
         }
-        // Several cycles can close at once; the newest is the one worth showing.
-        unseenCycleSummary = result.archived.last
+        // Several cycles can close at once; the newest is the one worth showing,
+        // and only if anything happened in it. A cycle that rolled with nothing
+        // spent and no bill due has nothing to report, and "£700 left over, 0 of
+        // 0 bills paid" is a card asking to be dismissed.
+        unseenCycleSummary = result.archived.last.flatMap { summary in
+            summary.spent.minorUnits != 0 || summary.billsDue > 0 ? summary : nil
+        }
         persist()
         return true
     }
@@ -262,39 +267,76 @@ final class MoneyStore {
         return totals
     }
 
-    /// The stack's tiles: "All cards" first, then each card.
-    /// The prototype adds only cards in the plan currency to "All cards";
-    /// combined totals at today's rate need an exchange-rate service.
+    /// The stack's tiles: the money you can spend first, then each card.
+    ///
+    /// The total covers the cards you live on, and counts no card below zero.
+    /// What you owe on a credit card is an obligation, not negative cash, so
+    /// netting it off made the top tile show less than the single card under it.
+    /// Debt against what you own is a different question, and Your total answers it.
+    ///
+    /// `CycleRoller.spendableCash` clamps the total instead of each card, on
+    /// purpose: an overdrawn current account really does leave less to share out
+    /// between now and payday, and the daily number should take the cautious read.
     var cardSummaries: [CardSummary] {
         var total = 0
         var convertedAny = false
         var missing = 0
-        for card in cards {
+        for card in cards where card.isSpendable {
             let balance = balance(of: card)
             if card.currencyCode == currencyCode {
-                total = total.addingClamped(balance.minorUnits)
+                total = total.addingClamped(max(0, balance.minorUnits))
             } else if let converted = toPlanCurrency(balance) {
-                total = total.addingClamped(converted.minorUnits)
+                total = total.addingClamped(max(0, converted.minorUnits))
                 convertedAny = true
             } else {
                 missing += 1
             }
         }
+        let trackedCount = cards.count { !$0.isSpendable }
+        let owingCount = cards.count { $0.isSpendable && balance(of: $0).isNegative }
         let caption: String? = if missing > 0 {
             inflected("^[\(missing) card](inflect: true) waiting for rates")
+        } else if owingCount > 0 {
+            inflected("What you owe on ^[\(owingCount) card](inflect: true) isn't taken off")
+        } else if trackedCount > 0 {
+            inflected("^[\(trackedCount) card](inflect: true) tracked but not counted")
         } else if convertedAny {
-            String(localized: "All cards at today's rate")
+            String(localized: "Across your cards, at today's rate")
         } else {
-            nil
+            String(localized: "Across the cards you live on")
         }
-        let all = CardSummary(id: .all, name: String(localized: "All cards"), balance: Money(minorUnits: total, currencyCode: currencyCode), tint: .ink, lastFour: nil, caption: caption)
+        let all = CardSummary(
+            id: .all,
+            name: String(localized: "To spend"),
+            balance: Money(minorUnits: total, currencyCode: currencyCode),
+            tint: .ink,
+            lastFour: nil,
+            caption: caption
+        )
         return [all] + cards.map { card in
-            CardSummary(id: .card(card.id), name: card.name, balance: balance(of: card), tint: card.tint, lastFour: card.lastFour)
+            CardSummary(
+                id: .card(card.id),
+                name: card.name,
+                balance: balance(of: card),
+                tint: card.tint,
+                lastFour: card.lastFour,
+                // A card you don't live on still shows its money, and a card in
+                // the red shows what it is. Neither is "money you have".
+                caption: cardCaption(for: card)
+            )
         }
     }
 
     func card(id: Card.ID) -> Card? {
         cards.first { $0.id == id }
+    }
+
+    /// What sits under a card's balance in the stack. `nil` keeps the tile's own
+    /// default, "Money you have", which is true only of a card in credit.
+    private func cardCaption(for card: Card) -> String? {
+        if !card.isSpendable { return String(localized: "Tracked, not spent from") }
+        if balance(of: card).isNegative { return String(localized: "Money you owe") }
+        return nil
     }
 
     /// History grouped by day, newest first, filtered by search text and kind.

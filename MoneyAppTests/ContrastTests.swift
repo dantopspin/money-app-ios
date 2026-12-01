@@ -1,0 +1,112 @@
+import SwiftUI
+import Testing
+import UIKit
+@testable import MoneyApp
+
+/// The README promises every text colour clears 4.5:1 on the page and on cards,
+/// in light and dark, and 7:1 with Increase Contrast on. It said so while three
+/// of them sat at 4.0–4.4, because nothing checked.
+///
+/// This reads the colours as the app resolves them at runtime, so it covers the
+/// compiled asset catalog rather than a copy of the numbers.
+@MainActor
+struct ContrastTests {
+    /// Every surface text is set on.
+    static let backgrounds: [(name: String, color: Color)] = [
+        ("ground", Palette.ground),
+        ("paper", Palette.paper),
+        ("bone", Palette.bone),
+        ("lavender", Palette.lavender),
+    ]
+
+    static let textColors: [(name: String, color: Color)] = [
+        ("ink", Palette.ink),
+        ("iron", Palette.iron),
+        ("violetText", Palette.violetText),
+        ("careText", Palette.careText),
+        ("ok", Palette.ok),
+        ("over", Palette.over),
+    ]
+
+    /// Hairlines, rings and fills carry meaning without carrying words, so they
+    /// answer to the 3:1 bar for graphics rather than the 4.5:1 one for text.
+    static let graphicColors: [(name: String, color: Color)] = [
+        ("ash", Palette.ash),
+        ("violet", Palette.violet),
+    ]
+
+    static let traits: [(name: String, value: UITraitCollection)] = [
+        ("light", UITraitCollection(traitsFrom: [
+            UITraitCollection(userInterfaceStyle: .light),
+            UITraitCollection(accessibilityContrast: .normal),
+        ])),
+        ("dark", UITraitCollection(traitsFrom: [
+            UITraitCollection(userInterfaceStyle: .dark),
+            UITraitCollection(accessibilityContrast: .normal),
+        ])),
+        ("light + increase contrast", UITraitCollection(traitsFrom: [
+            UITraitCollection(userInterfaceStyle: .light),
+            UITraitCollection(accessibilityContrast: .high),
+        ])),
+        ("dark + increase contrast", UITraitCollection(traitsFrom: [
+            UITraitCollection(userInterfaceStyle: .dark),
+            UITraitCollection(accessibilityContrast: .high),
+        ])),
+    ]
+
+    @Test("Every text colour clears 4.5:1 on every surface, and 7:1 with Increase Contrast")
+    func textMeetsItsFloor() {
+        for trait in Self.traits {
+            let floor = trait.name.contains("contrast") ? 7.0 : 4.5
+            for text in Self.textColors {
+                for background in Self.backgrounds {
+                    let ratio = Self.ratio(text.color, on: background.color, in: trait.value)
+                    #expect(
+                        ratio >= floor,
+                        "\(text.name) on \(background.name), \(trait.name): \(Self.rounded(ratio)) is under \(floor)"
+                    )
+                }
+            }
+        }
+    }
+
+    @Test("Hairlines and the ring clear 3:1 with Increase Contrast on")
+    func graphicsMeetTheirFloor() {
+        for trait in Self.traits where trait.name.contains("contrast") {
+            for graphic in Self.graphicColors {
+                for background in Self.backgrounds {
+                    let ratio = Self.ratio(graphic.color, on: background.color, in: trait.value)
+                    #expect(
+                        ratio >= 3,
+                        "\(graphic.name) on \(background.name), \(trait.name): \(Self.rounded(ratio)) is under 3"
+                    )
+                }
+            }
+        }
+    }
+
+    // MARK: WCAG relative luminance
+
+    static func ratio(_ foreground: Color, on background: Color, in traits: UITraitCollection) -> Double {
+        let first = luminance(of: foreground, in: traits)
+        let second = luminance(of: background, in: traits)
+        let lighter = max(first, second)
+        let darker = min(first, second)
+        return (lighter + 0.05) / (darker + 0.05)
+    }
+
+    static func luminance(of color: Color, in traits: UITraitCollection) -> Double {
+        let resolved = UIColor(color).resolvedColor(with: traits)
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        resolved.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        func channel(_ value: CGFloat) -> Double {
+            let value = Double(value)
+            return value <= 0.040_45 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
+    }
+
+    static func rounded(_ value: Double) -> String {
+        String(format: "%.2f", value)
+    }
+}

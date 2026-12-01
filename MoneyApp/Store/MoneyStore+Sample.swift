@@ -18,7 +18,7 @@ extension MoneyStore {
         func gbp(_ pence: Int) -> Money { Money(minorUnits: pence, currencyCode: code) }
 
         let main = Card(name: "Everyday", currencyCode: code, tint: .violet, lastFour: "4821", openingBalance: 182_000)
-        let credit = Card(name: "Credit card", currencyCode: code, tint: .ink, lastFour: "1007", openingBalance: 0)
+        let credit = Card(name: "Credit card", currencyCode: code, tint: .ink, lastFour: "1007", openingBalance: 0, isSpendable: false)
         let cash = Card(name: "Cash", currencyCode: code, tint: .lavender, openingBalance: 6_000)
 
         let periodEnd = calendar.date(byAdding: .day, value: 13, to: today) ?? today

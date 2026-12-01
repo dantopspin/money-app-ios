@@ -16,7 +16,7 @@
 
 | Problem | Seen in | What we do instead |
 | --- | --- | --- |
-| A tutorial of 8 coach-mark overlays, each with Skip | Traty, 0:08–1:00 | Three TipKit tips on the real screen. Each shows once and dismisses itself. |
+| A tutorial of 8 coach-mark overlays, each with Skip | Traty, 0:08–1:00 | A two-stop tour, skippable, shown once, after onboarding has already explained the number. Shorter, not different in kind. |
 | Expenses figure under the card clipped ("5 200" cut by the segment control) | Traty, 0:56+ | Amounts shrink to fit and are never clipped. |
 | "$250,0..." truncated in insight tiles | Qalta, 1:40 | Tiles scale the number down; there is no ellipsis. |
 | "100% weekend spending" after one payment | Qalta, 1:40 | Biggest day and weekend share wait for 7 days and 10 payments. Before that, a "More soon" tile shows progress. |
@@ -35,7 +35,7 @@
 4. **Siri and Shortcuts.**
    - "How much can I spend today", "Log a payment" (it understands whole sentences).
    - "Catch an Apple Pay payment" for the Wallet transaction automation. Caught payments land in the Check list and are flagged when they may be a copy.
-5. **TipKit.** It replaces a blocking tutorial.
+5. **A two-stop tour** rather than eight. Honest note: this is the same pattern, cut down. TipKit is configured and no tip is written yet.
 6. **First screen.** Pick your main currency: the region's own first, then common ones, then all ISO currencies.
 7. **Insight tiles.** Daily average (over tracked days), biggest buy, biggest day and weekend share, with thresholds.
 8. **Settings.** Theme (System / Light / Dark) and a Haptics toggle that every haptic respects.
