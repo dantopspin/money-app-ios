@@ -68,7 +68,7 @@ struct CheckListSheet: View {
 
     private func confirm(_ item: CheckItem) {
         withAnimation(.appSmooth) { store.confirm(item) }
-        confirmedTicks += 1
+        if !store.checkItems.contains(where: { $0.id == item.id }) { confirmedTicks += 1 }
     }
 
     private func reject(_ item: CheckItem) {
@@ -76,8 +76,9 @@ struct CheckListSheet: View {
     }
 
     private func confirmAll() {
+        let before = store.checkItems.count
         withAnimation(.appSmooth) { store.confirmAll() }
-        confirmedTicks += 1
+        if store.checkItems.count < before { confirmedTicks += 1 }
     }
 
     private func resolveFixed() {

@@ -104,6 +104,40 @@ struct CurrencyIntegrityTests {
         #expect(store.defaultCard?.id == cash.id)
     }
 
+    @Test func editingPreservesHistoricalRate() throws {
+        let store = makeStore()
+        let card = try #require(store.cards.last)
+        let payment = Payment(amount: Money(minorUnits: 1900, currencyCode: "JPY"), category: .groceries, cardID: card.id, date: store.now)
+        #expect(store.save(payment))
+        let old = try #require(store.payments.first)
+        store.rates = RateTable(base: "GBP", rates: ["JPY": 200], updatedAt: .now)
+        var edited = payment
+        edited.note = "Edited note"
+        #expect(store.save(edited))
+        #expect(store.payments.first?.planAmount == old.planAmount)
+        #expect(store.payments.first?.planRate == old.planRate)
+    }
+
+    @Test func invalidAccountCannotReceivePayment() throws {
+        let store = makeStore()
+        let card = try #require(store.cards.last)
+        #expect(!store.save(Payment(amount: Money(minorUnits: 100, currencyCode: "GBP"), category: .groceries, cardID: card.id)))
+        #expect(!store.save(Payment(amount: Money(minorUnits: 100, currencyCode: "GBP"), category: .groceries, cardID: UUID())))
+        #expect(store.payments.isEmpty)
+    }
+
+    @Test func bulkConfirmationKeepsInvalidItemsForCorrection() throws {
+        let store = makeStore()
+        let card = try #require(store.cards.last)
+        let valid = CheckItem(amount: Money(minorUnits: 1900, currencyCode: "JPY"), merchant: "Lunch", source: .applePay, suggestedCategory: .eatingOut, suggestedCardID: card.id, date: store.now)
+        let invalid = CheckItem(amount: Money(minorUnits: 500, currencyCode: "GBP"), merchant: "Coffee", source: .applePay, suggestedCategory: .eatingOut, suggestedCardID: card.id, date: store.now)
+        store.checkItems = [valid, invalid]
+        store.confirmAll()
+        #expect(store.checkItems.map(\.id) == [invalid.id])
+        #expect(store.payments.map(\.id) == [valid.id])
+        #expect(store.payments.first?.planAmount.minorUnits == 1000)
+    }
+
     @Test("Money arithmetic saturates rather than trapping")
     func moneyDoesNotOverflow() {
         let huge = Money(minorUnits: .max, currencyCode: "GBP")

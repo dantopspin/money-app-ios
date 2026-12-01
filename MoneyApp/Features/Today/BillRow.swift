@@ -68,9 +68,6 @@ struct BillRow: View {
     }
 
     private func markPaid() {
-        withAnimation(.appSmooth) {
-            store.markPaid(bill)
-        }
-        paidTrigger += 1
+        if withAnimation(.appSmooth, { store.markPaid(bill) }) { paidTrigger += 1 }
     }
 }

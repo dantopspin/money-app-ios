@@ -43,7 +43,7 @@ struct NoticeAccessory: View {
         case .syncFailed:
             await store.syncSharedPlan()
             if store.sharing.lastError != nil { store.post(.syncFailed) }
-        case .sharedCurrencyMismatch:
+        case .sharedCurrencyMismatch, .paymentNeedsMatchingCard:
             break
         }
     }

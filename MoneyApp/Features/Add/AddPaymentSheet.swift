@@ -58,7 +58,7 @@ struct AddPaymentSheet: View {
                         EmptyView()
                     }
 
-                    PrimaryActionButton(saveTitle, isEnabled: model.canSave, action: save)
+                    PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil, action: save)
 
                     // Three columns, as on the board: no calculator keys here.
                     Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, keyFill: Palette.paper, onKey: model.press)
@@ -275,8 +275,7 @@ struct AddPaymentSheet: View {
         // shrinks back into the +: the row rises into Today's payments, the number and
         // the card's balance roll, the bar shortens, Undo comes up. Saved first, then
         // dismissed: the money is right even if the animation is interrupted.
-        withAnimation(.appSmooth) { store.save(payment) }
-        dismiss()
+        if withAnimation(.appSmooth, { store.save(payment) }) { dismiss() }
     }
 }
 

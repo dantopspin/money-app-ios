@@ -409,8 +409,14 @@ final class MoneyStore {
     // MARK: Changes
 
     /// Inserts a new payment or replaces the one with the same id.
-    func save(_ payment: Payment) {
-        let payment = withPlanAmount(payment)
+    @discardableResult
+    func save(_ payment: Payment) -> Bool {
+        guard var payment = validatedPayment(payment) else { return false }
+        if let old = payments.first(where: { $0.id == payment.id }), old.amount.currencyCode == payment.amount.currencyCode, old.planAmount.currencyCode == currencyCode, old.date == payment.date {
+            payment.planRate = old.planRate
+            payment.addedBy = old.addedBy
+        }
+        payment = withPlanAmount(payment)
         if let index = payments.firstIndex(where: { $0.id == payment.id }) {
             payments[index] = payment
         } else {
@@ -418,6 +424,17 @@ final class MoneyStore {
             offerUndo(.saved(payment))
         }
         persist()
+        return true
+    }
+
+    /// Reject invalid local payment references rather than corrupt card balances.
+    private func validatedPayment(_ payment: Payment) -> Payment? {
+        guard !isWriteBlocked, payment.amount.minorUnits > 0,
+              let card = card(id: payment.cardID), card.currencyCode == payment.amount.currencyCode else {
+            post(.paymentNeedsMatchingCard)
+            return nil
+        }
+        return payment
     }
 
     /// Removes a payment. Offers Undo unless the delete is itself an undo.
@@ -458,6 +475,7 @@ final class MoneyStore {
         case .saved(let payment):
             delete(payment, offersUndo: false)
         case .deleted(let payment, let billPaidOn):
+            guard validatedPayment(payment) != nil, !payments.contains(where: { $0.id == payment.id }) else { return }
             payments.append(payment)
             if let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID }) {
                 bills[index].paidOn = billPaidOn
@@ -474,21 +492,25 @@ final class MoneyStore {
         save()
     }
 
-    func markPaid(_ bill: Bill) {
-        guard let index = bills.firstIndex(where: { $0.id == bill.id }), !bills[index].isPaid else { return }
-        guard let cardID = defaultCard?.id else { return }
+    @discardableResult
+    func markPaid(_ bill: Bill) -> Bool {
+        guard let index = bills.firstIndex(where: { $0.id == bill.id }), !bills[index].isPaid else { return false }
+        let current = bills[index]
+        guard let cardID = defaultCard?.id else { post(.paymentNeedsMatchingCard); return false }
+        let payment = Payment(amount: current.amount, category: .bills, cardID: cardID, note: current.name, date: now, billID: current.id)
+        guard validatedPayment(payment) != nil else { return false }
         bills[index].paidOn = now
-        let payment = Payment(amount: bill.amount, category: .bills, cardID: cardID, note: bill.name, date: now, billID: bill.id)
-        payments.append(payment)
+        payments.append(withPlanAmount(payment))
         persist()
+        return true
     }
 
     /// "Save all": payments said out loud. Repeating ones also become bills,
     /// next due one period from now.
     func saveSpoken(_ items: [SpokenPayment], cardID: Card.ID) {
         // Said out loud, an amount is in the currency of the card it goes on.
-        let code = card(id: cardID)?.currencyCode ?? currencyCode
-        for item in items {
+        guard !isWriteBlocked, let code = card(id: cardID)?.currencyCode else { post(.paymentNeedsMatchingCard); return }
+        for item in items where item.minorUnits > 0 {
             let amount = Money(minorUnits: item.minorUnits, currencyCode: code)
             payments.append(withPlanAmount(Payment(kind: item.kind, amount: amount, category: item.category, cardID: cardID, note: item.note, date: now)))
             if let repeats = item.repeats, item.kind == .moneyOut {
@@ -520,8 +542,9 @@ final class MoneyStore {
     // MARK: Check list
 
     func confirm(_ item: CheckItem) {
+        guard checkItems.contains(where: { $0.id == item.id }), save(item.asPayment) else { return }
         checkItems.removeAll { $0.id == item.id }
-        save(item.asPayment)
+        persist()
     }
 
     func reject(_ item: CheckItem) {
@@ -531,9 +554,16 @@ final class MoneyStore {
 
     func confirmAll() {
         let items = checkItems
-        checkItems.removeAll()
-        payments.append(contentsOf: items.map(\.asPayment))
-        persist()
+        var confirmed = Set<UUID>()
+        for item in items {
+            guard let payment = validatedPayment(item.asPayment) else { continue }
+            if !payments.contains(where: { $0.id == payment.id }) {
+                payments.append(withPlanAmount(payment))
+            }
+            confirmed.insert(item.id)
+        }
+        checkItems.removeAll { confirmed.contains($0.id) }
+        if !confirmed.isEmpty { persist() }
     }
 
     /// After "Fix it", drop the item if the edited payment was saved.
@@ -621,7 +651,11 @@ final class MoneyStore {
 
     /// Deletes a card and its payments. The last card can't be deleted.
     func deleteCard(id: Card.ID) {
-        guard cards.count > 1 else { return }
+        guard cards.count > 1, cards.contains(where: { $0.id == id }) else { return }
+        if lastChange?.payment.cardID == id {
+            undoTask?.cancel()
+            lastChange = nil
+        }
         cards.removeAll { $0.id == id }
         payments.removeAll { $0.cardID == id }
         checkItems.removeAll { $0.suggestedCardID == id }
@@ -688,9 +722,9 @@ final class MoneyStore {
         // Rows are read in the card's own currency: a statement from a dollar card
         // holds dollars, whatever the plan is in. Stamping the plan's currency on
         // them corrupts the card's balance and misreads the decimals.
-        let code = card(id: cardID)?.currencyCode ?? currencyCode
+        guard !isWriteBlocked, let code = card(id: cardID)?.currencyCode else { post(.paymentNeedsMatchingCard); return 0 }
         var added = 0
-        for row in rows where !isLikelyCopy(row, currencyCode: code) {
+        for row in rows where row.minorUnits > 0 && !isLikelyCopy(row, currencyCode: code) {
             let money = Money(minorUnits: row.minorUnits, currencyCode: code)
             let kind: Payment.Kind = row.isMoneyIn ? .moneyIn : .moneyOut
             payments.append(withPlanAmount(Payment(
@@ -711,6 +745,7 @@ final class MoneyStore {
         let code = code ?? currencyCode
         return payments.contains { payment in
             calendar.isDate(payment.date, inSameDayAs: row.date)
+                && payment.kind == (row.isMoneyIn ? .moneyIn : .moneyOut)
                 && payment.amount.currencyCode == code
                 && payment.amount.minorUnits == row.minorUnits
                 && payment.note.localizedCaseInsensitiveCompare(row.note) == .orderedSame
