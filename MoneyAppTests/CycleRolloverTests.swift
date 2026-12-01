@@ -244,6 +244,25 @@ struct CycleRolloverTests {
         #expect(store.unseenCycleSummary == nil)
     }
 
+    @Test("A cycle nothing happened in reports nothing")
+    func emptyCycleIsNotReported() {
+        let start = date(2026, 1, 1)
+        let card = Card(name: "Everyday", currencyCode: "GBP", tint: .violet, openingBalance: 70_000)
+        let startDay = calendar.startOfDay(for: start)
+        let end = calendar.date(byAdding: .day, value: 30, to: startDay) ?? startDay
+        let plan = SpendingPlan(limit: gbp(70_000), start: startDay, end: end, rhythm: .monthly, cycleOpeningCash: 70_000)
+        let store = MoneyStore(
+            snapshot: MoneySnapshot(cards: [card], payments: [], bills: [], plan: plan, checkItems: [], defaultCardID: card.id),
+            now: start,
+            calendar: calendar
+        )
+
+        store.now = calendar.date(byAdding: .day, value: 31, to: start) ?? start
+        #expect(store.rollCyclesIfNeeded())
+        #expect(store.archivedCycles.count == 1, "The cycle is still kept")
+        #expect(store.unseenCycleSummary == nil, "Nothing happened, so there is nothing to show")
+    }
+
     @Test("A cycle summary reports what was spent and what was left")
     func summaryAddsUp() throws {
         let start = date(2026, 1, 1)

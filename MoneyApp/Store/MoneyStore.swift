@@ -141,8 +141,13 @@ final class MoneyStore {
         if archivedCycles.count > 24 {
             archivedCycles.removeFirst(archivedCycles.count - 24)
         }
-        // Several cycles can close at once; the newest is the one worth showing.
-        unseenCycleSummary = result.archived.last
+        // Several cycles can close at once; the newest is the one worth showing,
+        // and only if anything happened in it. A cycle that rolled with nothing
+        // spent and no bill due has nothing to report, and "£700 left over, 0 of
+        // 0 bills paid" is a card asking to be dismissed.
+        unseenCycleSummary = result.archived.last.flatMap { summary in
+            summary.spent.minorUnits != 0 || summary.billsDue > 0 ? summary : nil
+        }
         persist()
         return true
     }
