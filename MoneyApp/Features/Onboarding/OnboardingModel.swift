@@ -10,12 +10,10 @@ final class OnboardingModel {
 
     // MARK: Card
 
-    /// Card names for the phone's region, then Cash.
     let banks: [BankSuggestion]
     var cardName: String
     var cardTint: Card.Tint
     var balance: AmountInput
-    /// Starts from the phone's region. Changing it clears the amounts typed in the old one.
     var currencyCode: String {
         didSet {
             guard currencyCode != oldValue else { return }
@@ -23,12 +21,10 @@ final class OnboardingModel {
             bills.removeAll()
         }
     }
-    /// Kept across going back, so the first payment stays on the same card.
     let cardID = UUID()
 
     // MARK: Payday
 
-    /// Picking a rhythm suggests the next payday; the calendar can then change it.
     var rhythm: PayRhythm = .monthly {
         didSet {
             guard rhythm != oldValue else { return }
@@ -45,9 +41,7 @@ final class OnboardingModel {
 
     private(set) var firstPayment: ExamplePayment?
     private var firstPaymentID: Payment.ID?
-    /// The plan picked on the Pro screen.
     var trialProductID = PurchaseManager.yearlyID
-    /// True while a purchase sheet is up, so the button can't be double-tapped.
     var isPurchasing = false
 
     let now: Date
@@ -70,12 +64,9 @@ final class OnboardingModel {
         let start = calendar.startOfDay(for: now)
         nextPayday = calendar.date(byAdding: .day, value: PayRhythm.monthly.defaultDaysToPayday, to: start) ?? start
         #if DEBUG
-        // CI screenshots: -screenshotOnboardingStep trial opens on that step.
         if let name = UserDefaults.standard.string(forKey: "screenshotOnboardingStep"),
            let jump = OnboardingStep.allCases.first(where: { "\($0)" == name }) {
             step = jump
-            // Steps after Card need a balance and bills to show anything real: without
-            // them the reveal can only be photographed as "bills are more than your money".
             if jump > .card {
                 let unit = minorUnitScale
                 balance = AmountInput(money: money(1_240 * unit))
@@ -111,7 +102,7 @@ final class OnboardingModel {
     }
 
     func next() {
-        guard let next = step.next, settled() else { return }
+        guard canContinue, let next = step.next, settled() else { return }
         isMovingBack = false
         step = next
     }
@@ -122,8 +113,6 @@ final class OnboardingModel {
         step = previous
     }
 
-    /// The last step change. A second tap during the push is ignored, so a double tap
-    /// can't skip a screen (for example straight past the first payment).
     @ObservationIgnored private var lastMove: ContinuousClock.Instant?
 
     private func settled() -> Bool {
@@ -133,17 +122,14 @@ final class OnboardingModel {
         return true
     }
 
-    /// Steps whose arrival motion has played (Card's stack rising, Payday's calendar
-    /// opening). Going back shows them settled: an introduction plays once.
     @ObservationIgnored private var introduced: Set<OnboardingStep> = []
 
-    /// True the first time it's asked for `step`, false after.
     func isFirstVisit(_ step: OnboardingStep) -> Bool {
         introduced.insert(step).inserted
     }
 
-    /// From the number screen when bills are more than the money.
     func goToBills() {
+        lastMove = ContinuousClock.now
         isMovingBack = true
         step = .bills
     }
@@ -155,7 +141,6 @@ final class OnboardingModel {
 
     // MARK: Bills
 
-    /// The bill already added for this preset, or a new one with a suggested date.
     func draft(for preset: BillPreset) -> BillDraft {
         bills.first { $0.preset == preset }
             ?? BillDraft(id: UUID(), preset: preset, amount: 0, dueDate: suggestedDueDate(for: preset))
@@ -182,7 +167,6 @@ final class OnboardingModel {
         BillPreset.allCases.filter { preset in !bills.contains { $0.preset == preset } }
     }
 
-    /// Bills are due before payday, so the last possible date is the day before it.
     var lastDayBeforePayday: Date {
         max(today, calendar.date(byAdding: .day, value: -1, to: plan.end) ?? today)
     }
@@ -196,8 +180,6 @@ final class OnboardingModel {
 
     var plan: SpendingPlan {
         let end = max(calendar.startOfDay(for: nextPayday), tomorrow)
-        // The rhythm is what makes the next cycle open by itself, and the opening
-        // cash is what the next one is worked out from.
         return SpendingPlan(
             limit: money(balance.minorUnits),
             start: today,
@@ -219,7 +201,7 @@ final class OnboardingModel {
     }
 
     var billsTotal: Int {
-        bills.reduce(0) { $0 + $1.amount }
+        bills.reduce(0) { $0.addingClamped($1.amount) }
     }
 
     var allowance: DailyAllowance {
@@ -238,33 +220,35 @@ final class OnboardingModel {
         Money(minorUnits: minorUnits, currencyCode: currencyCode)
     }
 
-    /// Whole amounts without ".00"; cents only when there are some.
     func formatted(_ minorUnits: Int, locale: Locale = .current) -> String {
         money(minorUnits).formatted(locale: locale, showsFraction: minorUnits % minorUnitScale != 0)
     }
 
     private var minorUnitScale: Int {
-        Int(pow(10, Double(CurrencyInfo.fractionDigits(for: currencyCode))))
+        let digits = max(0, min(CurrencyInfo.fractionDigits(for: currencyCode), 9))
+        var scale = 1
+        for _ in 0..<digits { scale *= 10 }
+        return scale
     }
 
     // MARK: First payment
 
-    /// Coffee, a taxi and lunch, sized to this person's own daily number.
     var examples: [ExamplePayment] {
-        let daily = max(allowance.dailyAmount, 0)
+        let daily = Double(max(allowance.dailyAmount, 0))
         return [
-            ExamplePayment(id: 0, note: String(localized: "Coffee"), category: .eatingOut, amount: rounded(daily * 6 / 100)),
-            ExamplePayment(id: 1, note: String(localized: "Taxi home"), category: .transport, amount: rounded(daily * 9 / 100)),
-            ExamplePayment(id: 2, note: String(localized: "Lunch"), category: .eatingOut, amount: rounded(daily * 15 / 100)),
+            ExamplePayment(id: 0, note: String(localized: "Coffee"), category: .eatingOut, amount: rounded(daily * 0.06)),
+            ExamplePayment(id: 1, note: String(localized: "Taxi home"), category: .transport, amount: rounded(daily * 0.09)),
+            ExamplePayment(id: 2, note: String(localized: "Lunch"), category: .eatingOut, amount: rounded(daily * 0.15)),
         ]
     }
 
-    /// A price people actually pay: 1,500 rather than 1,584. Never below one whole unit.
-    private func rounded(_ minorUnits: Int) -> Int {
+    private func rounded(_ minorUnits: Double) -> Int {
         let scale = Double(minorUnitScale)
-        let whole = max(Double(minorUnits) / scale, 1)
+        let whole = max(minorUnits / scale, 1)
         let step = max(pow(10, floor(log10(whole))) / 2, 1)
-        return Int((whole / step).rounded() * step * scale)
+        let result = (whole / step).rounded() * step * scale
+        guard result.isFinite, result < Double(Int.max) else { return Int.max }
+        return max(minorUnitScale, Int(result))
     }
 
     /// Saves one example as a real payment. Tapping another replaces it, so only one is ever kept.
@@ -272,8 +256,9 @@ final class OnboardingModel {
         if let firstPaymentID, let previous = store.payments.first(where: { $0.id == firstPaymentID }) {
             store.delete(previous, offersUndo: false)
         }
-        let payment = Payment(amount: money(example.amount), category: example.category, cardID: cardID, note: example.note)
+        let payment = Payment(amount: money(example.amount), category: example.category, cardID: cardID, note: example.note, date: now)
         store.save(payment)
+        store.clearUndo()
         firstPaymentID = payment.id
         firstPayment = example
     }
@@ -284,7 +269,6 @@ final class OnboardingModel {
         Card(id: cardID, name: cardName, currencyCode: currencyCode, tint: cardTint, openingBalance: balance.minorUnits)
     }
 
-    /// Saves the plan for real, so the first payment lands on it. Safe to call again after going back.
     func commit(to store: MoneyStore) {
         store.start(with: plan, bills: plannedBills, card: startingCard)
         firstPayment = nil

@@ -239,18 +239,18 @@ final class MoneyStore {
         flush()
     }
 
-    func persist() {
+    func persist(syncShared: Bool = true) {
         guard !isWriteBlocked else { return }
         syncDerivedLimit()
-        enqueueWrite()
+        enqueueWrite(syncShared: syncShared)
     }
 
-    private func didPersist() {
+    private func didPersist(syncShared: Bool = true) {
         publishWidgetSnapshot()
         if self === MoneyStore.shared {
             Task { await Reminders.reschedule(for: self) }
         }
-        if sharing.isActive {
+        if syncShared, sharing.isActive {
             Task { await syncSharedPlan() }
         }
     }
@@ -261,7 +261,7 @@ final class MoneyStore {
         return writeSequence
     }
 
-    private func enqueueWrite() {
+    private func enqueueWrite(syncShared: Bool) {
         let sequence = allocateWriteSequence()
         pendingWrite?.cancel()
         let value = snapshot
@@ -271,7 +271,7 @@ final class MoneyStore {
                 try await SnapshotWriter.shared.write(value, sequence: sequence)
                 guard !Task.isCancelled, sequence == self.writeSequence else { return }
                 self.saveError = nil
-                self.didPersist()
+                self.didPersist(syncShared: syncShared)
             } catch {
                 guard !Task.isCancelled, sequence == self.writeSequence else { return }
                 self.saveError = error.localizedDescription

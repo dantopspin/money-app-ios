@@ -31,10 +31,16 @@ enum CloudRecords {
             let id = UUID(uuidString: record.recordID.recordName),
             let kind = (record["kind"] as? String).flatMap(Payment.Kind.init(rawValue:)),
             let amount = record["amount"] as? Int,
+            amount >= 0,
             let currency = record["currency"] as? String,
+            !currency.isEmpty,
             let date = record["date"] as? Date
         else { return nil }
-        let planAmount = (record["planAmount"] as? Int).map { Money(minorUnits: $0, currencyCode: record["planCurrency"] as? String ?? currency) }
+        let planAmount: Money? = (record["planAmount"] as? Int).flatMap { minorUnits in
+            guard minorUnits >= 0 else { return nil }
+            let planCurrency = (record["planCurrency"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? currency
+            return Money(minorUnits: minorUnits, currencyCode: planCurrency)
+        }
         var payment = Payment(
             id: id,
             kind: kind,
@@ -47,7 +53,6 @@ enum CloudRecords {
             billID: (record["billID"] as? String).flatMap(UUID.init(uuidString:))
         )
         payment.addedBy = record["addedBy"] as? String ?? String(localized: "Someone")
-        // The sender already fixed the rate; keep it so nothing is converted twice.
         if let planAmount, planAmount.currencyCode != currency, amount != 0 {
             payment.planRate = planAmount.decimalValue / payment.amount.decimalValue
         }
@@ -68,9 +73,12 @@ enum CloudRecords {
         guard
             record.recordType == planType,
             let limit = record["limit"] as? Int,
+            limit >= 0,
             let currency = record["currency"] as? String,
+            !currency.isEmpty,
             let start = record["start"] as? Date,
-            let end = record["end"] as? Date
+            let end = record["end"] as? Date,
+            end >= start
         else { return nil }
         return SpendingPlan(limit: Money(minorUnits: limit, currencyCode: currency), start: start, end: end)
     }

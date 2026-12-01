@@ -1,14 +1,6 @@
 import Foundation
 
 /// Reads payments from CSV exports of banks and other money apps.
-///
-/// - Delimiter: comma, semicolon or tab, whichever the header uses most.
-/// - Columns are found by header name (English and Russian), in any order:
-///   date; amount, or separate debit/credit (paid out/paid in); description;
-///   category; type (expense/income).
-/// - Amounts: "£1,234.56", "1 234,56 ₸", "-12.50", "(12.50)".
-/// - Dates: ISO, dd/MM/yyyy, MM/dd/yyyy, dd.MM.yyyy. The first format that reads
-///   every row wins, so 03/04 is decided by the whole file, not guessed per row.
 enum CSVImporter {
     struct Result: Sendable {
         var rows: [ImportedRow]
@@ -24,7 +16,6 @@ enum CSVImporter {
     }
 
     static func parse(_ text: String, fractionDigits: Int) throws(ImportError) -> Result {
-        // UTF-8 spreadsheet exports may start with a byte-order mark.
         let text = text.hasPrefix("\u{FEFF}") ? String(text.dropFirst()) : text
         let delimiter = detectDelimiter(String(text.prefix { !$0.isNewline }))
         let lines = splitRecords(in: text, delimiter: delimiter)
@@ -45,7 +36,6 @@ enum CSVImporter {
         var skipped = 0
         for record in records {
             let type = columns.type.flatMap { record[safe: $0] }?.lowercased() ?? ""
-            // A single-card CSV import cannot safely reconstruct both sides of a transfer.
             if ["move", "transfer", "internal transfer", "перевод"].contains(type) {
                 skipped += 1
                 continue
@@ -102,7 +92,6 @@ enum CSVImporter {
         }
     }
 
-    /// Money out is negative, money in positive.
     static func signedAmount(_ record: [String], columns: Columns, fractionDigits: Int) -> Int? {
         if let debitIndex = columns.debit, let debit = parseAmount(record[safe: debitIndex] ?? "", fractionDigits: fractionDigits), debit != 0 {
             return -abs(debit)
@@ -123,11 +112,13 @@ enum CSVImporter {
 
     // MARK: Amounts
 
-    /// Minor units, signed. "(12.50)" is negative.
+    /// Minor units, signed. Handles "-12.50", "£-12.50", "12.50-", and "(12.50)".
     static func parseAmount(_ raw: String, fractionDigits: Int) -> Int? {
         guard (0...9).contains(fractionDigits) else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        let isNegative = trimmed.hasPrefix("-") || trimmed.hasPrefix("−") || (trimmed.hasPrefix("(") && trimmed.hasSuffix(")"))
+        let isNegative = trimmed.contains("-")
+            || trimmed.contains("−")
+            || (trimmed.hasPrefix("(") && trimmed.hasSuffix(")"))
         let kept = trimmed.filter { $0.isNumber || $0 == "," || $0 == "." }
         guard kept.contains(where: \.isNumber) else { return nil }
 
@@ -136,10 +127,22 @@ enum CSVImporter {
         let lastComma = kept.lastIndex(of: ",")
         let lastDot = kept.lastIndex(of: ".")
         let separator: String.Index? = switch (lastComma, lastDot) {
-        case let (comma?, dot?): max(comma, dot)
-        case let (comma?, nil): kept.distance(from: comma, to: kept.endIndex) - 1 == 3 && fractionDigits != 3 ? nil : comma
-        case let (nil, dot?): kept.distance(from: dot, to: kept.endIndex) - 1 == 3 && fractionDigits != 3 && kept.filter({ $0 == "." }).count > 1 ? nil : dot
-        case (nil, nil): nil
+        case let (comma?, dot?):
+            max(comma, dot)
+        case let (comma?, nil):
+            if kept.count(where: { $0 == "," }) > 1 {
+                nil
+            } else {
+                kept.distance(from: comma, to: kept.endIndex) - 1 == 3 && fractionDigits != 3 ? nil : comma
+            }
+        case let (nil, dot?):
+            if kept.count(where: { $0 == "." }) > 1 {
+                nil
+            } else {
+                kept.distance(from: dot, to: kept.endIndex) - 1 == 3 && fractionDigits != 3 && kept.count(where: { $0 == "." }) > 1 ? nil : dot
+            }
+        case (nil, nil):
+            nil
         }
         if let separator {
             wholePart = String(kept[..<separator])
@@ -161,19 +164,31 @@ enum CSVImporter {
     // MARK: Dates
 
     static let dateFormats = [
-        "yyyy-MM-dd'T'HH:mm:ssXXXXX", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd",
+        "yyyy-MM-dd'T'HH:mm:ssXXXXX", "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX",
+        "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd", "yyyy/MM/dd",
         "dd/MM/yyyy HH:mm", "dd/MM/yyyy", "MM/dd/yyyy", "dd.MM.yyyy HH:mm", "dd.MM.yyyy", "dd-MM-yyyy", "d MMM yyyy",
     ]
 
+    /// Prefers the first format that parses every row cleanly; if a bank export
+    /// includes a summary/footer row, falls back to the format matching the most rows.
     static func chooseDateFormat(for samples: [String]) -> String? {
-        guard !samples.isEmpty else { return nil }
-        return dateFormats.first { format in
+        let trimmed = samples.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard !trimmed.isEmpty else { return nil }
+
+        var bestFormat: String?
+        var bestCount = 0
+        for format in dateFormats {
             let formatter = makeFormatter(format)
-            return samples.allSatisfy { formatter.date(from: $0.trimmingCharacters(in: .whitespaces)) != nil }
+            let matches = trimmed.count { formatter.date(from: $0) != nil }
+            if matches == trimmed.count { return format }
+            if matches > bestCount {
+                bestCount = matches
+                bestFormat = format
+            }
         }
+        return bestCount > 0 ? bestFormat : nil
     }
 
-    /// Fixed formats for reading files, so en_US_POSIX on purpose.
     static func makeFormatter(_ format: String) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -191,23 +206,20 @@ enum CSVImporter {
         } ?? ","
     }
 
-    /// Splits the file into records. A line break inside a quoted field stays in the
-    /// field, so a note our own export wrote over two lines comes back whole. A quote
-    /// only opens a field at its start; a stray one mid-field ("5\" screen") is text.
     static func splitRecords(in text: String, delimiter: Character) -> [String] {
-        let characters = Array(text)
         var result: [String] = []
         var current = ""
         var inQuotes = false
-        var index = 0
-        while index < characters.count {
-            let character = characters[index]
+        var index = text.startIndex
+        while index < text.endIndex {
+            let character = text[index]
             if inQuotes {
                 current.append(character)
                 if character == "\"" {
-                    if index + 1 < characters.count, characters[index + 1] == "\"" {
-                        current.append("\"")
-                        index += 1
+                    let next = text.index(after: index)
+                    if next < text.endIndex, text[next] == """ {
+                        current.append(""")
+                        index = next
                     } else {
                         inQuotes = false
                     }
@@ -222,13 +234,12 @@ enum CSVImporter {
             } else {
                 current.append(character)
             }
-            index += 1
+            index = text.index(after: index)
         }
         result.append(current)
         return result
     }
 
-    /// Splits one line, honouring double quotes ("Coffee, large" stays one field).
     static func fields(of line: String, delimiter: Character) -> [String] {
         var result: [String] = []
         var current = ""
@@ -249,12 +260,10 @@ enum CSVImporter {
                         }
                     }
                 } else if inQuotes {
-                    // Closing quote at the end of the line.
                     inQuotes = false
                 } else if current.trimmingCharacters(in: .whitespaces).isEmpty {
                     inQuotes = true
                 } else {
-                    // A quote mid-field ("5\" screen") is part of the text.
                     current.append(character)
                 }
             } else if character == delimiter, !inQuotes {

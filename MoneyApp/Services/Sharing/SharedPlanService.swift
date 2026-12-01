@@ -3,13 +3,6 @@ import Foundation
 import Observation
 
 /// A plan shared with other people through iCloud (CloudKit zone sharing).
-///
-/// - The owner keeps a "SharedPlan" zone in their private database and shares
-///   the whole zone. People who accept see it in their shared database.
-/// - Every payment in the plan is a record that keeps who added it.
-/// - The plan's limit and period live in one "plan" record; the owner's is the truth.
-/// - Sync runs when the app opens, after every change, and on "Sync now".
-///   No server of ours is involved: the data stays in the people's own iCloud.
 @MainActor
 @Observable
 final class SharedPlanService {
@@ -59,6 +52,8 @@ final class SharedPlanService {
     nonisolated static let remoteCardID = UUID(uuidString: "5A5A5A5A-0000-4000-8000-000000000001") ?? UUID()
     static let displayNameKey = "sharedPlanDisplayName"
     private static let stateKey = "sharedPlanState"
+    /// Safely below CloudKit's 400-record per-request limit.
+    private static let maxBatchSize = 200
 
     private(set) var state: State?
     private(set) var share: CKShare?
@@ -66,8 +61,6 @@ final class SharedPlanService {
     private(set) var lastSynced: Date?
     var lastError: String?
 
-    /// Made on first use, not at launch: creating a CKContainer without the iCloud
-    /// entitlement traps, and most people never share a plan.
     var container: CKContainer {
         CKContainer(identifier: SharedPlanService.containerID)
     }
@@ -79,13 +72,11 @@ final class SharedPlanService {
     var isActive: Bool { state != nil }
     var isOwner: Bool { state?.role == .owner }
 
-    /// How your payments are labelled for the others.
     var displayName: String {
         let saved = UserDefaults.standard.string(forKey: Self.displayNameKey)?.trimmingCharacters(in: .whitespaces) ?? ""
         return saved.isEmpty ? String(localized: "Me") : saved
     }
 
-    /// Everyone in the plan except you.
     var otherParticipants: [CKShare.Participant] {
         guard let share else { return [] }
         return share.participants.filter { $0 != share.currentUserParticipant }
@@ -99,9 +90,12 @@ final class SharedPlanService {
         state.map { CKRecordZone.ID(zoneName: $0.zoneName, ownerName: $0.zoneOwnerName) }
     }
 
+    private func isSameSession(_ state: State, zoneID: CKRecordZone.ID) -> Bool {
+        self.state?.joinedOn == state.joinedOn && self.zoneID == zoneID
+    }
+
     // MARK: Starting and stopping
 
-    /// Owner: creates the zone, the plan record and a zone-wide share (called by the share sheet).
     func createShare(plan: SpendingPlan, planName: String) async throws -> CKShare {
         if let share { return share }
         guard try await container.accountStatus() == .available else { throw SharingError.notSignedIn }
@@ -129,7 +123,6 @@ final class SharedPlanService {
         return newShare
     }
 
-    /// Participant: called when they tap the invite link.
     func accept(_ metadata: CKShare.Metadata) async throws {
         let accepted = try await container.accept(metadata)
         let zoneID = accepted.recordID.zoneID
@@ -144,8 +137,6 @@ final class SharedPlanService {
         saveState()
     }
 
-    /// Owner: deletes the zone, which ends the share for everyone.
-    /// Participant: leaves; the owner's data is untouched.
     func stop() async throws {
         guard let state, let zoneID else { return }
         switch state.role {
@@ -158,92 +149,118 @@ final class SharedPlanService {
         clear()
     }
 
-    /// Fetches the share so the participant list and "Invite" work after a relaunch.
     func loadShare() async {
-        guard share == nil, let zoneID else { return }
+        guard share == nil, let snapshot = state, let zoneID else { return }
         let id = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
-        share = try? await database.record(for: id) as? CKShare
+        let fetched = try? await database.record(for: id) as? CKShare
+        guard isSameSession(snapshot, zoneID: zoneID) else { return }
+        share = fetched
     }
 
     // MARK: Sync
 
-    /// Sends this phone's new, changed and deleted payments (and the owner's plan).
     func upload(payments: [Payment], plan: SpendingPlan) async throws {
         guard var state, let zoneID else { return }
         let mine = payments.filter { $0.addedBy == nil && $0.date >= state.joinedOn && plan.contains($0.date) }
         let changed = mine.filter { state.uploaded[$0.id] != CloudRecords.signature(of: $0) }
-        // Delete remotely only what this phone actually deleted. Matching against
-        // the current cycle instead would wipe everyone's history from the zone the
-        // moment payday rolls the window forward, because last cycle's payments all
-        // stop being "mine" at once.
         let stillHere = Set(payments.filter { $0.addedBy == nil }.map(\.id))
         let removed = state.uploaded.keys.filter { !stillHere.contains($0) }
 
-        var records = changed.map { CloudRecords.record(for: $0, addedBy: displayName, zoneID: zoneID) }
         let planSignature = CloudRecords.signature(of: plan)
-        if state.role == .owner, state.uploadedPlan != planSignature {
-            records.append(CloudRecords.record(for: plan, name: state.planName, zoneID: zoneID))
+        let needsPlanUpload = state.role == .owner && state.uploadedPlan != planSignature
+
+        guard !changed.isEmpty || !removed.isEmpty || needsPlanUpload else { return }
+
+        var pendingSaves: [(Payment?, CKRecord)] = changed.map {
+            ($0, CloudRecords.record(for: $0, addedBy: displayName, zoneID: zoneID))
         }
-        guard !records.isEmpty || !removed.isEmpty else { return }
+        if needsPlanUpload {
+            pendingSaves.append((nil, CloudRecords.record(for: plan, name: state.planName, zoneID: zoneID)))
+        }
+        let pendingDeletes = removed.map { ($0, CKRecord.ID(recordName: $0.uuidString, zoneID: zoneID)) }
 
-        let deletions = removed.map { CKRecord.ID(recordName: $0.uuidString, zoneID: zoneID) }
-        let result = try await database.modifyRecords(saving: records, deleting: deletions, savePolicy: .allKeys)
-
-        // An awaited request may finish after the share was stopped or replaced.
-        guard self.state?.joinedOn == state.joinedOn, self.zoneID == zoneID else { return }
-        // Only what actually landed is recorded as uploaded. Marking a record
-        // sent because the batch returned means a failure inside that batch is
-        // never retried, and the other phone never sees that payment.
+        var saveOffset = 0
+        var deleteOffset = 0
         var incomplete = false
-        for payment in changed {
-            let id = CKRecord.ID(recordName: payment.id.uuidString, zoneID: zoneID)
-            if let saved = result.saveResults[id], (try? saved.get()) != nil {
-                state.uploaded[payment.id] = CloudRecords.signature(of: payment)
-            } else {
-                incomplete = true
+
+        while saveOffset < pendingSaves.count || deleteOffset < pendingDeletes.count {
+            let saveEnd = min(saveOffset + Self.maxBatchSize, pendingSaves.count)
+            let remainingBudget = Self.maxBatchSize - (saveEnd - saveOffset)
+            let deleteEnd = min(deleteOffset + remainingBudget, pendingDeletes.count)
+
+            let saveSlice = pendingSaves[saveOffset..<saveEnd]
+            let deleteSlice = pendingDeletes[deleteOffset..<deleteEnd]
+            saveOffset = saveEnd
+            deleteOffset = deleteEnd
+
+            let result = try await database.modifyRecords(
+                saving: saveSlice.map(\.1),
+                deleting: deleteSlice.map(\.1),
+                savePolicy: .allKeys
+            )
+
+            guard isSameSession(state, zoneID: zoneID) else { return }
+
+            for (payment, record) in saveSlice {
+                if let saved = result.saveResults[record.recordID], (try? saved.get()) != nil {
+                    if let payment {
+                        state.uploaded[payment.id] = CloudRecords.signature(of: payment)
+                    } else {
+                        state.uploadedPlan = planSignature
+                    }
+                } else {
+                    incomplete = true
+                }
             }
-        }
-        for id in removed {
-            let recordID = CKRecord.ID(recordName: id.uuidString, zoneID: zoneID)
-            switch result.deleteResults[recordID] {
-            case .some(.success):
-                state.uploaded[id] = nil
-            case .some(.failure(let error)) where (error as? CKError)?.code == .unknownItem:
-                // Already gone is the outcome we wanted.
-                state.uploaded[id] = nil
-            default:
-                incomplete = true
+
+            for (id, recordID) in deleteSlice {
+                switch result.deleteResults[recordID] {
+                case .some(.success):
+                    state.uploaded[id] = nil
+                case .some(.failure(let error)) where (error as? CKError)?.code == .unknownItem:
+                    state.uploaded[id] = nil
+                default:
+                    incomplete = true
+                }
             }
+
+            self.state = state
+            saveState()
         }
-        if state.role == .owner, state.uploadedPlan != planSignature {
-            let id = CKRecord.ID(recordName: CloudRecords.planRecordName, zoneID: zoneID)
-            if let saved = result.saveResults[id], (try? saved.get()) != nil {
-                state.uploadedPlan = planSignature
-            } else {
-                incomplete = true
-            }
-        }
-        self.state = state
-        saveState()
+
         if incomplete { throw SharingError.incompleteSync }
     }
 
-    /// Everything other people changed since the last sync.
     func download() async throws -> Changes {
+        try await download(allowTokenReset: true)
+    }
+
+    private func download(allowTokenReset: Bool) async throws -> Changes {
         guard var state, let zoneID else { return Changes() }
         var changes = Changes()
-        var token = state.changeToken.flatMap { try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: $0) }
+        var token = state.changeToken.flatMap {
+            try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: $0)
+        }
+        var incomplete = false
 
         do {
             var moreComing = true
             while moreComing {
                 let batch = try await database.recordZoneChanges(inZoneWith: zoneID, since: token)
+                guard isSameSession(state, zoneID: zoneID) else { return Changes() }
+
+                var batchFailed = false
                 for (_, result) in batch.modificationResultsByID {
-                    guard let record = try? result.get().record else { continue }
-                    // Your own uploads come back too; you already have them.
+                    guard let record = try? result.get().record else {
+                        batchFailed = true
+                        incomplete = true
+                        continue
+                    }
                     let isMine = record.creatorUserRecordID?.recordName == CKCurrentUserDefaultName
                     if record.recordType == CloudRecords.planType {
-                        if state.role == .participant, let plan = CloudRecords.plan(from: record) { changes.plan = plan }
+                        if state.role == .participant, let plan = CloudRecords.plan(from: record) {
+                            changes.plan = plan
+                        }
                     } else if !isMine, let payment = CloudRecords.payment(from: record, remoteCardID: Self.remoteCardID) {
                         changes.upserts.append(payment)
                     }
@@ -251,24 +268,39 @@ final class SharedPlanService {
                 changes.deletions += batch.deletions
                     .filter { $0.recordType == CloudRecords.paymentType }
                     .compactMap { UUID(uuidString: $0.recordID.recordName) }
-                token = batch.changeToken
-                moreComing = batch.moreComing
+
+                // Only advance the server change token when every modification in the
+                // batch decoded cleanly; otherwise the next sync will retry it.
+                if !batchFailed {
+                    token = batch.changeToken
+                }
+                moreComing = batch.moreComing && !batchFailed
             }
+        } catch let error as CKError where error.code == .changeTokenExpired && allowTokenReset {
+            guard isSameSession(state, zoneID: zoneID) else { return Changes() }
+            state.changeToken = nil
+            self.state = state
+            saveState()
+            return try await download(allowTokenReset: false)
         } catch let error as CKError where [.zoneNotFound, .userDeletedZone, .unknownItem].contains(error.code) {
+            guard isSameSession(state, zoneID: zoneID) else { return Changes() }
             clear()
             throw SharingError.stopped
         }
 
-        state.changeToken = token.flatMap { try? NSKeyedArchiver.archivedData(withRootObject: $0, requiringSecureCoding: true) }
+        guard isSameSession(state, zoneID: zoneID) else { return Changes() }
+        state.changeToken = token.flatMap {
+            try? NSKeyedArchiver.archivedData(withRootObject: $0, requiringSecureCoding: true)
+        }
         self.state = state
         saveState()
+        if incomplete { throw SharingError.incompleteSync }
         lastSynced = .now
         return changes
     }
 
     @ObservationIgnored private var needsAnotherPass = false
 
-    /// Prevents overlapping syncs. A request during a sync is remembered and run after it.
     func beginSync() -> Bool {
         guard !isSyncing else {
             needsAnotherPass = true
@@ -278,7 +310,6 @@ final class SharedPlanService {
         return true
     }
 
-    /// Returns true when changes arrived during the sync and another pass is needed.
     func endSync(error: (any Error)?) -> Bool {
         isSyncing = false
         lastError = error?.localizedDescription

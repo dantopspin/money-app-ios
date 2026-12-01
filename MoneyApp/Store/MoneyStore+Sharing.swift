@@ -3,20 +3,21 @@ import Foundation
 
 extension MoneyStore {
     /// Upload this phone's changes, then bring in everyone else's.
-    /// Safe to call often: overlapping calls are dropped and nothing is sent when nothing changed.
+    /// Safe to call often: overlapping calls are coalesced into one follow-up pass.
     func syncSharedPlan() async {
         guard sharing.isActive, sharing.beginSync() else { return }
-        var failure: (any Error)?
-        do {
-            try await sharing.upload(payments: payments, plan: plan)
-            let changes = try await sharing.download()
-            applyShared(changes)
-        } catch {
-            failure = error
-            if !sharing.isActive { removeSharedPayments() }
-        }
-        if sharing.endSync(error: failure) {
-            await syncSharedPlan()
+        while true {
+            var failure: (any Error)?
+            do {
+                try await sharing.upload(payments: payments, plan: plan)
+                let changes = try await sharing.download()
+                applyShared(changes)
+            } catch {
+                failure = error
+                if !sharing.isActive { removeSharedPayments() }
+            }
+            let shouldRunAgain = sharing.endSync(error: failure)
+            guard shouldRunAgain, sharing.isActive, sharing.beginSync() else { break }
         }
     }
 
@@ -44,7 +45,7 @@ extension MoneyStore {
         payments.count { $0.addedBy != nil }
     }
 
-    private func applyShared(_ changes: SharedPlanService.Changes) {
+    func applyShared(_ changes: SharedPlanService.Changes) {
         guard !changes.isEmpty else { return }
         for payment in changes.upserts {
             if let index = payments.firstIndex(where: { $0.id == payment.id }) {
@@ -61,21 +62,22 @@ extension MoneyStore {
                 plan.start = shared.start
                 plan.end = shared.end
                 plan.rhythm = shared.rhythm ?? plan.rhythm
-                // A participant's limit is the owner's, not derived from this
-                // phone's cards, so it must not be recomputed on the next save.
                 plan.cycleOpeningCash = nil
+                if let currentSetAside = plan.setAside {
+                    let clamped = min(currentSetAside, maxSetAside)
+                    plan.setAside = clamped == 0 ? nil : clamped
+                }
             } else {
-                // Taking the owner's limit would reinterpret every amount already
-                // saved here as if it had been in their currency all along.
                 post(.sharedCurrencyMismatch(shared: shared.currencyCode, mine: plan.currencyCode))
             }
         }
-        persist()
+        // Remote changes are already in iCloud; don't schedule a redundant sync loop.
+        persist(syncShared: false)
     }
 
     private func removeSharedPayments() {
         guard sharedPaymentCount > 0 else { return }
         payments.removeAll { $0.addedBy != nil }
-        persist()
+        persist(syncShared: false)
     }
 }
