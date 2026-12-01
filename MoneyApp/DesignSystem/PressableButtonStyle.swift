@@ -4,9 +4,22 @@ import SwiftUI
 /// With Reduce Motion on, the press dims instead of scaling.
 struct PressableButtonStyle: ButtonStyle {
     var pressedScale = 0.97
+    /// Whether a disabled button fades. On by default, because most controls
+    /// carry no other sign that they can't be used.
+    ///
+    /// Off for a control that already says so in its own drawing. A primary
+    /// action waiting for something is an outline with iron text at 5.5:1;
+    /// fading it to 45% takes that to 1.9:1, which is the invisible-control
+    /// problem this app has already fixed once on the Welcome screen.
+    var dimsWhenDisabled = true
 
     func makeBody(configuration: Configuration) -> some View {
-        PressableLabel(label: configuration.label, isPressed: configuration.isPressed, pressedScale: pressedScale)
+        PressableLabel(
+            label: configuration.label,
+            isPressed: configuration.isPressed,
+            pressedScale: pressedScale,
+            dimsWhenDisabled: dimsWhenDisabled
+        )
     }
 }
 
@@ -14,6 +27,7 @@ private struct PressableLabel<Label: View>: View {
     let label: Label
     let isPressed: Bool
     let pressedScale: Double
+    let dimsWhenDisabled: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.hapticsEnabled) private var hapticsEnabled
     @Environment(\.isEnabled) private var isEnabled
@@ -28,7 +42,7 @@ private struct PressableLabel<Label: View>: View {
                     .scaleEffect(isPressed && !reduceMotion ? pressedScale : 1)
                     .opacity(isPressed && reduceMotion ? 0.6 : 1)
             }
-            .opacity(isEnabled ? 1 : 0.45)
+            .opacity(isEnabled || !dimsWhenDisabled ? 1 : 0.45)
             .hoverEffect(.highlight)
             .sensoryFeedback(.impact(weight: .light), trigger: isPressed) { _, pressed in pressed && haptics }
     }
@@ -36,4 +50,7 @@ private struct PressableLabel<Label: View>: View {
 
 extension ButtonStyle where Self == PressableButtonStyle {
     static var pressable: PressableButtonStyle { PressableButtonStyle() }
+
+    /// For a control whose own drawing already shows it isn't available.
+    static var pressableUndimmed: PressableButtonStyle { PressableButtonStyle(dimsWhenDisabled: false) }
 }
