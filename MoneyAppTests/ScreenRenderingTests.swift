@@ -128,6 +128,14 @@ struct ScreenRenderingTests {
         }
     }
 
+    @Test("Words on obsidian, and on the button on it, clear 4.5:1 in both modes")
+    func obsidianTextIsReadable() {
+        for trait in ContrastTests.traits {
+            #expect(ContrastTests.ratio(Palette.onObsidian, on: Palette.obsidian, in: trait.value) >= 4.5)
+            #expect(ContrastTests.ratio(Palette.onObsidianFill, on: Palette.onObsidian, in: trait.value) >= 4.5)
+        }
+    }
+
     @Test("Words on every card colour clear 4.5:1", arguments: [Card.Tint.violet, .ink, .lavender, .bone, .mint, .ocean, .sun, .berry])
     func cardTextIsReadable(tint: Card.Tint) {
         for trait in ContrastTests.traits {

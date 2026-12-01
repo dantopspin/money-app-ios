@@ -17,7 +17,7 @@ enum ScreenshotMode {
             // Pushed from Today once it's up, as a person does it: opening straight into
             // Settings showed a Back button that the real way in had lost.
             Task {
-                do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
                 router.presentSettings()
             }
         case "checklist": router.presentCheckList()

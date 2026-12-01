@@ -11,7 +11,7 @@ struct CatchApplePayCard: View {
                 Image.app("wave.3.right")
                     .font(.title3)
                     .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
-                    .background(Palette.inkInverse.opacity(0.1), in: .rect(cornerRadius: Metrics.tileRadius))
+                    .background(Palette.onObsidian.opacity(0.1), in: .rect(cornerRadius: Metrics.tileRadius))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Catch Apple Pay payments")
@@ -28,13 +28,13 @@ struct CatchApplePayCard: View {
                 Text("Open Shortcuts")
                     .font(.buttonLabel)
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                    .foregroundStyle(Palette.ink)
-                    .background(Palette.inkInverse, in: .capsule)
+                    .foregroundStyle(Palette.onObsidianFill)
+                    .background(Palette.onObsidian, in: .capsule)
             }
             .buttonStyle(.pressable)
         }
         .padding(18)
-        .foregroundStyle(Palette.inkInverse)
+        .foregroundStyle(Palette.onObsidian)
         .background(Palette.obsidian, in: .rect(cornerRadius: Metrics.cardRadius))
     }
 }

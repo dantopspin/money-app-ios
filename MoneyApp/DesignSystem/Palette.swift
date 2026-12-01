@@ -18,6 +18,11 @@ enum Palette {
     static let inkInverse = Color("InkInverse")
     /// Dark card surface.
     static let obsidian = Color("Obsidian")
+    /// Text and fills on `obsidian`, which is dark in both modes: `inkInverse` isn't
+    /// for it, because that turns dark in Dark Mode.
+    static let onObsidian = Color(white: 1)
+    /// Text on an `onObsidian` fill. Ink's light value, in both modes.
+    static let onObsidianFill = Color(red: 0x0F / 255, green: 0x0F / 255, blue: 0x10 / 255)
     /// Ring fill and accents. Not for text: fails contrast on white.
     static let violet = Color("Violet")
     /// Violet that passes 4.5:1 contrast, for links and tinted text.

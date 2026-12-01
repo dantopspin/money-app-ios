@@ -124,6 +124,15 @@ def lint_file(path: Path) -> list[str]:
                 "    fix: use a number above 0, or a duration that can't be 0 (see StackAssembly.wait)."
             )
 
+    # no-ink-on-obsidian: obsidian is dark in both modes, so its words can't follow the mode.
+    if any(re.search(r"\.background\(Palette\.obsidian\s*[,)]", strip_comment(l)) for l in lines):
+        for number, raw in enumerate(lines, start=1):
+            if re.search(r"Palette\.(inkInverse|ink)\b", strip_comment(raw)) and "design-lint: ignore" not in raw:
+                problems.append(
+                    f"{rel}:{number}: no-ink-on-obsidian: {raw.strip()}\n"
+                    "    fix: on an obsidian surface use Palette.onObsidian (and onObsidianFill on top of that)."
+                )
+
     # no-leading-zoom-source: zooming a page out of the leading item hides that page's Back button.
     for i, raw in enumerate(lines):
         if not LEADING_ITEM.search(strip_comment(raw)):
@@ -165,6 +174,7 @@ def main() -> int:
             print(f"{rule.name}: {rule.fix}")
         print("icon-button-label: a Button whose label is only an Image needs a name for VoiceOver.")
         print("no-zero-keyframe: a keyframe's duration is a number above 0.")
+        print("no-ink-on-obsidian: words on obsidian are Palette.onObsidian, not ink or inkInverse.")
         print("no-leading-zoom-source: a zoom grows from the button in the leading item, not from the item.")
         print("\nSilence one line with a trailing  // design-lint: ignore (say why).")
         return 0
