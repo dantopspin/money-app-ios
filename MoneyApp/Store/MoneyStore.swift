@@ -58,6 +58,7 @@ final class MoneyStore {
     @ObservationIgnored private var searchIndexCache: (revision: Int, value: [IndexedPayment])?
     @ObservationIgnored private var daySectionsCache: (key: DaySectionsKey, value: [DaySection])?
     @ObservationIgnored private var suggestionsCache: (revision: Int, chosen: [HistoryToken], value: [HistoryToken])?
+    @ObservationIgnored private var dayTotalsCache: (revision: Int, value: [Date: Money])?
     /// The widget's last published data, so saving doesn't read the widget file back each time.
     @ObservationIgnored var lastWidgetSnapshot: WidgetSnapshot?
 
@@ -465,6 +466,16 @@ final class MoneyStore {
         }
         daySectionsCache = (key, sections)
         return sections
+    }
+
+    /// Cached day totals keep the calendar strip independent of search and scroll state.
+    var historySpendingByDay: [Date: Money] {
+        let (payments, calendar, currencyCode) = (self.payments, self.calendar, self.currencyCode)
+        if let cached = dayTotalsCache, cached.revision == revision { return cached.value }
+        let grouped = Dictionary(grouping: payments.filter(\.isSpending)) { calendar.startOfDay(for: $0.date) }
+        let value = grouped.mapValues { Money(minorUnits: $0.sum, currencyCode: currencyCode) }
+        dayTotalsCache = (revision, value)
+        return value
     }
 
     /// Shown as soon as History's search opens: the most-used categories this

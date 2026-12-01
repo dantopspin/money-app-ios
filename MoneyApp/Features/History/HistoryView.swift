@@ -56,7 +56,7 @@ struct HistoryView: View {
                 .softTopEdge()
                 .overlay {
                     if sections.isEmpty {
-                        if searchText.isEmpty && tokens.isEmpty {
+                        if store.payments.isEmpty && searchText.isEmpty && tokens.isEmpty && filter == .all && dateRange == nil {
                             ContentUnavailableView {
                                 Label("No payments yet", systemImage: "list.bullet")
                             } description: {
@@ -67,7 +67,20 @@ struct HistoryView: View {
                                 Button("Import from a bank or another app") { isImportPresented = true }
                             }
                         } else {
-                            ContentUnavailableView.search
+                            ContentUnavailableView {
+                                Label("No matching payments", systemImage: "magnifyingglass")
+                            } description: {
+                                Text("Try another search or change your filters.")
+                            } actions: {
+                                Button("Clear filters") {
+                                    searchText = ""
+                                    tokens = []
+                                    filter = .all
+                                    dateRange = nil
+                                    jumpedDay = nil
+                                }
+                                .buttonStyle(.glass)
+                            }
                         }
                     }
                 }
@@ -140,9 +153,7 @@ struct HistoryView: View {
     }
 
     private var spentByDay: [Date: Money] {
-        let spending = store.payments.filter(\.isSpending)
-        let grouped = Dictionary(grouping: spending) { store.calendar.startOfDay(for: $0.date) }
-        return grouped.mapValues { Money(minorUnits: $0.sum, currencyCode: store.currencyCode) }
+        store.historySpendingByDay
     }
 
     /// Scrolls to that day, or to the nearest earlier day with payments.
