@@ -73,7 +73,7 @@ final class MoneyStore {
         self.writer = writer
         cards = snapshot.cards
         payments = snapshot.payments
-        bills = snapshot.bills
+        bills = CycleRoller.materialize(snapshot.bills, before: snapshot.plan.end, calendar: calendar)
         plan = snapshot.plan
         checkItems = snapshot.checkItems
         debts = snapshot.debts
@@ -270,11 +270,11 @@ final class MoneyStore {
 
     /// Next three unpaid bills, soonest first.
     var upcomingBills: [Bill] {
-        Array(bills.filter { !$0.isPaid && $0.dueDate >= startOfToday }.sorted { $0.dueDate < $1.dueDate }.prefix(3))
+        Array(bills.filter { !$0.isPaid }.sorted { $0.dueDate < $1.dueDate }.prefix(3))
     }
 
     var billsThisPeriod: [Bill] {
-        bills.filter { plan.contains($0.dueDate) }.sorted { $0.dueDate < $1.dueDate }
+        bills.filter { $0.dueDate < plan.end && (!$0.isPaid || plan.contains($0.dueDate) || $0.paidOn.map { plan.contains($0) } == true) }.sorted { $0.dueDate < $1.dueDate }
     }
 
     func todaysPayments(for filter: CardFilter) -> [Payment] {
@@ -509,7 +509,7 @@ final class MoneyStore {
             let legacyMove = payment.kind == .move && payment.destinationCardID == nil && payment.destinationAmount == nil
             guard !isWriteBlocked, (legacyMove ? card(id: payment.cardID)?.currencyCode == payment.amount.currencyCode : validatedPayment(payment) != nil), !payments.contains(where: { $0.id == payment.id }) else { return }
             payments.append(payment)
-            if let billPaidOn, let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == nil && $0.dueDate < plan.end && plan.contains(billPaidOn) }) {
+            if let billPaidOn, let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == nil }) {
                 bills[index].paidOn = billPaidOn
             }
             persist()
@@ -526,7 +526,7 @@ final class MoneyStore {
 
     @discardableResult
     func markPaid(_ bill: Bill) -> Bool {
-        guard let index = bills.firstIndex(where: { $0.id == bill.id }), !bills[index].isPaid else { return false }
+        guard let index = bills.firstIndex(where: { $0.id == bill.id }), !bills[index].isPaid, bills[index].dueDate < plan.end else { return false }
         let current = bills[index]
         guard let cardID = defaultCard?.id else { post(.paymentNeedsMatchingCard); return false }
         let payment = Payment(amount: current.amount, category: .bills, cardID: cardID, note: current.name, date: now, billID: current.id)
@@ -802,7 +802,7 @@ final class MoneyStore {
             plan.rhythm = PayRhythm.inferred(fromDays: plan.days(calendar: calendar))
         }
         self.plan = plan
-        self.bills = bills
+        self.bills = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
         cards = [card]
         defaultCardID = card.id
         payments = []
@@ -909,6 +909,9 @@ final class MoneyStore {
     }
 
     func persist() {
+        guard !isWriteBlocked else { return }
+        let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
+        if expanded != bills { bills = expanded }
         syncDerivedLimit()
         guard !isWriteBlocked, writer != nil else { return }
         enqueueWrite()
@@ -973,7 +976,7 @@ final class MoneyStore {
         lastChange = nil
         cards = snapshot.cards
         payments = snapshot.payments
-        bills = snapshot.bills
+        bills = CycleRoller.materialize(snapshot.bills, before: snapshot.plan.end, calendar: calendar)
         plan = snapshot.plan
         checkItems = snapshot.checkItems
         debts = snapshot.debts

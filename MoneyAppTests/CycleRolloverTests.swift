@@ -139,9 +139,10 @@ struct CycleRolloverTests {
         store.now = calendar.date(byAdding: .day, value: 31, to: start) ?? start
         store.rollCyclesIfNeeded()
 
-        #expect(store.bills[0].isPaid == false, "A paid bill stayed paid into the next cycle")
-        #expect(store.bills[0].dueDate >= store.plan.start, "The bill was left behind in the old cycle")
-        #expect(store.bills[0].dueDate < store.plan.end)
+        #expect(store.bills.first { $0.id == bill.id }?.isPaid == true)
+        let next = store.bills.first { $0.recurringID == bill.id && store.plan.contains($0.dueDate) }
+        #expect(next?.isPaid == false)
+        #expect(next?.id != bill.id)
     }
 
     @Test("Bills keep being counted before they happen in every later cycle")
@@ -378,5 +379,34 @@ struct HistoricalBillRegressionTests {
         #expect(store.bills[0].paidOn == store.now)
         store.undoLastChange()
         #expect(store.bills[0].paidOn == store.now)
+    }
+}
+
+@MainActor
+struct RecurringOccurrenceTests {
+    @Test func monthlyAnchorAndOverdueHistoryArePreserved() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let jan = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 31)))
+        let end = try #require(calendar.date(from: DateComponents(year: 2027, month: 4, day: 1)))
+        let bill = Bill(name: "Rent", amount: Money(minorUnits: 1000, currencyCode: "GBP"), dueDate: jan)
+        let expanded = CycleRoller.materialize([bill], before: end, calendar: calendar)
+        #expect(expanded.count == 4)
+        #expect(expanded.map { calendar.component(.day, from: $0.dueDate) } == [31,28,31,30])
+        #expect(Set(expanded.map(\.id)).count == 4)
+        #expect(expanded.allSatisfy { $0.recurringID == bill.id && !$0.isPaid })
+        #expect(CycleRoller.materialize(expanded, before: end, calendar: calendar) == expanded)
+    }
+    @Test func weeklyBillsReserveEveryOccurrenceIncludingOverdue() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let start = calendar.startOfDay(for: .now)
+        let end = try #require(calendar.date(byAdding: .day, value: 28, to: start))
+        let due = try #require(calendar.date(byAdding: .day, value: -1, to: start))
+        let bill = Bill(name: "Weekly", amount: Money(minorUnits: 1000, currencyCode: "GBP"), dueDate: due, repeats: .weekly)
+        let plan = SpendingPlan(limit: Money(minorUnits: 28000, currencyCode: "GBP"), start: start, end: end)
+        let expanded = CycleRoller.materialize([bill], before: end, calendar: calendar)
+        #expect(expanded.filter { $0.dueDate < end }.count == 5)
+        let allowance = AllowanceCalculator.compute(plan: plan, payments: [], bills: expanded, now: start, calendar: calendar)
+        #expect(allowance.dailyAmount == AllowanceCalculator.divideRounded(23000, by: 28))
     }
 }

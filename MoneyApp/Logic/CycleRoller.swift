@@ -50,8 +50,8 @@ enum CycleRoller {
             )
 
             guard nextEnd > nextStart else { break }
+            bills = materialize(bills, before: closing.end, calendar: calendar)
             archived.append(summary(of: closing, payments: payments, bills: bills))
-            bills = advanced(bills, to: nextStart, calendar: calendar)
 
             let opening = spendableCash(
                 at: nextStart,
@@ -72,7 +72,7 @@ enum CycleRoller {
             if let derived = limit(for: plan, payments: payments, cards: cards) { plan.limit = derived }
         }
 
-        return archived.isEmpty ? nil : Result(plan: plan, bills: bills, archived: archived)
+        return archived.isEmpty ? nil : Result(plan: plan, bills: materialize(bills, before: plan.end, calendar: calendar), archived: archived)
     }
 
     /// How the cycle that is closing went.
@@ -89,22 +89,36 @@ enum CycleRoller {
         )
     }
 
-    /// Every bill left behind by the new cycle start moves to its next due date and
-    /// is unpaid again. A bill already due on or after the start keeps its paid mark.
-    static func advanced(_ bills: [Bill], to cycleStart: Date, calendar: Calendar) -> [Bill] {
-        bills.map { bill in
-            guard bill.dueDate < cycleStart else { return bill }
-            var bill = bill
-            var steps = 0
-            while bill.dueDate < cycleStart, steps < maxCyclesPerRoll {
-                let next = nextDueDate(after: bill.dueDate, repeats: bill.repeats, calendar: calendar)
-                guard next > bill.dueDate else { break }
-                bill.dueDate = next
-                steps += 1
+    /// Materialize independent obligations, retaining paid and overdue history.
+    /// Generate from the original anchor rather than repeatedly adding a month
+    /// to a shortened February date. Keep one upcoming occurrence beyond the horizon.
+    static func materialize(_ bills: [Bill], before end: Date, calendar: Calendar) -> [Bill] {
+        var result = bills
+        for group in Dictionary(grouping: bills, by: \.recurringID).values {
+            guard var latest = group.max(by: { $0.dueDate < $1.dueDate }) else { continue }
+            let anchor = latest.scheduleAnchor ?? latest.dueDate
+            var index = latest.occurrenceIndex ?? 0
+            let series = latest.recurringID
+            for _ in 0..<maxCyclesPerRoll {
+                guard latest.dueDate < end, index < Int.max / 14 - 1 else { break }
+                index += 1
+                let components: DateComponents = switch latest.repeats {
+                case .weekly: DateComponents(day: index * 7)
+                case .everyTwoWeeks: DateComponents(day: index * 14)
+                case .monthly: DateComponents(month: index)
+                case .everyThreeMonths: DateComponents(month: index * 3)
+                case .yearly: DateComponents(year: index)
+                }
+                guard let due = calendar.date(byAdding: components, to: anchor), due > latest.dueDate else { break }
+                var next = Bill(name: latest.name, amount: latest.amount, dueDate: due, repeats: latest.repeats, systemImage: latest.systemImage)
+                next.seriesID = series
+                next.scheduleAnchor = anchor
+                next.occurrenceIndex = index
+                result.append(next)
+                latest = next
             }
-            bill.paidOn = nil
-            return bill
         }
+        return result
     }
 
     static func nextDueDate(after date: Date, repeats: Bill.Repeat, calendar: Calendar) -> Date {

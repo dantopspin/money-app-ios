@@ -65,7 +65,8 @@ struct PlanBillRow: View {
         if bill.isPaid { return String(localized: "Paid") }
         let date = bill.dueDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
         switch days {
-        case ..<1: return String(localized: "Today · \(date)")
+        case ..<0: return String(localized: "Overdue · \(date)")
+        case 0: return String(localized: "Today · \(date)")
         case 1: return String(localized: "Tomorrow · \(date)")
         default: return String(localized: "\(date) · in \(days) days")
         }

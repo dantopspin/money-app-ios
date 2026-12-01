@@ -27,7 +27,7 @@ enum AllowanceCalculator {
 
         let spentBefore = inPlan.filter { $0.date < today }.sum
         let unpaidAtStartOfDay = bills
-            .filter { $0.dueDate >= today && $0.dueDate < plan.end }
+            .filter { $0.dueDate < plan.end }
             .filter { bill in
                 guard let paidOn = bill.paidOn else { return true }
                 return paidOn >= today
@@ -43,13 +43,14 @@ enum AllowanceCalculator {
         )
 
         let todays = inPlan.filter { $0.date >= today && $0.date < tomorrow }
-        let everydayToday = todays.filter(\.isEveryday).sum
+        let reservedIDs = Set(bills.filter { $0.dueDate < plan.end && ($0.paidOn.map { $0 >= today } ?? true) }.map(\.id))
+        let everydayToday = todays.filter { $0.billID.map { !reservedIDs.contains($0) } ?? true }.sum
 
         var tomorrowAmount: Int?
         if daily.subtractingClamped(everydayToday) < 0, days > 1 {
             let spentThroughToday = spentBefore.addingClamped(todays.sum)
             let stillUnpaid = bills
-                .filter { !$0.isPaid && $0.dueDate >= today && $0.dueDate < plan.end }
+                .filter { !$0.isPaid && $0.dueDate < plan.end }
                 .reduce(0) { $0.addingClamped($1.amount.minorUnits) }
             tomorrowAmount = dailyAmount(
                 limit: plan.spendable,

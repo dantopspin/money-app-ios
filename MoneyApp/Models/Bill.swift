@@ -24,6 +24,10 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
     /// When it was paid this period. `nil` means unpaid.
     var paidOn: Date?
     var systemImage: String
+    /// Stable series identity and original calendar anchor; legacy bills seed their own series.
+    var seriesID: UUID?
+    var scheduleAnchor: Date?
+    var occurrenceIndex: Int?
 
     init(
         id: UUID = UUID(),
@@ -44,4 +48,5 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
     }
 
     var isPaid: Bool { paidOn != nil }
+    var recurringID: UUID { seriesID ?? id }
 }
