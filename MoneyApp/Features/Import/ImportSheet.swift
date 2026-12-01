@@ -41,6 +41,9 @@ struct ImportSheet: View {
                             }
                         }
                         LabeledContent("New payments", value: "\(newRows(in: result).count)")
+                        if incompatibleCount(in: result) > 0 {
+                            LabeledContent("Different currency", value: "\(incompatibleCount(in: result))")
+                        }
                         if copyCount(in: result) > 0 {
                             LabeledContent("Copies skipped", value: "\(copyCount(in: result))")
                         }
@@ -99,11 +102,15 @@ struct ImportSheet: View {
     }
 
     private func newRows(in result: CSVImporter.Result) -> [ImportedRow] {
-        result.rows.filter { !store.isLikelyCopy($0, currencyCode: importCurrencyCode) }
+        result.rows.filter { ($0.currencyCode == nil || $0.currencyCode == importCurrencyCode) && !store.isLikelyCopy($0, currencyCode: importCurrencyCode, cardID: cardID) }
     }
 
     private func copyCount(in result: CSVImporter.Result) -> Int {
-        result.rows.count - newRows(in: result).count
+        result.rows.count - incompatibleCount(in: result) - newRows(in: result).count
+    }
+
+    private func incompatibleCount(in result: CSVImporter.Result) -> Int {
+        result.rows.count { $0.currencyCode != nil && $0.currencyCode != importCurrencyCode }
     }
 
     private func read(_ picked: Result<URL, any Error>) {

@@ -724,7 +724,7 @@ final class MoneyStore {
         // them corrupts the card's balance and misreads the decimals.
         guard !isWriteBlocked, let code = card(id: cardID)?.currencyCode else { post(.paymentNeedsMatchingCard); return 0 }
         var added = 0
-        for row in rows where row.minorUnits > 0 && !isLikelyCopy(row, currencyCode: code) {
+        for row in rows where row.minorUnits > 0 && (row.currencyCode == nil || row.currencyCode == code) && !isLikelyCopy(row, currencyCode: code, cardID: cardID) {
             let money = Money(minorUnits: row.minorUnits, currencyCode: code)
             let kind: Payment.Kind = row.isMoneyIn ? .moneyIn : .moneyOut
             payments.append(withPlanAmount(Payment(
@@ -741,10 +741,11 @@ final class MoneyStore {
         return added
     }
 
-    func isLikelyCopy(_ row: ImportedRow, currencyCode code: String? = nil) -> Bool {
+    func isLikelyCopy(_ row: ImportedRow, currencyCode code: String? = nil, cardID: Card.ID? = nil) -> Bool {
         let code = code ?? currencyCode
         return payments.contains { payment in
             calendar.isDate(payment.date, inSameDayAs: row.date)
+                && (cardID == nil || payment.cardID == cardID)
                 && payment.kind == (row.isMoneyIn ? .moneyIn : .moneyOut)
                 && payment.amount.currencyCode == code
                 && payment.amount.minorUnits == row.minorUnits
