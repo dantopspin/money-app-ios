@@ -9,4 +9,4 @@ Money (working name) keeps your money data on your iPhone.
 - **Purchases** are handled by Apple. We never see your payment details.
 - **We don't collect** analytics, advertising identifiers or tracking data.
 
-Delete everything at any time in Settings → Delete all data.
+Local financial records can be removed in Settings → Delete all data. Shared-plan records are subject to the separate iCloud sharing lifecycle; leaving a plan does not delete other participants' data. Exchange-rate requests contain no transaction details, but the provider may receive ordinary network metadata such as your IP address.

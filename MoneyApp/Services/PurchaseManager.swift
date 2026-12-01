@@ -20,7 +20,7 @@ final class PurchaseManager {
     private(set) var loadState: LoadState = .idle
     private(set) var isPro = false
     /// New subscribers get the free week; people who already had it don't.
-    private(set) var isEligibleForTrial = true
+    private(set) var isEligibleForTrial = false
 
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
 
@@ -43,6 +43,8 @@ final class PurchaseManager {
     func load() async {
         guard loadState != .loading else { return }
         loadState = .loading
+        // Entitlements are independent of the product catalog and its network latency.
+        await refreshEntitlements()
         do {
             let loaded = try await Product.products(for: Self.productIDs)
             products = Self.productIDs.compactMap { id in loaded.first { $0.id == id } }
@@ -69,9 +71,14 @@ final class PurchaseManager {
         }
     }
 
-    func restore() async {
-        try? await AppStore.sync()
+    /// Keep existing verified access if sync fails; let the caller report the error.
+    func restoreWithFeedback() async throws {
+        try await AppStore.sync()
         await refreshEntitlements()
+    }
+
+    func restore() async {
+        try? await restoreWithFeedback()
     }
 
     func refreshEntitlements() async {

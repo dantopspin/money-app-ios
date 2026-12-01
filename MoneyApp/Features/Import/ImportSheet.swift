@@ -44,6 +44,9 @@ struct ImportSheet: View {
                         if copyCount(in: result) > 0 {
                             LabeledContent("Copies skipped", value: "\(copyCount(in: result))")
                         }
+                        if otherCurrencyCount(in: result) > 0 {
+                            LabeledContent("In another currency", value: "\(otherCurrencyCount(in: result))")
+                        }
                         if result.skippedLines > 0 {
                             LabeledContent("Lines we couldn't read", value: "\(result.skippedLines)")
                         }
@@ -99,11 +102,18 @@ struct ImportSheet: View {
     }
 
     private func newRows(in result: CSVImporter.Result) -> [ImportedRow] {
-        result.rows.filter { !store.isLikelyCopy($0, currencyCode: importCurrencyCode) }
+        result.rows.filter {
+            store.importable($0, onto: importCurrencyCode) && !store.isLikelyCopy($0, currencyCode: importCurrencyCode)
+        }
+    }
+
+    /// Rows the file marks as another currency than the chosen card's.
+    private func otherCurrencyCount(in result: CSVImporter.Result) -> Int {
+        result.rows.count { !store.importable($0, onto: importCurrencyCode) }
     }
 
     private func copyCount(in result: CSVImporter.Result) -> Int {
-        result.rows.count - newRows(in: result).count
+        result.rows.count - newRows(in: result).count - otherCurrencyCount(in: result)
     }
 
     private func read(_ picked: Result<URL, any Error>) {

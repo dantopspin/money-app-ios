@@ -82,6 +82,7 @@ enum CloudRecords {
             String(payment.amount.minorUnits),
             payment.amount.currencyCode,
             String(payment.planAmount.minorUnits),
+            payment.planAmount.currencyCode,
             payment.category.rawValue,
             payment.note,
             String(payment.date.timeIntervalSince1970),

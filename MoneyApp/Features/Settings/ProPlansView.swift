@@ -70,13 +70,16 @@ private struct ProMarketing: View {
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
         .task {
-            guard shown == 0 else { return }
+            guard shown < points.count else { return }
             if reduceMotion {
                 shown = points.count
                 return
             }
-            for index in points.indices {
-                try? await Task.sleep(for: .seconds(index == 0 ? 0.15 : 0.12))
+            for index in shown..<points.count {
+                do {
+                    try await Task.sleep(for: .seconds(index == 0 ? 0.15 : 0.12))
+                } catch { return }
+                guard !Task.isCancelled else { return }
                 withAnimation(.appSmooth) { shown = index + 1 }
             }
         }

@@ -27,6 +27,7 @@ enum SpokenPaymentParser {
     // MARK: One chunk
 
     static func parseChunk(_ chunk: String, fractionDigits: Int) -> SpokenPayment? {
+        guard (0...9).contains(fractionDigits) else { return nil }
         let numberPattern = #/(\d+(?:\s\d{3})*)(?:[.,](\d{1,3}))?/#
         guard let match = chunk.firstMatch(of: numberPattern) else { return nil }
 
@@ -36,15 +37,21 @@ enum SpokenPaymentParser {
         // "10,500" or "10.500" with three digits is a thousands group, unless the
         // currency itself has three decimals.
         if fraction.count == 3, fractionDigits != 3, let thousands = Int(fraction) {
-            whole = whole * 1_000 + thousands
+            let (scaled, overflow) = whole.multipliedReportingOverflow(by: 1_000)
+            guard !overflow else { return nil }
+            let (combined, additionOverflow) = scaled.addingReportingOverflow(thousands)
+            guard !additionOverflow else { return nil }
+            whole = combined
             fraction = ""
         }
         fraction = String(fraction.prefix(fractionDigits))
         while fraction.count < fractionDigits { fraction += "0" }
         var scale = 1
         for _ in 0..<fractionDigits { scale *= 10 }
-        let minor = whole * scale + (Int(fraction) ?? 0)
-        guard minor > 0 else { return nil }
+        let (scaled, overflow) = whole.multipliedReportingOverflow(by: scale)
+        guard !overflow, let fractionValue = Int(fraction.isEmpty ? "0" : fraction) else { return nil }
+        let (minor, additionOverflow) = scaled.addingReportingOverflow(fractionValue)
+        guard !additionOverflow, minor > 0 else { return nil }
 
         var rest = chunk
         rest.removeSubrange(match.range)

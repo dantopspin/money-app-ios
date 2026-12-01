@@ -9,6 +9,7 @@ struct SpendTodayIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
         let store = MoneyStore.shared
+        guard !store.isWriteBlocked else { throw CocoaError(.fileReadUnknown) }
         store.now = .now
         let allowance = store.allowance
         let amount = Money(minorUnits: abs(allowance.remainingToday), currencyCode: store.currencyCode).formatted()

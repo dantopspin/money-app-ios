@@ -766,7 +766,10 @@ final class MoneyStore {
         // them corrupts the card's balance and misreads the decimals.
         let code = card(id: cardID)?.currencyCode ?? currencyCode
         var added = 0
-        for row in rows where !isLikelyCopy(row, currencyCode: code) {
+        // A file that names its own currency is read in that currency, so a row
+        // in another one can't go on this card without mixing two currencies
+        // into one balance. `importable(_:onto:)` is what the sheet counts.
+        for row in rows where importable(row, onto: code) && !isLikelyCopy(row, currencyCode: code) {
             let money = Money(minorUnits: row.minorUnits, currencyCode: code)
             let kind: Payment.Kind = row.isMoneyIn ? .moneyIn : .moneyOut
             payments.append(withPlanAmount(Payment(
@@ -781,6 +784,13 @@ final class MoneyStore {
         }
         persist()
         return added
+    }
+
+    /// Whether a row belongs on a card in `code`. A row with no currency of its
+    /// own takes the card's; one that names a different currency does not fit.
+    func importable(_ row: ImportedRow, onto code: String) -> Bool {
+        guard let rowCode = row.currencyCode, !rowCode.isEmpty else { return true }
+        return rowCode.caseInsensitiveCompare(code) == .orderedSame
     }
 
     func isLikelyCopy(_ row: ImportedRow, currencyCode code: String? = nil) -> Bool {

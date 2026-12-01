@@ -132,7 +132,7 @@ struct TodayCardStack: View {
         guard let raised else { return (CGFloat(index) * (peek + spread), 1, Double(index)) }
         if card.id == raised { return (0, 1, 100) }
         let behind = cards.prefix(index).filter { $0.id != raised }.count
-        return (tuckedTop + CGFloat(behind) * 10, 0.92 - CGFloat(behind) * 0.03, Double(50 - behind))
+        return (tuckedTop + CGFloat(behind) * 10, max(0.65, 0.92 - CGFloat(behind) * 0.03), Double(50 - behind))
     }
 
     /// Extra gap per card while the page is pulled past its top: a fifth of the pull,
