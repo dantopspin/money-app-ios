@@ -31,6 +31,8 @@ final class MoneyStore {
     @ObservationIgnored private var allowanceCache: (revision: Int, value: DailyAllowance)?
     @ObservationIgnored private var forecastCache: (revision: Int, value: PaydayForecast)?
     @ObservationIgnored private var balancesCache: (revision: Int, value: [Card.ID: Int])?
+    @ObservationIgnored private var historyCache: (revision: Int, search: String, tokens: [HistoryToken], filter: HistoryFilter, range: HistoryDateRange?, value: [DaySection])?
+    @ObservationIgnored private var dayTotalsCache: (revision: Int, value: [Date: Money])?
     /// The widget's last published data, so saving doesn't read the widget file back each time.
     @ObservationIgnored var lastWidgetSnapshot: WidgetSnapshot?
 
@@ -186,6 +188,9 @@ final class MoneyStore {
     /// History grouped by day, newest first, filtered by search text and kind.
     func daySections(matching search: String, tokens: [HistoryToken] = [], filter: HistoryFilter, range: HistoryDateRange? = nil) -> [DaySection] {
         let query = search.trimmingCharacters(in: .whitespaces)
+        let (payments, cards, calendar, currencyCode) = (self.payments, self.cards, self.calendar, self.currencyCode)
+        if let cached = historyCache, cached.revision == revision, cached.search == query,
+           cached.tokens == tokens, cached.filter == filter, cached.range == range { return cached.value }
         let matching = payments.filter { payment in
             guard filter.includes(payment), HistoryToken.matches(payment, all: tokens) else { return false }
             if let range, !range.contains(payment.date, calendar: calendar) { return false }
@@ -193,14 +198,26 @@ final class MoneyStore {
             return payment.note.localizedStandardContains(query)
                 || String(localized: payment.category.title).localizedStandardContains(query)
                 || payment.amount.decimalValue.description.localizedStandardContains(query)
-                || (card(id: payment.cardID)?.name.localizedStandardContains(query) ?? false)
+                || (cards.first { $0.id == payment.cardID }?.name.localizedStandardContains(query) ?? false)
         }
         let grouped = Dictionary(grouping: matching) { calendar.startOfDay(for: $0.date) }
-        return grouped.keys.sorted(by: >).map { day in
+        let sections = grouped.keys.sorted(by: >).map { day in
             let items = (grouped[day] ?? []).sorted { $0.date > $1.date }
             let out = items.filter(\.isSpending).sum
             return DaySection(day: day, payments: items, totalOut: Money(minorUnits: out, currencyCode: currencyCode))
         }
+        historyCache = (revision, query, tokens, filter, range, sections)
+        return sections
+    }
+
+    /// Cached day totals keep the calendar strip independent of search and scroll state.
+    var historySpendingByDay: [Date: Money] {
+        let (payments, calendar, currencyCode) = (self.payments, self.calendar, self.currencyCode)
+        if let cached = dayTotalsCache, cached.revision == revision { return cached.value }
+        let grouped = Dictionary(grouping: payments.filter(\.isSpending)) { calendar.startOfDay(for: $0.date) }
+        let value = grouped.mapValues { Money(minorUnits: $0.sum, currencyCode: currencyCode) }
+        dayTotalsCache = (revision, value)
+        return value
     }
 
     /// Shown as soon as History's search opens: the most-used categories this

@@ -16,9 +16,10 @@ private struct PressableLabel<Label: View>: View {
     let pressedScale: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.hapticsEnabled) private var hapticsEnabled
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        let haptics = hapticsEnabled
+        let haptics = hapticsEnabled && isEnabled
         // Scoped: only the press scale and dim animate. Anything else that changes in
         // the label at the same moment (a selection colour, a symbol) keeps its own timing.
         return label
@@ -27,6 +28,7 @@ private struct PressableLabel<Label: View>: View {
                     .scaleEffect(isPressed && !reduceMotion ? pressedScale : 1)
                     .opacity(isPressed && reduceMotion ? 0.6 : 1)
             }
+            .opacity(isEnabled ? 1 : 0.45)
             .hoverEffect(.highlight)
             .sensoryFeedback(.impact(weight: .light), trigger: isPressed) { _, pressed in pressed && haptics }
     }

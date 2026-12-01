@@ -16,6 +16,7 @@ struct TodayAmountView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The figure shown at the start of an open's roll; nil shows the real amount.
     @State private var openingAmount: Int?
+    @State private var rollTask: Task<Void, Never>?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -41,6 +42,10 @@ struct TodayAmountView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(allowance.isOver ? Text("Over today by \(realAmountText)") : Text("You can spend \(realAmountText) today"))
         .onAppear(perform: rollForOpen)
+        .onDisappear { rollTask?.cancel(); openingAmount = nil }
+        .onChange(of: reduceMotion) { _, reduced in
+            if reduced { rollTask?.cancel(); openingAmount = nil }
+        }
         .onChange(of: router.opens) { rollForOpen() }
         .onChange(of: allowance.remainingToday) { _, amount in remember(amount) }
     }
@@ -94,8 +99,10 @@ struct TodayAmountView: View {
         var jump = Transaction()
         jump.disablesAnimations = true
         withTransaction(jump) { openingAmount = start }
-        Task {
+        rollTask?.cancel()
+        rollTask = Task {
             do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+            guard !Task.isCancelled else { return }
             openingAmount = nil
         }
     }

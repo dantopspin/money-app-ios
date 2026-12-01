@@ -44,13 +44,14 @@ struct PlanView: View {
 
                     billsSection
 
-                    if !limitRows.isEmpty {
+                    let limits = limitRows
+                    if !limits.isEmpty {
                         sectionTitle("What for limits")
                         card {
-                            ForEach(limitRows) { row in
+                            ForEach(limits) { row in
                                 CategoryLimitRow(row: row)
                                     .padding(.vertical, 8)
-                                if row.id != limitRows.last?.id { divider }
+                                if row.id != limits.last?.id { divider }
                             }
                         }
                     }
@@ -104,7 +105,8 @@ struct PlanView: View {
     }
 
     private var billsSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let bills = store.billsThisPeriod
+        return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Bills before payday")
                     .font(.sectionTitle)
@@ -126,16 +128,16 @@ struct PlanView: View {
             .padding(.horizontal, 4)
 
             card {
-                if store.billsThisPeriod.isEmpty {
+                if bills.isEmpty {
                     Text("No bills before payday. Add rent, phone and the rest so they're counted before they happen.")
                         .font(.rowDetail)
                         .foregroundStyle(Palette.iron)
                         .lineHeight(.multiple(factor: Metrics.readingLineHeight))
                         .padding(.vertical, 16)
                 } else {
-                    ForEach(store.billsThisPeriod) { bill in
+                    ForEach(bills) { bill in
                         PlanBillRow(bill: bill)
-                        if bill.id != store.billsThisPeriod.last?.id { divider }
+                        if bill.id != bills.last?.id { divider }
                     }
                 }
             }

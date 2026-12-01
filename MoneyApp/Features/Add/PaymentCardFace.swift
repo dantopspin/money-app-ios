@@ -48,6 +48,7 @@ struct PaymentCardFace: View {
         .opacity(isSelected ? 1 : 0.55)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(card.name), balance \(balance.formatted(locale: locale))"))
+        .accessibilityValue(isSelected ? Text("Amount: \(amountText)") : Text(""))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 

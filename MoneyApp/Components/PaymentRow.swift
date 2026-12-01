@@ -40,6 +40,8 @@ struct PaymentRow: View {
                 .font(.rowValue)
                 .foregroundStyle(payment.kind == .moneyIn ? Palette.ok : Palette.ink)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .monospacedDigit()
                 .layoutPriority(1)
         }
         .frame(minHeight: Metrics.minTapTarget)
