@@ -105,6 +105,32 @@ struct CombinedBatchesTests {
         #expect(store.hasUnsyncedWrite)
     }
 
+    @Test("Changes from the shared plan don't ask to be synced back")
+    func sharedChangesDoNotScheduleSync() throws {
+        let writer = SnapshotWriter(save: { _ in }, remove: {})
+        let store = MoneyStore(snapshot: MoneyStore.sample().snapshot, writer: writer)
+        var theirs = Payment(amount: Money(minorUnits: 200, currencyCode: store.currencyCode), category: .groceries, cardID: SharedPlanService.remoteCardID)
+        theirs.addedBy = "Sam"
+        store.applyShared(.init(upserts: [theirs]))
+        #expect(store.sharedPaymentCount == 1)
+        #expect(!store.hasUnsyncedWrite)
+        store.persist(syncShared: false)
+        #expect(!store.hasUnsyncedWrite)
+    }
+
+    @Test("A sync pass answers the changes made before it, so it isn't run again for them")
+    func uploadClearsTheSyncFlag() async {
+        let writer = SnapshotWriter(save: { _ in }, remove: {})
+        let store = MoneyStore(snapshot: MoneyStore.sample().snapshot, writer: writer)
+        // Not sharing, so the pass never reaches CloudKit.
+        #expect(!store.sharing.isActive)
+        store.persist()
+        #expect(store.hasUnsyncedWrite)
+        let runsAgain = await store.syncOnce()
+        #expect(!store.hasUnsyncedWrite)
+        #expect(!runsAgain)
+    }
+
     @Test("Starting over clears the notice about the old data")
     func resetClearsNotices() throws {
         let store = MoneyStore.sample()
@@ -140,14 +166,19 @@ struct CSVHardeningTests {
 @MainActor
 struct OnboardingModelTests {
     @Test("Card step cannot advance while balance is empty")
-    func enforcesCanContinue() {
+    func enforcesCanContinue() async throws {
         let model = OnboardingModel(now: Date(timeIntervalSince1970: 1_800_000_000), currencyCode: "GBP")
         model.next() // welcome -> card
         #expect(model.step == .card)
         #expect(model.canContinue == false)
-        // Even without debounce wait, empty balance blocks advancing.
+        // Past the double-tap delay, so only the empty balance can block it.
+        try await Task.sleep(for: .milliseconds(400))
         model.next()
         #expect(model.step == .card)
+        // And once there is one, nothing does.
+        model.balance = AmountInput(money: Money(minorUnits: 100_000, currencyCode: "GBP"))
+        model.next()
+        #expect(model.step == .payday)
     }
 
     @Test("Logging an example payment uses injected clock and leaves no Undo banner")

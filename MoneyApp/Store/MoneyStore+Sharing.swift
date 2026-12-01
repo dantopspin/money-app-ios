@@ -13,7 +13,7 @@ extension MoneyStore {
     }
 
     /// One pass. True when changes arrived during it and another is needed.
-    private func syncOnce() async -> Bool {
+    func syncOnce() async -> Bool {
         var failure: (any Error)?
         do {
             try await commitInBackground()
