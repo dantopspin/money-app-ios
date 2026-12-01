@@ -70,6 +70,24 @@ struct ContrastTests {
         }
     }
 
+    /// Onboarding's dark steps force `.dark` over `Palette.obsidian`, whatever the
+    /// phone is set to, so they are their own surface. Welcome's "I already use
+    /// another app" sat on it in `ash` at 1.6:1 — a control you could not see, and
+    /// the only way past the paywall at the end of the flow.
+    @Test("Text on onboarding's dark steps clears 4.5:1")
+    func onboardingDarkStepsReadable() {
+        let dark = UITraitCollection(traitsFrom: [
+            UITraitCollection(userInterfaceStyle: .dark),
+            UITraitCollection(accessibilityContrast: .normal),
+        ])
+        for text in [("iron", Palette.iron), ("ink", Palette.ink), ("inkInverse", Palette.inkInverse)] {
+            // inkInverse sits on the button's ink fill, not on the page.
+            let background = text.0 == "inkInverse" ? Palette.ink : Palette.obsidian
+            let ratio = Self.ratio(text.1, on: background, in: dark)
+            #expect(ratio >= 4.5, "\(text.0) on onboarding dark: \(Self.rounded(ratio))")
+        }
+    }
+
     @Test("Hairlines and the ring clear 3:1 with Increase Contrast on")
     func graphicsMeetTheirFloor() {
         for trait in Self.traits where trait.name.contains("contrast") {

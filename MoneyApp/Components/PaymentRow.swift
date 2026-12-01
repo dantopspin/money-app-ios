@@ -77,10 +77,17 @@ struct PaymentRow: View {
         store.card(id: payment.cardID)?.name
     }
 
+    /// What for, and whose card when that tells you something.
+    ///
+    /// This used to carry the time as well. Three facts in one line truncated at
+    /// default text size ("Eating out, Everyday, 12:1…") while the amount column
+    /// kept its full width. Rows already sit under a day heading, so the time is
+    /// the least of the three; VoiceOver still reads it from custom content, and
+    /// tapping the row shows it in full.
     private var subtitle: String {
         let category = String(localized: payment.category.title)
-        let source = payment.addedBy ?? cardName
-        let time = payment.date.formatted(date: .omitted, time: .shortened)
-        return [category, source, time].compactMap(\.self).formatted(.list(type: .and, width: .narrow))
+        // One card means naming it on every row says nothing.
+        let source = payment.addedBy ?? (store.cards.count > 1 ? cardName : nil)
+        return [category, source].compactMap(\.self).formatted(.list(type: .and, width: .narrow))
     }
 }

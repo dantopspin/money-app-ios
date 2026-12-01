@@ -83,8 +83,7 @@ struct SnapReceiptSheet: View {
             }
             .safeAreaBar(edge: .bottom) {
                 if reading != nil, !isReading {
-                    PrimaryActionButton("Save payment", action: save)
-                        .disabled((total ?? 0) <= 0)
+                    PrimaryActionButton("Save payment", isEnabled: (total ?? 0) > 0, action: save)
                         .padding(.horizontal)
                         .padding(.bottom, 8)
                 }

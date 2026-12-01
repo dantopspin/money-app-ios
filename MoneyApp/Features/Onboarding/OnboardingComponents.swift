@@ -69,17 +69,35 @@ struct SetupDots: View {
 struct OnboardingButton: View {
     let title: LocalizedStringResource
     let isDark: Bool
+    /// Not yet available keeps the button's own colour at a lower weight, rather
+    /// than the system's grey fill, which at this size reads as a broken screen.
+    var isEnabled = true
     let action: @MainActor () -> Void
 
     var body: some View {
+        if isEnabled {
+            available
+        } else {
+            Button(action: action) {
+                WaitingButtonLabel(title: title)
+            }
+            .buttonStyle(.pressable)
+            .disabled(true)
+        }
+    }
+
+    private var available: some View {
         Button(action: action) {
             Text(title)
                 .font(.buttonLabel)
                 .frame(maxWidth: .infinity, minHeight: Metrics.primaryButtonHeight - 20)
         }
         .buttonStyle(.glassProminent)
-        .tint(isDark ? Palette.ink : Palette.violetText)
+        .tint(baseTint)
         .foregroundStyle(Palette.inkInverse)
         .controlSize(.large)
+        .animation(.appSnappy, value: isEnabled)
     }
+
+    private var baseTint: Color { isDark ? Palette.ink : Palette.violetText }
 }
