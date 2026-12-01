@@ -1,0 +1,262 @@
+import Foundation
+
+extension MoneyStore {
+    // MARK: Pay cycles
+
+    /// Moves the plan on when payday has passed, closing every cycle that ended
+    /// while the app was shut. Called at launch and whenever the app comes forward.
+    ///
+    /// Without this the plan's dates stay where onboarding left them: `daysLeft`
+    /// clamps to 1, every new payment falls outside the plan and stops counting,
+    /// and the daily number freezes at the whole limit for ever.
+    @discardableResult
+    func rollCyclesIfNeeded() -> Bool {
+        guard !isWriteBlocked else { return false }
+        let currencyCode = self.currencyCode
+        let rates = self.rates
+        guard let result = CycleRoller.roll(
+            plan: plan,
+            bills: bills,
+            payments: payments,
+            cards: cards,
+            now: now,
+            calendar: calendar,
+            convert: { rates?.convert($0, to: currencyCode) }
+        ) else { return false }
+
+        plan = result.plan
+        bills = result.bills
+        archivedCycles.append(contentsOf: result.archived)
+        // Two years of history is plenty to look back over.
+        if archivedCycles.count > 24 {
+            archivedCycles.removeFirst(archivedCycles.count - 24)
+        }
+        // Several cycles can close at once; the newest is the one worth showing,
+        // and only if anything happened in it. A cycle that rolled with nothing
+        // spent and no bill due has nothing to report, and "£700 left over, 0 of
+        // 0 bills paid" is a card asking to be dismissed.
+        unseenCycleSummary = result.archived.last.flatMap { summary in
+            summary.spent.minorUnits != 0 || summary.billsDue > 0 ? summary : nil
+        }
+        persist()
+        return true
+    }
+
+    func dismissCycleSummary() {
+        guard unseenCycleSummary != nil else { return }
+        unseenCycleSummary = nil
+        persist()
+    }
+
+    /// L is derived, not typed: the cash this cycle opened with plus money that has
+    /// arrived since. Run before every save so no path can leave it stale.
+    func syncDerivedLimit() {
+        guard let derived = CycleRoller.limit(for: plan, payments: payments, cards: cards) else { return }
+        guard derived != plan.limit else { return }
+        plan.limit = derived
+    }
+
+    /// Changes the pay cycle from Settings: a new payday, a different rhythm, or
+    /// cards moving in and out of the daily number.
+    func updatePlan(payday: Date, rhythm: PayRhythm) {
+        let end = max(calendar.startOfDay(for: payday), calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday)
+        plan.end = end
+        plan.rhythm = rhythm
+        refreshOpeningCash()
+        // A shorter cycle can leave less room than is already put aside.
+        let clamped = min(plan.setAside ?? 0, maxSetAside)
+        plan.setAside = clamped == 0 ? nil : clamped
+        persist()
+    }
+
+    /// Re-reads the cash this cycle opened with. Needed when the cards it is
+    /// derived from change: a card added, removed, or moved in or out of spending.
+    ///
+    /// A plan whose limit was typed in rather than derived keeps it. Switching one
+    /// over mid-cycle would change the number under someone without being asked;
+    /// its first rollover takes it over instead.
+    func refreshOpeningCash() {
+        guard plan.cycleOpeningCash != nil else { return }
+        let currencyCode = self.currencyCode
+        let rates = self.rates
+        plan.cycleOpeningCash = CycleRoller.spendableCash(
+            at: plan.start,
+            cards: cards,
+            payments: payments,
+            currencyCode: currencyCode,
+            convert: { rates?.convert($0, to: currencyCode) }
+        )
+    }
+
+    // MARK: Derived numbers
+
+    var currencyCode: String { plan.currencyCode }
+
+    /// The card bills and caught payments come out of: the chosen one, else the
+    /// first card that is actually lived on, else the first card there is.
+    var defaultCard: Card? {
+        if let defaultCardID, let chosen = card(id: defaultCardID) { return chosen }
+        return cards.first(where: \.isSpendable) ?? cards.first
+    }
+
+    /// Money that can be spent right now, across the cards that are lived on,
+    /// in the plan's currency.
+    var spendableCash: Money {
+        let currencyCode = self.currencyCode
+        let rates = self.rates
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? now
+        let value = CycleRoller.spendableCash(
+            at: tomorrow,
+            cards: cards,
+            payments: payments,
+            currencyCode: currencyCode,
+            convert: { rates?.convert($0, to: currencyCode) }
+        )
+        return Money(minorUnits: value, currencyCode: currencyCode)
+    }
+
+    var allowance: DailyAllowance {
+        // Read every input first, even on a cache hit, so Observation still
+        // tracks them and views update when they change.
+        let (plan, payments, bills, now, calendar) = (self.plan, self.payments, self.bills, self.now, self.calendar)
+        if let cached = allowanceCache, cached.revision == revision { return cached.value }
+        let value = AllowanceCalculator.compute(plan: plan, payments: payments, bills: bills, now: now, calendar: calendar)
+        allowanceCache = (revision, value)
+        return value
+    }
+
+    var forecast: PaydayForecast {
+        let (plan, payments, bills, now, calendar) = (self.plan, self.payments, self.bills, self.now, self.calendar)
+        if let cached = forecastCache, cached.revision == revision { return cached.value }
+        let value = PaydayForecast.compute(plan: plan, payments: payments, bills: bills, now: now, calendar: calendar)
+        forecastCache = (revision, value)
+        return value
+    }
+
+    var startOfToday: Date { calendar.startOfDay(for: now) }
+
+    var daysUntilPayday: Int {
+        AllowanceCalculator.daysLeft(from: startOfToday, to: plan.end, calendar: calendar)
+    }
+
+    /// Next three unpaid bills, soonest first.
+    var upcomingBills: [Bill] {
+        Array(bills.filter { !$0.isPaid }.sorted { $0.dueDate < $1.dueDate }.prefix(3))
+    }
+
+    var billsThisPeriod: [Bill] {
+        bills.filter { $0.dueDate < plan.end && (!$0.isPaid || plan.contains($0.dueDate) || $0.paidOn.map { plan.contains($0) } == true) }.sorted { $0.dueDate < $1.dueDate }
+    }
+
+    func todaysPayments(for filter: CardFilter) -> [Payment] {
+        payments
+            .filter { calendar.isDate($0.date, inSameDayAs: now) && filter.includes($0) }
+            .sorted { $0.date > $1.date }
+    }
+
+    /// Bills due this period, in plan-currency minor units.
+    var billsTotalThisPeriod: Int {
+        billsThisPeriod.map { $0.reservedUnits(in: currencyCode) }.clampedSum
+    }
+
+    /// The most Plan's split can put aside: what isn't already billed or spent.
+    var maxSetAside: Int {
+        let everyday = payments.filter { plan.contains($0.date) && $0.isSpending && $0.isEveryday }.sum
+        return max(0, plan.limit.minorUnits.subtractingClamped(billsTotalThisPeriod).subtractingClamped(everyday))
+    }
+
+    func spent(on category: SpendCategory) -> Int {
+        payments.filter { plan.contains($0.date) && $0.isSpending && $0.category == category }.sum
+    }
+
+    func balance(of card: Card) -> Money {
+        let movement = paymentMovements[card.id] ?? 0
+        return Money(minorUnits: card.openingBalance.addingClamped(movement), currencyCode: card.currencyCode)
+    }
+
+    /// Each card's payments added up, in one pass over all payments rather than one
+    /// pass per card. In the card's own currency (payments are typed in it).
+    private var paymentMovements: [Card.ID: Int] {
+        let payments = self.payments
+        _ = self.cards
+        if let cached = balancesCache, cached.revision == revision { return cached.value }
+        var totals: [Card.ID: Int] = [:]
+        for payment in payments {
+            payment.accumulateMovements(into: &totals)
+        }
+        balancesCache = (revision, totals)
+        return totals
+    }
+
+    /// The stack's tiles: the money you can spend first, then each card.
+    ///
+    /// The total covers the cards you live on, and counts no card below zero.
+    /// What you owe on a credit card is an obligation, not negative cash, so
+    /// netting it off made the top tile show less than the single card under it.
+    /// Debt against what you own is a different question, and Your total answers it.
+    ///
+    /// `CycleRoller.spendableCash` clamps the total instead of each card, on
+    /// purpose: an overdrawn current account really does leave less to share out
+    /// between now and payday, and the daily number should take the cautious read.
+    var cardSummaries: [CardSummary] {
+        var total = 0
+        var convertedAny = false
+        var missing = 0
+        for card in cards where card.isSpendable {
+            let balance = balance(of: card)
+            if card.currencyCode == currencyCode {
+                total = total.addingClamped(max(0, balance.minorUnits))
+            } else if let converted = toPlanCurrency(balance) {
+                total = total.addingClamped(max(0, converted.minorUnits))
+                convertedAny = true
+            } else {
+                missing += 1
+            }
+        }
+        let trackedCount = cards.count { !$0.isSpendable }
+        let owingCount = cards.count { $0.isSpendable && balance(of: $0).isNegative }
+        let caption: String? = if missing > 0 {
+            inflected("^[\(missing) card](inflect: true) waiting for rates")
+        } else if owingCount > 0 {
+            inflected("What you owe on ^[\(owingCount) card](inflect: true) isn't taken off")
+        } else if trackedCount > 0 {
+            inflected("^[\(trackedCount) card](inflect: true) tracked but not counted")
+        } else if convertedAny {
+            String(localized: "Across your cards, at today's rate")
+        } else {
+            String(localized: "Across the cards you live on")
+        }
+        let all = CardSummary(
+            id: .all,
+            name: String(localized: "To spend"),
+            balance: Money(minorUnits: total, currencyCode: currencyCode),
+            tint: .ink,
+            lastFour: nil,
+            caption: caption
+        )
+        return [all] + cards.map { card in
+            CardSummary(
+                id: .card(card.id),
+                name: card.name,
+                balance: balance(of: card),
+                tint: card.tint,
+                lastFour: card.lastFour,
+                // A card you don't live on still shows its money, and a card in
+                // the red shows what it is. Neither is "money you have".
+                caption: cardCaption(for: card)
+            )
+        }
+    }
+
+    func card(id: Card.ID) -> Card? {
+        cards.first { $0.id == id }
+    }
+
+    /// What sits under a card's balance in the stack. `nil` keeps the tile's own
+    /// default, "Money you have", which is true only of a card in credit.
+    private func cardCaption(for card: Card) -> String? {
+        if !card.isSpendable { return String(localized: "Tracked, not spent from") }
+        if balance(of: card).isNegative { return String(localized: "Money you owe") }
+        return nil
+    }
+}

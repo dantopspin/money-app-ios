@@ -1,0 +1,125 @@
+import Foundation
+
+extension MoneyStore {
+    // MARK: Currencies
+
+    /// Today's rate for combined totals. Same currency passes through.
+    func toPlanCurrency(_ money: Money) -> Money? {
+        money.currencyCode == currencyCode ? money : rates?.convert(money, to: currencyCode)
+    }
+
+    /// Fixes the plan-currency amount at the rate on the day it's saved, so past
+    /// months never change. Keeps an existing rate when only the note changes.
+    func withPlanAmount(_ payment: Payment) -> Payment {
+        var payment = payment
+        guard payment.amount.currencyCode != currencyCode else {
+            payment.planAmount = payment.amount
+            payment.planRate = nil
+            return payment
+        }
+        if let rate = payment.planRate ?? rates?.rate(from: payment.amount.currencyCode, to: currencyCode),
+           !rate.isNaN, rate > 0,
+           let converted = Money.checked(major: payment.amount.decimalValue * rate, currencyCode: currencyCode) {
+            payment.planRate = rate
+            payment.planAmount = converted
+        } else {
+            payment.planRate = nil
+            payment.planAmount = .zero(currencyCode)
+        }
+        return payment
+    }
+
+    /// Rates matter only when some money isn't in the plan's currency.
+    var needsRates: Bool {
+        pendingConversionCount > 0 || cards.contains { $0.currencyCode != currencyCode } || bills.contains { !$0.isPaid && $0.amount.currencyCode != currencyCode }
+    }
+
+    /// Unpaid bills this cycle that can't be counted until rates arrive.
+    var pendingBillCount: Int {
+        bills.count { !$0.isPaid && $0.dueDate < plan.end && $0.isValuationPending(planCurrency: currencyCode) }
+    }
+
+    /// Values bills saved before valuations existed, with the rates already here.
+    @discardableResult
+    func valueBills() -> Bool {
+        var changed = false
+        for index in bills.indices where bills[index].isValuationPending(planCurrency: currencyCode) {
+            guard let value = toPlanCurrency(bills[index].amount) else { continue }
+            bills[index].planValuation = value
+            changed = true
+        }
+        return changed
+    }
+
+    var pendingConversionCount: Int {
+        payments.count { $0.isConversionPending(planCurrency: currencyCode) }
+    }
+
+    /// Gets fresh rates (at most every 12 hours) and converts any payments that were waiting.
+    /// False when a fetch was needed and failed.
+    @discardableResult
+    func refreshRates(force: Bool = false) async -> Bool {
+        if valueBills() { persist() }
+        if !force, let rates, now.timeIntervalSince(rates.updatedAt) < RateTable.maxAge { return true }
+        guard let fresh = try? await ExchangeRateService.fetch() else { return false }
+        rates = fresh
+        let repairedBills = valueBills()
+        if pendingConversionCount > 0 {
+            payments = payments.map { $0.isConversionPending(planCurrency: currencyCode) ? withPlanAmount($0) : $0 }
+            persist()
+        } else if repairedBills { persist() }
+        return true
+    }
+
+    // MARK: Import
+
+    /// Adds imported payments to a card, skipping ones that look like copies
+    /// (same day, amount and note). Returns how many were added.
+    @discardableResult
+    func importPayments(_ rows: [ImportedRow], into cardID: Card.ID) -> Int {
+        // Rows are read in the card's own currency: a statement from a dollar card
+        // holds dollars, whatever the plan is in. Stamping the plan's currency on
+        // them corrupts the card's balance and misreads the decimals.
+        guard !isWriteBlocked, let code = card(id: cardID)?.currencyCode else { post(.paymentNeedsMatchingCard); return 0 }
+        var added = 0
+        // A file that names its own currency is read in that currency, so a row
+        // in another one can't go on this card without mixing two currencies
+        // into one balance. `importable(_:onto:)` is what the sheet counts.
+        for row in rows where importable(row, onto: code) && !isLikelyCopy(row, currencyCode: code, cardID: cardID) {
+            let money = Money(minorUnits: row.minorUnits, currencyCode: code)
+            let kind: Payment.Kind = row.isMoneyIn ? .moneyIn : .moneyOut
+            payments.append(withPlanAmount(Payment(
+                kind: kind,
+                amount: money,
+                category: kind == .moneyIn ? .income : row.category,
+                cardID: cardID,
+                note: row.note,
+                date: row.date
+            )))
+            added += 1
+        }
+        persist()
+        return added
+    }
+
+    /// Whether a row belongs on a card in `code`. A row with no currency of its
+    /// own takes the card's; one that names a different currency does not fit.
+    func importable(_ row: ImportedRow, onto code: String) -> Bool {
+        guard let rowCode = row.currencyCode, !rowCode.isEmpty else { return true }
+        return rowCode.caseInsensitiveCompare(code) == .orderedSame
+    }
+
+    /// `cardID` narrows the match: the same amount and note on a different card
+    /// is a second real payment, not a re-import of the first.
+    func isLikelyCopy(_ row: ImportedRow, currencyCode code: String? = nil, cardID: Card.ID? = nil) -> Bool {
+        let code = code ?? currencyCode
+        return payments.contains { payment in
+            calendar.isDate(payment.date, inSameDayAs: row.date)
+                && (cardID == nil || payment.cardID == cardID)
+                && payment.kind == (row.isMoneyIn ? .moneyIn : .moneyOut)
+                && payment.amount.currencyCode == code
+                && payment.amount.minorUnits == row.minorUnits
+                && payment.note.localizedCaseInsensitiveCompare(row.note) == .orderedSame
+        }
+    }
+}

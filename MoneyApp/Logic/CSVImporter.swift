@@ -8,7 +8,7 @@ import Foundation
 ///   category; type (expense/income).
 /// - Amounts: "£1,234.56", "1 234,56 ₸", "-12.50", "(12.50)".
 /// - Dates: ISO, dd/MM/yyyy, MM/dd/yyyy, dd.MM.yyyy. The first format that reads
-///   every row wins, so 03/04 is decided by the whole file, not guessed per row.
+///   every row wins, else the one that reads most, so 03/04 is decided by the whole file, not guessed per row.
 enum CSVImporter {
     struct Result: Sendable {
         var rows: [ImportedRow]
@@ -123,11 +123,19 @@ enum CSVImporter {
 
     // MARK: Amounts
 
-    /// Minor units, signed. "(12.50)" is negative.
+    /// Minor units, signed. Handles "-12.50", "£-12.50", "12.50-", and "(12.50)".
     static func parseAmount(_ raw: String, fractionDigits: Int) -> Int? {
         guard (0...9).contains(fractionDigits) else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        let isNegative = trimmed.hasPrefix("-") || trimmed.hasPrefix("−") || (trimmed.hasPrefix("(") && trimmed.hasSuffix(")"))
+        let firstDigit = trimmed.firstIndex(where: \.isNumber)
+        let lastDigit = trimmed.lastIndex(where: \.isNumber)
+        let leading = firstDigit.map { trimmed[..<$0].trimmingCharacters(in: .whitespaces) } ?? ""
+        let trailing = lastDigit.map { trimmed[trimmed.index(after: $0)...].trimmingCharacters(in: .whitespaces) } ?? ""
+        let isNegative = (trimmed.hasPrefix("(") && trimmed.hasSuffix(")"))
+            || leading.hasPrefix("-") || leading.hasPrefix("−")
+            || leading.hasSuffix("-") || leading.hasSuffix("−")
+            || trailing.hasPrefix("-") || trailing.hasPrefix("−")
+            || trailing.hasSuffix("-") || trailing.hasSuffix("−")
         let kept = trimmed.filter { $0.isNumber || $0 == "," || $0 == "." }
         guard kept.contains(where: \.isNumber) else { return nil }
 
@@ -136,10 +144,22 @@ enum CSVImporter {
         let lastComma = kept.lastIndex(of: ",")
         let lastDot = kept.lastIndex(of: ".")
         let separator: String.Index? = switch (lastComma, lastDot) {
-        case let (comma?, dot?): max(comma, dot)
-        case let (comma?, nil): kept.distance(from: comma, to: kept.endIndex) - 1 == 3 && fractionDigits != 3 ? nil : comma
-        case let (nil, dot?): kept.distance(from: dot, to: kept.endIndex) - 1 == 3 && fractionDigits != 3 && kept.filter({ $0 == "." }).count > 1 ? nil : dot
-        case (nil, nil): nil
+        case let (comma?, dot?):
+            max(comma, dot)
+        case let (comma?, nil):
+            if kept.count(where: { $0 == "," }) > 1 {
+                nil
+            } else {
+                kept.distance(from: comma, to: kept.endIndex) - 1 == 3 && fractionDigits != 3 ? nil : comma
+            }
+        case let (nil, dot?):
+            if kept.count(where: { $0 == "." }) > 1 {
+                nil
+            } else {
+                kept.distance(from: dot, to: kept.endIndex) - 1 == 3 && fractionDigits != 3 && kept.count(where: { $0 == "." }) > 1 ? nil : dot
+            }
+        case (nil, nil):
+            nil
         }
         if let separator {
             wholePart = String(kept[..<separator])
@@ -161,16 +181,29 @@ enum CSVImporter {
     // MARK: Dates
 
     static let dateFormats = [
-        "yyyy-MM-dd'T'HH:mm:ssXXXXX", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd",
+        "yyyy-MM-dd'T'HH:mm:ssXXXXX", "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX",
+        "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd", "yyyy/MM/dd",
         "dd/MM/yyyy HH:mm", "dd/MM/yyyy", "MM/dd/yyyy", "dd.MM.yyyy HH:mm", "dd.MM.yyyy", "dd-MM-yyyy", "d MMM yyyy",
     ]
 
+    /// Prefers the first format that parses every row cleanly; if a bank export
+    /// includes a summary/footer row, falls back to the format matching the most rows.
     static func chooseDateFormat(for samples: [String]) -> String? {
-        guard !samples.isEmpty else { return nil }
-        return dateFormats.first { format in
+        let trimmed = samples.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard !trimmed.isEmpty else { return nil }
+
+        var bestFormat: String?
+        var bestCount = 0
+        for format in dateFormats {
             let formatter = makeFormatter(format)
-            return samples.allSatisfy { formatter.date(from: $0.trimmingCharacters(in: .whitespaces)) != nil }
+            let matches = trimmed.count { formatter.date(from: $0) != nil }
+            if matches == trimmed.count { return format }
+            if matches > bestCount {
+                bestCount = matches
+                bestFormat = format
+            }
         }
+        return bestCount > 0 ? bestFormat : nil
     }
 
     /// Fixed formats for reading files, so en_US_POSIX on purpose.
@@ -195,19 +228,19 @@ enum CSVImporter {
     /// field, so a note our own export wrote over two lines comes back whole. A quote
     /// only opens a field at its start; a stray one mid-field ("5\" screen") is text.
     static func splitRecords(in text: String, delimiter: Character) -> [String] {
-        let characters = Array(text)
         var result: [String] = []
         var current = ""
         var inQuotes = false
-        var index = 0
-        while index < characters.count {
-            let character = characters[index]
+        var index = text.startIndex
+        while index < text.endIndex {
+            let character = text[index]
             if inQuotes {
                 current.append(character)
                 if character == "\"" {
-                    if index + 1 < characters.count, characters[index + 1] == "\"" {
+                    let next = text.index(after: index)
+                    if next < text.endIndex, text[next] == "\"" {
                         current.append("\"")
-                        index += 1
+                        index = next
                     } else {
                         inQuotes = false
                     }
@@ -222,7 +255,7 @@ enum CSVImporter {
             } else {
                 current.append(character)
             }
-            index += 1
+            index = text.index(after: index)
         }
         result.append(current)
         return result
