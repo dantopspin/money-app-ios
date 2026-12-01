@@ -44,6 +44,9 @@ struct CurrencyFormattingTests {
         #expect(CurrencyInfo.fractionDigits(for: "KZT") == 2)
         // The suggested fix used a pattern with no decimals, which would have
         // dropped the kopeks and tiyn from every amount.
-        #expect(money(123_456, "KZT").decimalValue == Decimal(1234.56))
+        // Decimal(1234.56) goes through a Double and carries its binary
+        // artefacts, which is the thing this codebase has a rule against. The
+        // exact value is the one the money type builds.
+        #expect(money(123_456, "KZT").decimalValue == Decimal(123_456) / 100)
     }
 }
