@@ -42,13 +42,31 @@ enum Reminders {
         }
     }
 
+    private static let rescheduling = LatestOnly()
+
+    /// Safe to call on every change: one rebuild runs at a time, and calls during it
+    /// become one more, so an older one can't finish last and leave stale reminders.
     static func reschedule(for store: MoneyStore) async {
+        await rescheduling.run { isCurrent in
+            await rebuild(for: store, isCurrent: isCurrent)
+        }
+    }
+
+    private static func rebuild(for store: MoneyStore, isCurrent: () -> Bool) async {
         guard await isAllowed() else { return }
         let pending = await center.pendingNotificationRequests()
         let stale = pending.map(\.identifier).filter { $0.hasPrefix(billPrefix) || $0 == morningID }
         center.removePendingNotificationRequests(withIdentifiers: stale)
 
-        let defaults = UserDefaults.standard
+        for request in buildRequests(for: store) {
+            // A newer rebuild is waiting and starts by clearing these.
+            guard isCurrent() else { return }
+            try? await center.add(request)
+        }
+    }
+
+    /// Everything that should be pending for what the store holds now.
+    static func buildRequests(for store: MoneyStore, defaults: UserDefaults = .standard) -> [UNNotificationRequest] {
         var requests: [UNNotificationRequest] = []
         if defaults.object(forKey: billsKey) as? Bool ?? true {
             requests += billRequests(for: store)
@@ -56,13 +74,11 @@ enum Reminders {
         if defaults.object(forKey: morningKey) as? Bool ?? true, let morning = morningRequest(for: store) {
             requests.append(morning)
         }
-        for request in requests {
-            try? await center.add(request)
-        }
+        return requests
     }
 
     /// "Rent is due tomorrow. £550 is already counted in your daily number."
-    private static func billRequests(for store: MoneyStore) -> [UNNotificationRequest] {
+    static func billRequests(for store: MoneyStore) -> [UNNotificationRequest] {
         let unpaid = store.bills
             .filter { !$0.isPaid && $0.dueDate >= store.startOfToday }
             .sorted { $0.dueDate < $1.dueDate }
@@ -86,7 +102,7 @@ enum Reminders {
     }
 
     /// "Good morning. You can spend £53 today." Quiet: no sound, doesn't light the screen.
-    private static func morningRequest(for store: MoneyStore) -> UNNotificationRequest? {
+    static func morningRequest(for store: MoneyStore) -> UNNotificationRequest? {
         let calendar = store.calendar
         guard let todayAtEight = calendar.date(bySettingHour: morningHour, minute: 0, second: 0, of: store.now) else { return nil }
 
@@ -120,8 +136,13 @@ enum Reminders {
     static func scheduleTrialEnding(on expiration: Date?, productName: String) async {
         center.removePendingNotificationRequests(withIdentifiers: [trialID])
         guard let expiration, await isAllowed() else { return }
-        let fireDate = expiration.addingTimeInterval(-2 * 24 * 60 * 60)
-        guard fireDate > .now else { return }
+        guard let request = trialEndingRequest(on: expiration, productName: productName) else { return }
+        try? await center.add(request)
+    }
+
+    /// Two days before by the calendar, so a clock change doesn't move the hour.
+    static func trialEndingRequest(on expiration: Date, productName: String, now: Date = .now, calendar: Calendar = .current) -> UNNotificationRequest? {
+        guard let fireDate = calendar.date(byAdding: .day, value: -2, to: expiration), fireDate > now else { return nil }
 
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Your free trial ends in 2 days")
@@ -129,12 +150,37 @@ enum Reminders {
         content.sound = .default
         content.interruptionLevel = .active
         content.targetContentIdentifier = "settings"
-        try? await center.add(request(id: trialID, content: content, at: fireDate, calendar: .current))
+        return request(id: trialID, content: content, at: fireDate, calendar: calendar)
     }
 
     private static func request(id: String, content: UNNotificationContent, at date: Date, calendar: Calendar) -> UNNotificationRequest {
         let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
         return UNNotificationRequest(identifier: id, content: content, trigger: trigger)
+    }
+}
+
+/// Runs one piece of work at a time. Calls while it runs don't queue up: the newest
+/// replaces the rest and runs once, after it.
+@MainActor
+final class LatestOnly {
+    typealias Work = @MainActor (_ isCurrent: () -> Bool) async -> Void
+
+    private var generation = 0
+    private var latest: Work?
+    private var isRunning = false
+
+    /// Returns at once when work is already running; that run will do this too.
+    func run(_ work: @escaping Work) async {
+        generation += 1
+        latest = work
+        guard !isRunning else { return }
+        isRunning = true
+        defer { isRunning = false }
+        while let next = latest {
+            latest = nil
+            let current = generation
+            await next { self.generation == current }
+        }
     }
 }

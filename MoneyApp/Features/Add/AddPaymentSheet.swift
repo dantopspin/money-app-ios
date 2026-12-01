@@ -34,7 +34,7 @@ struct AddPaymentSheet: View {
                     PayWithCarousel(cards: store.cards, selection: $model.cardID) { card, isSelected in
                         PaymentCardFace(
                             card: card,
-                            balance: balanceBefore(card),
+                            balance: model.balanceBefore(card, in: store),
                             input: model.input,
                             kind: model.kind,
                             isSelected: isSelected
@@ -121,11 +121,7 @@ struct AddPaymentSheet: View {
         .presentationDragIndicator(.visible)
         .haptic(.impact(weight: .light, intensity: 0.6), trigger: model.keyTicks)
         .haptic(.error, trigger: model.refusedTicks)
-        .task {
-            if model.cardID == nil {
-                model.cardID = store.defaultCard?.id
-            }
-        }
+        .task { model.start(in: store) }
         .onChange(of: model.cardID) {
             model.matchCurrency(currencyCode)
             model.receivedMajor = nil
@@ -134,6 +130,9 @@ struct AddPaymentSheet: View {
             model.receivedMajor = nil
         }
         .onChange(of: model.note) {
+            model.suggestCategory(from: store.payments)
+        }
+        .onChange(of: model.kind) {
             model.suggestCategory(from: store.payments)
         }
     }
@@ -211,32 +210,19 @@ struct AddPaymentSheet: View {
     }
 
     private var meterLine: MeterLine? {
-        guard !model.isEditing, model.billID == nil else { return nil }
-
-        if model.kind == .moneyIn {
-            guard !model.input.isEmpty, let card = selectedCard else {
-                return MeterLine("Money coming in", Palette.iron, warning: false)
-            }
-            return MeterLine("Goes to \(card.name)", Palette.ok, warning: false)
+        func prefix(_ converted: Money?) -> String {
+            converted.map { "≈ \($0.formatted(locale: locale)) · " } ?? ""
         }
-        guard model.kind == .moneyOut else { return nil }
-
-        let remaining = store.allowance.remainingToday
-        if model.input.isEmpty {
-            return remaining >= 0
-                ? MeterLine("\(planMoney(remaining)) left to spend today", Palette.iron, warning: false)
-                : MeterLine("\(planMoney(-remaining)) over today’s budget", Palette.careText, warning: true)
+        return switch model.meter(in: store) {
+        case nil: nil
+        case .moneyIn: MeterLine("Money coming in", Palette.iron, warning: false)
+        case .goesTo(let name): MeterLine("Goes to \(name)", Palette.ok, warning: false)
+        case .left(let left): MeterLine("\(planMoney(left)) left to spend today", Palette.iron, warning: false)
+        case .over(let over): MeterLine("\(planMoney(over)) over today’s budget", Palette.careText, warning: true)
+        case .countsOn(let date): MeterLine("Counts on \(date.formatted(.dateTime.day().month()))", Palette.iron, warning: false)
+        case .leftAfter(let left, let converted): MeterLine("\(prefix(converted))\(planMoney(left)) left today after this", Palette.iron, warning: false)
+        case .overAfter(let over, let converted): MeterLine("\(prefix(converted))\(planMoney(over)) over today’s budget", Palette.careText, warning: true)
         }
-        guard store.calendar.isDate(model.date, inSameDayAs: store.now) else {
-            return MeterLine("Counts on \(model.date.formatted(.dateTime.day().month()))", Palette.iron, warning: false)
-        }
-        let typed = Money(minorUnits: model.input.minorUnits, currencyCode: currencyCode)
-        guard let converted = store.toPlanCurrency(typed) else { return nil }
-        let prefix = typed.currencyCode == store.currencyCode ? "" : "≈ \(converted.formatted(locale: locale)) · "
-        let left = remaining - converted.minorUnits
-        return left >= 0
-            ? MeterLine("\(prefix)\(planMoney(left)) left today after this", Palette.iron, warning: false)
-            : MeterLine("\(prefix)\(planMoney(-left)) over today’s budget", Palette.careText, warning: true)
     }
 
     private var saveTitle: LocalizedStringResource {
@@ -291,24 +277,7 @@ struct AddPaymentSheet: View {
         model.cardID.flatMap { store.card(id: $0) }
     }
 
-    /// Amounts are typed in the picked card's currency; the store converts them
-    /// to the plan currency at today's rate when saving.
-    private var currencyCode: String {
-        selectedCard?.currencyCode ?? store.currencyCode
-    }
-
-    /// The card's balance without the payment being edited, so "After this" is right.
-    private func balanceBefore(_ card: Card) -> Money {
-        let balance = store.balance(of: card)
-        if let original, original.kind == .move, original.destinationCardID == card.id, let amount = original.destinationAmount {
-            return balance - amount
-        }
-        guard let original, original.cardID == card.id, original.amount.currencyCode == card.currencyCode else {
-            return balance
-        }
-        let undo = original.kind == .moneyIn ? -original.amount.minorUnits : original.amount.minorUnits
-        return Money(minorUnits: balance.minorUnits + undo, currencyCode: card.currencyCode)
-    }
+    private var currencyCode: String { model.currencyCode(in: store) }
 
     /// "Today", "Yesterday" or "Sat 28 Nov".
     private var dayLabel: String {

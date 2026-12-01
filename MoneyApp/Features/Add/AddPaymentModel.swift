@@ -21,6 +21,9 @@ final class AddPaymentModel {
     /// Set when editing an existing payment (or fixing a caught one).
     let editingID: UUID?
     let billID: Bill.ID?
+    /// The payment being edited, so its old amount isn't counted twice.
+    private let original: Payment?
+    @ObservationIgnored private var hasStarted = false
     /// Bumped on every accepted key, for a light haptic.
     private(set) var keyTicks = 0
     /// Bumped when a key is refused, for an error haptic.
@@ -38,6 +41,24 @@ final class AddPaymentModel {
         date = payment?.date ?? .now
         editingID = payment?.id
         billID = payment?.billID
+        original = payment
+    }
+
+    /// When the sheet appears. The store isn't known any earlier: a new payment takes
+    /// its clock, its card, and that currency's decimals. One being edited keeps its own.
+    func start(in store: MoneyStore) {
+        guard !hasStarted else { return }
+        hasStarted = true
+        if cardID == nil { cardID = store.defaultCard?.id }
+        guard !isEditing else { return }
+        date = store.now
+        matchCurrency(currencyCode(in: store))
+    }
+
+    /// Amounts are typed in the picked card's currency; the store converts them
+    /// to the plan currency at today's rate when saving.
+    func currencyCode(in store: MoneyStore) -> String {
+        cardID.flatMap { store.card(id: $0) }?.currencyCode ?? store.currencyCode
     }
 
     var isEditing: Bool { editingID != nil }
@@ -56,7 +77,8 @@ final class AddPaymentModel {
     func suggestCategory(from payments: [Payment]) {
         let trimmed = note.trimmingCharacters(in: .whitespaces)
         suggestedCategory = nil
-        guard !trimmed.isEmpty, !isEditing else { return }
+        // A move isn't spent on anything, so it has no category to suggest.
+        guard !trimmed.isEmpty, !isEditing, kind != .move else { return }
         guard let match = payments.filter({ $0.kind == kind && $0.note.localizedStandardContains(trimmed) }).max(by: { $0.date < $1.date }) else { return }
         if match.kind == .moneyIn {
             incomeCategory = match.category
@@ -72,6 +94,52 @@ final class AddPaymentModel {
         let digits = CurrencyInfo.fractionDigits(for: code)
         guard digits != input.fractionDigits else { return }
         input = AmountInput(fractionDigits: digits)
+    }
+
+    /// The card's balance without the payment being edited, so "After this" is right.
+    func balanceBefore(_ card: Card, in store: MoneyStore) -> Money {
+        let balance = store.balance(of: card)
+        guard let original else { return balance }
+        if original.kind == .move, original.destinationCardID == card.id, let received = original.destinationAmount {
+            return received.currencyCode == card.currencyCode ? balance - received : balance
+        }
+        guard original.cardID == card.id, original.amount.currencyCode == card.currencyCode else { return balance }
+        return original.kind == .moneyIn ? balance - original.amount : balance + original.amount
+    }
+
+    /// What today's number does after this payment, in plan-currency minor units.
+    enum Meter: Equatable {
+        case moneyIn
+        case goesTo(cardName: String)
+        case left(Int)
+        case over(Int)
+        case countsOn(Date)
+        /// `converted` is set when the amount is typed in another currency.
+        case leftAfter(Int, converted: Money?)
+        case overAfter(Int, converted: Money?)
+    }
+
+    /// Hidden while editing and for bill payments, which don't come out of today.
+    func meter(in store: MoneyStore) -> Meter? {
+        guard !isEditing, billID == nil else { return nil }
+        if kind == .moneyIn {
+            guard !input.isEmpty, let card = cardID.flatMap({ store.card(id: $0) }) else { return .moneyIn }
+            return .goesTo(cardName: card.name)
+        }
+        guard kind == .moneyOut else { return nil }
+
+        let remaining = store.allowance.remainingToday
+        if input.isEmpty {
+            return remaining >= 0 ? .left(remaining) : .over(0.subtractingClamped(remaining))
+        }
+        guard store.calendar.isDate(date, inSameDayAs: store.now) else { return .countsOn(date) }
+        let typed = Money(minorUnits: input.minorUnits, currencyCode: currencyCode(in: store))
+        guard let inPlan = store.toPlanCurrency(typed) else { return nil }
+        let converted = typed.currencyCode == store.currencyCode ? nil : inPlan
+        let left = remaining.subtractingClamped(inPlan.minorUnits)
+        return left >= 0
+            ? .leftAfter(left, converted: converted)
+            : .overAfter(0.subtractingClamped(left), converted: converted)
     }
 
     func makePayment(currencyCode: String, destinationCurrency: String? = nil) -> Payment? {
