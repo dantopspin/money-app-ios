@@ -56,9 +56,19 @@ extension MoneyStore {
         let deleted = Set(changes.deletions)
         payments.removeAll { $0.addedBy != nil && deleted.contains($0.id) }
         if let shared = changes.plan {
-            plan.limit = shared.limit
-            plan.start = shared.start
-            plan.end = shared.end
+            if shared.currencyCode == plan.currencyCode {
+                plan.limit = shared.limit
+                plan.start = shared.start
+                plan.end = shared.end
+                plan.rhythm = shared.rhythm ?? plan.rhythm
+                // A participant's limit is the owner's, not derived from this
+                // phone's cards, so it must not be recomputed on the next save.
+                plan.cycleOpeningCash = nil
+            } else {
+                // Taking the owner's limit would reinterpret every amount already
+                // saved here as if it had been in their currency all along.
+                post(.sharedCurrencyMismatch(shared: shared.currencyCode, mine: plan.currencyCode))
+            }
         }
         persist()
     }

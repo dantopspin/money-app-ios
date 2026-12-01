@@ -1,0 +1,115 @@
+import Foundation
+import Testing
+@testable import MoneyApp
+
+/// A payment belongs to the currency of the card it sits on. Stamping the plan's
+/// currency on it corrupts that card's balance and misreads its decimals.
+@MainActor
+struct CurrencyIntegrityTests {
+    let calendar = Calendar(identifier: .gregorian)
+
+    func makeStore() -> MoneyStore {
+        let pounds = Card(name: "Everyday", currencyCode: "GBP", tint: .violet, openingBalance: 100_000)
+        let yen = Card(name: "Japan", currencyCode: "JPY", tint: .ocean, openingBalance: 50_000)
+        let start = calendar.startOfDay(for: .now)
+        let end = calendar.date(byAdding: .day, value: 30, to: start) ?? start
+        let snapshot = MoneySnapshot(
+            cards: [pounds, yen],
+            payments: [],
+            bills: [],
+            plan: SpendingPlan(limit: Money(minorUnits: 100_000, currencyCode: "GBP"), start: start, end: end),
+            checkItems: [],
+            defaultCardID: pounds.id
+        )
+        let store = MoneyStore(snapshot: snapshot, now: .now, calendar: calendar)
+        store.rates = RateTable(base: "GBP", rates: ["GBP": 1, "JPY": 190], updatedAt: .now)
+        return store
+    }
+
+    @Test("An imported row lands in its card's currency, not the plan's")
+    func importUsesTheCardCurrency() throws {
+        let store = makeStore()
+        let yen = try #require(store.cards.first { $0.currencyCode == "JPY" })
+        let row = ImportedRow(date: .now, minorUnits: 1_500, isMoneyIn: false, note: "Ramen", category: .eatingOut)
+
+        store.importPayments([row], into: yen.id)
+
+        let saved = try #require(store.payments.first)
+        #expect(saved.amount.currencyCode == "JPY")
+        #expect(store.balance(of: yen).currencyCode == "JPY")
+        #expect(store.balance(of: yen).minorUnits == 50_000 - 1_500)
+    }
+
+    @Test("Every payment matches the currency of the card it is on")
+    func everyPaymentMatchesItsCard() throws {
+        let store = makeStore()
+        let yen = try #require(store.cards.first { $0.currencyCode == "JPY" })
+        let pounds = try #require(store.cards.first { $0.currencyCode == "GBP" })
+
+        store.importPayments([ImportedRow(date: .now, minorUnits: 900, isMoneyIn: false, note: "Coffee", category: .eatingOut)], into: yen.id)
+        store.saveSpoken([SpokenPayment(note: "Lunch", minorUnits: 1_200, kind: .moneyOut, category: .eatingOut, repeats: nil)], cardID: pounds.id)
+
+        for payment in store.payments {
+            let card = try #require(store.card(id: payment.cardID))
+            #expect(payment.amount.currencyCode == card.currencyCode, "\(payment.note) is in the wrong currency for \(card.name)")
+        }
+    }
+
+    @Test("A rate of zero is a missing rate, not a conversion to nothing")
+    func zeroRateIsMissing() {
+        let table = RateTable(base: "GBP", rates: ["GBP": 1, "XXX": 0], updatedAt: .now)
+        #expect(table.rate(from: "GBP", to: "XXX") == nil)
+        #expect(table.convert(Money(minorUnits: 1_000, currencyCode: "GBP"), to: "XXX") == nil)
+    }
+
+    @Test("A payment waiting for a rate is marked waiting, not counted as zero")
+    func pendingIsVisible() throws {
+        let store = makeStore()
+        store.rates = RateTable(base: "GBP", rates: ["GBP": 1, "JPY": 0], updatedAt: .now)
+        let yen = try #require(store.cards.first { $0.currencyCode == "JPY" })
+
+        store.save(Payment(amount: Money(minorUnits: 1_500, currencyCode: "JPY"), category: .eatingOut, cardID: yen.id, date: store.now))
+
+        #expect(store.pendingConversionCount == 1, "A payment with no usable rate should be waiting, not silently zero")
+    }
+
+    @Test("Bills and caught payments go on a chosen card, never an arbitrary one")
+    func noArbitraryCard() throws {
+        let store = makeStore()
+        let chosen = try #require(store.cards.last)
+        store.defaultCardID = chosen.id
+
+        store.catchPayment(amount: Money(minorUnits: 450, currencyCode: chosen.currencyCode), merchant: "Coffee Lab")
+
+        #expect(store.checkItems.first?.suggestedCardID == chosen.id)
+    }
+
+    @Test("A card not lived on is never picked as the default")
+    func defaultSkipsUnspendableCards() {
+        let credit = Card(name: "Credit", currencyCode: "GBP", tint: .ink, openingBalance: 0, isSpendable: false)
+        let cash = Card(name: "Cash", currencyCode: "GBP", tint: .lavender, openingBalance: 5_000)
+        let start = calendar.startOfDay(for: .now)
+        let snapshot = MoneySnapshot(
+            cards: [credit, cash],
+            payments: [],
+            bills: [],
+            plan: SpendingPlan(
+                limit: Money(minorUnits: 5_000, currencyCode: "GBP"),
+                start: start,
+                end: calendar.date(byAdding: .day, value: 30, to: start) ?? start
+            ),
+            checkItems: []
+        )
+        let store = MoneyStore(snapshot: snapshot, now: .now, calendar: calendar)
+        #expect(store.defaultCard?.id == cash.id)
+    }
+
+    @Test("Money arithmetic saturates rather than trapping")
+    func moneyDoesNotOverflow() {
+        let huge = Money(minorUnits: .max, currencyCode: "GBP")
+        let one = Money(minorUnits: 1, currencyCode: "GBP")
+        #expect((huge + one).minorUnits == Int.max)
+        #expect((Money(minorUnits: .min, currencyCode: "GBP") - one).minorUnits == Int.min)
+        #expect([Int.max, 1, 1].clampedSum == Int.max)
+    }
+}

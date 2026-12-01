@@ -22,7 +22,16 @@ struct SpendTodayWidgetView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        if let snapshot = entry.snapshot {
+        if entry.isCycleOver {
+            VStack(spacing: 6) {
+                Image(systemName: "arrow.clockwise.circle")
+                    .font(.title2)
+                Text("Payday's been. Open the app for your new number.")
+                    .font(.caption)
+                    .multilineTextAlignment(.center)
+            }
+            .foregroundStyle(.secondary)
+        } else if let snapshot = entry.snapshot {
             switch family {
             case .systemMedium: MediumView(snapshot: snapshot)
             case .accessoryCircular: CircularView(snapshot: snapshot)

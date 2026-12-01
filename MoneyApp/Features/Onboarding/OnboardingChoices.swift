@@ -1,28 +1,5 @@
 import Foundation
 
-enum PayRhythm: String, CaseIterable, Identifiable {
-    case monthly, everyTwoWeeks, weekly, changes
-
-    var id: Self { self }
-
-    var title: LocalizedStringResource {
-        switch self {
-        case .monthly: "Monthly"
-        case .everyTwoWeeks: "2 weeks"
-        case .weekly: "Weekly"
-        case .changes: "Varies"
-        }
-    }
-
-    var defaultDaysToPayday: Int {
-        switch self {
-        case .monthly, .changes: 30
-        case .everyTwoWeeks: 14
-        case .weekly: 7
-        }
-    }
-}
-
 enum BillPreset: String, CaseIterable, Identifiable {
     case rent, phone, internet, utilities, gym, loan, streaming
 

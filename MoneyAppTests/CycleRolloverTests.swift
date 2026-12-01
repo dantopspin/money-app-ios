@@ -1,0 +1,316 @@
+import Foundation
+import Testing
+@testable import MoneyApp
+
+/// A pay cycle is a cycle. These drive the store across real time, over several
+/// paydays, because every other test in this suite pins `now` inside one plan
+/// window — which is exactly how a frozen daily number went unnoticed.
+@MainActor
+struct CycleRolloverTests {
+    let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/London") ?? .gmt
+        return calendar
+    }()
+
+    func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 9)) ?? .now
+    }
+
+    func gbp(_ pence: Int) -> Money { Money(minorUnits: pence, currencyCode: "GBP") }
+
+    /// A card with £1,000 on it, a £300 monthly bill, paid monthly.
+    func makeStore(now: Date) -> MoneyStore {
+        let card = Card(name: "Everyday", currencyCode: "GBP", tint: .violet, openingBalance: 100_000)
+        let start = calendar.startOfDay(for: now)
+        let end = calendar.date(byAdding: .day, value: 30, to: start) ?? start
+        let plan = SpendingPlan(
+            limit: gbp(100_000),
+            start: start,
+            end: end,
+            rhythm: .monthly,
+            cycleOpeningCash: 100_000
+        )
+        let bill = Bill(name: "Rent", amount: gbp(30_000), dueDate: calendar.date(byAdding: .day, value: 5, to: start) ?? start)
+        let snapshot = MoneySnapshot(cards: [card], payments: [], bills: [bill], plan: plan, checkItems: [], defaultCardID: card.id)
+        return MoneyStore(snapshot: snapshot, now: now, calendar: calendar)
+    }
+
+    // MARK: The defect this file exists for
+
+    @Test("The daily number never freezes, and today never falls outside the plan")
+    func numberNeverFreezes() {
+        let start = date(2026, 1, 1)
+        let store = makeStore(now: start)
+        let cardID = store.cards[0].id
+        var seen: Set<Int> = []
+
+        // Walk 120 days, spending a little each one. Without rollover, every day
+        // past the first payday divides by a clamped 1 day and hands back the
+        // entire limit — the same figure, for ever, however much is spent.
+        for offset in 0..<120 {
+            store.now = calendar.date(byAdding: .day, value: offset, to: start) ?? start
+            store.rollCyclesIfNeeded()
+
+            #expect(store.plan.contains(store.startOfToday), "Day \(offset): today fell outside the plan")
+            #expect(store.daysUntilPayday >= 1)
+            #expect(store.daysUntilPayday <= store.plan.days(calendar: calendar))
+
+            let daily = store.allowance.dailyAmount
+            #expect(daily <= store.plan.limit.minorUnits, "Day \(offset): a day's share is more than the whole cycle")
+            seen.insert(daily)
+
+            store.save(Payment(amount: gbp(500), category: .eatingOut, cardID: cardID, date: store.now))
+        }
+
+        // Frozen means one figure repeated. A number that is working moves daily.
+        #expect(seen.count > 20, "The daily number took only \(seen.count) values across 120 days")
+    }
+
+    @Test("Spending always moves the number, on every day of four cycles")
+    func spendingAlwaysCounts() {
+        let start = date(2026, 1, 1)
+        let store = makeStore(now: start)
+        let cardID = store.cards[0].id
+
+        for offset in 0..<120 {
+            store.now = calendar.date(byAdding: .day, value: offset, to: start) ?? start
+            store.rollCyclesIfNeeded()
+
+            let before = store.allowance.remainingToday
+            store.save(Payment(amount: gbp(300), category: .eatingOut, cardID: cardID, date: store.now))
+            #expect(store.allowance.remainingToday == before - 300, "Day \(offset): a payment didn't count")
+        }
+    }
+
+    @Test("Spending still moves the number after a payday has passed")
+    func spendingCountsInLaterCycles() {
+        let start = date(2026, 1, 1)
+        let store = makeStore(now: start)
+        let cardID = store.cards[0].id
+
+        // Two paydays in.
+        store.now = calendar.date(byAdding: .day, value: 65, to: start) ?? start
+        store.rollCyclesIfNeeded()
+
+        let before = store.allowance.remainingToday
+        store.save(Payment(amount: gbp(2_000), category: .eatingOut, cardID: cardID, date: store.now))
+        let after = store.allowance.remainingToday
+
+        #expect(after == before - 2_000, "A payment after the first payday didn't count")
+    }
+
+    @Test("Every cycle that passed while the app was shut is closed, in order")
+    func catchesUpAcrossSeveralPaydays() {
+        let start = date(2026, 1, 1)
+        let store = makeStore(now: start)
+
+        store.now = calendar.date(byAdding: .day, value: 95, to: start) ?? start
+        #expect(store.rollCyclesIfNeeded())
+
+        #expect(store.archivedCycles.count == 3)
+        #expect(store.plan.contains(store.startOfToday))
+        // Archived cycles run back to back with no gap or overlap.
+        for (earlier, later) in zip(store.archivedCycles, store.archivedCycles.dropFirst()) {
+            #expect(earlier.end == later.start)
+        }
+        #expect(store.archivedCycles.last?.end == store.plan.start)
+    }
+
+    @Test("Rolling does nothing before payday")
+    func doesNotRollEarly() {
+        let start = date(2026, 1, 1)
+        let store = makeStore(now: start)
+        store.now = calendar.date(byAdding: .day, value: 29, to: start) ?? start
+        #expect(store.rollCyclesIfNeeded() == false)
+        #expect(store.archivedCycles.isEmpty)
+    }
+
+    // MARK: Bills
+
+    @Test("A repeating bill moves to its next date and is unpaid again")
+    func billsAdvanceAndReset() {
+        let start = date(2026, 1, 1)
+        let store = makeStore(now: start)
+        let bill = store.bills[0]
+        store.markPaid(bill)
+        #expect(store.bills[0].isPaid)
+
+        store.now = calendar.date(byAdding: .day, value: 31, to: start) ?? start
+        store.rollCyclesIfNeeded()
+
+        #expect(store.bills[0].isPaid == false, "A paid bill stayed paid into the next cycle")
+        #expect(store.bills[0].dueDate >= store.plan.start, "The bill was left behind in the old cycle")
+        #expect(store.bills[0].dueDate < store.plan.end)
+    }
+
+    @Test("Bills keep being counted before they happen in every later cycle")
+    func billsStillCountAhead() {
+        let start = date(2026, 1, 1)
+        let store = makeStore(now: start)
+        store.now = calendar.date(byAdding: .day, value: 62, to: start) ?? start
+        store.rollCyclesIfNeeded()
+
+        let billsAhead = store.bills.filter { store.plan.contains($0.dueDate) && !$0.isPaid }
+        #expect(billsAhead.isEmpty == false, "No bill falls in the third cycle")
+        // The daily number is lower than it would be if the bill were ignored.
+        let withBill = store.allowance.dailyAmount
+        let withoutBill = AllowanceCalculator.compute(
+            plan: store.plan, payments: store.payments, bills: [], now: store.now, calendar: calendar
+        ).dailyAmount
+        #expect(withBill < withoutBill)
+    }
+
+    @Test("A yearly bill is not dragged forward every cycle")
+    func yearlyBillStays() throws {
+        let start = date(2026, 1, 1)
+        let store = makeStore(now: start)
+        let due = calendar.date(byAdding: .day, value: 200, to: start) ?? start
+        store.addBill(Bill(name: "Insurance", amount: gbp(12_000), dueDate: due, repeats: .yearly))
+
+        store.now = calendar.date(byAdding: .day, value: 95, to: start) ?? start
+        store.rollCyclesIfNeeded()
+
+        let insurance = try #require(store.bills.first { $0.name == "Insurance" })
+        #expect(insurance.dueDate == due, "A bill not yet due was moved")
+    }
+
+    // MARK: The derived limit
+
+    @Test("The new cycle opens with the cash that is actually there")
+    func limitComesFromSpendableCash() {
+        let start = date(2026, 1, 1)
+        let store = makeStore(now: start)
+        let cardID = store.cards[0].id
+
+        // Spend £400 of the £1,000 in the first cycle.
+        store.save(Payment(amount: gbp(40_000), category: .groceries, cardID: cardID, date: calendar.date(byAdding: .day, value: 2, to: start) ?? start))
+
+        store.now = calendar.date(byAdding: .day, value: 31, to: start) ?? start
+        store.rollCyclesIfNeeded()
+
+        #expect(store.plan.limit.minorUnits == 60_000, "The new cycle didn't open with what was left")
+    }
+
+    @Test("Money arriving mid-cycle raises the daily number")
+    func incomeRaisesTheLimit() {
+        let start = date(2026, 1, 1)
+        let store = makeStore(now: start)
+        let cardID = store.cards[0].id
+        let before = store.plan.limit.minorUnits
+
+        store.save(Payment(kind: .moneyIn, amount: gbp(25_000), category: .income, cardID: cardID, date: store.now))
+
+        #expect(store.plan.limit.minorUnits == before + 25_000, "A refund didn't reach the plan")
+    }
+
+    @Test("A card that isn't lived on stays out of the number")
+    func unspendableCardsAreExcluded() {
+        let start = date(2026, 1, 1)
+        let store = makeStore(now: start)
+        let savings = Card(name: "Savings", currencyCode: "GBP", tint: .mint, openingBalance: 500_000, isSpendable: false)
+        store.upsertCard(savings)
+
+        store.now = calendar.date(byAdding: .day, value: 31, to: start) ?? start
+        store.rollCyclesIfNeeded()
+
+        #expect(store.plan.limit.minorUnits == 100_000, "Savings leaked into the daily number")
+    }
+
+    @Test("An overdrawn card opens the cycle at nothing, never below")
+    func overdrawnOpensAtZero() {
+        let start = date(2026, 1, 1)
+        let store = makeStore(now: start)
+        let cardID = store.cards[0].id
+        store.save(Payment(amount: gbp(150_000), category: .shopping, cardID: cardID, date: calendar.date(byAdding: .day, value: 1, to: start) ?? start))
+
+        store.now = calendar.date(byAdding: .day, value: 31, to: start) ?? start
+        store.rollCyclesIfNeeded()
+
+        #expect(store.plan.limit.minorUnits == 0)
+    }
+
+    // MARK: What the person sees
+
+    @Test("A closed cycle is kept once, to be shown once")
+    func summaryIsOfferedThenCleared() {
+        let start = date(2026, 1, 1)
+        let store = makeStore(now: start)
+        store.now = calendar.date(byAdding: .day, value: 31, to: start) ?? start
+        store.rollCyclesIfNeeded()
+
+        #expect(store.unseenCycleSummary != nil)
+        store.dismissCycleSummary()
+        #expect(store.unseenCycleSummary == nil)
+    }
+
+    @Test("A cycle summary reports what was spent and what was left")
+    func summaryAddsUp() throws {
+        let start = date(2026, 1, 1)
+        let store = makeStore(now: start)
+        let cardID = store.cards[0].id
+        store.save(Payment(amount: gbp(20_000), category: .groceries, cardID: cardID, date: calendar.date(byAdding: .day, value: 3, to: start) ?? start))
+
+        store.now = calendar.date(byAdding: .day, value: 31, to: start) ?? start
+        store.rollCyclesIfNeeded()
+
+        let summary = try #require(store.unseenCycleSummary)
+        #expect(summary.spent.minorUnits == 20_000)
+        #expect(summary.leftOver.minorUnits == 80_000)
+        #expect(summary.isOver == false)
+    }
+
+    // MARK: Payday can be changed
+
+    @Test("Changing payday moves the cycle and the daily number with it")
+    func paydayIsEditable() {
+        let start = date(2026, 1, 1)
+        let store = makeStore(now: start)
+        let before = store.daysUntilPayday
+
+        let newPayday = calendar.date(byAdding: .day, value: 10, to: start) ?? start
+        store.updatePlan(payday: newPayday, rhythm: .everyTwoWeeks)
+
+        #expect(store.daysUntilPayday < before)
+        #expect(store.plan.rhythm == .everyTwoWeeks)
+        #expect(store.allowance.dailyAmount > 0)
+    }
+
+    @Test("Each rhythm rolls to its own next payday")
+    func rhythmsRollTheirOwnLength() throws {
+        let start = calendar.startOfDay(for: date(2026, 1, 1))
+        for (rhythm, expected) in [(PayRhythm.weekly, 7), (.everyTwoWeeks, 14)] {
+            let end = calendar.date(byAdding: .day, value: expected, to: start) ?? start
+            let plan = SpendingPlan(limit: gbp(10_000), start: start, end: end, rhythm: rhythm, cycleOpeningCash: 10_000)
+            let result = try #require(CycleRoller.roll(
+                plan: plan, bills: [], payments: [], cards: [],
+                now: end, calendar: calendar
+            ))
+            #expect(result.plan.start == end)
+            let days = calendar.dateComponents([.day], from: end, to: result.plan.end).day
+            #expect(days == expected, "\(rhythm) rolled \(days ?? -1) days")
+        }
+    }
+
+    @Test("Varies carries the length of the cycle that just ended")
+    func variesKeepsItsLength() throws {
+        let start = calendar.startOfDay(for: date(2026, 1, 1))
+        let end = calendar.date(byAdding: .day, value: 19, to: start) ?? start
+        let plan = SpendingPlan(limit: gbp(10_000), start: start, end: end, rhythm: .changes, cycleOpeningCash: 10_000)
+        let result = try #require(CycleRoller.roll(plan: plan, bills: [], payments: [], cards: [], now: end, calendar: calendar))
+        let days = calendar.dateComponents([.day], from: end, to: result.plan.end).day
+        #expect(days == 19)
+    }
+
+    @Test("A plan saved before rhythms existed still rolls")
+    func legacyPlanInfersItsRhythm() throws {
+        let start = calendar.startOfDay(for: date(2026, 1, 1))
+        let end = calendar.date(byAdding: .day, value: 30, to: start) ?? start
+        // No rhythm, no opening cash: exactly what is on disk from an older build.
+        let plan = SpendingPlan(limit: gbp(200_000), start: start, end: end)
+        let result = try #require(CycleRoller.roll(plan: plan, bills: [], payments: [], cards: [], now: end, calendar: calendar))
+        #expect(result.plan.rhythm == .monthly)
+        #expect(result.plan.start == end)
+        #expect(result.plan.end > end)
+    }
+}

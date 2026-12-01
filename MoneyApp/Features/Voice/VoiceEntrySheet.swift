@@ -92,7 +92,7 @@ struct VoiceEntrySheet: View {
     }
 
     private func saveAll() {
-        guard let cardID = store.cards.first?.id else { return }
+        guard let cardID = store.defaultCard?.id else { return }
         capture.stop()
         store.saveSpoken(items, cardID: cardID)
         savedTicks += 1

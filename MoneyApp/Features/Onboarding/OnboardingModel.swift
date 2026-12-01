@@ -196,7 +196,15 @@ final class OnboardingModel {
 
     var plan: SpendingPlan {
         let end = max(calendar.startOfDay(for: nextPayday), tomorrow)
-        return SpendingPlan(limit: money(balance.minorUnits), start: today, end: end)
+        // The rhythm is what makes the next cycle open by itself, and the opening
+        // cash is what the next one is worked out from.
+        return SpendingPlan(
+            limit: money(balance.minorUnits),
+            start: today,
+            end: end,
+            rhythm: rhythm,
+            cycleOpeningCash: max(0, balance.minorUnits)
+        )
     }
 
     var plannedBills: [Bill] {

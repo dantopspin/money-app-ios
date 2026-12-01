@@ -74,8 +74,18 @@ struct SettingsView: View {
             .listRowInsets(EdgeInsets())
 
             Section {
-                SettingsValueRow(icon: "calendar", title: "Payday", value: store.plan.end.formatted(.dateTime.weekday(.wide).day().month()))
-                SettingsValueRow(icon: "banknote", title: "This period", value: store.plan.limit.formatted(locale: locale))
+                Button {
+                    sheet = .plan
+                } label: {
+                    SettingsValueRow(
+                        icon: "calendar",
+                        title: "Payday",
+                        value: store.plan.end.formatted(.dateTime.weekday(.wide).day().month()),
+                        showsChevron: true
+                    )
+                }
+                .buttonStyle(.pressable)
+                SettingsValueRow(icon: "banknote", title: "This cycle", value: store.plan.limit.formatted(locale: locale))
                 SettingsValueRow(icon: "dollarsign.circle", title: "Main currency", value: Locale.current.localizedString(forCurrencyCode: store.currencyCode) ?? store.currencyCode)
                 if let rates = store.rates {
                     SettingsValueRow(icon: "clock", title: "Rates updated", value: rates.updatedAt.formatted(.relative(presentation: .named)))
@@ -102,7 +112,7 @@ struct SettingsView: View {
             } header: {
                 SettingsHeader("Your plan")
             } footer: {
-                Text("Cards in other currencies are added at today's rate. Each payment keeps the rate from the day it was saved.")
+                Text("This cycle is worked out from the cards you live on, so money arriving before payday raises it. Cards in other currencies are added at today's rate, and each payment keeps the rate from the day it was saved.")
             }
             .labelStyle(.settingsRow)
 
@@ -223,6 +233,8 @@ struct SettingsView: View {
                 CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode)
             case .importFile:
                 ImportSheet()
+            case .plan:
+                EditPlanSheet(plan: store.plan)
             }
         }
     }
@@ -249,11 +261,13 @@ struct SettingsView: View {
 private enum SettingsSheet: Identifiable {
     case card(CardEditorTarget)
     case importFile
+    case plan
 
     var id: String {
         switch self {
         case .card(let target): "card-\(target.id)"
         case .importFile: "import"
+        case .plan: "plan"
         }
     }
 }

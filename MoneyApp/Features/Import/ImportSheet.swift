@@ -12,6 +12,14 @@ struct ImportSheet: View {
     @State private var errorMessage: LocalizedStringResource?
     @State private var cardID: Card.ID?
     @State private var addedCount: Int?
+    /// Kept so the file can be read again in another currency's decimals when the
+    /// card changes: "1,234" is twelve pounds thirty-four and 1,234 yen.
+    @State private var fileText: String?
+
+    /// Rows belong to the card they are going on, not to the plan.
+    private var importCurrencyCode: String {
+        cardID.flatMap { store.card(id: $0)?.currencyCode } ?? store.currencyCode
+    }
 
     var body: some View {
         NavigationStack {
@@ -43,7 +51,7 @@ struct ImportSheet: View {
 
                     Section("Preview") {
                         ForEach(newRows(in: result).prefix(30)) { row in
-                            ImportRowView(row: row, currencyCode: store.currencyCode)
+                            ImportRowView(row: row, currencyCode: importCurrencyCode)
                         }
                     }
                 } else if let errorMessage {
@@ -83,14 +91,15 @@ struct ImportSheet: View {
                 read(picked)
             }
             .task {
-                if cardID == nil { cardID = store.cards.first?.id }
+                if cardID == nil { cardID = store.defaultCard?.id }
             }
+            .onChange(of: cardID) { _, _ in reparse() }
             .haptic(.success, trigger: addedCount)
         }
     }
 
     private func newRows(in result: CSVImporter.Result) -> [ImportedRow] {
-        result.rows.filter { !store.isLikelyCopy($0) }
+        result.rows.filter { !store.isLikelyCopy($0, currencyCode: importCurrencyCode) }
     }
 
     private func copyCount(in result: CSVImporter.Result) -> Int {
@@ -103,7 +112,8 @@ struct ImportSheet: View {
             let isScoped = url.startAccessingSecurityScopedResource()
             defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
             let text = try String(contentsOf: url, encoding: .utf8)
-            result = try CSVImporter.parse(text, fractionDigits: CurrencyInfo.fractionDigits(for: store.currencyCode))
+            fileText = text
+            result = try CSVImporter.parse(text, fractionDigits: CurrencyInfo.fractionDigits(for: importCurrencyCode))
             errorMessage = nil
         } catch let error as CSVImporter.ImportError {
             result = nil
@@ -117,6 +127,13 @@ struct ImportSheet: View {
             result = nil
             errorMessage = "The file couldn't be opened. Save it as UTF-8 CSV and try again."
         }
+    }
+
+    /// Reads the same file again for the card now chosen, so its amounts are
+    /// scaled by that currency's minor units rather than the plan's.
+    private func reparse() {
+        guard let fileText, addedCount == nil else { return }
+        result = try? CSVImporter.parse(fileText, fractionDigits: CurrencyInfo.fractionDigits(for: importCurrencyCode))
     }
 
     private func add(_ result: CSVImporter.Result) {

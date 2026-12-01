@@ -11,7 +11,7 @@ struct NoticeAccessory: View {
             Label {
                 Text(notice.message)
                     .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
-                    .lineLimit(1)
+                    .lineLimit(2)
             } icon: {
                 Image.app(notice.systemImage)
                     .foregroundStyle(Palette.careText)
@@ -19,11 +19,16 @@ struct NoticeAccessory: View {
 
             Spacer()
 
-            Button("Try again") {
-                store.clearNotice()
-                Task { await retry() }
+            if notice.isRetryable {
+                Button("Try again") {
+                    store.clearNotice()
+                    Task { await retry() }
+                }
+                .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+            } else {
+                Button("OK") { store.clearNotice() }
+                    .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
             }
-            .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
         }
         .padding(.horizontal)
         .task(id: notice) {
@@ -38,6 +43,8 @@ struct NoticeAccessory: View {
         case .syncFailed:
             await store.syncSharedPlan()
             if store.sharing.lastError != nil { store.post(.syncFailed) }
+        case .sharedCurrencyMismatch:
+            break
         }
     }
 }

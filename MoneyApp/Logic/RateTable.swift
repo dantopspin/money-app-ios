@@ -12,7 +12,10 @@ struct RateTable: Codable, Equatable, Sendable {
         if from == to { return 1 }
         let fromRate = from == base ? 1 : rates[from]
         let toRate = to == base ? 1 : rates[to]
-        guard let fromRate, let toRate, fromRate > 0 else { return nil }
+        // A provider that returns 0 for a currency would otherwise convert every
+        // amount to nothing and mark it converted, so the payment would count as
+        // zero spending and never show as waiting for rates.
+        guard let fromRate, let toRate, fromRate > 0, toRate > 0 else { return nil }
         return toRate / fromRate
     }
 

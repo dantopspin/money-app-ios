@@ -48,6 +48,22 @@ struct TodayView: View {
                     .zIndex(1)
                     .tourStop(.cards)
 
+                    if let failure = store.loadFailure {
+                        DataRecoveryCard(failure: failure) {
+                            withAnimation(.appSmooth) { store.clearLoadFailure() }
+                        }
+                        .padding(.horizontal)
+                        .transition(.opacity)
+                    }
+
+                    if let summary = store.unseenCycleSummary {
+                        CycleSummaryCard(summary: summary) {
+                            withAnimation(.appSmooth) { store.dismissCycleSummary() }
+                        }
+                        .padding(.horizontal)
+                        .transition(.opacity)
+                    }
+
                     if store.pendingConversionCount > 0 {
                         Label("^[\(store.pendingConversionCount) payment](inflect: true) in another currency will count once today's rates load.", systemImage: "arrow.triangle.2.circlepath")
                             .font(.rowDetail)

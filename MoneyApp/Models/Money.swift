@@ -72,11 +72,11 @@ extension Money: Comparable {
 extension Money {
     static func + (lhs: Money, rhs: Money) -> Money {
         precondition(lhs.currencyCode == rhs.currencyCode, "Add amounts in the same currency")
-        return Money(minorUnits: lhs.minorUnits + rhs.minorUnits, currencyCode: lhs.currencyCode)
+        return Money(minorUnits: lhs.minorUnits.addingClamped(rhs.minorUnits), currencyCode: lhs.currencyCode)
     }
 
     static func - (lhs: Money, rhs: Money) -> Money {
         precondition(lhs.currencyCode == rhs.currencyCode, "Subtract amounts in the same currency")
-        return Money(minorUnits: lhs.minorUnits - rhs.minorUnits, currencyCode: lhs.currencyCode)
+        return Money(minorUnits: lhs.minorUnits.subtractingClamped(rhs.minorUnits), currencyCode: lhs.currencyCode)
     }
 }
