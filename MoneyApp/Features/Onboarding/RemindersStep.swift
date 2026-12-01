@@ -58,7 +58,7 @@ struct RemindersStep: View {
                     ReminderBubble(
                         title: "Rent is due tomorrow",
                         time: "yesterday",
-                        detail: "Already counted in your daily number."
+                        detail: "Bills you add are counted before they're due."
                     )
                     .transition(reduceMotion ? .opacity : .appRise)
                 }
