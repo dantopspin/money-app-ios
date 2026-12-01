@@ -49,8 +49,19 @@ struct MoneySnapshot: Codable, Sendable {
     }
 
     static func load() -> MoneySnapshot? {
-        guard let data = try? Data(contentsOf: fileURL) else { return nil }
-        return try? JSONDecoder().decode(MoneySnapshot.self, from: data)
+        try? read(from: fileURL)
+    }
+
+    /// Only a genuinely missing file is a first launch. Read and decoding failures
+    /// must never be treated as permission to overwrite existing financial data.
+    static func read(from url: URL = fileURL) throws -> MoneySnapshot? {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch CocoaError.fileReadNoSuchFile {
+            return nil
+        }
+        return try JSONDecoder().decode(MoneySnapshot.self, from: data)
     }
 
     func save() throws {

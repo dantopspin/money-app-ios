@@ -17,12 +17,14 @@ struct LogPaymentIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let store = MoneyStore.shared
+        guard !store.recoveryRequired else { throw CocoaError(.fileReadUnknown) }
         store.now = .now
         let items = SpokenPaymentParser.parse(sentence, fractionDigits: CurrencyInfo.fractionDigits(for: store.currencyCode))
         guard !items.isEmpty, let cardID = store.cards.first?.id else {
             return .result(dialog: "I didn't catch an amount. Try \"coffee 4.50\".")
         }
         store.saveSpoken(items, cardID: cardID)
+        guard store.saveError == nil else { throw CocoaError(.fileWriteUnknown) }
         let left = Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode)
         let leftText = left.magnitude.formatted()
         let dialog: IntentDialog = left.isNegative

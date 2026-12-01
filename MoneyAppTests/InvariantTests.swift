@@ -8,6 +8,24 @@ import Testing
 /// "Invariants" section with their counterexample.
 @MainActor
 struct InvariantTests {
+    // MARK: Persistence recovery
+
+    @Test func missingSnapshotIsDifferentFromCorruptSnapshot() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("money.json")
+        let missing = try MoneySnapshot.read(from: url)
+        #expect(missing == nil)
+        let corrupt = Data("not valid JSON".utf8)
+        try corrupt.write(to: url)
+        #expect(throws: DecodingError.self) {
+            try MoneySnapshot.read(from: url)
+        }
+        let preserved = try Data(contentsOf: url)
+        #expect(preserved == corrupt)
+    }
+
     // MARK: Onboarding steps
 
     /// next and previous are inverses, the chain visits every step once, and the

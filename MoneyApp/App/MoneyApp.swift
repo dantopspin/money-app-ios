@@ -15,7 +15,20 @@ struct MoneyApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            Group {
+                if store.recoveryRequired {
+                    ContentUnavailableView {
+                        Label("Your money couldn't be loaded", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text("Your saved data has not been replaced. Unlock your iPhone and try again.")
+                    } actions: {
+                        Button("Try again") { store.retryRecovery() }
+                            .buttonStyle(.glassProminent)
+                    }
+                } else {
+                    RootView()
+                }
+            }
                 .environment(store)
                 .environment(router)
                 .environment(purchases)
@@ -24,6 +37,7 @@ struct MoneyApp: App {
                 .tint(Palette.violetText)
         }
         .onChange(of: scenePhase) { _, phase in
+            guard !store.recoveryRequired else { return }
             switch phase {
             case .active:
                 router.sceneDidBecomeActive()

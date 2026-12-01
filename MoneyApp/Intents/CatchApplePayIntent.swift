@@ -22,10 +22,12 @@ struct CatchApplePayIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         let store = MoneyStore.shared
+        guard !store.recoveryRequired else { throw CocoaError(.fileReadUnknown) }
         store.now = .now
-        guard amount > 0 else { return .result() }
+        guard amount.isFinite, amount > 0 else { return .result() }
         let money = Money(major: Decimal(amount), currencyCode: store.currencyCode)
         store.catchPayment(amount: money, merchant: merchant.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard store.saveError == nil else { throw CocoaError(.fileWriteUnknown) }
         return .result()
     }
 }

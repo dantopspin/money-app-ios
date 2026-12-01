@@ -5,7 +5,7 @@ extension MoneyStore {
     /// Upload this phone's changes, then bring in everyone else's.
     /// Safe to call often: overlapping calls are dropped and nothing is sent when nothing changed.
     func syncSharedPlan() async {
-        guard sharing.isActive, sharing.beginSync() else { return }
+        guard !recoveryRequired, sharing.isActive, sharing.beginSync() else { return }
         var failure: (any Error)?
         do {
             try await sharing.upload(payments: payments, plan: plan)
@@ -21,6 +21,7 @@ extension MoneyStore {
     }
 
     func acceptShare(_ metadata: CKShare.Metadata) async {
+        guard !recoveryRequired else { return }
         do {
             try await sharing.accept(metadata)
             await syncSharedPlan()

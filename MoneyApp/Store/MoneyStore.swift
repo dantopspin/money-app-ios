@@ -19,6 +19,8 @@ final class MoneyStore {
     private(set) var lastChange: UndoableChange?
     /// Set when saving to disk fails, so the UI can say so.
     var saveError: String?
+    /// A failed launch read blocks writes and financial UI until the file can be read.
+    private(set) var recoveryRequired = false
 
     /// Injected so previews and tests can pin "today".
     var now: Date { didSet { revision &+= 1 } }
@@ -63,10 +65,28 @@ final class MoneyStore {
 
     /// Saved data if there is any, otherwise the sample month.
     static func launch() -> MoneyStore {
-        if let saved = MoneySnapshot.load() {
-            MoneyStore(snapshot: saved)
-        } else {
-            sample()
+        do {
+            if let saved = try MoneySnapshot.read() {
+                return MoneyStore(snapshot: saved)
+            }
+            return sample()
+        } catch {
+            let store = sample()
+            store.recoveryRequired = true
+            return store
+        }
+    }
+
+    /// Never replace a failed read with sample data, even if a retry finds no file.
+    func retryRecovery() {
+        guard recoveryRequired else { return }
+        do {
+            guard let saved = try MoneySnapshot.read() else { return }
+            apply(saved)
+            recoveryRequired = false
+            saveError = nil
+        } catch {
+            saveError = error.localizedDescription
         }
     }
 
@@ -542,6 +562,7 @@ final class MoneyStore {
     /// Removes the saved file first; if that fails nothing in memory changes, so the
     /// caller can say so honestly instead of showing "Deleted".
     func deleteAll() throws {
+        guard !recoveryRequired else { throw CocoaError(.fileReadUnknown) }
         try MoneySnapshot.deleteSaved()
         apply(MoneyStore.sampleSnapshot(now: now, calendar: calendar))
     }
@@ -557,6 +578,7 @@ final class MoneyStore {
     }
 
     func persist() {
+        guard !recoveryRequired else { return }
         do {
             try snapshot.save()
             saveError = nil

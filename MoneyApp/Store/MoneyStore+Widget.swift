@@ -25,6 +25,7 @@ extension MoneyStore {
 
     /// Writes the widget's numbers and asks WidgetKit to redraw, only when they changed.
     func publishWidgetSnapshot() {
+        guard !recoveryRequired else { return }
         let snapshot = widgetSnapshot
         guard snapshot != (lastWidgetSnapshot ?? WidgetSnapshot.load()) else { return }
         try? snapshot.save()
