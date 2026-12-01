@@ -10,6 +10,8 @@ struct RootView: View {
     @AppStorage("importAfterOnboarding") private var importAfterOnboarding = false
     /// Pairs window-level sheets with the buttons they grow out of (`ZoomSource`).
     @Namespace private var zoom
+    @State private var confirmReset = false
+    @State private var resetError: String?
 
     var body: some View {
         @Bindable var router = router
@@ -24,6 +26,10 @@ struct RootView: View {
                         .font(.rowDetail)
                         .multilineTextAlignment(.center)
                     PrimaryActionButton("Try again") { store.retryLoad() }
+                    if !store.sharing.isActive {
+                        Button("Delete saved data and start again", role: .destructive) { confirmReset = true }
+                    }
+                    if let resetError { Text(resetError).font(.rowDetail) }
                 }
                 .padding()
             } else if hasFinishedOnboarding {
@@ -59,7 +65,17 @@ struct RootView: View {
         .sheet(item: $store.sharedWelcome) { welcome in
             SharedPlanWelcomeSheet(welcome: welcome)
         }
-        .onOpenURL(perform: router.open)
+        .confirmationDialog("Permanently delete your saved data?", isPresented: $confirmReset, titleVisibility: .visible) {
+            Button("Delete saved data", role: .destructive) {
+                do { try store.startFresh() } catch { resetError = error.localizedDescription }
+            }
+        } message: {
+            Text("This removes your financial records and recovery copies from this iPhone. It cannot be undone.")
+        }
+        .onOpenURL { url in
+            guard !store.isWriteBlocked else { return }
+            router.open(url)
+        }
         .environment(\.hapticsEnabled, hapticsEnabled)
         .preferredColorScheme(appearance.colorScheme)
     }

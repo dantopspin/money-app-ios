@@ -145,7 +145,13 @@ struct MoneySnapshot: Codable, Sendable {
         }
         do {
             guard let data = try read(main) else {
-                guard let copy = try read(backup) else { return .empty }
+                guard let copy = try read(backup) else {
+                    let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+                    if let damaged = files.first(where: { $0.lastPathComponent.hasPrefix("money-damaged-") && $0.pathExtension == "json" }) {
+                        return .damaged(reason: "A recovery copy exists.", keptAs: damaged.lastPathComponent)
+                    }
+                    return .empty
+                }
                 return .loaded(try JSONDecoder().decode(MoneySnapshot.self, from: copy))
             }
             do {

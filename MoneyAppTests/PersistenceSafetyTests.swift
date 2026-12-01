@@ -239,3 +239,25 @@ struct SnapshotOrderingTests {
         #expect(FileManager.default.fileExists(atPath: file.path()))
     }
 }
+
+@MainActor
+struct RecoveryFileTests {
+    @Test func damagedRecoveryCopyIsNotFirstRun() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("damaged".utf8).write(to: folder.appending(path: "money.json"))
+        if case .damaged = MoneySnapshot.load(from: folder) {} else { Issue.record("Expected damaged data") }
+        if case .damaged = MoneySnapshot.load(from: folder) {} else { Issue.record("Recovery copy must prevent first-run") }
+    }
+
+    @Test func newerBackupIsNotFirstRun() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data("{\"version\":999}".utf8).write(to: folder.appending(path: "money-backup.json"))
+        if case .tooNew(let version) = MoneySnapshot.load(from: folder) {
+            #expect(version == 999)
+        } else { Issue.record("Newer backup must be preserved") }
+    }
+}
