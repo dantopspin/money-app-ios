@@ -26,7 +26,9 @@ struct PrimaryActionButton: View {
             Button(action: action) {
                 WaitingButtonLabel(title: title)
             }
-            .buttonStyle(.pressable)
+            // The outline is the sign that it isn't available; fading it as well
+            // takes the label to 1.9:1.
+            .buttonStyle(.pressableUndimmed)
             .disabled(true)
         }
     }

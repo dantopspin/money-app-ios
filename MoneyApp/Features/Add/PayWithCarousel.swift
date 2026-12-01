@@ -21,6 +21,7 @@ struct PayWithCarousel<Face: View>: View {
                             face(card, card.id == selection)
                         }
                         .buttonStyle(.pressable)
+                        .accessibilityAddTraits(card.id == selection ? .isSelected : [])
                         .containerRelativeFrame(.horizontal) { width, _ in max(0, width - peek * 2) }
                         .id(card.id)
                     }
