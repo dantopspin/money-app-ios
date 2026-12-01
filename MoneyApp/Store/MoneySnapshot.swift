@@ -2,191 +2,195 @@ import Foundation
 
 /// Everything the store saves to disk.
 struct MoneySnapshot: Codable, Sendable {
-    /// The shape of the saved file.
-    ///
-    /// Fields are added with `decodeIfPresent`, so an older file opens in a newer
-    /// build. The other direction is the dangerous one: a newer file opened by an
-    /// older build decodes what it knows, drops what it doesn't, and writes the
-    /// shorter version back over it. This number lets a build recognise a file it
-    /// is too old to understand and refuse to touch it.
-    ///
-    /// Bump it when a change can't survive that round trip.
-    static let currentVersion = 1
+static let currentVersion = 1
 
-    var version: Int
-    var cards: [Card]
-    var payments: [Payment]
-    var bills: [Bill]
-    var plan: SpendingPlan
-    var checkItems: [CheckItem]
-    var debts: [Debt]
-    var things: [OwnedThing]
-    /// Pay cycles that have closed, oldest first.
-    var archivedCycles: [CycleSummary]
-    /// The cycle that closed and has not been shown to anyone yet. Today shows it
-    /// once and clears it, so it survives a force quit between rolling and reading.
-    var unseenCycleSummary: CycleSummary?
-    /// The card bills and caught payments come out of. `nil` falls back to the
-    /// first spendable card, so there is never an arbitrary choice.
-    var defaultCardID: Card.ID?
+var version: Int
+var cards: [Card]
+var payments: [Payment]
+var bills: [Bill]
+var plan: SpendingPlan
+var checkItems: [CheckItem]
+var debts: [Debt]
+var things: [OwnedThing]
+/// Pay cycles that have closed, oldest first.
+var archivedCycles: [CycleSummary]
+/// The cycle that closed and has not been shown to anyone yet. Today shows it
+/// once and clears it, so it survives a force quit between rolling and reading.
+var unseenCycleSummary: CycleSummary?
+/// The card bills and caught payments come out of. `nil` falls back to the
+/// first spendable card, so there is never an arbitrary choice.
+var defaultCardID: Card.ID?
 
-    init(
-        version: Int = MoneySnapshot.currentVersion,
-        cards: [Card],
-        payments: [Payment],
-        bills: [Bill],
-        plan: SpendingPlan,
-        checkItems: [CheckItem],
-        debts: [Debt] = [],
-        things: [OwnedThing] = [],
-        archivedCycles: [CycleSummary] = [],
-        unseenCycleSummary: CycleSummary? = nil,
-        defaultCardID: Card.ID? = nil
-    ) {
-        self.version = version
-        self.cards = cards
-        self.payments = payments
-        self.bills = bills
-        self.plan = plan
-        self.checkItems = checkItems
-        self.debts = debts
-        self.things = things
-        self.archivedCycles = archivedCycles
-        self.unseenCycleSummary = unseenCycleSummary
-        self.defaultCardID = defaultCardID
-    }
+init(
+version: Int = MoneySnapshot.currentVersion,
+cards: [Card],
+payments: [Payment],
+bills: [Bill],
+plan: SpendingPlan,
+checkItems: [CheckItem],
+debts: [Debt] = [],
+things: [OwnedThing] = [],
+archivedCycles: [CycleSummary] = [],
+unseenCycleSummary: CycleSummary? = nil,
+defaultCardID: Card.ID? = nil
+) {
+self.version = version
+self.cards = cards
+self.payments = payments
+self.bills = bills
+self.plan = plan
+self.checkItems = checkItems
+self.debts = debts
+self.things = things
+self.archivedCycles = archivedCycles
+self.unseenCycleSummary = unseenCycleSummary
+self.defaultCardID = defaultCardID
+}
 
-    /// Nothing at all: what "delete everything" leaves behind, and where a file
-    /// that could not be read starts again from. Never the sample month — asking
-    /// to erase your data and being shown invented payments is its own kind of loss.
-    static func empty(currencyCode: String, now: Date, calendar: Calendar) -> MoneySnapshot {
-        let today = calendar.startOfDay(for: now)
-        let end = calendar.date(byAdding: .day, value: PayRhythm.monthly.defaultDaysToPayday, to: today) ?? today
-        return MoneySnapshot(
-            cards: [],
-            payments: [],
-            bills: [],
-            plan: SpendingPlan(
-                limit: .zero(currencyCode),
-                start: today,
-                end: end,
-                rhythm: .monthly,
-                cycleOpeningCash: 0
-            ),
-            checkItems: []
-        )
-    }
+static func empty(currencyCode: String, now: Date, calendar: Calendar) -> MoneySnapshot {
+let today = calendar.startOfDay(for: now)
+let end = calendar.date(byAdding: .day, value: PayRhythm.monthly.defaultDaysToPayday, to: today) ?? today
+return MoneySnapshot(
+cards: [],
+payments: [],
+bills: [],
+plan: SpendingPlan(
+limit: .zero(currencyCode),
+start: today,
+end: end,
+rhythm: .monthly,
+cycleOpeningCash: 0
+),
+checkItems: []
+)
+}
 
-    private enum CodingKeys: String, CodingKey {
-        case version
-        case cards, payments, bills, plan, checkItems, debts, things
-        case archivedCycles, unseenCycleSummary, defaultCardID
-    }
+private enum CodingKeys: String, CodingKey {
+case version
+case cards, payments, bills, plan, checkItems, debts, things
+case archivedCycles, unseenCycleSummary, defaultCardID
+}
 
-    /// A file from a build that is newer than this one.
-    struct TooNew: Error {
-        var version: Int
-    }
+/// A file from a build that is newer than this one.
+struct TooNew: Error {
+var version: Int
+}
 
-    /// Files saved before debts, owned things and cycles existed still open.
-    init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        // Files written before versioning carry no number and are version 0.
-        version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 0
-        guard version <= MoneySnapshot.currentVersion else { throw TooNew(version: version) }
-        cards = try container.decode([Card].self, forKey: .cards)
-        payments = try container.decode([Payment].self, forKey: .payments)
-        bills = try container.decode([Bill].self, forKey: .bills)
-        plan = try container.decode(SpendingPlan.self, forKey: .plan)
-        checkItems = try container.decodeIfPresent([CheckItem].self, forKey: .checkItems) ?? []
-        debts = try container.decodeIfPresent([Debt].self, forKey: .debts) ?? []
-        things = try container.decodeIfPresent([OwnedThing].self, forKey: .things) ?? []
-        archivedCycles = try container.decodeIfPresent([CycleSummary].self, forKey: .archivedCycles) ?? []
-        unseenCycleSummary = try container.decodeIfPresent(CycleSummary.self, forKey: .unseenCycleSummary)
-        defaultCardID = try container.decodeIfPresent(Card.ID.self, forKey: .defaultCardID)
-    }
+/// Files saved before debts, owned things and cycles existed still open.
+init(from decoder: any Decoder) throws {
+let container = try decoder.container(keyedBy: CodingKeys.self)
+version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 0
+guard version <= MoneySnapshot.currentVersion else { throw TooNew(version: version) }
+cards = try container.decode([Card].self, forKey: .cards)
+payments = try container.decode([Payment].self, forKey: .payments)
+bills = try container.decode([Bill].self, forKey: .bills)
+plan = try container.decode(SpendingPlan.self, forKey: .plan)
+checkItems = try container.decodeIfPresent([CheckItem].self, forKey: .checkItems) ?? []
+debts = try container.decodeIfPresent([Debt].self, forKey: .debts) ?? []
+things = try container.decodeIfPresent([OwnedThing].self, forKey: .things) ?? []
+archivedCycles = try container.decodeIfPresent([CycleSummary].self, forKey: .archivedCycles) ?? []
+unseenCycleSummary = try container.decodeIfPresent(CycleSummary.self, forKey: .unseenCycleSummary)
+defaultCardID = try container.decodeIfPresent(Card.ID.self, forKey: .defaultCardID)
+}
 
-    // MARK: Files
+// MARK: Files
 
-    static var directory: URL { URL.documentsDirectory }
-    static var fileURL: URL { directory.appending(path: "money.json") }
-    /// The last file that opened cleanly. Written after every successful load.
-    static var backupURL: URL { directory.appending(path: "money-backup.json") }
+static var directory: URL { URL.documentsDirectory }
+static var fileURL: URL { directory.appending(path: "money.json") }
+/// The last file that opened cleanly. Written after every successful load.
+static var backupURL: URL { directory.appending(path: "money-backup.json") }
 
-    /// What `load` found. A file that is there but unreadable is never treated as
-    /// "no data": that is how a person's whole history gets replaced by a blank
-    /// one and then overwritten by the next save.
-    enum LoadOutcome: Sendable {
-        /// Opened, from the main file or from the backup.
-        case loaded(MoneySnapshot)
-        /// Nothing saved yet. A first run.
-        case empty
-        /// A file was there and could not be read. It has been kept under `keptAs`.
-        case damaged(reason: String, keptAs: String?)
-        /// A file written by a newer build. It is left exactly where it is: the
-        /// records in it are fine, this build just can't read them, and writing
-        /// over it would turn "update the app" into "your history is gone".
-        case tooNew(version: Int)
-    }
+enum LoadOutcome: Sendable {
+case loaded(MoneySnapshot)
+case empty
+case damaged(reason: String, keptAs: String?)
+case tooNew(version: Int)
+}
 
-    static func load() -> LoadOutcome {
-        guard let data = try? Data(contentsOf: fileURL) else {
-            // No main file. The backup is still worth trying: a crash between
-            // removing and writing would otherwise lose everything.
-            if let backup = try? Data(contentsOf: backupURL),
-               let snapshot = try? JSONDecoder().decode(MoneySnapshot.self, from: backup) {
-                return .loaded(snapshot)
-            }
-            return .empty
-        }
+static func load() -> LoadOutcome {
+let data: Data
+do {
+data = try Data(contentsOf: fileURL)
+} catch CocoaError.fileReadNoSuchFile {
+// No main file. The backup is still worth trying: a crash between
+// removing and writing would otherwise lose everything.
+return loadFromBackupIfPresent()
+} catch {
+// The main file exists (or could not be confirmed absent) and could not
+// be read (e.g. file protection while locked). Never treat this as empty.
+return .damaged(reason: error.localizedDescription, keptAs: nil)
+}
 
-        do {
-            let snapshot = try JSONDecoder().decode(MoneySnapshot.self, from: data)
-            try? data.write(to: backupURL, options: [.atomic, .completeFileProtection])
-            return .loaded(snapshot)
-        } catch let tooNew as TooNew {
-            return .tooNew(version: tooNew.version)
-        } catch {
-            if let backup = try? Data(contentsOf: backupURL),
-               let snapshot = try? JSONDecoder().decode(MoneySnapshot.self, from: backup) {
-                // The main file is bad but yesterday's is good. Keep the bad one
-                // aside; the next save writes a clean main file from the backup.
-                _ = keepAside(data)
-                return .loaded(snapshot)
-            }
-            let kept = keepAside(data)
-            return .damaged(reason: error.localizedDescription, keptAs: kept)
-        }
-    }
+do {
+let snapshot = try JSONDecoder().decode(MoneySnapshot.self, from: data)
+try? data.write(to: backupURL, options: [.atomic, .completeFileProtection])
+return .loaded(snapshot)
+} catch let tooNew as TooNew {
+return .tooNew(version: tooNew.version)
+} catch {
+switch loadFromBackupIfPresent() {
+case .loaded(let snapshot):
+_ = keepAside(data)
+return .loaded(snapshot)
+case .tooNew(let version):
+return .tooNew(version: version)
+case .empty, .damaged:
+let kept = keepAside(data)
+return .damaged(reason: error.localizedDescription, keptAs: kept)
+}
+}
+}
 
-    /// Moves an unreadable file out of the way under a dated name and returns it.
-    /// Nothing is ever deleted: it may be the only copy of someone's records.
-    private static func keepAside(_ data: Data) -> String? {
-        let stamp = ISO8601DateFormatter().string(from: .now).replacing(":", with: "-")
-        let name = "money-damaged-\(stamp).json"
-        let url = directory.appending(path: name)
-        do {
-            try data.write(to: url, options: [.atomic, .completeFileProtection])
-            try? FileManager.default.removeItem(at: fileURL)
-            return name
-        } catch {
-            return nil
-        }
-    }
+private static func loadFromBackupIfPresent() -> LoadOutcome {
+let backup: Data
+do {
+backup = try Data(contentsOf: backupURL)
+} catch CocoaError.fileReadNoSuchFile {
+return .empty
+} catch {
+return .damaged(reason: error.localizedDescription, keptAs: nil)
+}
 
-    func save() throws {
-        let data = try JSONEncoder().encode(self)
-        try data.write(to: MoneySnapshot.fileURL, options: [.atomic, .completeFileProtection])
-    }
+do {
+let snapshot = try JSONDecoder().decode(MoneySnapshot.self, from: backup)
+return .loaded(snapshot)
+} catch let tooNew as TooNew {
+return .tooNew(version: tooNew.version)
+} catch {
+return .damaged(reason: error.localizedDescription, keptAs: nil)
+}
+}
 
-    /// Throws if a file is there and couldn't be removed; nothing saved counts as deleted.
-    static func deleteSaved() throws {
-        for url in [fileURL, backupURL] {
-            do {
-                try FileManager.default.removeItem(at: url)
-            } catch CocoaError.fileNoSuchFile {
-                continue
-            }
-        }
-    }
+private static func keepAside(_ data: Data) -> String? {
+let stamp = ISO8601DateFormatter().string(from: .now).replacing(":", with: "-")
+let name = "money-damaged-\(stamp).json"
+let url = directory.appending(path: name)
+do {
+try data.write(to: url, options: [.atomic, .completeFileProtection])
+try? FileManager.default.removeItem(at: fileURL)
+return name
+} catch {
+return nil
+}
+}
+
+func save() throws {
+let data = try JSONEncoder().encode(self)
+try MoneySnapshot.writeEncoded(data)
+}
+
+static func writeEncoded(_ data: Data) throws {
+try data.write(to: fileURL, options: [.atomic, .completeFileProtection])
+}
+
+/// Throws if a file is there and couldn't be removed; nothing saved counts as deleted.
+static func deleteSaved() throws {
+for url in [fileURL, backupURL] {
+do {
+try FileManager.default.removeItem(at: url)
+} catch CocoaError.fileNoSuchFile {
+continue
+}
+}
+}
 }

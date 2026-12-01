@@ -1,30 +1,39 @@
 import Foundation
+import os
 
-/// Puts the saved file on disk away from the main actor.
-///
-/// Every change encoded the whole file and wrote it inline on the main actor:
-/// each payment saved, each imported row, each tick of a dragged split. At a few
-/// thousand payments that is a stall in the middle of whatever the person is
-/// doing, and it grows with the length of their history.
-///
-/// Writes are serialised by the actor and carry a sequence number, because two
-/// tasks awaiting the same actor may run in either order — without it an older
-/// snapshot could land on top of a newer one.
+/// Puts the saved file on disk away from the main actor, while coordinating
+/// with synchronous background flushes so an older snapshot can never overwrite
+/// a newer one.
 actor SnapshotWriter {
     static let shared = SnapshotWriter()
 
-    private var lastWritten = 0
+    private static let writeLock = OSAllocatedUnfairLock(initialState: 0)
 
     func write(_ snapshot: MoneySnapshot, sequence: Int) throws {
-        // A newer state is already on disk; this one is history.
-        guard sequence > lastWritten else { return }
-        try snapshot.save()
-        lastWritten = sequence
+        let isStale = Self.writeLock.withLock { sequence <= $0 }
+        guard !isStale else { return }
+        let data = try JSONEncoder().encode(snapshot)
+        try Self.commit(data, sequence: sequence)
     }
 
-    /// Tells the writer that the store wrote this sequence itself, so a queued
-    /// older write doesn't overwrite it.
+    /// Synchronous write path for app backgrounding, serialized against in-flight
+    /// background actor writes via `writeLock`.
+    nonisolated static func writeImmediately(_ snapshot: MoneySnapshot, sequence: Int) throws {
+        let data = try JSONEncoder().encode(snapshot)
+        try commit(data, sequence: sequence)
+    }
+
+    private static func commit(_ data: Data, sequence: Int) throws {
+        try writeLock.withLock { lastWritten in
+            guard sequence > lastWritten else { return }
+            try MoneySnapshot.writeEncoded(data)
+            lastWritten = sequence
+        }
+    }
+
     func recordDirectWrite(sequence: Int) {
-        lastWritten = max(lastWritten, sequence)
+        Self.writeLock.withLock { lastWritten in
+            lastWritten = max(lastWritten, sequence)
+        }
     }
 }
