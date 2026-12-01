@@ -70,7 +70,7 @@ struct CardEditorSheet: View {
                         .confirmationDialog("Delete this card?", isPresented: $isDeleteConfirmationShown, titleVisibility: .visible) {
                             Button("Delete card and its payments", role: .destructive, action: delete)
                         } message: {
-                            Text("Its payments are deleted too. This can't be undone.")
+                            Text("Its payments and both sides of any linked transfers are deleted too. This can't be undone.")
                         }
                     } footer: {
                         if store.cards.count < 2 {
@@ -101,7 +101,7 @@ struct CardEditorSheet: View {
 
     private var hasPayments: Bool {
         guard let id = model.editingID else { return false }
-        return store.payments.contains { $0.cardID == id }
+        return store.payments.contains { $0.touchesCard(id) }
     }
 
     private func save() {

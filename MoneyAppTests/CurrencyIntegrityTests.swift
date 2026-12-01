@@ -208,3 +208,36 @@ struct SpendableTotalTests {
         #expect(try #require(summaries.first { $0.name == "Savings" }).caption != nil)
     }
 }
+
+@MainActor
+struct AtomicTransferTests {
+    @Test func balancesAndBudgetAreConserved() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = Date.now
+        let start = calendar.startOfDay(for: now)
+        let end = try #require(calendar.date(byAdding: .day, value: 30, to: start))
+        let a = Card(name: "Cash", currencyCode: "GBP", tint: .violet, openingBalance: 100_000)
+        let b = Card(name: "Savings", currencyCode: "GBP", tint: .mint, openingBalance: 0, isSpendable: false)
+        let plan = SpendingPlan(limit: Money(minorUnits: 100_000, currencyCode: "GBP"), start: start, end: end, rhythm: .monthly, cycleOpeningCash: 100_000)
+        let store = MoneyStore(snapshot: MoneySnapshot(cards: [a,b], payments: [], bills: [], plan: plan, checkItems: []), now: now, calendar: calendar)
+        let amount = Money(minorUnits: 20_000, currencyCode: "GBP")
+        let transfer = Payment(kind: .move, amount: amount, category: .other, cardID: a.id, date: now, destinationCardID: b.id, destinationAmount: amount)
+        #expect(store.save(transfer))
+        #expect(store.balance(of: a).minorUnits == 80_000)
+        #expect(store.balance(of: b).minorUnits == 20_000)
+        #expect(store.plan.limit.minorUnits == 80_000)
+        #expect(store.payments.filter(\.isSpending).isEmpty)
+        #expect(CardFilter.card(b.id).includes(transfer))
+        let decoded = try JSONDecoder().decode(Payment.self, from: JSONEncoder().encode(transfer))
+        #expect(decoded == transfer)
+        store.delete(transfer)
+        #expect(store.balance(of: a).minorUnits == 100_000)
+        #expect(store.balance(of: b).minorUnits == 0)
+        store.undoLastChange()
+        #expect(store.balance(of: b).minorUnits == 20_000)
+        #expect(store.plan.limit.minorUnits == 80_000)
+        let invalid = Payment(kind: .move, amount: amount, category: .other, cardID: a.id, date: now)
+        #expect(!store.save(invalid))
+        #expect(store.payments.count == 1)
+    }
+}

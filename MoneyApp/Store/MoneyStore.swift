@@ -426,6 +426,7 @@ final class MoneyStore {
     @discardableResult
     func save(_ payment: Payment) -> Bool {
         guard var payment = validatedPayment(payment) else { return false }
+        if let old = payments.first(where: { $0.id == payment.id }), old.addedBy != nil || (old.kind == .move) != (payment.kind == .move) { return false }
         if let old = payments.first(where: { $0.id == payment.id }), old.amount.currencyCode == payment.amount.currencyCode, old.planAmount.currencyCode == currencyCode, old.date == payment.date {
             payment.planRate = old.planRate
             payment.addedBy = old.addedBy
@@ -505,7 +506,8 @@ final class MoneyStore {
         case .saved(let payment):
             delete(payment, offersUndo: false)
         case .deleted(let payment, let billPaidOn):
-            guard validatedPayment(payment) != nil, !payments.contains(where: { $0.id == payment.id }) else { return }
+            let legacyMove = payment.kind == .move && payment.destinationCardID == nil && payment.destinationAmount == nil
+            guard !isWriteBlocked, (legacyMove ? card(id: payment.cardID)?.currencyCode == payment.amount.currencyCode : validatedPayment(payment) != nil), !payments.contains(where: { $0.id == payment.id }) else { return }
             payments.append(payment)
             if let billPaidOn, let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == nil && $0.dueDate < plan.end && plan.contains(billPaidOn) }) {
                 bills[index].paidOn = billPaidOn

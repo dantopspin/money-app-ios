@@ -74,7 +74,11 @@ struct AddPaymentSheet: View {
                     Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .principal) {
-                    KindSwitch(kind: $model.kind)
+                    if original?.kind == .move {
+                        Text("Move money").font(.rowTitle)
+                    } else {
+                        KindSwitch(kind: $model.kind)
+                    }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     moreMenu
@@ -168,7 +172,7 @@ struct AddPaymentSheet: View {
                 }
                 Divider()
             }
-            if original?.billID == nil, store.cards.count > 1 {
+            if original == nil, store.cards.count > 1 {
                 Button { model.kind = .move } label: {
                     Label { Text("Move between cards") } icon: { Image.app("arrow.left.arrow.right") }
                 }
