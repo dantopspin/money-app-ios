@@ -151,7 +151,7 @@ extension MoneyStore {
     func todaysPayments(for filter: CardFilter) -> [Payment] {
         payments
             .filter { calendar.isDate($0.date, inSameDayAs: now) && filter.includes($0) }
-            .sorted { $0.date > $1.date }
+            .newestFirst()
     }
 
     /// Bills due this period, in plan-currency minor units.

@@ -250,7 +250,7 @@ private struct RaisedCardPayments: View {
     @Environment(MoneyStore.self) private var store
 
     var body: some View {
-        let payments = Array(store.payments.filter { filter.includes($0) }.sorted { $0.date > $1.date }.prefix(3))
+        let payments = Array(store.payments.filter { filter.includes($0) }.newestFirst().prefix(3))
         VStack(spacing: 0) {
             if payments.isEmpty {
                 Text("No payments on this card yet.")

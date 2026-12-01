@@ -79,7 +79,7 @@ final class AddPaymentModel {
         suggestedCategory = nil
         // A move isn't spent on anything, so it has no category to suggest.
         guard !trimmed.isEmpty, !isEditing, kind != .move else { return }
-        guard let match = payments.filter({ $0.kind == kind && $0.note.localizedStandardContains(trimmed) }).max(by: { $0.date < $1.date }) else { return }
+        guard let match = payments.filter({ $0.kind == kind && $0.note.localizedStandardContains(trimmed) }).newest else { return }
         if match.kind == .moneyIn {
             incomeCategory = match.category
         } else {

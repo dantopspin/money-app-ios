@@ -136,8 +136,7 @@ enum CSVImporter {
             || leading.hasSuffix("-") || leading.hasSuffix("−")
             || trailing.hasPrefix("-") || trailing.hasPrefix("−")
             || trailing.hasSuffix("-") || trailing.hasSuffix("−")
-        let kept = trimmed.filter { $0.isNumber || $0 == "," || $0 == "." }
-        guard kept.contains(where: \.isNumber) else { return nil }
+        guard let kept = number(in: trimmed) else { return nil }
 
         var wholePart = kept
         var fractionPart = ""
@@ -176,6 +175,45 @@ enum CSVImporter {
         let (minor, additionOverflow) = scaled.addingReportingOverflow(fractionValue)
         guard !additionOverflow else { return nil }
         return isNegative ? -minor : minor
+    }
+
+    /// The first number in the text, as digits, commas and dots. It ends where the
+    /// number does, so a reference after it ("12.5 ref A-1") adds no digits.
+    ///
+    /// A comma or dot belongs to it between two digits, or before the first one
+    /// (".50", but not "Rs.500"). A space does only where it groups thousands:
+    /// "1 234,56" is one number, "12.50 123" is a number and something else.
+    private static func number(in text: String) -> String? {
+        let characters = Array(text)
+        guard let first = characters.firstIndex(where: \.isNumber) else { return nil }
+        func isDigit(_ index: Int) -> Bool { characters.indices.contains(index) && characters[index].isNumber }
+
+        var kept = ""
+        if first > 0, ".,".contains(characters[first - 1]), first == 1 || !characters[first - 2].isLetter {
+            kept.append(characters[first - 1])
+        }
+        /// Digits since the last space, while a space may still group them.
+        var group: Int? = kept.isEmpty ? 0 : nil
+        var index = first
+        while index < characters.count {
+            let character = characters[index]
+            if character.isNumber {
+                kept.append(character)
+                group = group.map { $0 + 1 }
+            } else if ".,".contains(character), isDigit(index + 1) {
+                kept.append(character)
+                group = nil
+            } else if "'’".contains(character), isDigit(index + 1) {
+                group = nil
+            } else if character.isWhitespace, let digits = group, (1...3).contains(digits),
+                      isDigit(index + 1), isDigit(index + 2), isDigit(index + 3), !isDigit(index + 4) {
+                group = 0
+            } else {
+                break
+            }
+            index += 1
+        }
+        return kept
     }
 
     // MARK: Dates
