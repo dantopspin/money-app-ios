@@ -117,7 +117,7 @@ private struct KeypadKeyStyle: ButtonStyle {
                     }
             }
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
-            .animation(reduceMotion ? nil : .appSmooth, value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .appPress, value: configuration.isPressed)
     }
 }
 

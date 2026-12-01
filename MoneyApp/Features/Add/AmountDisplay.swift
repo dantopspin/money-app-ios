@@ -37,7 +37,13 @@ struct AmountDisplay: View {
     }
 
     private var showsFraction: Bool {
-        input.text.contains(".") || input.isCalculating || input.minorUnits % 100 != 0
+        Self.showsFraction(input, money: Money(minorUnits: input.minorUnits, currencyCode: currencyCode))
+    }
+
+    private static func showsFraction(_ input: AmountInput, money: Money) -> Bool {
+        guard money.fractionDigits > 0 else { return false }
+        let minorScale = (0..<money.fractionDigits).reduce(1) { scale, _ in scale * 10 }
+        return input.text.contains(".") || input.isCalculating || input.minorUnits % minorScale != 0
     }
 
     private var resultText: String {
@@ -51,8 +57,7 @@ struct AmountDisplay: View {
     /// Shows the fraction only once it matters, so "12" reads as £12 and "12.5" as £12.50.
     static func resultText(_ input: AmountInput, currencyCode: String, locale: Locale) -> String {
         let money = Money(minorUnits: input.minorUnits, currencyCode: currencyCode)
-        let showsFraction = input.text.contains(".") || input.isCalculating || input.minorUnits % 100 != 0
-        return money.formatted(locale: locale, showsFraction: showsFraction && money.fractionDigits > 0)
+        return money.formatted(locale: locale, showsFraction: showsFraction(input, money: money))
     }
 
     /// "£12 + 4.50" while a sum is being typed, nil otherwise.
