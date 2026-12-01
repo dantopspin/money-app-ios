@@ -55,11 +55,11 @@ struct PlanSetAsideStepper: View {
     }
 
     private func less() {
-        onCommit(max(0, setAside - step))
+        onCommit(max(0, setAside.subtractingClamped(step)))
     }
 
     private func more() {
-        onCommit(min(maxSetAside, setAside + step))
+        onCommit(min(maxSetAside, setAside.addingClamped(step)))
     }
 
     private func money(_ minorUnits: Int) -> String {

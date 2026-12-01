@@ -55,24 +55,22 @@ struct DailyBars: View {
         .task(id: seriesSignature) {
             await runBarWave()
         }
-        .onChange(of: reduceMotion) { _, reduced in
-            if reduced { revealedCount = days.count }
-        }
     }
 
     private struct SeriesSignature: Equatable {
-        let firstDay: Date?
-        let lastDay: Date?
-        let count: Int
-        let totalSum: Int
+        struct Point: Equatable {
+            let day: Date
+            let total: Int
+        }
+
+        let reduceMotion: Bool
+        let points: [Point]
     }
 
     private var seriesSignature: SeriesSignature {
         SeriesSignature(
-            firstDay: days.first?.day,
-            lastDay: days.last?.day,
-            count: days.count,
-            totalSum: days.reduce(0) { $0 &+ $1.total }
+            reduceMotion: reduceMotion,
+            points: days.map { SeriesSignature.Point(day: $0.day, total: $0.total) }
         )
     }
 
@@ -105,6 +103,10 @@ struct DailyBars: View {
         for batch in 1...batches {
             do { try await Task.sleep(for: .milliseconds(22)) } catch { return }
             guard !Task.isCancelled else { return }
+            if reduceMotion {
+                revealedCount = count
+                return
+            }
             let nextCount = (batch * count + batches - 1) / batches
             revealedCount = min(count, nextCount)
         }
