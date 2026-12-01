@@ -26,6 +26,23 @@ struct InvariantTests {
         #expect(preserved == corrupt)
     }
 
+    @Test func legacySnapshotDecodesWithoutNewCollections() throws {
+        let original = MoneyStore.sampleSnapshot(now: .now, calendar: .current)
+        let data = try JSONEncoder().encode(original)
+        var legacy = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        for key in ["checkItems", "debts", "things"] { legacy.removeValue(forKey: key) }
+        let decoded = try JSONDecoder().decode(MoneySnapshot.self, from: JSONSerialization.data(withJSONObject: legacy))
+        #expect(decoded.cards.map(\.id) == original.cards.map(\.id))
+        #expect(decoded.payments.map(\.id) == original.payments.map(\.id))
+        #expect(decoded.plan == original.plan)
+        #expect(decoded.checkItems.isEmpty && decoded.debts.isEmpty && decoded.things.isEmpty)
+    }
+
+    @Test func integerRoundingDoesNotDoubleAnOversizedRemainder() {
+        #expect(AllowanceCalculator.divideRounded(Int.max - 1, by: Int.max) == 1)
+        #expect(AllowanceCalculator.divideRounded(-(Int.max - 1), by: Int.max) == -1)
+    }
+
     // MARK: Onboarding steps
 
     /// next and previous are inverses, the chain visits every step once, and the

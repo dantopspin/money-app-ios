@@ -41,6 +41,13 @@ struct SpokenPaymentParserTests {
         #expect(SpokenPaymentParser.parse("hello there", fractionDigits: 2).isEmpty)
     }
 
+    @Test("Oversized spoken amounts do not crash")
+    func rejectsOverflow() {
+        #expect(SpokenPaymentParser.parse("Rent 9223372036854775807", fractionDigits: 2).isEmpty)
+        #expect(SpokenPaymentParser.parse("Rent 9223372036854775807,999", fractionDigits: 2).isEmpty)
+        #expect(SpokenPaymentParser.parse("Coffee 4", fractionDigits: -1).isEmpty)
+    }
+
     @Test("Yen has no decimals")
     func yen() {
         #expect(SpokenPaymentParser.parse("Ramen 1200", fractionDigits: 0).first?.minorUnits == 1_200)

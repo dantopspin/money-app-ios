@@ -42,11 +42,13 @@ final class SharedPlanService {
     enum SharingError: LocalizedError {
         case notSignedIn
         case stopped
+        case incompleteSync
 
         var errorDescription: String? {
             switch self {
             case .notSignedIn: String(localized: "Sign in to iCloud in Settings to share a plan.")
             case .stopped: String(localized: "This shared plan was stopped by its owner.")
+            case .incompleteSync: String(localized: "Some shared changes could not be synced. Try again.")
             }
         }
     }
@@ -183,17 +185,39 @@ final class SharedPlanService {
         let deletions = removed.map { CKRecord.ID(recordName: $0.uuidString, zoneID: zoneID) }
         let result = try await database.modifyRecords(saving: records, deleting: deletions, savePolicy: .allKeys)
 
-        for payment in changed where (try? result.saveResults[CKRecord.ID(recordName: payment.id.uuidString, zoneID: zoneID)]?.get()) != nil {
-            state.uploaded[payment.id] = CloudRecords.signature(of: payment)
+        // An awaited request may finish after the share was stopped or replaced.
+        guard self.state?.joinedOn == state.joinedOn, self.zoneID == zoneID else { return }
+        var incomplete = false
+        for payment in changed {
+            let id = CKRecord.ID(recordName: payment.id.uuidString, zoneID: zoneID)
+            if let saved = result.saveResults[id], (try? saved.get()) != nil {
+                state.uploaded[payment.id] = CloudRecords.signature(of: payment)
+            } else {
+                incomplete = true
+            }
         }
         for id in removed {
-            state.uploaded[id] = nil
+            let recordID = CKRecord.ID(recordName: id.uuidString, zoneID: zoneID)
+            switch result.deleteResults[recordID] {
+            case .some(.success):
+                state.uploaded[id] = nil
+            case .some(.failure(let error)) where (error as? CKError)?.code == .unknownItem:
+                state.uploaded[id] = nil
+            default:
+                incomplete = true
+            }
         }
-        if state.role == .owner {
-            state.uploadedPlan = planSignature
+        if state.role == .owner, state.uploadedPlan != planSignature {
+            let id = CKRecord.ID(recordName: CloudRecords.planRecordName, zoneID: zoneID)
+            if let saved = result.saveResults[id], (try? saved.get()) != nil {
+                state.uploadedPlan = planSignature
+            } else {
+                incomplete = true
+            }
         }
         self.state = state
         saveState()
+        if incomplete { throw SharingError.incompleteSync }
     }
 
     /// Everything other people changed since the last sync.
@@ -207,7 +231,8 @@ final class SharedPlanService {
             while moreComing {
                 let batch = try await database.recordZoneChanges(inZoneWith: zoneID, since: token)
                 for (_, result) in batch.modificationResultsByID {
-                    guard let record = try? result.get().record else { continue }
+                    // Do not advance the token past a failed record fetch.
+                    let record = try result.get().record
                     // Your own uploads come back too; you already have them.
                     let isMine = record.creatorUserRecordID?.recordName == CKCurrentUserDefaultName
                     if record.recordType == CloudRecords.planType {
@@ -227,6 +252,7 @@ final class SharedPlanService {
             throw SharingError.stopped
         }
 
+        guard self.state?.joinedOn == state.joinedOn, self.zoneID == zoneID else { return Changes() }
         state.changeToken = token.flatMap { try? NSKeyedArchiver.archivedData(withRootObject: $0, requiringSecureCoding: true) }
         self.state = state
         saveState()

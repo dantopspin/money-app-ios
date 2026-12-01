@@ -36,6 +36,7 @@ enum ReceiptParser {
 
     /// Every money-looking number on a line, in minor units: "12.50", "1,234.56", "1 234,56".
     static func amounts(in line: String, fractionDigits: Int) -> [Int] {
+        guard (0...9).contains(fractionDigits) else { return [] }
         let pattern = #/(\d{1,3}(?:[ ,.\u{00A0}]\d{3})+|\d+)[.,](\d{2,3})\b/#
         return line.matches(of: pattern).compactMap { match in
             let whole = Int(match.output.1.filter(\.isNumber))
@@ -44,7 +45,10 @@ enum ReceiptParser {
             guard let whole else { return nil }
             var scale = 1
             for _ in 0..<fractionDigits { scale *= 10 }
-            return whole * scale + (Int(fraction) ?? 0)
+            let (scaled, overflow) = whole.multipliedReportingOverflow(by: scale)
+            guard !overflow, let fractionValue = Int(fraction.isEmpty ? "0" : fraction) else { return nil }
+            let (minor, additionOverflow) = scaled.addingReportingOverflow(fractionValue)
+            return additionOverflow ? nil : minor
         }
     }
 

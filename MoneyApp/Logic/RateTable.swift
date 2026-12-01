@@ -12,8 +12,9 @@ struct RateTable: Codable, Equatable, Sendable {
         if from == to { return 1 }
         let fromRate = from == base ? 1 : rates[from]
         let toRate = to == base ? 1 : rates[to]
-        guard let fromRate, let toRate, fromRate > 0 else { return nil }
-        return toRate / fromRate
+        guard let fromRate, let toRate, fromRate > 0, toRate > 0 else { return nil }
+        let result = toRate / fromRate
+        return result.isNaN || result <= 0 ? nil : result
     }
 
     /// Converts and rounds half up to the target currency's own minor units.
