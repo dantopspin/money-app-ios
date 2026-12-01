@@ -60,8 +60,10 @@ struct PaymentRow: View {
 
     private var amountText: String {
         switch payment.kind {
-        case .moneyIn: "+\(formattedAmount)"
-        case .moneyOut: "−\(formattedAmount)"
+        // Every case returns explicitly: one of them is more than a single
+        // expression, so the implicit-return form doesn't compile here.
+        case .moneyIn: return "+\(formattedAmount)"
+        case .moneyOut: return "−\(formattedAmount)"
         case .move:
             if let received = payment.destinationAmount, received.currencyCode != payment.amount.currencyCode {
                 return "\(formattedAmount) → \(received.formatted(locale: locale))"
