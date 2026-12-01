@@ -93,7 +93,7 @@ private struct CompactAllowancePill: View {
     }
 
     private var amountText: String {
-        Money(minorUnits: abs(allowance.remainingToday), currencyCode: currencyCode).formatted(locale: locale)
+        Money(minorUnits: Int(clamping: allowance.remainingToday.magnitude), currencyCode: currencyCode).formatted(locale: locale)
     }
 
     private var pillText: LocalizedStringResource {
