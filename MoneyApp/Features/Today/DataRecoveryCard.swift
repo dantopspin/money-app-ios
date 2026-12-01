@@ -10,7 +10,7 @@ struct DataRecoveryCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label {
-                Text("We couldn't open your saved data")
+                Text(failure.needsNewerApp ? "Your data needs a newer Money" : "We couldn't open your saved data")
                     .font(.rowTitle)
             } icon: {
                 Image.app("exclamationmark.triangle")
@@ -21,9 +21,11 @@ struct DataRecoveryCard: View {
                 .font(.rowDetail)
                 .foregroundStyle(Palette.iron)
 
-            Button("OK") { onDismiss() }
-                .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
-                .buttonStyle(.pressable)
+            if !failure.needsNewerApp {
+                Button("OK") { onDismiss() }
+                    .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+                    .buttonStyle(.pressable)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
@@ -32,6 +34,9 @@ struct DataRecoveryCard: View {
     }
 
     private var detail: String {
+        if failure.needsNewerApp {
+            return String(localized: "\(failure.reason) Update Money and it will open as it was. Nothing is being saved until then, so nothing can be lost.")
+        }
         guard let keptAs = failure.keptAs else {
             return String(localized: "Nothing has been overwritten. Set the app up again to carry on.")
         }
