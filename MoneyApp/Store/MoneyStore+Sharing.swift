@@ -8,9 +8,12 @@ extension MoneyStore {
         guard !isWriteBlocked, sharing.isActive, sharing.beginSync() else { return }
         var failure: (any Error)?
         do {
+            try commitDurably(scheduleSharing: false)
             try await sharing.upload(payments: payments, plan: plan)
             let changes = try await sharing.download()
-            applyShared(changes)
+            try applyShared(changes)
+            try commitDurably(scheduleSharing: false)
+            try sharing.acknowledge(changes)
         } catch {
             failure = error
             if !sharing.isActive { removeSharedPayments() }
@@ -44,8 +47,12 @@ extension MoneyStore {
         payments.count { $0.addedBy != nil }
     }
 
-    private func applyShared(_ changes: SharedPlanService.Changes) {
+    private func applyShared(_ changes: SharedPlanService.Changes) throws {
         guard !changes.isEmpty else { return }
+        guard changes.plan.map({ $0.currencyCode == currencyCode }) ?? true,
+              changes.upserts.allSatisfy({ $0.planAmount.currencyCode == currencyCode && $0.kind != .move }) else {
+            throw SharedPlanService.SharingError.incompleteSync
+        }
         for payment in changes.upserts {
             if let index = payments.firstIndex(where: { $0.id == payment.id }) {
                 payments[index] = payment
@@ -70,7 +77,6 @@ extension MoneyStore {
                 post(.sharedCurrencyMismatch(shared: shared.currencyCode, mine: plan.currencyCode))
             }
         }
-        persist()
     }
 
     private func removeSharedPayments() {

@@ -914,13 +914,13 @@ final class MoneyStore {
         enqueueWrite()
     }
 
-    private func didPersist() {
+    private func didPersist(scheduleSharing: Bool = true) {
         publishWidgetSnapshot()
         if self === MoneyStore.shared {
             // A paid bill or a new payment changes tomorrow's reminders.
             Task { await Reminders.reschedule(for: self) }
         }
-        if sharing.isActive {
+        if scheduleSharing, sharing.isActive {
             Task { await syncSharedPlan() }
         }
     }
@@ -948,16 +948,23 @@ final class MoneyStore {
     }
 
     private func flush() {
-        guard !isWriteBlocked, let writer else { return }
+        guard !isWriteBlocked, writer != nil else { return }
+        do { try commitDurably() } catch { saveError = error.localizedDescription }
+    }
+
+    /// A sync checkpoint must not advance until the applied records are durable.
+    func commitDurably(scheduleSharing: Bool = true) throws {
+        guard !isWriteBlocked, let writer else { throw CocoaError(.fileWriteUnknown) }
         writeSequence += 1
         let sequence = writeSequence
         pendingWrite?.cancel()
         do {
             try writer.write(snapshot, sequence: sequence)
             saveError = nil
-            didPersist()
+            didPersist(scheduleSharing: scheduleSharing)
         } catch {
             saveError = error.localizedDescription
+            throw error
         }
     }
 

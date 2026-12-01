@@ -35,6 +35,8 @@ final class SharedPlanService {
         var upserts: [Payment] = []
         var deletions: [UUID] = []
         var plan: SpendingPlan?
+        var checkpoint: Data?
+        var session: UUID?
 
         var isEmpty: Bool { upserts.isEmpty && deletions.isEmpty && plan == nil }
     }
@@ -62,6 +64,7 @@ final class SharedPlanService {
     static let displayNameKey = "sharedPlanDisplayName"
     private static let stateKey = "sharedPlanState"
 
+    private var session = UUID()
     private(set) var state: State?
     private(set) var share: CKShare?
     private(set) var isSyncing = false
@@ -118,6 +121,7 @@ final class SharedPlanService {
         let result = try await container.privateCloudDatabase.modifyRecords(saving: [newShare, planRecord], deleting: [], savePolicy: .allKeys)
         for (_, saved) in result.saveResults { _ = try saved.get() }
 
+        session = UUID()
         state = State(
             role: .owner,
             zoneName: zone.zoneID.zoneName,
@@ -135,6 +139,7 @@ final class SharedPlanService {
     func accept(_ metadata: CKShare.Metadata) async throws {
         let accepted = try await container.accept(metadata)
         let zoneID = accepted.recordID.zoneID
+        session = UUID()
         state = State(
             role: .participant,
             zoneName: zoneID.zoneName,
@@ -172,6 +177,7 @@ final class SharedPlanService {
     /// Sends this phone's new, changed and deleted payments (and the owner's plan).
     func upload(payments: [Payment], plan: SpendingPlan) async throws {
         guard var state, let zoneID else { return }
+        let session = self.session
         let mine = payments.filter { $0.kind != .move && $0.addedBy == nil && $0.date >= state.joinedOn && plan.contains($0.date) }
         let changed = mine.filter { state.uploaded[$0.id] != CloudRecords.signature(of: $0) }
         // Delete remotely only what this phone actually deleted. Matching against
@@ -191,7 +197,7 @@ final class SharedPlanService {
         let deletions = removed.map { CKRecord.ID(recordName: $0.uuidString, zoneID: zoneID) }
         let result = try await database.modifyRecords(saving: records, deleting: deletions, savePolicy: .allKeys)
 
-        guard self.state?.joinedOn == state.joinedOn, self.zoneID == zoneID else { return }
+        guard self.session == session, self.zoneID == zoneID else { throw SharingError.stopped }
         var incomplete = false
         for payment in changed {
             let id = CKRecord.ID(recordName: payment.id.uuidString, zoneID: zoneID)
@@ -221,7 +227,8 @@ final class SharedPlanService {
 
     /// Everything other people changed since the last sync.
     func download() async throws -> Changes {
-        guard var state, let zoneID else { return Changes() }
+        guard let state, let zoneID else { return Changes() }
+        let session = self.session
         var changes = Changes()
         var token = state.changeToken.flatMap { try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: $0) }
 
@@ -246,16 +253,23 @@ final class SharedPlanService {
                 moreComing = batch.moreComing
             }
         } catch let error as CKError where [.zoneNotFound, .userDeletedZone, .unknownItem].contains(error.code) {
-            clear()
+            if self.session == session { clear() }
             throw SharingError.stopped
         }
 
-        guard self.state?.joinedOn == state.joinedOn, self.zoneID == zoneID else { return Changes() }
-        state.changeToken = token.flatMap { try? NSKeyedArchiver.archivedData(withRootObject: $0, requiringSecureCoding: true) }
+        guard self.session == session, self.zoneID == zoneID else { throw SharingError.stopped }
+        changes.checkpoint = try token.map { try NSKeyedArchiver.archivedData(withRootObject: $0, requiringSecureCoding: true) }
+        changes.session = session
+        return changes
+    }
+
+    /// Called only after the local snapshot has been written successfully.
+    func acknowledge(_ changes: Changes) throws {
+        guard changes.session == session, var state else { throw SharingError.stopped }
+        state.changeToken = changes.checkpoint
         self.state = state
         saveState()
         lastSynced = .now
-        return changes
     }
 
     @ObservationIgnored private var needsAnotherPass = false
@@ -285,6 +299,7 @@ final class SharedPlanService {
     // MARK: Persistence
 
     private func clear() {
+        session = UUID()
         state = nil
         share = nil
         UserDefaults.standard.removeObject(forKey: Self.stateKey)
