@@ -217,8 +217,8 @@ enum CSVImporter {
                 current.append(character)
                 if character == "\"" {
                     let next = text.index(after: index)
-                    if next < text.endIndex, text[next] == """ {
-                        current.append(""")
+                    if next < text.endIndex, text[next] == "\"" {
+                        current.append("\"")
                         index = next
                     } else {
                         inQuotes = false
