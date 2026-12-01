@@ -410,3 +410,17 @@ struct RecurringOccurrenceTests {
         #expect(allowance.dailyAmount == AllowanceCalculator.divideRounded(23000, by: 28))
     }
 }
+
+@MainActor
+struct ScheduleManagementTests {
+    @Test func stoppingSchedulePreservesOverdueAndPaidOccurrences() throws {
+        let store = CycleRolloverTests().makeStore(now: .now)
+        let bill = try #require(store.bills.first)
+        let old = try #require(store.calendar.date(byAdding: .day, value: -2, to: store.startOfToday))
+        store.bills[0].dueDate = old
+        #expect(store.stopBillSeries(bill))
+        #expect(store.bills.contains { $0.id == bill.id && $0.seriesClosed == true })
+        #expect(store.bills.filter { $0.recurringID == bill.id }.count == 1)
+        #expect(CycleRoller.materialize(store.bills, before: store.plan.end, calendar: store.calendar) == store.bills)
+    }
+}

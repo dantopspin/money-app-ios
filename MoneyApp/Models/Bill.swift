@@ -28,6 +28,8 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
     var seriesID: UUID?
     var scheduleAnchor: Date?
     var occurrenceIndex: Int?
+    /// A closed series retains its historical obligations but generates no more.
+    var seriesClosed: Bool?
 
     init(
         id: UUID = UUID(),

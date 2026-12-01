@@ -6,6 +6,8 @@ struct PlanBillRow: View {
     let bill: Bill
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
+    @State private var editSchedule = false
+    @State private var stopSchedule = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -44,11 +46,21 @@ struct PlanBillRow: View {
             }
         }
         .contextMenu {
+            if bill.seriesClosed != true {
+                Button("Edit future bills") { editSchedule = true }
+                Button("Stop recurring bill", role: .destructive) { stopSchedule = true }
+            }
             if !bill.isPaid {
                 Button { markPaid() } label: {
                     Label { Text("Mark paid") } icon: { Image.app("checkmark") }
                 }
             }
+        }
+        .sheet(isPresented: $editSchedule) { AddBillSheet(editing: bill) }
+        .confirmationDialog("Stop future bills?", isPresented: $stopSchedule, titleVisibility: .visible) {
+            Button("Stop future bills", role: .destructive) { _ = store.stopBillSeries(bill) }
+        } message: {
+            Text("Paid and overdue bills will be kept. Future unpaid bills will be removed.")
         }
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: Text("Mark paid")) { markPaid() }

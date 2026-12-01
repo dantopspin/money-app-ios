@@ -20,8 +20,8 @@ final class SnapshotWriter: @unchecked Sendable {
     func write(_ snapshot: MoneySnapshot, sequence: Int) throws {
         try lock.withLock {
             guard sequence > lastWritten else { return }
-            try saveSnapshot(snapshot)
             lastWritten = sequence
+            try saveSnapshot(snapshot)
         }
     }
 

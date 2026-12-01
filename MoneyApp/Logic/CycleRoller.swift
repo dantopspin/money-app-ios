@@ -84,7 +84,7 @@ enum CycleRoller {
             end: plan.end,
             limit: plan.limit,
             spent: Money(minorUnits: spent, currencyCode: plan.currencyCode),
-            billsPaid: due.count(where: \.isPaid),
+            billsPaid: due.count { $0.paidOn.map { $0 < plan.end } == true },
             billsDue: due.count
         )
     }
@@ -95,7 +95,7 @@ enum CycleRoller {
     static func materialize(_ bills: [Bill], before end: Date, calendar: Calendar) -> [Bill] {
         var result = bills
         for group in Dictionary(grouping: bills, by: \.recurringID).values {
-            guard var latest = group.max(by: { $0.dueDate < $1.dueDate }) else { continue }
+            guard !group.contains(where: { $0.seriesClosed == true }), var latest = group.max(by: { $0.dueDate < $1.dueDate }) else { continue }
             let anchor = latest.scheduleAnchor ?? latest.dueDate
             var index = latest.occurrenceIndex ?? 0
             let series = latest.recurringID

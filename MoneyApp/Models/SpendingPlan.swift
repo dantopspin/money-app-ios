@@ -45,7 +45,7 @@ struct SpendingPlan: Hashable, Codable, Sendable {
     var currencyCode: String { limit.currencyCode }
 
     /// What the daily number is shared out from: the plan less what's put aside.
-    var spendable: Int { limit.minorUnits - (setAside ?? 0) }
+    var spendable: Int { limit.minorUnits.subtractingClamped(setAside ?? 0) }
 
     func contains(_ date: Date) -> Bool {
         date >= start && date < end

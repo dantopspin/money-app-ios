@@ -11,7 +11,7 @@ struct MoneySnapshot: Codable, Sendable {
     /// is too old to understand and refuse to touch it.
     ///
     /// Bump it when a change can't survive that round trip.
-    static let currentVersion = 4
+    static let currentVersion = 5
 
     var version: Int
     var cards: [Card]

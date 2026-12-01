@@ -9,6 +9,17 @@ struct AddBillSheet: View {
     @State private var dueDate = Date.now
     @State private var repeats: Bill.Repeat = .monthly
 
+    private let editing: Bill?
+    @State private var errorShown = false
+
+    init(editing: Bill? = nil) {
+        self.editing = editing
+        _name = State(initialValue: editing?.name ?? "")
+        _amount = State(initialValue: editing?.amount.decimalValue)
+        _dueDate = State(initialValue: max(editing?.dueDate ?? .now, Calendar.current.startOfDay(for: .now)))
+        _repeats = State(initialValue: editing?.repeats ?? .monthly)
+    }
+
     @FocusState private var isNameFocused: Bool
     @FocusState private var isAmountFocused: Bool
 
@@ -30,7 +41,7 @@ struct AddBillSheet: View {
                     Text("Every year").tag(Bill.Repeat.yearly)
                 }
             }
-            .navigationTitle("New bill")
+            .navigationTitle(editing == nil ? "New bill" : "Edit future bills")
             .keyboardDoneButton { isNameFocused = false; isAmountFocused = false }
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
@@ -44,6 +55,7 @@ struct AddBillSheet: View {
                 }
             }
         }
+        .alert("Couldn't save bill", isPresented: $errorShown) { Button("OK", role: .cancel) {} }
         .presentationDetents([.medium, .large])
     }
 
@@ -52,14 +64,16 @@ struct AddBillSheet: View {
     }
 
     private func save() {
-        guard let amount else { return }
+        guard let amount, let money = Money.checked(major: amount, currencyCode: store.currencyCode), money.minorUnits > 0 else { errorShown = true; return }
         let bill = Bill(
             name: name.trimmingCharacters(in: .whitespaces),
-            amount: Money(major: amount, currencyCode: store.currencyCode),
+            amount: money,
             dueDate: dueDate,
             repeats: repeats
         )
-        store.addBill(bill)
+        if let editing {
+            guard store.replaceBillSeries(editing, with: bill) else { errorShown = true; return }
+        } else { store.addBill(bill) }
         dismiss()
     }
 }

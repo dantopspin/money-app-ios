@@ -611,8 +611,37 @@ final class MoneyStore {
     }
 
     func addBill(_ bill: Bill) {
+        guard !isWriteBlocked, bill.amount.minorUnits > 0, bill.amount.currencyCode == currencyCode else { return }
         bills.append(bill)
         persist()
+    }
+
+    /// Close only future unpaid occurrences. Overdue and paid records survive.
+    func stopBillSeries(_ bill: Bill) -> Bool {
+        guard !isWriteBlocked, bills.contains(where: { $0.recurringID == bill.recurringID && $0.seriesClosed != true }) else { return false }
+        let series = bill.recurringID
+        bills.removeAll { $0.recurringID == series && !$0.isPaid && $0.dueDate >= startOfToday }
+        for index in bills.indices where bills[index].recurringID == series {
+            bills[index].seriesClosed = true
+        }
+        persist()
+        return true
+    }
+
+    /// Schedule changes take effect prospectively, never editing historical debt.
+    func replaceBillSeries(_ old: Bill, with replacement: Bill) -> Bool {
+        guard !isWriteBlocked, replacement.amount.minorUnits > 0,
+              replacement.amount.currencyCode == currencyCode,
+              replacement.dueDate >= startOfToday,
+              bills.contains(where: { $0.recurringID == old.recurringID && $0.seriesClosed != true }) else { return false }
+        let series = old.recurringID
+        bills.removeAll { $0.recurringID == series && !$0.isPaid && $0.dueDate >= startOfToday }
+        for index in bills.indices where bills[index].recurringID == series {
+            bills[index].seriesClosed = true
+        }
+        bills.append(replacement)
+        persist()
+        return true
     }
 
     // MARK: Check list
@@ -1002,6 +1031,9 @@ final class MoneyStore {
     /// A sync checkpoint must not advance until the applied records are durable.
     func commitDurably(scheduleSharing: Bool = true) throws {
         guard !isWriteBlocked, let writer else { throw CocoaError(.fileWriteUnknown) }
+        let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
+        if expanded != bills { bills = expanded }
+        syncDerivedLimit()
         writeSequence += 1
         let sequence = writeSequence
         pendingWrite?.cancel()
