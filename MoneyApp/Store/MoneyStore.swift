@@ -389,7 +389,9 @@ final class MoneyStore {
         var range: HistoryDateRange?
     }
 
-    /// The search index, rebuilt when the data changes rather than when someone types.
+    /// The search index, rebuilt when the data changes rather than when someone
+    /// types — and only ever asked for while a search is running, because folding
+    /// ten thousand strings is not worth doing for a screen nobody searched.
     ///
     /// Searching used to redo all of this per payment per character: a
     /// localisation lookup for the category, a `Decimal` turned into a string, a
@@ -432,18 +434,28 @@ final class MoneyStore {
     /// History grouped by day, newest first, filtered by search text and kind.
     func daySections(matching search: String, tokens: [HistoryToken] = [], filter: HistoryFilter, range: HistoryDateRange? = nil) -> [DaySection] {
         let query = search.trimmingCharacters(in: .whitespaces)
-        let indexed = indexedPayments
+        let payments = self.payments
         let key = DaySectionsKey(revision: revision, query: query, tokens: tokens, filter: filter, range: range)
         // The body runs this again on every pass, with the same arguments.
         if let cached = daySectionsCache, cached.key == key { return cached.value }
 
-        let folded = query.isEmpty ? "" : Self.folded(query)
-        let matching = indexed.compactMap { item -> Payment? in
-            let payment = item.payment
-            guard filter.includes(payment), HistoryToken.matches(payment, all: tokens) else { return nil }
-            if let range, !range.contains(payment.date, calendar: calendar) { return nil }
-            guard !folded.isEmpty else { return payment }
-            return item.key.contains(folded) ? payment : nil
+        func passesFilters(_ payment: Payment) -> Bool {
+            guard filter.includes(payment), HistoryToken.matches(payment, all: tokens) else { return false }
+            return range?.contains(payment.date, calendar: calendar) ?? true
+        }
+
+        let matching: [Payment]
+        if query.isEmpty {
+            // Nothing is being searched, so the search index isn't needed. Building
+            // it here charged every saved payment for a search nobody ran: it took
+            // the first draw after a change from 42 ms to 142 ms.
+            matching = payments.filter(passesFilters)
+        } else {
+            let folded = Self.folded(query)
+            matching = indexedPayments.compactMap { item in
+                guard passesFilters(item.payment) else { return nil }
+                return item.key.contains(folded) ? item.payment : nil
+            }
         }
         let grouped = Dictionary(grouping: matching) { calendar.startOfDay(for: $0.date) }
         let sections = grouped.keys.sorted(by: >).map { day in
