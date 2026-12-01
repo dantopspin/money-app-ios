@@ -276,14 +276,16 @@ struct ForeignTransferTests {
 
 @MainActor
 struct FinalFinancialIntegrityTests {
-    @Test func voiceRejectsForeignRecurringWithoutPartialSave() throws {
+    @Test func voiceRejectsUnvaluedForeignRecurringWithoutPartialSave() throws {
         let store = CurrencyIntegrityTests().makeStore()
         let yen = try #require(store.cards.first { $0.currencyCode == "JPY" })
         let items = [SpokenPayment(note: "Lunch", minorUnits: 1900, kind: .moneyOut, category: .eatingOut, repeats: nil),
                      SpokenPayment(note: "Rent", minorUnits: 10000, kind: .moneyOut, category: .bills, repeats: .monthly)]
+        store.rates = nil
         #expect(!store.saveSpoken(items, cardID: yen.id))
         #expect(store.payments.isEmpty)
         #expect(store.bills.isEmpty)
+        store.rates = RateTable(base: "GBP", rates: ["JPY": 190], updatedAt: .now)
         #expect(store.saveSpoken([items[0]], cardID: yen.id))
         #expect(store.payments.first?.planAmount.minorUnits == 1000)
     }
@@ -313,5 +315,21 @@ struct FinalFinancialIntegrityTests {
     @Test func overflowingConversionIsNotAccepted() {
         let rate = RateTable(base: "GBP", rates: ["USD": 100], updatedAt: .now)
         #expect(rate.convert(Money(minorUnits: Int.max, currencyCode: "GBP"), to: "USD") == nil)
+    }
+}
+
+@MainActor
+struct ForeignBillValuationTests {
+    @Test func foreignObligationUsesPlanUnitsAndActualAccountCurrency() throws {
+        let store = CurrencyIntegrityTests().makeStore()
+        let yen = try #require(store.cards.first { $0.currencyCode == "JPY" })
+        let bill = Bill(name: "Subscription", amount: Money(minorUnits: 1900, currencyCode: "JPY"), dueDate: store.now)
+        #expect(store.addBill(bill))
+        let saved = try #require(store.bills.first { $0.id == bill.id })
+        #expect(saved.planValuation?.minorUnits == 1000)
+        #expect(store.billsTotalThisPeriod == 1000)
+        #expect(store.markPaid(saved))
+        #expect(store.balance(of: yen).minorUnits == 48100)
+        #expect(store.payments.first?.planAmount.minorUnits == 1000)
     }
 }

@@ -289,7 +289,7 @@ final class MoneyStore {
 
     /// Bills due this period, in plan-currency minor units.
     var billsTotalThisPeriod: Int {
-        billsThisPeriod.map(\.amount.minorUnits).clampedSum
+        billsThisPeriod.map { $0.reservedUnits(in: currencyCode) }.clampedSum
     }
 
     /// The most Plan's split can put aside: what isn't already billed or spent.
@@ -698,7 +698,7 @@ final class MoneyStore {
     func markPaid(_ bill: Bill) -> Bool {
         guard let index = bills.firstIndex(where: { $0.id == bill.id }), !bills[index].isPaid, bills[index].dueDate < plan.end else { return false }
         let current = bills[index]
-        guard let cardID = defaultCard?.id, defaultCard?.currencyCode == current.amount.currencyCode else { post(.paymentNeedsMatchingCard); return false }
+        guard let cardID = (defaultCard.flatMap { $0.currencyCode == current.amount.currencyCode ? $0 : nil } ?? cards.first(where: { $0.currencyCode == current.amount.currencyCode }))?.id else { post(.paymentNeedsMatchingCard); return false }
         let payment = Payment(amount: current.amount, category: .bills, cardID: cardID, note: current.name, date: now, billID: current.id)
         guard validatedPayment(payment) != nil else { return false }
         bills[index].paidOn = now
@@ -714,13 +714,17 @@ final class MoneyStore {
         // Said out loud, an amount is in the currency of the card it goes on.
         guard !isWriteBlocked, let code = card(id: cardID)?.currencyCode, !items.isEmpty,
               items.allSatisfy({ $0.minorUnits > 0 && $0.kind != .move }),
-              code == currencyCode || !items.contains(where: { $0.repeats != nil && $0.kind == .moneyOut })
+              items.allSatisfy({ item in
+                  item.repeats == nil || item.kind != .moneyOut || toPlanCurrency(Money(minorUnits: item.minorUnits, currencyCode: code)) != nil
+              })
         else { post(.paymentNeedsMatchingCard); return false }
         for item in items {
             let amount = Money(minorUnits: item.minorUnits, currencyCode: code)
             payments.append(withPlanAmount(Payment(kind: item.kind, amount: amount, category: item.category, cardID: cardID, note: item.note, date: now)))
             if let repeats = item.repeats, item.kind == .moneyOut {
-                bills.append(Bill(name: item.note, amount: amount, dueDate: nextDueDate(after: now, repeats: repeats), repeats: repeats, systemImage: item.category.systemImage))
+                var bill = Bill(name: item.note, amount: amount, dueDate: nextDueDate(after: now, repeats: repeats), repeats: repeats, systemImage: item.category.systemImage)
+                bill.planValuation = toPlanCurrency(amount)
+                bills.append(bill)
             }
         }
         persist()
@@ -741,10 +745,14 @@ final class MoneyStore {
         persist()
     }
 
-    func addBill(_ bill: Bill) {
-        guard !isWriteBlocked, bill.amount.minorUnits > 0, bill.amount.currencyCode == currencyCode else { return }
+    @discardableResult
+    func addBill(_ bill: Bill) -> Bool {
+        guard !isWriteBlocked, bill.amount.minorUnits > 0, let value = toPlanCurrency(bill.amount) else { return false }
+        var bill = bill
+        bill.planValuation = value
         bills.append(bill)
         persist()
+        return true
     }
 
     /// Close only future unpaid occurrences. Overdue and paid records survive.
@@ -762,7 +770,7 @@ final class MoneyStore {
     /// Schedule changes take effect prospectively, never editing historical debt.
     func replaceBillSeries(_ old: Bill, with replacement: Bill) -> Bool {
         guard !isWriteBlocked, replacement.amount.minorUnits > 0,
-              replacement.amount.currencyCode == currencyCode,
+              let value = toPlanCurrency(replacement.amount),
               replacement.dueDate >= startOfToday,
               bills.contains(where: { $0.recurringID == old.recurringID && $0.seriesClosed != true }) else { return false }
         let series = old.recurringID
@@ -770,6 +778,8 @@ final class MoneyStore {
         for index in bills.indices where bills[index].recurringID == series {
             bills[index].seriesClosed = true
         }
+        var replacement = replacement
+        replacement.planValuation = value
         bills.append(replacement)
         persist()
         return true
@@ -840,7 +850,7 @@ final class MoneyStore {
 
     /// Rates matter only when some money isn't in the plan's currency.
     var needsRates: Bool {
-        pendingConversionCount > 0 || cards.contains { $0.currencyCode != currencyCode }
+        pendingConversionCount > 0 || cards.contains { $0.currencyCode != currencyCode } || bills.contains { !$0.isPaid && $0.amount.currencyCode != currencyCode }
     }
 
     var pendingConversionCount: Int {
@@ -854,10 +864,17 @@ final class MoneyStore {
         if !force, let rates, now.timeIntervalSince(rates.updatedAt) < RateTable.maxAge { return true }
         guard let fresh = try? await ExchangeRateService.fetch() else { return false }
         rates = fresh
+        var repairedBills = false
+        for index in bills.indices where bills[index].amount.currencyCode != currencyCode && bills[index].planValuation?.currencyCode != currencyCode {
+            if let value = toPlanCurrency(bills[index].amount) {
+                bills[index].planValuation = value
+                repairedBills = true
+            }
+        }
         if pendingConversionCount > 0 {
             payments = payments.map { $0.isConversionPending(planCurrency: currencyCode) ? withPlanAmount($0) : $0 }
             persist()
-        }
+        } else if repairedBills { persist() }
         return true
     }
 

@@ -111,6 +111,7 @@ enum CycleRoller {
                 }
                 guard let due = calendar.date(byAdding: components, to: anchor), due > latest.dueDate else { break }
                 var next = Bill(name: latest.name, amount: latest.amount, dueDate: due, repeats: latest.repeats, systemImage: latest.systemImage)
+                next.planValuation = latest.planValuation
                 next.seriesID = series
                 next.scheduleAnchor = anchor
                 next.occurrenceIndex = index

@@ -32,7 +32,7 @@ struct PaydayForecast: Equatable, Sendable {
 
         let unpaid = bills
             .filter { !$0.isPaid && $0.dueDate < plan.end }
-            .reduce(0) { $0.addingClamped($1.amount.minorUnits) }
+            .reduce(0) { $0.addingClamped($1.reservedUnits(in: plan.currencyCode)) }
 
         let firstPayment = payments.filter { plan.contains($0.date) }.map(\.date).min()
         let trackingStart = calendar.startOfDay(for: max(plan.start, firstPayment ?? today))

@@ -49,6 +49,17 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
         self.systemImage = systemImage
     }
 
+    /// Frozen estimate for the obligation, in the plan currency.
+    /// Original units remain authoritative for settlement.
+    var planValuation: Money?
+
+    func reservedUnits(in currency: String) -> Int {
+        if amount.currencyCode == currency { return amount.minorUnits }
+        if let planValuation, planValuation.currencyCode == currency { return planValuation.minorUnits }
+        // Unvalued legacy obligations must not inflate the daily allowance.
+        return Int.max
+    }
+
     var isPaid: Bool { paidOn != nil }
     var recurringID: UUID { seriesID ?? id }
 }

@@ -32,7 +32,7 @@ enum AllowanceCalculator {
                 guard let paidOn = bill.paidOn else { return true }
                 return paidOn >= today
             }
-            .reduce(0) { $0.addingClamped($1.amount.minorUnits) }
+            .reduce(0) { $0.addingClamped($1.reservedUnits(in: plan.currencyCode)) }
         let days = daysLeft(from: today, to: plan.end, calendar: calendar)
 
         let daily = dailyAmount(
@@ -44,14 +44,17 @@ enum AllowanceCalculator {
 
         let todays = inPlan.filter { $0.date >= today && $0.date < tomorrow }
         let reservedIDs = Set(bills.filter { $0.dueDate < plan.end && ($0.paidOn.map { $0 >= today } ?? true) }.map(\.id))
-        let everydayToday = todays.filter { $0.billID.map { !reservedIDs.contains($0) } ?? true }.sum
+        let everydayToday = todays.reduce(0) { total, payment in
+            guard let id = payment.billID, reservedIDs.contains(id), let bill = bills.first(where: { $0.id == id }) else { return total.addingClamped(payment.planAmount.minorUnits) }
+            return total.addingClamped(payment.planAmount.minorUnits.subtractingClamped(bill.reservedUnits(in: plan.currencyCode)))
+        }
 
         var tomorrowAmount: Int?
         if daily.subtractingClamped(everydayToday) < 0, days > 1 {
             let spentThroughToday = spentBefore.addingClamped(todays.sum)
             let stillUnpaid = bills
                 .filter { !$0.isPaid && $0.dueDate < plan.end }
-                .reduce(0) { $0.addingClamped($1.amount.minorUnits) }
+                .reduce(0) { $0.addingClamped($1.reservedUnits(in: plan.currencyCode)) }
             tomorrowAmount = dailyAmount(
                 limit: plan.spendable,
                 spentBefore: spentThroughToday,
