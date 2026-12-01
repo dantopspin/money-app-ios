@@ -2,6 +2,18 @@ import Foundation
 
 /// Everything the store saves to disk.
 struct MoneySnapshot: Codable, Sendable {
+    /// The shape of the saved file.
+    ///
+    /// Fields are added with `decodeIfPresent`, so an older file opens in a newer
+    /// build. The other direction is the dangerous one: a newer file opened by an
+    /// older build decodes what it knows, drops what it doesn't, and writes the
+    /// shorter version back over it. This number lets a build recognise a file it
+    /// is too old to understand and refuse to touch it.
+    ///
+    /// Bump it when a change can't survive that round trip.
+    static let currentVersion = 1
+
+    var version: Int
     var cards: [Card]
     var payments: [Payment]
     var bills: [Bill]
@@ -19,6 +31,7 @@ struct MoneySnapshot: Codable, Sendable {
     var defaultCardID: Card.ID?
 
     init(
+        version: Int = MoneySnapshot.currentVersion,
         cards: [Card],
         payments: [Payment],
         bills: [Bill],
@@ -30,6 +43,7 @@ struct MoneySnapshot: Codable, Sendable {
         unseenCycleSummary: CycleSummary? = nil,
         defaultCardID: Card.ID? = nil
     ) {
+        self.version = version
         self.cards = cards
         self.payments = payments
         self.bills = bills
@@ -64,13 +78,22 @@ struct MoneySnapshot: Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
+        case version
         case cards, payments, bills, plan, checkItems, debts, things
         case archivedCycles, unseenCycleSummary, defaultCardID
+    }
+
+    /// A file from a build that is newer than this one.
+    struct TooNew: Error {
+        var version: Int
     }
 
     /// Files saved before debts, owned things and cycles existed still open.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        // Files written before versioning carry no number and are version 0.
+        version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 0
+        guard version <= MoneySnapshot.currentVersion else { throw TooNew(version: version) }
         cards = try container.decode([Card].self, forKey: .cards)
         payments = try container.decode([Payment].self, forKey: .payments)
         bills = try container.decode([Bill].self, forKey: .bills)
@@ -100,6 +123,10 @@ struct MoneySnapshot: Codable, Sendable {
         case empty
         /// A file was there and could not be read. It has been kept under `keptAs`.
         case damaged(reason: String, keptAs: String?)
+        /// A file written by a newer build. It is left exactly where it is: the
+        /// records in it are fine, this build just can't read them, and writing
+        /// over it would turn "update the app" into "your history is gone".
+        case tooNew(version: Int)
     }
 
     static func load() -> LoadOutcome {
@@ -117,6 +144,8 @@ struct MoneySnapshot: Codable, Sendable {
             let snapshot = try JSONDecoder().decode(MoneySnapshot.self, from: data)
             try? data.write(to: backupURL, options: [.atomic, .completeFileProtection])
             return .loaded(snapshot)
+        } catch let tooNew as TooNew {
+            return .tooNew(version: tooNew.version)
         } catch {
             if let backup = try? Data(contentsOf: backupURL),
                let snapshot = try? JSONDecoder().decode(MoneySnapshot.self, from: backup) {

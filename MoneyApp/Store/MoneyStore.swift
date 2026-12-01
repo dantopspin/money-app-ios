@@ -29,7 +29,15 @@ final class MoneyStore {
         var reason: String
         /// The name the unreadable file was kept under, when it could be kept.
         var keptAs: String?
+        /// The file is newer than this build rather than broken: updating opens it.
+        var needsNewerApp = false
     }
+
+    /// Counts changes so a queued write can tell whether it is still the newest.
+    @ObservationIgnored private var writeSequence = 0
+    /// Set when the saved file was written by a newer version of the app. Nothing
+    /// is written while it is on, so a downgrade can't truncate newer records.
+    private(set) var isWriteBlocked = false
 
     /// The last save or delete, while its Undo is still offered.
     private(set) var lastChange: UndoableChange?
@@ -94,6 +102,23 @@ final class MoneyStore {
             return MoneyStore(snapshot: saved, now: now, calendar: calendar)
         case .empty:
             return sample(now: now, calendar: calendar)
+        case .tooNew(let version):
+            // Their records are fine; this build is too old to read them. Start
+            // empty, say so, and write nothing until they decide.
+            let currency = Locale.current.currency?.identifier ?? "USD"
+            let store = MoneyStore(
+                snapshot: .empty(currencyCode: currency, now: now, calendar: calendar),
+                now: now,
+                calendar: calendar
+            )
+            store.loadFailure = LoadFailure(
+                reason: String(localized: "It was saved by a newer version of Money (file version \(version))."),
+                keptAs: nil,
+                needsNewerApp: true
+            )
+            store.isWriteBlocked = true
+            UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
+            return store
         case .damaged(let reason, let keptAs):
             let currency = Locale.current.currency?.identifier ?? "USD"
             let store = MoneyStore(
@@ -110,6 +135,13 @@ final class MoneyStore {
 
     func clearLoadFailure() {
         loadFailure = nil
+    }
+
+    /// Gives up on a file this build can't read and starts again. The only way
+    /// past a blocked write, and it is the person's call, not the app's.
+    func startFresh() throws {
+        try deleteAll()
+        isWriteBlocked = false
     }
 
     // MARK: Pay cycles
@@ -761,6 +793,7 @@ final class MoneyStore {
         try MoneySnapshot.deleteSaved()
         apply(.empty(currencyCode: currencyCode, now: now, calendar: calendar))
         loadFailure = nil
+        isWriteBlocked = false
         UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
     }
 
@@ -781,23 +814,54 @@ final class MoneyStore {
         )
     }
 
+    /// Writes now, on this actor, and waits for it.
+    ///
+    /// For the moment the app is put in the background: a queued write may not
+    /// get a chance to run before the process is suspended, and the point of
+    /// writing at all is that it survives that.
     func save() {
         persist()
+        flush()
     }
 
     func persist() {
         syncDerivedLimit()
+        guard !isWriteBlocked else { return }
+        publishWidgetSnapshot()
+        if self === MoneyStore.shared {
+            // A paid bill or a new payment changes tomorrow's reminders.
+            Task { await Reminders.reschedule(for: self) }
+        }
+        if sharing.isActive {
+            Task { await syncSharedPlan() }
+        }
+        enqueueWrite()
+    }
+
+    /// Hands the file to `SnapshotWriter` and lets the main actor carry on.
+    private func enqueueWrite() {
+        writeSequence += 1
+        let sequence = writeSequence
+        Task { @MainActor [weak self] in
+            // Another change landed while this was waiting; that one will write.
+            guard let self, sequence == self.writeSequence else { return }
+            do {
+                try await SnapshotWriter.shared.write(self.snapshot, sequence: sequence)
+                self.saveError = nil
+            } catch {
+                self.saveError = error.localizedDescription
+            }
+        }
+    }
+
+    private func flush() {
+        guard !isWriteBlocked else { return }
+        writeSequence += 1
+        let sequence = writeSequence
         do {
             try snapshot.save()
             saveError = nil
-            publishWidgetSnapshot()
-            if self === MoneyStore.shared {
-                // A paid bill or a new payment changes tomorrow's reminders.
-                Task { await Reminders.reschedule(for: self) }
-            }
-            if sharing.isActive {
-                Task { await syncSharedPlan() }
-            }
+            Task { await SnapshotWriter.shared.recordDirectWrite(sequence: sequence) }
         } catch {
             saveError = error.localizedDescription
         }

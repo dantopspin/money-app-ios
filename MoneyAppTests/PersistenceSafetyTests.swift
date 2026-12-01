@@ -130,3 +130,85 @@ struct PersistenceSafetyTests {
         #expect(snapshot.archivedCycles.isEmpty)
     }
 }
+
+/// A file written by a newer build decodes what an older build knows, drops what
+/// it doesn't, and writes the shorter version back. That turns "update the app"
+/// into "your history is gone", so the older build has to recognise it and stop.
+@MainActor
+struct SchemaVersionTests {
+    let calendar = Calendar(identifier: .gregorian)
+
+    func cleanDirectory() {
+        for url in [MoneySnapshot.fileURL, MoneySnapshot.backupURL] {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    @Test("A file from a newer build is refused, not read and rewritten")
+    func newerFileIsRefused() throws {
+        cleanDirectory()
+        let json = """
+        {"version":\(MoneySnapshot.currentVersion + 1),
+         "cards":[],"payments":[],"bills":[],
+         "plan":{"limit":{"minorUnits":100000,"currencyCode":"GBP"},"start":0,"end":2592000,"categoryLimits":[]},
+         "checkItems":[]}
+        """
+        try Data(json.utf8).write(to: MoneySnapshot.fileURL)
+
+        guard case .tooNew(let version) = MoneySnapshot.load() else {
+            Issue.record("A newer file must be recognised rather than decoded")
+            return
+        }
+        #expect(version == MoneySnapshot.currentVersion + 1)
+        // And it is still exactly where it was.
+        #expect(FileManager.default.fileExists(atPath: MoneySnapshot.fileURL.path()))
+        cleanDirectory()
+    }
+
+    @Test("A store that refused a newer file writes nothing")
+    func blockedStoreDoesNotWrite() throws {
+        cleanDirectory()
+        let json = """
+        {"version":\(MoneySnapshot.currentVersion + 1),
+         "cards":[],"payments":[],"bills":[],
+         "plan":{"limit":{"minorUnits":100000,"currencyCode":"GBP"},"start":0,"end":2592000,"categoryLimits":[]},
+         "checkItems":[]}
+        """
+        let original = Data(json.utf8)
+        try original.write(to: MoneySnapshot.fileURL)
+
+        let store = MoneyStore.launch(now: .now, calendar: calendar)
+        #expect(store.isWriteBlocked)
+        #expect(store.loadFailure?.needsNewerApp == true)
+
+        store.save()
+        let onDisk = try Data(contentsOf: MoneySnapshot.fileURL)
+        #expect(onDisk == original, "The newer file was overwritten by a build that couldn't read it")
+        cleanDirectory()
+    }
+
+    @Test("Our own files carry the current version and round-trip")
+    func ownFilesAreVersioned() throws {
+        cleanDirectory()
+        let start = calendar.startOfDay(for: .now)
+        let snapshot = MoneySnapshot(
+            cards: [],
+            payments: [],
+            bills: [],
+            plan: SpendingPlan(
+                limit: Money(minorUnits: 0, currencyCode: "GBP"),
+                start: start,
+                end: calendar.date(byAdding: .day, value: 30, to: start) ?? start
+            ),
+            checkItems: []
+        )
+        #expect(snapshot.version == MoneySnapshot.currentVersion)
+        try snapshot.save()
+        guard case .loaded(let reloaded) = MoneySnapshot.load() else {
+            Issue.record("Our own file should open")
+            return
+        }
+        #expect(reloaded.version == MoneySnapshot.currentVersion)
+        cleanDirectory()
+    }
+}
