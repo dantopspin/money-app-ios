@@ -246,14 +246,25 @@ final class SharedPlanService {
                     // Your own uploads come back too; you already have them.
                     let isMine = record.creatorUserRecordID?.recordName == CKCurrentUserDefaultName
                     if record.recordType == CloudRecords.planType {
-                        if state.role == .participant, let plan = CloudRecords.plan(from: record) { changes.plan = plan }
-                    } else if !isMine, let payment = CloudRecords.payment(from: record, remoteCardID: Self.remoteCardID) {
+                        if state.role == .participant {
+                            guard let plan = CloudRecords.plan(from: record) else { throw SharingError.incompleteSync }
+                            changes.plan = plan
+                        }
+                    } else if record.recordType == CloudRecords.paymentType, !isMine {
+                        // Older clients uploaded private, one-sided moves. They
+                        // are intentionally excluded from shared budgets.
+                        if record["kind"] as? String == Payment.Kind.move.rawValue { continue }
+                        guard let payment = CloudRecords.payment(from: record, remoteCardID: Self.remoteCardID) else { throw SharingError.incompleteSync }
+                        changes.deletions.removeAll { $0 == payment.id }
+                        changes.upserts.removeAll { $0.id == payment.id }
                         changes.upserts.append(payment)
                     }
                 }
-                changes.deletions += batch.deletions
-                    .filter { $0.recordType == CloudRecords.paymentType }
-                    .compactMap { UUID(uuidString: $0.recordID.recordName) }
+                for deletion in batch.deletions where deletion.recordType == CloudRecords.paymentType {
+                    guard let id = UUID(uuidString: deletion.recordID.recordName) else { throw SharingError.incompleteSync }
+                    changes.upserts.removeAll { $0.id == id }
+                    changes.deletions.append(id)
+                }
                 token = batch.changeToken
                 moreComing = batch.moreComing
             }

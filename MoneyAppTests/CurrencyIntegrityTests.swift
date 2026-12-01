@@ -273,3 +273,45 @@ struct ForeignTransferTests {
         #expect(Money.checked(major: Decimal(1), currencyCode: "JPY")?.minorUnits == 1)
     }
 }
+
+@MainActor
+struct FinalFinancialIntegrityTests {
+    @Test func voiceRejectsForeignRecurringWithoutPartialSave() throws {
+        let store = CurrencyIntegrityTests().makeStore()
+        let yen = try #require(store.cards.first { $0.currencyCode == "JPY" })
+        let items = [SpokenPayment(note: "Lunch", minorUnits: 1900, kind: .moneyOut, category: .eatingOut, repeats: nil),
+                     SpokenPayment(note: "Rent", minorUnits: 10000, kind: .moneyOut, category: .bills, repeats: .monthly)]
+        #expect(!store.saveSpoken(items, cardID: yen.id))
+        #expect(store.payments.isEmpty)
+        #expect(store.bills.isEmpty)
+        #expect(store.saveSpoken([items[0]], cardID: yen.id))
+        #expect(store.payments.first?.planAmount.minorUnits == 1000)
+    }
+
+    @Test func linkedPaymentCannotChangeAmountOrKind() throws {
+        let store = CurrencyIntegrityTests().makeStore()
+        let bill = Bill(name: "Rent", amount: Money(minorUnits: 1000, currencyCode: "GBP"), dueDate: store.now)
+        store.addBill(bill)
+        #expect(store.markPaid(bill))
+        let original = try #require(store.payments.first)
+        var changed = original
+        changed.amount.minorUnits = 2000
+        #expect(!store.save(changed))
+        changed = original
+        changed.kind = .moneyIn
+        #expect(!store.save(changed))
+        changed = original
+        changed.note = "Rent paid"
+        #expect(store.save(changed))
+        #expect(store.bills.first(where: { $0.id == bill.id })?.paidOn == changed.date)
+        store.delete(changed)
+        #expect(store.bills.first(where: { $0.id == bill.id })?.paidOn == nil)
+        store.undoLastChange()
+        #expect(store.bills.first(where: { $0.id == bill.id })?.paidOn == changed.date)
+    }
+
+    @Test func overflowingConversionIsNotAccepted() {
+        let rate = RateTable(base: "GBP", rates: ["USD": 100], updatedAt: .now)
+        #expect(rate.convert(Money(minorUnits: Int.max, currencyCode: "GBP"), to: "USD") == nil)
+    }
+}

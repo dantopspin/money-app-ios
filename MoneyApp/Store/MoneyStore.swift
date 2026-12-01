@@ -527,7 +527,18 @@ final class MoneyStore {
     @discardableResult
     func save(_ payment: Payment) -> Bool {
         guard var payment = validatedPayment(payment) else { return false }
-        if let old = payments.first(where: { $0.id == payment.id }), old.addedBy != nil || (old.kind == .move) != (payment.kind == .move) { return false }
+        let old = payments.first(where: { $0.id == payment.id })
+        if let old, old.addedBy != nil || (old.kind == .move) != (payment.kind == .move) { return false }
+        // A linked payment settles a specific obligation. A generic edit
+        // must not change its amount, direction or identity behind that bill.
+        if old?.billID != payment.billID { return false }
+        if let billID = payment.billID {
+            guard let old, payment.kind == .moneyOut, payment.amount == old.amount,
+                  let billIndex = bills.firstIndex(where: { $0.id == billID && $0.paidOn == old.date }),
+                  !payments.contains(where: { $0.id != payment.id && $0.billID == billID }),
+                  payment.date <= now else { return false }
+            bills[billIndex].paidOn = payment.date
+        }
         if let old = payments.first(where: { $0.id == payment.id }), old.amount.currencyCode == payment.amount.currencyCode, old.planAmount.currencyCode == currencyCode, old.date == payment.date {
             payment.planRate = old.planRate
             payment.addedBy = old.addedBy
@@ -623,7 +634,7 @@ final class MoneyStore {
 
     /// Removes a payment. Offers Undo unless the delete is itself an undo.
     func delete(_ payment: Payment, offersUndo: Bool = true) {
-        guard let payment = payments.first(where: { $0.id == payment.id }) else { return }
+        guard !isWriteBlocked, let payment = payments.first(where: { $0.id == payment.id }), payment.addedBy == nil else { return }
         payments.removeAll { $0.id == payment.id }
         var billPaidOn: Date?
         if let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == payment.date }) {
@@ -663,6 +674,10 @@ final class MoneyStore {
         case .deleted(let payment, let billPaidOn):
             let legacyMove = payment.kind == .move && payment.destinationCardID == nil && payment.destinationAmount == nil
             guard !isWriteBlocked, (legacyMove ? card(id: payment.cardID)?.currencyCode == payment.amount.currencyCode : validatedPayment(payment) != nil), !payments.contains(where: { $0.id == payment.id }) else { return }
+            if let billID = payment.billID, billPaidOn != nil {
+                guard bills.contains(where: { $0.id == billID && !$0.isPaid }),
+                      !payments.contains(where: { $0.billID == billID }) else { return }
+            }
             payments.append(payment)
             if let billPaidOn, let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == nil }) {
                 bills[index].paidOn = billPaidOn
@@ -683,7 +698,7 @@ final class MoneyStore {
     func markPaid(_ bill: Bill) -> Bool {
         guard let index = bills.firstIndex(where: { $0.id == bill.id }), !bills[index].isPaid, bills[index].dueDate < plan.end else { return false }
         let current = bills[index]
-        guard let cardID = defaultCard?.id else { post(.paymentNeedsMatchingCard); return false }
+        guard let cardID = defaultCard?.id, defaultCard?.currencyCode == current.amount.currencyCode else { post(.paymentNeedsMatchingCard); return false }
         let payment = Payment(amount: current.amount, category: .bills, cardID: cardID, note: current.name, date: now, billID: current.id)
         guard validatedPayment(payment) != nil else { return false }
         bills[index].paidOn = now
@@ -694,10 +709,14 @@ final class MoneyStore {
 
     /// "Save all": payments said out loud. Repeating ones also become bills,
     /// next due one period from now.
-    func saveSpoken(_ items: [SpokenPayment], cardID: Card.ID) {
+    @discardableResult
+    func saveSpoken(_ items: [SpokenPayment], cardID: Card.ID) -> Bool {
         // Said out loud, an amount is in the currency of the card it goes on.
-        guard !isWriteBlocked, let code = card(id: cardID)?.currencyCode else { post(.paymentNeedsMatchingCard); return }
-        for item in items where item.minorUnits > 0 {
+        guard !isWriteBlocked, let code = card(id: cardID)?.currencyCode, !items.isEmpty,
+              items.allSatisfy({ $0.minorUnits > 0 && $0.kind != .move }),
+              code == currencyCode || !items.contains(where: { $0.repeats != nil && $0.kind == .moneyOut })
+        else { post(.paymentNeedsMatchingCard); return false }
+        for item in items {
             let amount = Money(minorUnits: item.minorUnits, currencyCode: code)
             payments.append(withPlanAmount(Payment(kind: item.kind, amount: amount, category: item.category, cardID: cardID, note: item.note, date: now)))
             if let repeats = item.repeats, item.kind == .moneyOut {
@@ -705,6 +724,7 @@ final class MoneyStore {
             }
         }
         persist()
+        return true
     }
 
     func nextDueDate(after date: Date, repeats: Bill.Repeat) -> Date {
@@ -758,7 +778,8 @@ final class MoneyStore {
     // MARK: Check list
 
     func confirm(_ item: CheckItem) {
-        guard checkItems.contains(where: { $0.id == item.id }), save(item.asPayment) else { return }
+        guard checkItems.contains(where: { $0.id == item.id }) else { return }
+        if !payments.contains(where: { $0.id == item.id }), !save(item.asPayment) { return }
         checkItems.removeAll { $0.id == item.id }
         persist()
     }
@@ -805,10 +826,13 @@ final class MoneyStore {
             payment.planRate = nil
             return payment
         }
-        if let rate = payment.planRate ?? rates?.rate(from: payment.amount.currencyCode, to: currencyCode) {
+        if let rate = payment.planRate ?? rates?.rate(from: payment.amount.currencyCode, to: currencyCode),
+           !rate.isNaN, rate > 0,
+           let converted = Money.checked(major: payment.amount.decimalValue * rate, currencyCode: currencyCode) {
             payment.planRate = rate
-            payment.planAmount = Money(major: payment.amount.decimalValue * rate, currencyCode: currencyCode)
+            payment.planAmount = converted
         } else {
+            payment.planRate = nil
             payment.planAmount = .zero(currencyCode)
         }
         return payment
@@ -868,13 +892,14 @@ final class MoneyStore {
 
     /// Deletes a card and its payments. The last card can't be deleted.
     func deleteCard(id: Card.ID) {
-        guard cards.count > 1, cards.contains(where: { $0.id == id }) else { return }
+        guard !isWriteBlocked, cards.count > 1, cards.contains(where: { $0.id == id }) else { return }
         if lastChange?.payment.touchesCard(id) == true {
             undoTask?.cancel()
             lastChange = nil
         }
         cards.removeAll { $0.id == id }
-        payments.removeAll { $0.touchesCard(id) }
+        let removed = payments.filter { $0.touchesCard(id) }
+        for payment in removed { delete(payment, offersUndo: false) }
         checkItems.removeAll { $0.suggestedCardID == id }
         if defaultCardID == id { defaultCardID = nil }
         refreshOpeningCash()

@@ -156,6 +156,11 @@ struct MoneySnapshot: Codable, Sendable {
             }
             do {
                 let snapshot = try JSONDecoder().decode(MoneySnapshot.self, from: data)
+                if let existing = try read(backup) {
+                    do { _ = try JSONDecoder().decode(MoneySnapshot.self, from: existing) }
+                    catch let error as TooNew { return .tooNew(version: error.version) }
+                    catch { /* A valid main file can replace a corrupt backup. */ }
+                }
                 try? data.write(to: backup, options: [.atomic, .completeFileProtection])
                 return .loaded(snapshot)
             } catch let error as TooNew {

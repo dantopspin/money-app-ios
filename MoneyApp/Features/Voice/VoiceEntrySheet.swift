@@ -28,7 +28,7 @@ struct VoiceEntrySheet: View {
                         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
                             SectionHeader(title: "Check these")
                             ForEach($items) { $item in
-                                SpokenPaymentRow(item: $item, currencyCode: store.currencyCode) {
+                                SpokenPaymentRow(item: $item, currencyCode: store.defaultCard?.currencyCode ?? store.currencyCode) {
                                     withAnimation(.appSmooth) { items.removeAll { $0.id == item.id } }
                                 }
                             }
@@ -88,13 +88,13 @@ struct VoiceEntrySheet: View {
     }
 
     private func parse(_ text: String) {
-        items = SpokenPaymentParser.parse(text, fractionDigits: CurrencyInfo.fractionDigits(for: store.currencyCode))
+        items = SpokenPaymentParser.parse(text, fractionDigits: CurrencyInfo.fractionDigits(for: store.defaultCard?.currencyCode ?? store.currencyCode))
     }
 
     private func saveAll() {
         guard let cardID = store.defaultCard?.id else { return }
         capture.stop()
-        store.saveSpoken(items, cardID: cardID)
+        guard store.saveSpoken(items, cardID: cardID) else { return }
         savedTicks += 1
         dismiss()
         onFinish()
