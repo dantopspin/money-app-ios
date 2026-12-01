@@ -22,7 +22,7 @@ struct SettingsPlanCard: View {
                         .font(.caption)
                         .textCase(.uppercase)
                         .foregroundStyle(Palette.iron)
-                    Text("\(store.plan.limit.formatted(locale: locale, showsFraction: false)) until \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
+                    Text("\(store.plan.limit.formatted(locale: locale)) until \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
                         .font(.medeo(24, weight: .semibold, relativeTo: .title2))
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)

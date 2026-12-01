@@ -17,7 +17,6 @@ struct PlanView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header
-                    PlanHero(daily: previewDaily, days: store.daysUntilPayday, currencyCode: store.currencyCode)
 
                     VStack(alignment: .leading, spacing: 12) {
                         PlanSplitBar(
@@ -35,6 +34,11 @@ struct PlanView: View {
                             step: PlanSplit.step(limit: store.plan.limit.minorUnits, currencyCode: store.currencyCode),
                             currencyCode: store.currencyCode
                         ) { store.setAside($0) }
+                        PlanDailyRate(
+                            daily: previewDaily,
+                            days: store.daysUntilPayday,
+                            currencyCode: store.currencyCode
+                        )
                         Text(splitHint)
                             .font(.rowDetail)
                             .foregroundStyle(Palette.iron)
@@ -247,23 +251,31 @@ struct PlanView: View {
 
 /// The day's number, big, with how many days it's for. Its own view so a drag
 /// on the split redraws only this and the bar.
-private struct PlanHero: View {
+/// What the split above works out to per day, and the one place the two numbers
+/// are told apart.
+///
+/// This was the same size and weight as Today's figure, in the same corner of the
+/// screen, 20p away from it — two headline amounts, both unlabelled, one meaning
+/// "today after what you've spent" and the other "every day until payday". Here it
+/// reads as the result of the split rather than competing with it, and says so.
+private struct PlanDailyRate: View {
     let daily: Int
     let days: Int
     let currencyCode: String
     @Environment(\.locale) private var locale
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(Money(minorUnits: daily, currencyCode: currencyCode).formatted(locale: locale))
-                .font(.entryAmount)
+                .font(.tileValue)
                 .monospacedDigit()
                 .rollingNumber(daily)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-            Text("a day for the next ^[\(days) day](inflect: true)")
-                .font(.medeo(17, relativeTo: .body))
+            Text("every day for the next ^[\(days) day](inflect: true)")
+                .font(.medeo(15, relativeTo: .subheadline))
                 .foregroundStyle(Palette.iron)
+                .lineLimit(2)
         }
         .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)

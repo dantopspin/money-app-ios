@@ -89,6 +89,13 @@ struct PaymentCardFace: View {
                 Text(balance.formatted(locale: locale))
                     .font(.rowDetail)
                     .opacity(0.7)
+            } else if isSelected {
+                // Nothing typed yet, so the big figure is the amount being
+                // entered, not the balance. The word on its own captioned a
+                // number that wasn't there, and read as a balance of zero.
+                Text("Balance \(balance.formatted(locale: locale))")
+                    .font(.rowDetail)
+                    .opacity(0.7)
             } else {
                 Text("Balance")
                     .font(.rowDetail)

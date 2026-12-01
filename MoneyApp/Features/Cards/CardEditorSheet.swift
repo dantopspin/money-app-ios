@@ -55,6 +55,12 @@ struct CardEditorSheet: View {
                     }
                 }
 
+                Section {
+                    Toggle("Money I live on", isOn: $model.isSpendable)
+                } footer: {
+                    Text("Your daily number is shared out from the cards you live on. Turn this off for a credit card or a savings pot: it still shows here and in History, it just isn't money to spend.")
+                }
+
                 if model.isEditing {
                     Section {
                         Button("Delete card", role: .destructive) {

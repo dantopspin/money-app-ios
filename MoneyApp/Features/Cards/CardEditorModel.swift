@@ -15,6 +15,8 @@ final class CardEditorModel {
         }
     }
     var openingBalance: Decimal?
+    /// Whether the daily number is shared out from this card.
+    var isSpendable: Bool
     let editingID: Card.ID?
 
     init(card: Card?, defaultCurrency: String) {
@@ -22,6 +24,7 @@ final class CardEditorModel {
         currencyCode = card?.currencyCode ?? defaultCurrency
         tint = card?.tint ?? .violet
         lastFour = card?.lastFour ?? ""
+        isSpendable = card?.isSpendable ?? true
         editingID = card?.id
         if let card {
             openingBalance = Money(minorUnits: card.openingBalance, currencyCode: card.currencyCode).decimalValue
@@ -45,7 +48,8 @@ final class CardEditorModel {
             name: trimmedName.isEmpty ? String(localized: "Card name") : trimmedName,
             balance: balance ?? Money(minorUnits: openingMinorUnits, currencyCode: currencyCode),
             tint: tint,
-            lastFour: lastFour.count == 4 ? lastFour : nil
+            lastFour: lastFour.count == 4 ? lastFour : nil,
+            caption: isSpendable ? nil : String(localized: "Tracked, not spent from")
         )
     }
 
@@ -56,7 +60,8 @@ final class CardEditorModel {
             currencyCode: currencyCode,
             tint: tint,
             lastFour: lastFour.count == 4 ? lastFour : nil,
-            openingBalance: openingMinorUnits
+            openingBalance: openingMinorUnits,
+            isSpendable: isSpendable
         )
     }
 }

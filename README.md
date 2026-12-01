@@ -48,7 +48,7 @@ See `docs/competitor-teardown.md` for the Traty and Qalta comparison. Added sinc
 - **Say it:** on-device speech. "Coffee 4.50, taxi 12, Netflix 10.99 every month" becomes 3 cards, and repeating items become bills. You can also type the same sentence.
 - **Snap it:** a receipt photo is read on device with Vision. It finds the shop and the TOTAL line and flags a total it isn't sure of.
 - **Siri and Shortcuts:** "How much can I spend today", "Log a payment", and "Catch an Apple Pay payment" for the Wallet transaction automation, which feeds the Check list.
-- **TipKit tips** instead of a blocking tutorial.
+- **A short first-run tour** of two stops, skippable, shown once. TipKit is configured but no tip is written yet, so the one tip on Today is a fixed card.
 - **Main currency** is picked on the first screen.
 - **Charts:** from the chart button on Today. Insight tiles with honest thresholds.
 - **Settings:** reminders, a Haptics toggle and voice language.
@@ -92,6 +92,12 @@ Only cards marked *money you live on* count. A credit card or a savings pot stil
 Plans saved before this keep the figure that was typed in, and take up the derived one at their first rollover.
 
 A move between cards is recorded against one card, so it lowers that card's balance without raising another's. It is left out of L for now.
+
+### Where the money you can spend is counted from
+
+The top tile of Today's card stack totals the cards marked *money I live on*, not every card. Summing a credit card's debt into "money you have" made that tile show less than the single card beneath it and called a liability spending money. Cards that are tracked rather than lived on still show their balance, captioned so.
+
+Existing cards all count as lived on; nothing changes under anyone silently. The switch is on each card in Settings and in Settings › Your plan.
 
 ### If the saved file can't be read
 
@@ -218,8 +224,8 @@ Line and cap heights are measured from the fonts (Medeo Sans 1.3 and 0.71; SF Pr
 - Voice Control understands "Profile", "Inbox" and "Microphone" for the toolbar icons.
 - At accessibility text sizes, payment rows and day headers stack instead of truncating.
 - Decimal pads have a Done button, because they have no return key.
-- Every text colour passes 4.5:1 on the page and on cards, in light and dark. With Increase Contrast on, text colours reach 7:1 and hairlines and the ring 3:1.
-- Light and dark follow the system setting only. There's no in-app theme switch; the HIG advises against one.
+- Every text colour passes 4.5:1 on the page, on cards, on bone and on lavender, in light and dark. With Increase Contrast on, text colours reach 7:1 and hairlines and the ring 3:1. `ContrastTests` resolves each colour through the compiled asset catalog and fails the build otherwise — it was claimed for a while when three colours sat at 4.0.
+- Light and dark follow the system setting by default, and Settings › Appearance can pin either.
 
 ## Not adopted
 
@@ -231,9 +237,9 @@ Samples reviewed and left out, so nobody re-adds them:
   - Toast overlays (LGToasts' view itself, DynamicIslandToast, MToasts): notices reuse the bottom accessory instead of a second floating layer; the island toast uses extra windows and island guesses; MToasts is macOS.
   - Custom menus (GlassMenuEffect, PinterestMenu, MView): system `Menu` and context menus already get Liquid Glass, VoiceOver and keyboard support.
   - Headers and toolbars (TelegramHeader, ScrollToolBarEffect, StickyHeaderList, ThreadsDismiss, RSSheet): the system bars, section headers, sheets and swipe-back cover them.
-  - Onboarding and coach marks (iOSStyleOnBoarding, macOnBoarding, LPOnBoarding, XcodeOnBoarding, User-Tutorial-Screen, HView, PermissionAnimation, CompactNotificationView): the questionnaire onboarding and TipKit already do this job; coach-mark overlays teach by covering the app.
+  - Onboarding and coach marks (iOSStyleOnBoarding, macOnBoarding, LPOnBoarding, XcodeOnBoarding, User-Tutorial-Screen, HView, PermissionAnimation, CompactNotificationView): the questionnaire onboarding does this job. The two-stop tour is as far as covering the app goes.
   - Splash screen: the HIG says a launch screen isn't for branding.
-  - Theme picker (ATPicker): there's no in-app theme by design.
+  - Theme picker (ATPicker): Settings › Appearance is a plain segmented control and needs no component.
   - PayWallEffect: a spinning 3D ring of symbols on a looping linear animation; decoration, and the HIG warns against mistaking that for delight.
   - iOSStyleOnBoarding: a "What's new" tour of screenshots. Worth it once there's a 1.1 to show; there's nothing new in 1.0. For text-only news, `FeatureIntroSheet` already covers it.
   - TickPickerView: a ruler dial. Typing an amount is faster and exact.

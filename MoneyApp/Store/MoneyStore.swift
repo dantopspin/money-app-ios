@@ -262,14 +262,16 @@ final class MoneyStore {
         return totals
     }
 
-    /// The stack's tiles: "All cards" first, then each card.
-    /// The prototype adds only cards in the plan currency to "All cards";
-    /// combined totals at today's rate need an exchange-rate service.
+    /// The stack's tiles: the money you can spend first, then each card.
+    ///
+    /// The total covers the cards you live on, not every card. Adding a credit
+    /// card's debt to "money you have" made the top tile show less than the
+    /// single card under it, and called a liability spending money.
     var cardSummaries: [CardSummary] {
         var total = 0
         var convertedAny = false
         var missing = 0
-        for card in cards {
+        for card in cards where card.isSpendable {
             let balance = balance(of: card)
             if card.currencyCode == currencyCode {
                 total = total.addingClamped(balance.minorUnits)
@@ -280,16 +282,35 @@ final class MoneyStore {
                 missing += 1
             }
         }
+        let trackedCount = cards.count { !$0.isSpendable }
         let caption: String? = if missing > 0 {
             inflected("^[\(missing) card](inflect: true) waiting for rates")
+        } else if trackedCount > 0 {
+            inflected("^[\(trackedCount) card](inflect: true) tracked but not counted")
         } else if convertedAny {
-            String(localized: "All cards at today's rate")
+            String(localized: "Across your cards, at today's rate")
         } else {
-            nil
+            String(localized: "Across the cards you live on")
         }
-        let all = CardSummary(id: .all, name: String(localized: "All cards"), balance: Money(minorUnits: total, currencyCode: currencyCode), tint: .ink, lastFour: nil, caption: caption)
+        let all = CardSummary(
+            id: .all,
+            name: String(localized: "To spend"),
+            balance: Money(minorUnits: total, currencyCode: currencyCode),
+            tint: .ink,
+            lastFour: nil,
+            caption: caption
+        )
         return [all] + cards.map { card in
-            CardSummary(id: .card(card.id), name: card.name, balance: balance(of: card), tint: card.tint, lastFour: card.lastFour)
+            CardSummary(
+                id: .card(card.id),
+                name: card.name,
+                balance: balance(of: card),
+                tint: card.tint,
+                lastFour: card.lastFour,
+                // A card you don't live on still shows its money; it just isn't
+                // described as money you have.
+                caption: card.isSpendable ? nil : String(localized: "Tracked, not spent from")
+            )
         }
     }
 
