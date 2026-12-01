@@ -317,7 +317,7 @@ final class MoneyStore {
                 lastFour: card.lastFour,
                 // A card you don't live on still shows its money, and a card in
                 // the red shows what it is. Neither is "money you have".
-                caption: caption(for: card)
+                caption: cardCaption(for: card)
             )
         }
     }
@@ -328,7 +328,7 @@ final class MoneyStore {
 
     /// What sits under a card's balance in the stack. `nil` keeps the tile's own
     /// default, "Money you have", which is true only of a card in credit.
-    private func caption(for card: Card) -> String? {
+    private func cardCaption(for card: Card) -> String? {
         if !card.isSpendable { return String(localized: "Tracked, not spent from") }
         if balance(of: card).isNegative { return String(localized: "Money you owe") }
         return nil
