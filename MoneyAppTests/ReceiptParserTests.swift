@@ -20,6 +20,12 @@ struct ReceiptParserTests {
         #expect(reading.isTotalConfident)
     }
 
+    @Test("Oversized receipt amounts do not crash")
+    func rejectsOverflow() {
+        #expect(ReceiptParser.amounts(in: "TOTAL 9223372036854775807.99", fractionDigits: 2).isEmpty)
+        #expect(ReceiptParser.amounts(in: "TOTAL 12.50", fractionDigits: -1).isEmpty)
+    }
+
     @Test("Total including VAT counts")
     func inclVat() {
         let reading = ReceiptParser.parse(lines: ["Shop", "Total incl. VAT 12.50"], fractionDigits: 2)
