@@ -58,8 +58,7 @@ struct AddPaymentSheet: View {
                         EmptyView()
                     }
 
-                    PrimaryActionButton(saveTitle, action: save)
-                        .disabled(!model.canSave)
+                    PrimaryActionButton(saveTitle, isEnabled: model.canSave, action: save)
 
                     // Three columns, as on the board: no calculator keys here.
                     Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, keyFill: Palette.paper, onKey: model.press)

@@ -133,6 +133,7 @@ struct CardStep: View {
             }
         }
         .scrollIndicators(.hidden)
+        .scrollEdgeFade()
         .haptic(.selection, trigger: model.cardName)
     }
 

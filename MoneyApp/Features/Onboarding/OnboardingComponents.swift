@@ -69,6 +69,9 @@ struct SetupDots: View {
 struct OnboardingButton: View {
     let title: LocalizedStringResource
     let isDark: Bool
+    /// Not yet available keeps the button's own colour at a lower weight, rather
+    /// than the system's grey fill, which at this size reads as a broken screen.
+    var isEnabled = true
     let action: @MainActor () -> Void
 
     var body: some View {
@@ -78,8 +81,10 @@ struct OnboardingButton: View {
                 .frame(maxWidth: .infinity, minHeight: Metrics.primaryButtonHeight - 20)
         }
         .buttonStyle(.glassProminent)
-        .tint(isDark ? Palette.ink : Palette.violetText)
-        .foregroundStyle(Palette.inkInverse)
+        .tint((isDark ? Palette.ink : Palette.violetText).opacity(isEnabled ? 1 : Metrics.waitingOpacity))
+        .foregroundStyle(Palette.inkInverse.opacity(isEnabled ? 1 : 0.7))
         .controlSize(.large)
+        .disabled(!isEnabled)
+        .animation(.appSnappy, value: isEnabled)
     }
 }

@@ -111,6 +111,7 @@ struct BillsStep: View {
             }
         }
         .scrollIndicators(.hidden)
+        .scrollEdgeFade()
     }
 }
 

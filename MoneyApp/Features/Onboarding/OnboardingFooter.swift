@@ -23,9 +23,12 @@ struct OnboardingFooter: View {
     var body: some View {
         VStack(spacing: 4) {
             if showsButtons {
-                OnboardingButton(title: primaryTitle, isDark: model.step.isDark, action: primaryAction)
-                    .disabled(!model.canContinue || model.isPurchasing || isAskingForReminders || (model.step == .trial && selectedProduct == nil))
-                    .animation(.appSnappy, value: model.canContinue)
+                OnboardingButton(
+                    title: primaryTitle,
+                    isDark: model.step.isDark,
+                    isEnabled: canContinue,
+                    action: primaryAction
+                )
 
                 if let secondaryTitle {
                     Button(action: secondaryAction) {
@@ -33,7 +36,9 @@ struct OnboardingFooter: View {
                             .font(.rowDetail)
                             .frame(minHeight: Metrics.minTapTarget)
                     }
-                    .tint(model.step.isDark ? Palette.ash : Palette.iron)
+                    // Ash on the dark steps measured 1.6:1 — a control you could
+                    // not see, and on Welcome the only way past the paywall.
+                    .tint(Palette.iron)
                 }
             }
         }
@@ -52,6 +57,13 @@ struct OnboardingFooter: View {
         } message: {
             Text("You haven't been charged. Try again, or keep the free version and subscribe later in Settings.")
         }
+    }
+
+    private var canContinue: Bool {
+        model.canContinue
+            && !model.isPurchasing
+            && !isAskingForReminders
+            && !(model.step == .trial && selectedProduct == nil)
     }
 
     /// The number screen hides the buttons when bills are more than the money: its own "Change bills" leads.

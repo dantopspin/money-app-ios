@@ -24,6 +24,10 @@ enum Metrics {
     /// Main buttons are 56 pt tall (spec rule 1).
     static let primaryButtonHeight = 56.0
     /// Apple's minimum tap target.
+    /// A control that isn't available yet keeps its own colour at this weight,
+    /// rather than the system's grey fill.
+    static let waitingOpacity = 0.3
+
     static let minTapTarget = 44.0
     /// How long the Undo accessory stays after a save.
     static let undoWindow = Duration.seconds(5)
