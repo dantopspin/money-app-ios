@@ -8,6 +8,7 @@ struct AmountDisplay: View {
     let currencyCode: String
     let kind: Payment.Kind
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 4) {
@@ -17,18 +18,26 @@ struct AmountDisplay: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .opacity(expressionText == nil ? 0 : 1)
+                .offset(y: expressionText == nil && !reduceMotion ? 4 : 0)
+                .animation(reduceMotion ? nil : .appSmooth, value: expressionText)
 
             Text(resultText)
                 .font(.entryAmount)
                 .foregroundStyle(input.isEmpty ? Palette.ash : (kind == .moneyIn ? Palette.ok : Palette.ink))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                // Typed by you, many times a day: instant, no roll.
-                .rollingNumber(input.minorUnits, animated: false)
+                .rollingNumber(input.minorUnits)
+                .animation(reduceMotion ? nil : .appSmooth, value: showsFraction)
+                .animation(reduceMotion ? nil : .appSmooth, value: input.isEmpty)
+                .animation(reduceMotion ? nil : .appSmooth, value: kind)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Amount \(resultText)"))
+    }
+
+    private var showsFraction: Bool {
+        input.text.contains(".") || input.isCalculating || input.minorUnits % 100 != 0
     }
 
     private var resultText: String {

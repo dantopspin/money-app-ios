@@ -70,10 +70,12 @@ private struct KeypadKeyButton: View {
                 .font(style == .digit ? .medeo(28, weight: .medium, relativeTo: .title) : .medeo(24, weight: .medium, relativeTo: .title2))
                 .frame(maxWidth: style == .digit ? .infinity : 64, minHeight: Metrics.minTapTarget, maxHeight: 64)
                 .frame(minWidth: style == .operation ? Metrics.minTapTarget : nil)
-                .background(style == .digit ? keyFill : Palette.lavender, in: .rect(cornerRadius: Metrics.tileRadius))
                 .contentShape(.rect(cornerRadius: Metrics.tileRadius))
         }
-        .buttonStyle(PressableButtonStyle(pressedScale: 0.94))
+        .buttonStyle(KeypadKeyStyle(
+            fill: style == .digit ? keyFill : Palette.lavender,
+            pressedOverlay: style == .digit ? Palette.ink.opacity(0.08) : Palette.violet.opacity(0.14)
+        ))
         .foregroundStyle(style == .digit ? Palette.ink : Palette.violetText)
         .disabled(!isEnabled)
         .opacity(isEnabled ? 1 : 0)
@@ -95,6 +97,27 @@ private struct KeypadKeyButton: View {
             Text(verbatim: op.symbol)
                 .accessibilityLabel(Text(op.accessibilityName))
         }
+    }
+}
+
+private struct KeypadKeyStyle: ButtonStyle {
+    let fill: Color
+    let pressedOverlay: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background {
+                RoundedRectangle(cornerRadius: Metrics.tileRadius)
+                    .fill(fill)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Metrics.tileRadius)
+                            .fill(pressedOverlay)
+                            .opacity(configuration.isPressed ? 1 : 0)
+                    }
+            }
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
+            .animation(reduceMotion ? nil : .appSmooth, value: configuration.isPressed)
     }
 }
 
