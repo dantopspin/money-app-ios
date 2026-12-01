@@ -73,6 +73,7 @@ final class MoneyStore {
         } catch {
             let store = sample()
             store.recoveryRequired = true
+            store.saveError = error.localizedDescription
             return store
         }
     }
@@ -83,6 +84,7 @@ final class MoneyStore {
         do {
             guard let saved = try MoneySnapshot.read() else { return }
             apply(saved)
+            now = .now
             recoveryRequired = false
             saveError = nil
         } catch {
@@ -543,6 +545,8 @@ final class MoneyStore {
 
     /// Replaces everything with the plan built in onboarding.
     func start(with plan: SpendingPlan, bills: [Bill], card: Card) {
+        undoTask?.cancel()
+        lastChange = nil
         self.plan = plan
         self.bills = bills
         cards = [card]
@@ -596,6 +600,9 @@ final class MoneyStore {
     }
 
     private func apply(_ snapshot: MoneySnapshot) {
+        // Undo belongs to the old dataset and must not resurrect its records.
+        undoTask?.cancel()
+        lastChange = nil
         cards = snapshot.cards
         payments = snapshot.payments
         bills = snapshot.bills

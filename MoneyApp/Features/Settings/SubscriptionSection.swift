@@ -6,6 +6,7 @@ struct SubscriptionSection: View {
     @Environment(PurchaseManager.self) private var purchases
     @State private var isManagePresented = false
     @State private var isRestoring = false
+    @State private var restoreMessage: String?
 
     var body: some View {
         Section {
@@ -23,10 +24,18 @@ struct SubscriptionSection: View {
                 }
             }
             Button("Restore purchases") {
+                guard !isRestoring else { return }
+                isRestoring = true
                 Task {
-                    isRestoring = true
-                    await purchases.restore()
-                    isRestoring = false
+                    defer { isRestoring = false }
+                    do {
+                        try await purchases.restoreWithFeedback()
+                        restoreMessage = purchases.isPro
+                            ? String(localized: "Your Pro subscription is active.")
+                            : String(localized: "No active Pro subscription was found.")
+                    } catch {
+                        restoreMessage = String(localized: "Couldn't restore purchases. Please try again.")
+                    }
                 }
             }
             .disabled(isRestoring)
@@ -34,6 +43,14 @@ struct SubscriptionSection: View {
             SettingsHeader("Subscription")
         }
         .manageSubscriptionsSheet(isPresented: $isManagePresented)
+        .alert("Restore purchases", isPresented: Binding(
+            get: { restoreMessage != nil },
+            set: { if !$0 { restoreMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { restoreMessage = nil }
+        } message: {
+            Text(restoreMessage ?? "")
+        }
     }
 
 }

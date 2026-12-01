@@ -76,7 +76,10 @@ private struct ProMarketing: View {
                 return
             }
             for index in points.indices {
-                try? await Task.sleep(for: .seconds(index == 0 ? 0.15 : 0.12))
+                do {
+                    try await Task.sleep(for: .seconds(index == 0 ? 0.15 : 0.12))
+                } catch { return }
+                guard !Task.isCancelled else { return }
                 withAnimation(.appSmooth) { shown = index + 1 }
             }
         }

@@ -24,6 +24,8 @@ enum CSVImporter {
     }
 
     static func parse(_ text: String, fractionDigits: Int) throws(ImportError) -> Result {
+        // UTF-8 spreadsheet exports may start with a byte-order mark.
+        let text = text.hasPrefix("\u{FEFF}") ? String(text.dropFirst()) : text
         let delimiter = detectDelimiter(String(text.prefix { !$0.isNewline }))
         let lines = splitRecords(in: text, delimiter: delimiter)
             .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -108,6 +110,7 @@ enum CSVImporter {
 
     /// Minor units, signed. "(12.50)" is negative.
     static func parseAmount(_ raw: String, fractionDigits: Int) -> Int? {
+        guard (0...9).contains(fractionDigits) else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
         let isNegative = trimmed.hasPrefix("-") || trimmed.hasPrefix("−") || (trimmed.hasPrefix("(") && trimmed.hasSuffix(")"))
         let kept = trimmed.filter { $0.isNumber || $0 == "," || $0 == "." }
@@ -133,7 +136,10 @@ enum CSVImporter {
         while fraction.count < fractionDigits { fraction += "0" }
         var scale = 1
         for _ in 0..<fractionDigits { scale *= 10 }
-        let minor = whole * scale + (Int(fraction) ?? 0)
+        let (scaled, scaleOverflow) = whole.multipliedReportingOverflow(by: scale)
+        guard !scaleOverflow, let fractionValue = Int(fraction.isEmpty ? "0" : fraction) else { return nil }
+        let (minor, additionOverflow) = scaled.addingReportingOverflow(fractionValue)
+        guard !additionOverflow else { return nil }
         return isNegative ? -minor : minor
     }
 

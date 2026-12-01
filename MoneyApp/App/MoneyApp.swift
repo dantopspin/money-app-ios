@@ -21,6 +21,7 @@ struct MoneyApp: App {
                         Label("Your money couldn't be loaded", systemImage: "exclamationmark.triangle")
                     } description: {
                         Text("Your saved data has not been replaced. Unlock your iPhone and try again.")
+                        if let error = store.saveError { Text(error) }
                     } actions: {
                         Button("Try again") { store.retryRecovery() }
                             .buttonStyle(.glassProminent)
@@ -37,6 +38,7 @@ struct MoneyApp: App {
                 .tint(Palette.violetText)
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .active, store.recoveryRequired { store.retryRecovery() }
             guard !store.recoveryRequired else { return }
             switch phase {
             case .active:

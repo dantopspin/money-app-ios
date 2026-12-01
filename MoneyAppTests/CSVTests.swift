@@ -103,6 +103,25 @@ struct CSVImporterTests {
         #expect(CSVImporter.parseAmount(raw, fractionDigits: digits) == expected)
     }
 
+    @Test("Amounts outside integer storage are rejected instead of trapping")
+    func rejectsOverflow() throws {
+        #expect(CSVImporter.parseAmount(String(Int.max), fractionDigits: 2) == nil)
+        #expect(CSVImporter.parseAmount("92233720368547758.08", fractionDigits: 2) == nil)
+        #expect(CSVImporter.parseAmount("10", fractionDigits: -1) == nil)
+        #expect(CSVImporter.parseAmount("10", fractionDigits: 100) == nil)
+        let csv = "Date,Amount\n2026-11-01,9223372036854775807\n2026-11-02,-2.50"
+        let result = try CSVImporter.parse(csv, fractionDigits: 2)
+        #expect(result.skippedLines == 1)
+        #expect(result.rows.map(\.minorUnits) == [250])
+    }
+
+    @Test("UTF-8 BOM does not hide a quoted date header")
+    func byteOrderMark() throws {
+        let csv = "\u{FEFF}\"Date\",Amount\n2026-11-01,-2.50"
+        let result = try CSVImporter.parse(csv, fractionDigits: 2)
+        #expect(result.rows.count == 1)
+    }
+
     @Test("Quoted fields keep commas and escaped quotes")
     func quotedFields() {
         #expect(CSVImporter.fields(of: #"a,"b, c","say ""hi""",d"#, delimiter: ",") == ["a", "b, c", #"say "hi""#, "d"])

@@ -171,6 +171,7 @@ struct SettingsView: View {
             }
             .tint(Palette.ink)
 
+            #if DEBUG
             Section {
                 Button("Load the sample month", action: store.loadSample)
                 Button("Run onboarding again", action: restartOnboarding)
@@ -179,6 +180,7 @@ struct SettingsView: View {
             } footer: {
                 Text("The sample month is the spec's worked example: £2,000 plan, £700 spent, 3 bills, 13 days left.")
             }
+            #endif
 
             Section {
                 Button(role: .destructive) {

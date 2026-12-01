@@ -28,7 +28,13 @@ extension MoneyStore {
         guard !recoveryRequired else { return }
         let snapshot = widgetSnapshot
         guard snapshot != (lastWidgetSnapshot ?? WidgetSnapshot.load()) else { return }
-        try? snapshot.save()
+        do {
+            try snapshot.save()
+        } catch {
+            // A failed write is not a published snapshot. Leave the cache alone
+            // so a later save can retry, even if the amounts have not changed.
+            return
+        }
         lastWidgetSnapshot = snapshot
         // Only our widget's timeline: cheaper on WidgetKit's reload budget.
         WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.widgetKind)
