@@ -311,8 +311,7 @@ final class MoneyStore {
         if let cached = balancesCache, cached.revision == revision { return cached.value }
         var totals: [Card.ID: Int] = [:]
         for payment in payments {
-            let signed = payment.kind == .moneyIn ? payment.amount.minorUnits : -payment.amount.minorUnits
-            totals[payment.cardID] = (totals[payment.cardID] ?? 0).addingClamped(signed)
+            payment.accumulateMovements(into: &totals)
         }
         balancesCache = (revision, totals)
         return totals
@@ -401,6 +400,7 @@ final class MoneyStore {
                 || String(localized: payment.category.title).localizedStandardContains(query)
                 || payment.amount.decimalValue.description.localizedStandardContains(query)
                 || (card(id: payment.cardID)?.name.localizedStandardContains(query) ?? false)
+                || (payment.destinationCardID.flatMap { card(id: $0) }?.name.localizedStandardContains(query) ?? false)
         }
         let grouped = Dictionary(grouping: matching) { calendar.startOfDay(for: $0.date) }
         return grouped.keys.sorted(by: >).map { day in
@@ -443,8 +443,22 @@ final class MoneyStore {
 
     /// Reject invalid local payment references rather than corrupt card balances.
     private func validatedPayment(_ payment: Payment) -> Payment? {
-        guard !isWriteBlocked, payment.kind != .move, payment.amount.minorUnits > 0,
+        guard !isWriteBlocked, payment.amount.minorUnits > 0,
               let card = card(id: payment.cardID), card.currencyCode == payment.amount.currencyCode else {
+            post(.paymentNeedsMatchingCard)
+            return nil
+        }
+        if payment.kind == .move {
+            // Initial supported flow: same-currency transfers. Crossing the
+            // spendable boundary requires a known plan-currency valuation.
+            guard payment.billID == nil, payment.addedBy == nil,
+                  let destinationID = payment.destinationCardID, destinationID != card.id,
+                  let destination = self.card(id: destinationID),
+                  let credited = payment.destinationAmount,
+                  credited == payment.amount, destination.currencyCode == credited.currencyCode,
+                  card.isSpendable == destination.isSpendable || payment.amount.currencyCode == currencyCode
+            else { post(.paymentNeedsMatchingCard); return nil }
+        } else if payment.destinationCardID != nil || payment.destinationAmount != nil {
             post(.paymentNeedsMatchingCard)
             return nil
         }
@@ -475,7 +489,9 @@ final class MoneyStore {
             category: payment.category,
             cardID: payment.cardID,
             note: payment.note,
-            date: now
+            date: now,
+            destinationCardID: payment.destinationCardID,
+            destinationAmount: payment.destinationAmount
         )
         save(copy)
     }
@@ -655,6 +671,7 @@ final class MoneyStore {
     /// Adds a new card or replaces the one with the same id.
     func upsertCard(_ card: Card) {
         if let index = cards.firstIndex(where: { $0.id == card.id }) {
+            guard cards[index].currencyCode == card.currencyCode || !payments.contains(where: { $0.touchesCard(card.id) }) else { post(.paymentNeedsMatchingCard); return }
             cards[index] = card
         } else {
             cards.append(card)
@@ -666,12 +683,12 @@ final class MoneyStore {
     /// Deletes a card and its payments. The last card can't be deleted.
     func deleteCard(id: Card.ID) {
         guard cards.count > 1, cards.contains(where: { $0.id == id }) else { return }
-        if lastChange?.payment.cardID == id {
+        if lastChange?.payment.touchesCard(id) == true {
             undoTask?.cancel()
             lastChange = nil
         }
         cards.removeAll { $0.id == id }
-        payments.removeAll { $0.cardID == id }
+        payments.removeAll { $0.touchesCard(id) }
         checkItems.removeAll { $0.suggestedCardID == id }
         if defaultCardID == id { defaultCardID = nil }
         refreshOpeningCash()

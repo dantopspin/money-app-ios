@@ -14,6 +14,7 @@ final class AddPaymentModel {
     /// Picked from the note (a past payment with the same note). Marked on its chip.
     private(set) var suggestedCategory: SpendCategory?
     var cardID: Card.ID?
+    var destinationCardID: Card.ID?
     var note: String
     var date: Date
     /// Set when editing an existing payment (or fixing a caught one).
@@ -30,6 +31,7 @@ final class AddPaymentModel {
         category = payment.flatMap { saved -> SpendCategory? in saved.kind == .moneyIn ? nil : saved.category } ?? .groceries
         incomeCategory = payment.flatMap { saved -> SpendCategory? in saved.kind == .moneyIn ? saved.category : nil } ?? .income
         cardID = payment?.cardID
+        destinationCardID = payment?.destinationCardID
         note = payment?.note ?? ""
         date = payment?.date ?? .now
         editingID = payment?.id
@@ -81,7 +83,9 @@ final class AddPaymentModel {
             cardID: cardID,
             note: note.trimmingCharacters(in: .whitespaces),
             date: date,
-            billID: billID
+            billID: billID,
+            destinationCardID: kind == .move ? destinationCardID : nil,
+            destinationAmount: kind == .move ? amount : nil
         )
     }
 }

@@ -8,7 +8,7 @@ enum CardFilter: Hashable, Sendable {
     func includes(_ payment: Payment) -> Bool {
         switch self {
         case .all: true
-        case .card(let id): payment.cardID == id
+        case .card(let id): payment.touchesCard(id)
         }
     }
 }

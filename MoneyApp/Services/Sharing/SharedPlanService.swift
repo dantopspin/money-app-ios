@@ -172,7 +172,7 @@ final class SharedPlanService {
     /// Sends this phone's new, changed and deleted payments (and the owner's plan).
     func upload(payments: [Payment], plan: SpendingPlan) async throws {
         guard var state, let zoneID else { return }
-        let mine = payments.filter { $0.addedBy == nil && $0.date >= state.joinedOn && plan.contains($0.date) }
+        let mine = payments.filter { $0.kind != .move && $0.addedBy == nil && $0.date >= state.joinedOn && plan.contains($0.date) }
         let changed = mine.filter { state.uploaded[$0.id] != CloudRecords.signature(of: $0) }
         // Delete remotely only what this phone actually deleted. Matching against
         // the current cycle instead would wipe everyone's history from the zone the

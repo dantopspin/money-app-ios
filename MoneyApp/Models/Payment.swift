@@ -27,6 +27,9 @@ struct Payment: Identifiable, Hashable, Codable, Sendable {
     var planAmount: Money
     var category: SpendCategory
     var cardID: Card.ID
+    /// Both legs of a transfer live in one record. Nil denotes a legacy one-sided move.
+    var destinationCardID: Card.ID?
+    var destinationAmount: Money?
     var note: String
     var date: Date
     /// Set when this payment pays a bill.
@@ -46,7 +49,9 @@ struct Payment: Identifiable, Hashable, Codable, Sendable {
         cardID: Card.ID,
         note: String = "",
         date: Date = .now,
-        billID: Bill.ID? = nil
+        billID: Bill.ID? = nil,
+        destinationCardID: Card.ID? = nil,
+        destinationAmount: Money? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -57,12 +62,27 @@ struct Payment: Identifiable, Hashable, Codable, Sendable {
         self.note = note
         self.date = date
         self.billID = billID
+        self.destinationCardID = destinationCardID
+        self.destinationAmount = destinationAmount
+    }
+
+    func touchesCard(_ id: Card.ID) -> Bool {
+        cardID == id || (kind == .move && destinationCardID == id)
+    }
+
+    /// Apply both legs to the same ledger pass. Legacy records retain their original behavior.
+    func accumulateMovements(into totals: inout [Card.ID: Int]) {
+        let source = totals[cardID] ?? 0
+        totals[cardID] = kind == .moneyIn ? source.addingClamped(amount.minorUnits) : source.subtractingClamped(amount.minorUnits)
+        if kind == .move, let destinationCardID, let destinationAmount {
+            totals[destinationCardID] = (totals[destinationCardID] ?? 0).addingClamped(destinationAmount.minorUnits)
+        }
     }
 
     /// Another currency with no rate yet: counted as 0 until rates arrive, and the
     /// Today screen says so rather than guessing.
     func isConversionPending(planCurrency: String) -> Bool {
-        amount.currencyCode != planCurrency && planRate == nil
+        kind != .move && amount.currencyCode != planCurrency && planRate == nil
     }
 
     /// Counted spending: money out of any kind, bills included.

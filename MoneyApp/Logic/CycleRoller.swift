@@ -132,8 +132,7 @@ enum CycleRoller {
     ) -> Int {
         var movements: [Card.ID: Int] = [:]
         for payment in payments where payment.date < date {
-            let signed = payment.kind == .moneyIn ? payment.amount.minorUnits : -payment.amount.minorUnits
-            movements[payment.cardID] = (movements[payment.cardID] ?? 0).addingClamped(signed)
+            payment.accumulateMovements(into: &movements)
         }
         var total = 0
         for card in cards where card.isSpendable {
@@ -159,6 +158,17 @@ enum CycleRoller {
             .filter { plan.contains($0.date) && $0.kind == .moneyIn && spendableIDs.contains($0.cardID) }
             .map(\.planAmount.minorUnits)
             .clampedSum
-        return Money(minorUnits: opening.addingClamped(arrived), currencyCode: plan.currencyCode)
+        // Transfers within the same spendability class do not change the budget.
+        // Across the boundary they change the available pool, not income or expenses.
+        let transfers = payments.filter { plan.contains($0.date) && $0.kind == .move }
+        let adjustment = transfers.reduce(0) { total, payment in
+            guard let destination = payment.destinationCardID, payment.destinationAmount != nil,
+                  payment.planAmount.currencyCode == plan.currencyCode else { return total }
+            let sourceSpendable = spendableIDs.contains(payment.cardID)
+            let destinationSpendable = spendableIDs.contains(destination)
+            if sourceSpendable == destinationSpendable { return total }
+            return sourceSpendable ? total.subtractingClamped(payment.planAmount.minorUnits) : total.addingClamped(payment.planAmount.minorUnits)
+        }
+        return Money(minorUnits: max(0, opening.addingClamped(arrived).addingClamped(adjustment)), currencyCode: plan.currencyCode)
     }
 }

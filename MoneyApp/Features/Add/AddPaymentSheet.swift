@@ -55,10 +55,10 @@ struct AddPaymentSheet: View {
                     case .moneyIn:
                         CategoryChips(selection: $model.incomeCategory, options: SpendCategory.incoming, suggested: model.suggestedCategory)
                     case .move:
-                        EmptyView()
+                        destinationPicker
                     }
 
-                    PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil && model.kind != .move, action: save)
+                    PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil && (model.kind != .move || eligibleDestinations.contains { $0.id == model.destinationCardID }), action: save)
 
                     // Three columns, as on the board: no calculator keys here.
                     Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, keyFill: Palette.paper, onKey: model.press)
@@ -168,6 +168,11 @@ struct AddPaymentSheet: View {
                 }
                 Divider()
             }
+            if original?.billID == nil, store.cards.count > 1 {
+                Button { model.kind = .move } label: {
+                    Label { Text("Move between cards") } icon: { Image.app("arrow.left.arrow.right") }
+                }
+            }
             Button { sheet = .newCard } label: {
                 Label { Text("New card") } icon: { Image.app("plus") }
             }
@@ -229,6 +234,30 @@ struct AddPaymentSheet: View {
 
     // MARK: Numbers
 
+    private var eligibleDestinations: [Card] {
+        guard let source = selectedCard else { return [] }
+        return store.cards.filter {
+            $0.id != source.id && $0.currencyCode == source.currencyCode &&
+            ($0.isSpendable == source.isSpendable || source.currencyCode == store.currencyCode)
+        }
+    }
+
+    private var destinationPicker: some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading) {
+            Picker("To account", selection: $model.destinationCardID) {
+                Text("Choose destination").tag(Optional<Card.ID>.none)
+                ForEach(eligibleDestinations) { card in
+                    Text(card.name).tag(Optional(card.id))
+                }
+            }
+            if eligibleDestinations.isEmpty {
+                Text("Choose two compatible accounts in the same currency.")
+                    .font(.rowDetail)
+            }
+        }
+    }
+
     private var selectedCard: Card? {
         model.cardID.flatMap { store.card(id: $0) }
     }
@@ -242,6 +271,9 @@ struct AddPaymentSheet: View {
     /// The card's balance without the payment being edited, so "After this" is right.
     private func balanceBefore(_ card: Card) -> Money {
         let balance = store.balance(of: card)
+        if let original, original.kind == .move, original.destinationCardID == card.id, let amount = original.destinationAmount {
+            return balance - amount
+        }
         guard let original, original.cardID == card.id, original.amount.currencyCode == card.currencyCode else {
             return balance
         }
