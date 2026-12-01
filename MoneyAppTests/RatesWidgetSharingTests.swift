@@ -149,3 +149,35 @@ struct PillGeometryTests {
         #expect(abs(inset - 16.72) < 0.01)
     }
 }
+
+/// What the save guard may and may not reject.
+///
+/// `validatedPayment` once required a card's currency to equal the payment's.
+/// That rejected every foreign-currency spend — the ordinary case abroad, and
+/// the one the plan's conversion is for — so the four tests above failed and
+/// `pendingConversionCount` could never rise above zero. These lock in both
+/// halves of the narrower rule.
+@MainActor
+struct PaymentValidationTests {
+    @Test("A foreign spend saves on a home-currency card")
+    func foreignSpendIsAccepted() throws {
+        let store = MoneyStore.sample()
+        store.rates = RateTable(base: "GBP", rates: ["EUR": Decimal(string: "1.25") ?? 0], updatedAt: .now)
+        let card = try #require(store.cards.first)
+        #expect(card.currencyCode == store.currencyCode)
+        let saved = store.save(Payment(amount: Money(minorUnits: 1_000, currencyCode: "EUR"), category: .eatingOut, cardID: card.id, date: store.now))
+        #expect(saved)
+        #expect(store.payments.last?.planAmount == Money(minorUnits: 800, currencyCode: store.currencyCode))
+    }
+
+    @Test("A move cannot take a currency the card does not hold")
+    func mismatchedMoveIsRejected() throws {
+        let store = MoneyStore.sample()
+        let from = try #require(store.cards.first)
+        let to = try #require(store.cards.last)
+        #expect(from.id != to.id)
+        let move = Payment(kind: .move, amount: Money(minorUnits: 1_000, currencyCode: "EUR"), category: .other, cardID: from.id, date: store.now, destinationCardID: to.id, destinationAmount: Money(minorUnits: 1_000, currencyCode: to.currencyCode))
+        #expect(!store.save(move))
+        #expect(store.payments.contains { $0.id == move.id } == false)
+    }
+}
