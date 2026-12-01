@@ -26,8 +26,18 @@ actor SnapshotWriter {
     private static func commit(_ data: Data, sequence: Int) throws {
         try writeLock.withLock { lastWritten in
             guard sequence > lastWritten else { return }
-            try MoneySnapshot.writeEncoded(data)
+            // Reserve the sequence even when the write fails; an older write
+            // must not become eligible after a newer failed attempt.
             lastWritten = sequence
+            try MoneySnapshot.writeEncoded(data)
+        }
+    }
+
+    /// Deletion shares the same physical-write lock and invalidates all older work.
+    nonisolated static func deleteImmediately(sequence: Int) throws {
+        try writeLock.withLock { lastWritten in
+            lastWritten = max(lastWritten, sequence)
+            try MoneySnapshot.deleteSaved()
         }
     }
 

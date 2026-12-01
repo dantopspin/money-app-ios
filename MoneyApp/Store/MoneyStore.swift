@@ -35,6 +35,7 @@ final class MoneyStore {
     /// on `SnapshotWriter.shared`.
     private static var nextWriteSequence = 0
     @ObservationIgnored private var writeSequence = 0
+    @ObservationIgnored private var pendingWrite: Task<Void, Never>?
     /// Set when the saved file cannot safely be overwritten (newer schema or an
     /// unreadable file that could not be moved aside).
     private(set) var isWriteBlocked = false
@@ -168,7 +169,9 @@ final class MoneyStore {
     }
 
     func deleteAll() throws {
-        try MoneySnapshot.deleteSaved()
+        pendingWrite?.cancel()
+        let sequence = allocateWriteSequence()
+        try SnapshotWriter.deleteImmediately(sequence: sequence)
         clearTransientState()
         apply(.empty(currencyCode: currencyCode, now: now, calendar: calendar))
         loadFailure = nil
@@ -237,8 +240,12 @@ final class MoneyStore {
     }
 
     func persist() {
-        syncDerivedLimit()
         guard !isWriteBlocked else { return }
+        syncDerivedLimit()
+        enqueueWrite()
+    }
+
+    private func didPersist() {
         publishWidgetSnapshot()
         if self === MoneyStore.shared {
             Task { await Reminders.reschedule(for: self) }
@@ -246,7 +253,6 @@ final class MoneyStore {
         if sharing.isActive {
             Task { await syncSharedPlan() }
         }
-        enqueueWrite()
     }
 
     private func allocateWriteSequence() -> Int {
@@ -257,12 +263,17 @@ final class MoneyStore {
 
     private func enqueueWrite() {
         let sequence = allocateWriteSequence()
-        Task { @MainActor [weak self] in
-            guard let self, sequence == self.writeSequence else { return }
+        pendingWrite?.cancel()
+        let value = snapshot
+        pendingWrite = Task { @MainActor [weak self] in
+            guard let self, !Task.isCancelled, sequence == self.writeSequence else { return }
             do {
-                try await SnapshotWriter.shared.write(self.snapshot, sequence: sequence)
+                try await SnapshotWriter.shared.write(value, sequence: sequence)
+                guard !Task.isCancelled, sequence == self.writeSequence else { return }
                 self.saveError = nil
+                self.didPersist()
             } catch {
+                guard !Task.isCancelled, sequence == self.writeSequence else { return }
                 self.saveError = error.localizedDescription
             }
         }
@@ -270,10 +281,12 @@ final class MoneyStore {
 
     private func flush() {
         guard !isWriteBlocked else { return }
+        pendingWrite?.cancel()
         let sequence = allocateWriteSequence()
         do {
             try SnapshotWriter.writeImmediately(snapshot, sequence: sequence)
             saveError = nil
+            didPersist()
         } catch {
             saveError = error.localizedDescription
         }

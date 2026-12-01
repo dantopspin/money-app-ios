@@ -5,6 +5,7 @@ extension MoneyStore {
 
     @discardableResult
     func rollCyclesIfNeeded() -> Bool {
+        guard !isWriteBlocked else { return false }
         let currencyCode = self.currencyCode
         let rates = self.rates
         guard let result = CycleRoller.roll(

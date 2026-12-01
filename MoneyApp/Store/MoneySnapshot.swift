@@ -111,7 +111,7 @@ static func load() -> LoadOutcome {
 let data: Data
 do {
 data = try Data(contentsOf: fileURL)
-} catch CocoaError.fileReadNoSuchFile {
+} catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
 // No main file. The backup is still worth trying: a crash between
 // removing and writing would otherwise lose everything.
 return loadFromBackupIfPresent()
@@ -123,14 +123,19 @@ return .damaged(reason: error.localizedDescription, keptAs: nil)
 
 do {
 let snapshot = try JSONDecoder().decode(MoneySnapshot.self, from: data)
-try? data.write(to: backupURL, options: [.atomic, .completeFileProtection])
+switch loadFromBackupIfPresent() {
+case .tooNew(let version): return .tooNew(version: version)
+case .damaged: break // Preserve unreadable backups rather than overwrite them.
+case .loaded, .empty:
+    try? data.write(to: backupURL, options: [.atomic, .completeFileProtection])
+}
 return .loaded(snapshot)
 } catch let tooNew as TooNew {
 return .tooNew(version: tooNew.version)
 } catch {
 switch loadFromBackupIfPresent() {
 case .loaded(let snapshot):
-_ = keepAside(data)
+guard keepAside(data) != nil else { return .damaged(reason: error.localizedDescription, keptAs: nil) }
 return .loaded(snapshot)
 case .tooNew(let version):
 return .tooNew(version: version)
@@ -145,8 +150,13 @@ private static func loadFromBackupIfPresent() -> LoadOutcome {
 let backup: Data
 do {
 backup = try Data(contentsOf: backupURL)
-} catch CocoaError.fileReadNoSuchFile {
-return .empty
+} catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+do {
+    if let copy = try recoveryCopies().first {
+        return .damaged(reason: "A recovery copy exists.", keptAs: copy.lastPathComponent)
+    }
+    return .empty
+} catch { return .damaged(reason: error.localizedDescription, keptAs: nil) }
 } catch {
 return .damaged(reason: error.localizedDescription, keptAs: nil)
 }
@@ -163,11 +173,11 @@ return .damaged(reason: error.localizedDescription, keptAs: nil)
 
 private static func keepAside(_ data: Data) -> String? {
 let stamp = ISO8601DateFormatter().string(from: .now).replacing(":", with: "-")
-let name = "money-damaged-\(stamp).json"
+let name = "money-damaged-\(stamp)-\(UUID().uuidString).json"
 let url = directory.appending(path: name)
 do {
 try data.write(to: url, options: [.atomic, .completeFileProtection])
-try? FileManager.default.removeItem(at: fileURL)
+try FileManager.default.removeItem(at: fileURL)
 return name
 } catch {
 return nil
@@ -184,8 +194,14 @@ try data.write(to: fileURL, options: [.atomic, .completeFileProtection])
 }
 
 /// Throws if a file is there and couldn't be removed; nothing saved counts as deleted.
+private static func recoveryCopies() throws -> [URL] {
+    try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).filter {
+        $0.lastPathComponent.hasPrefix("money-damaged-") && $0.pathExtension == "json"
+    }
+}
+
 static func deleteSaved() throws {
-for url in [fileURL, backupURL] {
+for url in try recoveryCopies() + [backupURL, fileURL] {
 do {
 try FileManager.default.removeItem(at: url)
 } catch CocoaError.fileNoSuchFile {
