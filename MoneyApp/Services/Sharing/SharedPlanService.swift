@@ -197,7 +197,11 @@ final class SharedPlanService {
         let deletions = removed.map { CKRecord.ID(recordName: $0.uuidString, zoneID: zoneID) }
         let result = try await database.modifyRecords(saving: records, deleting: deletions, savePolicy: .allKeys)
 
+        // An awaited request may finish after the share was stopped or replaced.
         guard self.session == session, self.zoneID == zoneID else { throw SharingError.stopped }
+        // Only what actually landed is recorded as uploaded. Marking a record
+        // sent because the batch returned means a failure inside that batch is
+        // never retried, and the other phone never sees that payment.
         var incomplete = false
         for payment in changed {
             let id = CKRecord.ID(recordName: payment.id.uuidString, zoneID: zoneID)
@@ -210,6 +214,7 @@ final class SharedPlanService {
             switch result.deleteResults[recordID] {
             case .some(.success): state.uploaded[id] = nil
             case .some(.failure(let error)) where (error as? CKError)?.code == .unknownItem:
+                // Already gone is the outcome we wanted.
                 state.uploaded[id] = nil
             default: incomplete = true
             }
