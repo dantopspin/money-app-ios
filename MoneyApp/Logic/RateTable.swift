@@ -16,7 +16,8 @@ struct RateTable: Codable, Equatable, Sendable {
         // amount to nothing and mark it converted, so the payment would count as
         // zero spending and never show as waiting for rates.
         guard let fromRate, let toRate, fromRate > 0, toRate > 0 else { return nil }
-        return toRate / fromRate
+        let result = toRate / fromRate
+        return result.isNaN || result <= 0 ? nil : result
     }
 
     /// Converts and rounds half up to the target currency's own minor units.

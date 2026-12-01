@@ -19,6 +19,14 @@ struct RateTableTests {
         #expect(table.convert(Money(minorUnits: 1_000, currencyCode: "USD"), to: "JPY")?.minorUnits == 1_500)
     }
 
+    @Test("Nonpositive exchange rates never become usable conversions")
+    func rejectsInvalidRates() {
+        let invalid = RateTable(base: "USD", rates: ["GBP": 0, "EUR": -1], updatedAt: .now)
+        #expect(invalid.rate(from: "USD", to: "GBP") == nil)
+        #expect(invalid.rate(from: "USD", to: "EUR") == nil)
+        #expect(invalid.rate(from: "EUR", to: "USD") == nil)
+    }
+
     @Test("Unknown currencies give nil, never a guess")
     func unknown() {
         #expect(table.rate(from: "XYZ", to: "GBP") == nil)

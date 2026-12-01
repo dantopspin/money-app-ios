@@ -30,7 +30,7 @@ struct CatchApplePayIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         let store = MoneyStore.shared
         store.now = .now
-        guard amount > 0 else { return .result() }
+        guard amount.isFinite, amount > 0 else { return .result() }
         // Via a string: Decimal(someDouble) carries the binary artefacts of 4.50
         // straight into a money amount.
         let decimal = Decimal(string: String(amount)) ?? Decimal(amount)

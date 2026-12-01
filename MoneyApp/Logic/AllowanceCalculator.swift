@@ -80,7 +80,9 @@ enum AllowanceCalculator {
         precondition(denominator > 0, "Divide by a positive number of days")
         let quotient = numerator / denominator
         let remainder = numerator % denominator
-        guard abs(remainder) * 2 >= denominator else { return quotient }
+        // Compare against ceil(denominator / 2) rather than doubling the
+        // remainder, which overflows on an amount near the end of Int.
+        guard abs(remainder) >= denominator / 2 + denominator % 2 else { return quotient }
         return quotient + (numerator < 0 ? -1 : 1)
     }
 }

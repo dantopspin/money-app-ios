@@ -22,6 +22,8 @@ final class SpeechCapture {
     private(set) var level: Double = 0
 
     private let engine = AVAudioEngine()
+    @ObservationIgnored private var sessionID: UUID?
+    @ObservationIgnored private var tapInstalled = false
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
     private let recognizer: SFSpeechRecognizer?
@@ -39,7 +41,7 @@ final class SpeechCapture {
     var isListening: Bool { status == .listening }
 
     func toggle() async {
-        if isListening {
+        if sessionID != nil {
             stop()
         } else {
             await start()
@@ -47,15 +49,25 @@ final class SpeechCapture {
     }
 
     func start() async {
+        guard sessionID == nil else { return }
+        let id = UUID()
+        sessionID = id
         guard let recognizer, recognizer.isAvailable else {
+            sessionID = nil
             status = .unavailable
             return
         }
-        guard await SpeechCapture.requestSpeechPermission() else {
+        let speechAllowed = await SpeechCapture.requestSpeechPermission()
+        guard sessionID == id else { return }
+        guard speechAllowed else {
+            sessionID = nil
             status = .denied
             return
         }
-        guard await AVAudioApplication.requestRecordPermission() else {
+        let micAllowed = await AVAudioApplication.requestRecordPermission()
+        guard sessionID == id else { return }
+        guard micAllowed else {
+            sessionID = nil
             status = .denied
             return
         }
@@ -74,8 +86,12 @@ final class SpeechCapture {
             self.request = request
 
             try SpeechCapture.installTap(on: engine.inputNode, request: request) { [weak self] level in
-                Task { @MainActor in self?.level = level }
+                Task { @MainActor in
+                    guard let self, self.sessionID == id else { return }
+                    self.level = level
+                }
             }
+            tapInstalled = true
             engine.prepare()
             try engine.start()
 
@@ -83,7 +99,8 @@ final class SpeechCapture {
             status = .listening
             task = SpeechCapture.recognize(with: recognizer, request: request) { [weak self] text, isFinal, failed in
                 Task { @MainActor in
-                    self?.handle(text: text, isFinal: isFinal, failed: failed)
+                    guard let self, self.sessionID == id else { return }
+                    self.handle(text: text, isFinal: isFinal, failed: failed)
                 }
             }
         } catch {
@@ -113,9 +130,11 @@ final class SpeechCapture {
     }
 
     private func teardown() {
-        if engine.isRunning {
-            engine.stop()
+        sessionID = nil
+        if engine.isRunning { engine.stop() }
+        if tapInstalled {
             engine.inputNode.removeTap(onBus: 0)
+            tapInstalled = false
         }
         task?.cancel()
         task = nil

@@ -9,4 +9,6 @@ struct ImportedRow: Identifiable, Hashable, Sendable {
     var isMoneyIn: Bool
     var note: String
     var category: SpendCategory
+    /// Explicit source currency, if provided by the file. Otherwise use the import default.
+    var currencyCode: String? = nil
 }
