@@ -38,22 +38,48 @@ struct CycleRolloverTests {
 
     // MARK: The defect this file exists for
 
-    @Test("The daily number never freezes at the whole limit after payday")
+    @Test("The daily number never freezes, and today never falls outside the plan")
     func numberNeverFreezes() {
         let start = date(2026, 1, 1)
         let store = makeStore(now: start)
-        let limit = store.plan.limit.minorUnits
+        let cardID = store.cards[0].id
+        var seen: Set<Int> = []
 
-        // Walk 120 days. Without rollover, every day past the first payday divides
-        // by a clamped 1 day and hands back the entire limit, for ever.
+        // Walk 120 days, spending a little each one. Without rollover, every day
+        // past the first payday divides by a clamped 1 day and hands back the
+        // entire limit — the same figure, for ever, however much is spent.
         for offset in 0..<120 {
             store.now = calendar.date(byAdding: .day, value: offset, to: start) ?? start
             store.rollCyclesIfNeeded()
 
-            let daily = store.allowance.dailyAmount
-            #expect(daily < limit, "Day \(offset): the daily number is the whole cycle limit")
             #expect(store.plan.contains(store.startOfToday), "Day \(offset): today fell outside the plan")
             #expect(store.daysUntilPayday >= 1)
+            #expect(store.daysUntilPayday <= store.plan.days(calendar: calendar))
+
+            let daily = store.allowance.dailyAmount
+            #expect(daily <= store.plan.limit.minorUnits, "Day \(offset): a day's share is more than the whole cycle")
+            seen.insert(daily)
+
+            store.save(Payment(amount: gbp(500), category: .eatingOut, cardID: cardID, date: store.now))
+        }
+
+        // Frozen means one figure repeated. A number that is working moves daily.
+        #expect(seen.count > 20, "The daily number took only \(seen.count) values across 120 days")
+    }
+
+    @Test("Spending always moves the number, on every day of four cycles")
+    func spendingAlwaysCounts() {
+        let start = date(2026, 1, 1)
+        let store = makeStore(now: start)
+        let cardID = store.cards[0].id
+
+        for offset in 0..<120 {
+            store.now = calendar.date(byAdding: .day, value: offset, to: start) ?? start
+            store.rollCyclesIfNeeded()
+
+            let before = store.allowance.remainingToday
+            store.save(Payment(amount: gbp(300), category: .eatingOut, cardID: cardID, date: store.now))
+            #expect(store.allowance.remainingToday == before - 300, "Day \(offset): a payment didn't count")
         }
     }
 

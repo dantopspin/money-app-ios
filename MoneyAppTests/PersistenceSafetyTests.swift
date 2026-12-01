@@ -120,7 +120,7 @@ struct PersistenceSafetyTests {
         let json = """
         {"cards":[{"id":"\(UUID().uuidString)","name":"Everyday","currencyCode":"GBP","tint":"violet","openingBalance":100000}],
          "payments":[],"bills":[],
-         "plan":{"limit":{"minorUnits":100000,"currencyCode":"GBP"},"start":0,"end":2592000,"categoryLimits":{}},
+         "plan":{"limit":{"minorUnits":100000,"currencyCode":"GBP"},"start":0,"end":2592000,"categoryLimits":[]},
          "checkItems":[]}
         """
         let snapshot = try JSONDecoder().decode(MoneySnapshot.self, from: Data(json.utf8))
