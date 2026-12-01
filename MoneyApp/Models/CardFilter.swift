@@ -1,6 +1,6 @@
 import Foundation
 
-/// Which card the Today stack is showing. `all` is the virtual "All cards" card.
+/// Which card the Today stack is showing. `all` is the virtual "To spend" card.
 enum CardFilter: Hashable, Sendable {
     case all
     case card(Card.ID)

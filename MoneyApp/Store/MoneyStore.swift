@@ -264,9 +264,14 @@ final class MoneyStore {
 
     /// The stack's tiles: the money you can spend first, then each card.
     ///
-    /// The total covers the cards you live on, not every card. Adding a credit
-    /// card's debt to "money you have" made the top tile show less than the
-    /// single card under it, and called a liability spending money.
+    /// The total covers the cards you live on, and counts no card below zero.
+    /// What you owe on a credit card is an obligation, not negative cash, so
+    /// netting it off made the top tile show less than the single card under it.
+    /// Debt against what you own is a different question, and Your total answers it.
+    ///
+    /// `CycleRoller.spendableCash` clamps the total instead of each card, on
+    /// purpose: an overdrawn current account really does leave less to share out
+    /// between now and payday, and the daily number should take the cautious read.
     var cardSummaries: [CardSummary] {
         var total = 0
         var convertedAny = false
@@ -274,17 +279,20 @@ final class MoneyStore {
         for card in cards where card.isSpendable {
             let balance = balance(of: card)
             if card.currencyCode == currencyCode {
-                total = total.addingClamped(balance.minorUnits)
+                total = total.addingClamped(max(0, balance.minorUnits))
             } else if let converted = toPlanCurrency(balance) {
-                total = total.addingClamped(converted.minorUnits)
+                total = total.addingClamped(max(0, converted.minorUnits))
                 convertedAny = true
             } else {
                 missing += 1
             }
         }
         let trackedCount = cards.count { !$0.isSpendable }
+        let owingCount = cards.count { $0.isSpendable && balance(of: $0).isNegative }
         let caption: String? = if missing > 0 {
             inflected("^[\(missing) card](inflect: true) waiting for rates")
+        } else if owingCount > 0 {
+            inflected("What you owe on ^[\(owingCount) card](inflect: true) isn't taken off")
         } else if trackedCount > 0 {
             inflected("^[\(trackedCount) card](inflect: true) tracked but not counted")
         } else if convertedAny {
@@ -307,15 +315,23 @@ final class MoneyStore {
                 balance: balance(of: card),
                 tint: card.tint,
                 lastFour: card.lastFour,
-                // A card you don't live on still shows its money; it just isn't
-                // described as money you have.
-                caption: card.isSpendable ? nil : String(localized: "Tracked, not spent from")
+                // A card you don't live on still shows its money, and a card in
+                // the red shows what it is. Neither is "money you have".
+                caption: caption(for: card)
             )
         }
     }
 
     func card(id: Card.ID) -> Card? {
         cards.first { $0.id == id }
+    }
+
+    /// What sits under a card's balance in the stack. `nil` keeps the tile's own
+    /// default, "Money you have", which is true only of a card in credit.
+    private func caption(for card: Card) -> String? {
+        if !card.isSpendable { return String(localized: "Tracked, not spent from") }
+        if balance(of: card).isNegative { return String(localized: "Money you owe") }
+        return nil
     }
 
     /// History grouped by day, newest first, filtered by search text and kind.

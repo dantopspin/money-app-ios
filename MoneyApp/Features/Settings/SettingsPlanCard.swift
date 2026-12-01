@@ -33,7 +33,7 @@ struct SettingsPlanCard: View {
             HStack(spacing: 8) {
                 fact("Left today", value: Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode).formatted(locale: locale))
                 fact("Currency", value: store.currencyCode)
-                fact("Money", value: purchases.isPro ? "Pro" : String(localized: "Free"))
+                fact("Subscription", value: purchases.isPro ? "Pro" : String(localized: "Free"))
             }
         }
         .padding(18)
