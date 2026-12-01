@@ -553,17 +553,18 @@ final class MoneyStore {
 
     /// Reject invalid local payment references rather than corrupt card balances.
     ///
-    /// The card must exist, and a move's amount must be in the currency of the
-    /// card it leaves — you cannot take €10 out of a sterling account.
+    /// The card must exist and must be denominated in the payment's currency.
+    /// A euro purchase on a sterling card debits sterling at the bank's rate,
+    /// not euros, so recording EUR against that card would make its balance
+    /// describe money the account never held.
     ///
-    /// Spending and income are deliberately not held to that: paying in euros
-    /// on a sterling card is the ordinary case abroad, and it is the one the
-    /// plan's conversion exists for (`withPlanAmount`, `planRate`,
-    /// `pendingConversionCount`). Requiring the currencies to match here
-    /// rejected every foreign payment and made that conversion unreachable.
+    /// Cross-currency is still supported, and this is what supports it: a card
+    /// may be denominated in any currency, and `withPlanAmount` converts its
+    /// payments into the plan's currency, holding `planRate` so the figure
+    /// stays fixed at what it was worth on the day.
     private func validatedPayment(_ payment: Payment) -> Payment? {
-        guard !isWriteBlocked, payment.amount.minorUnits > 0, let card = card(id: payment.cardID),
-              payment.kind != .move || card.currencyCode == payment.amount.currencyCode else {
+        guard !isWriteBlocked, payment.amount.minorUnits > 0,
+              let card = card(id: payment.cardID), card.currencyCode == payment.amount.currencyCode else {
             post(.paymentNeedsMatchingCard)
             return nil
         }
