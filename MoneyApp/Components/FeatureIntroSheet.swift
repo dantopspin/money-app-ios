@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Apple's "Welcome to…" sheet (Games, Journal, Invites): an icon, a title,
-/// three short points, a privacy note and Continue. Everything arrives in
+/// Apple's "Welcome to…" sheet (Games, Journal, Invites): an icon or visual preview,
+/// a title, three short points, a privacy note and Continue. Everything arrives in
 /// order with a short rise. Used when joining a shared plan, and ready for
 /// "What's new" once there's a version to describe.
 /// Adapted from Balaji Venkatesh's Apple-style onboarding sample.
-struct FeatureIntroSheet<Footer: View>: View {
+struct FeatureIntroSheet<Hero: View, Footer: View>: View {
     struct Point: Identifiable {
         let systemImage: String
         let title: LocalizedStringResource
@@ -13,28 +13,37 @@ struct FeatureIntroSheet<Footer: View>: View {
         var id: String { systemImage }
     }
 
-    let systemImage: String
+    let systemImage: String?
     let title: Text
     let points: [Point]
+    @ViewBuilder let hero: Hero
     @ViewBuilder let footer: Footer
     let onContinue: @MainActor () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// 0 nothing, 1 icon, 2 title, 3… each point, last: footer and button.
+    /// 0 nothing, 1 hero, 2 title, 3… each point, last: footer and button.
     @State private var stage = 0
+
+    init(
+        title: Text,
+        points: [Point],
+        @ViewBuilder hero: () -> Hero,
+        @ViewBuilder footer: () -> Footer,
+        onContinue: @escaping @MainActor () -> Void
+    ) {
+        self.systemImage = nil
+        self.title = title
+        self.points = points
+        self.hero = hero()
+        self.footer = footer()
+        self.onContinue = onContinue
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    Image.app(systemImage)
-                        .font(.heroSymbol)
-                        .foregroundStyle(Palette.inkInverse)
-                        .frame(width: 96, height: 96)
-                        .background(Palette.violet.gradient, in: .rect(cornerRadius: Metrics.cardRadius))
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 40)
-                        .accessibilityHidden(true)
+                    heroHeader
                         .modifier(Reveal(isShown: stage >= 1, reduceMotion: reduceMotion))
 
                     title
@@ -64,17 +73,37 @@ struct FeatureIntroSheet<Footer: View>: View {
         .frame(maxWidth: 480)
         .interactiveDismissDisabled(stage < 3 + points.count)
         .presentationSizing(.form)
-        .task {
-            guard stage == 0 else { return }
+        .task(id: reduceMotion) {
             let last = 3 + points.count
             if reduceMotion {
                 stage = last
                 return
             }
-            for next in 1...last {
+            guard stage < last else { return }
+            let start = max(1, stage + 1)
+            for next in start...last {
                 try? await Task.sleep(for: .seconds(next == 1 ? 0.3 : 0.12))
+                guard !Task.isCancelled else { return }
                 withAnimation(.appSmooth) { stage = next }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var heroHeader: some View {
+        if let systemImage {
+            Image.app(systemImage)
+                .font(.heroSymbol)
+                .foregroundStyle(Palette.inkInverse)
+                .frame(width: 96, height: 96)
+                .background(Palette.violet.gradient, in: .rect(cornerRadius: Metrics.cardRadius))
+                .frame(maxWidth: .infinity)
+                .padding(.top, 40)
+                .accessibilityHidden(true)
+        } else {
+            hero
+                .frame(maxWidth: .infinity)
+                .padding(.top, 24)
         }
     }
 
@@ -98,6 +127,23 @@ struct FeatureIntroSheet<Footer: View>: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension FeatureIntroSheet where Hero == EmptyView {
+    init(
+        systemImage: String,
+        title: Text,
+        points: [Point],
+        @ViewBuilder footer: () -> Footer,
+        onContinue: @escaping @MainActor () -> Void
+    ) {
+        self.systemImage = systemImage
+        self.title = title
+        self.points = points
+        self.hero = EmptyView()
+        self.footer = footer()
+        self.onContinue = onContinue
     }
 }
 

@@ -16,6 +16,11 @@ struct RemindersStep: View {
                     subtitle: "Your number each morning, and a heads-up the day before a bill. Nothing else."
                 )
                 lockScreen
+                Text("You can change or turn off reminders anytime in Settings.")
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.iron)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .multilineTextAlignment(.center)
             }
             .padding(.horizontal)
             .padding(.top, 8)
@@ -24,7 +29,7 @@ struct RemindersStep: View {
         .scrollBounceBehavior(.basedOnSize)
         .softTopEdge()
         .haptic(.impact(flexibility: .soft, intensity: 0.5), trigger: shown)
-        .task { await play() }
+        .task(id: reduceMotion) { await play() }
     }
 
     private var lockScreen: some View {
@@ -41,13 +46,22 @@ struct RemindersStep: View {
                 )
                 .transition(reduceMotion ? .opacity : .appRise)
             }
-            if shown >= 2, let bill = store.bills.first {
-                ReminderBubble(
-                    title: "\(bill.name) is due tomorrow",
-                    time: "yesterday",
-                    detail: "\(amount(bill.amount.minorUnits)) is already counted in your daily number."
-                )
-                .transition(reduceMotion ? .opacity : .appRise)
+            if shown >= 2 {
+                if let bill = store.bills.first {
+                    ReminderBubble(
+                        title: "\(bill.name) is due tomorrow",
+                        time: "yesterday",
+                        detail: "\(amount(bill.amount.minorUnits)) is already counted in your daily number."
+                    )
+                    .transition(reduceMotion ? .opacity : .appRise)
+                } else {
+                    ReminderBubble(
+                        title: "Rent is due tomorrow",
+                        time: "yesterday",
+                        detail: "Already counted in your daily number."
+                    )
+                    .transition(reduceMotion ? .opacity : .appRise)
+                }
             }
         }
         .padding(16)
@@ -73,11 +87,17 @@ struct RemindersStep: View {
         while !Task.isCancelled {
             for stage in 1...2 {
                 try? await Task.sleep(for: .milliseconds(stage == 1 ? 500 : 800))
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, !reduceMotion else {
+                    if reduceMotion { shown = 2 }
+                    return
+                }
                 withAnimation(.appCard) { shown = stage }
             }
             try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, !reduceMotion else {
+                if reduceMotion { shown = 2 }
+                return
+            }
             withAnimation(.appSmooth) { shown = 0 }
         }
     }

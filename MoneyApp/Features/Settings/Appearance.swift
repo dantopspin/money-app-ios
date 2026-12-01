@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Settings › Feel › Appearance: follow the phone, or always light or dark.
+/// Settings › Preferences › Appearance: follow the phone, or always light or dark.
 enum Appearance: String, CaseIterable, Identifiable {
     case auto, light, dark
 
@@ -13,6 +13,22 @@ enum Appearance: String, CaseIterable, Identifiable {
         case .auto: "Auto"
         case .light: "Light"
         case .dark: "Dark"
+        }
+    }
+
+    var subtitle: LocalizedStringResource {
+        switch self {
+        case .auto: "Matches your iPhone"
+        case .light: "Always light"
+        case .dark: "Always dark"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .auto: "circle.lefthalf.filled"
+        case .light: "sun.max"
+        case .dark: "moon"
         }
     }
 

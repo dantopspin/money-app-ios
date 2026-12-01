@@ -119,17 +119,14 @@ struct SettingsView: View {
             RemindersSection()
 
             Section {
-                HStack {
-                    Label { Text("Appearance") } icon: { Image.app("circle.lefthalf.filled") }
-                    Spacer(minLength: 8)
-                    Picker("Appearance", selection: $appearance) {
-                        ForEach(Appearance.allCases) { option in
-                            Text(option.title).tag(option)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
-                    .labelsHidden()
+                NavigationLink {
+                    AppearancePickerView(appearance: $appearance)
+                } label: {
+                    SettingsValueRow(
+                        icon: "circle.lefthalf.filled",
+                        title: "Appearance",
+                        value: String(localized: appearance.title)
+                    )
                 }
                 Toggle(isOn: $hapticsEnabled) {
                     Label { Text("Haptics") } icon: { Image.app("iphone.radiowaves.left.and.right") }
@@ -285,6 +282,58 @@ private extension HoldToConfirm {
         failureMessage: "Couldn't finish deleting. Stop sharing first if needed, then try again.",
         caution: "This can't be undone."
     ) }
+}
+
+private struct AppearancePickerView: View {
+    @Binding var appearance: Appearance
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(Appearance.allCases) { option in
+                    Button {
+                        appearance = option
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image.app(option.systemImage)
+                                .foregroundStyle(Palette.ink)
+                                .frame(width: 28, height: 28)
+                                .background(Palette.bone, in: .rect(cornerRadius: Metrics.chipRadius))
+                                .accessibilityHidden(true)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(option.title)
+                                    .font(.rowTitle)
+                                    .foregroundStyle(Palette.ink)
+                                Text(option.subtitle)
+                                    .font(.rowDetail)
+                                    .foregroundStyle(Palette.iron)
+                            }
+
+                            Spacer(minLength: 8)
+
+                            if appearance == option {
+                                Image.app("checkmark")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(Palette.violetText)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .frame(minHeight: Metrics.minTapTarget)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(appearance == option ? .isSelected : [])
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Palette.ground)
+        .softTopEdge()
+        .navigationTitle("Appearance")
+        .toolbarTitleDisplayMode(.inline)
+        .haptic(.selection, trigger: appearance)
+    }
 }
 
 #Preview {
