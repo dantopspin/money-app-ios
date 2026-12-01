@@ -28,7 +28,7 @@ extension MoneyStore {
     func publishWidgetSnapshot() {
         let snapshot = widgetSnapshot
         guard snapshot != (lastWidgetSnapshot ?? WidgetSnapshot.load()) else { return }
-        try? snapshot.save()
+        do { try snapshot.save() } catch { return }
         lastWidgetSnapshot = snapshot
         // Only our widget's timeline: cheaper on WidgetKit's reload budget.
         WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.widgetKind)

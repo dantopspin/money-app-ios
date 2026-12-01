@@ -16,7 +16,17 @@ struct RootView: View {
         @Bindable var store = store
 
         ZStack {
-            if hasFinishedOnboarding {
+            if store.isWriteBlocked {
+                VStack(spacing: 16) {
+                    Text("Your saved data is unavailable")
+                        .font(.sectionTitle)
+                    Text("Your records are protected. Try again after unlocking your iPhone, or update Money if your data was saved by a newer version.")
+                        .font(.rowDetail)
+                        .multilineTextAlignment(.center)
+                    PrimaryActionButton("Try again") { store.retryLoad() }
+                }
+                .padding()
+            } else if hasFinishedOnboarding {
                 MainTabView()
                     .transition(.opacity)
             } else {

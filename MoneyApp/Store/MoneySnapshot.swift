@@ -130,44 +130,57 @@ struct MoneySnapshot: Codable, Sendable {
     }
 
     static func load() -> LoadOutcome {
-        guard let data = try? Data(contentsOf: fileURL) else {
-            // No main file. The backup is still worth trying: a crash between
-            // removing and writing would otherwise lose everything.
-            if let backup = try? Data(contentsOf: backupURL),
-               let snapshot = try? JSONDecoder().decode(MoneySnapshot.self, from: backup) {
-                return .loaded(snapshot)
-            }
-            return .empty
-        }
+        load(from: directory)
+    }
 
+    /// Only an explicit file-not-found error is an empty store. Protected data
+    /// and other I/O failures must never trigger first-run or backup replacement.
+    static func load(from directory: URL) -> LoadOutcome {
+        let main = directory.appending(path: "money.json")
+        let backup = directory.appending(path: "money-backup.json")
+        func read(_ url: URL) throws -> Data? {
+            do { return try Data(contentsOf: url) }
+            catch CocoaError.fileReadNoSuchFile { return nil }
+            catch CocoaError.fileNoSuchFile { return nil }
+        }
         do {
-            let snapshot = try JSONDecoder().decode(MoneySnapshot.self, from: data)
-            try? data.write(to: backupURL, options: [.atomic, .completeFileProtection])
-            return .loaded(snapshot)
-        } catch let tooNew as TooNew {
-            return .tooNew(version: tooNew.version)
-        } catch {
-            if let backup = try? Data(contentsOf: backupURL),
-               let snapshot = try? JSONDecoder().decode(MoneySnapshot.self, from: backup) {
-                // The main file is bad but yesterday's is good. Keep the bad one
-                // aside; the next save writes a clean main file from the backup.
-                _ = keepAside(data)
-                return .loaded(snapshot)
+            guard let data = try read(main) else {
+                guard let copy = try read(backup) else { return .empty }
+                return .loaded(try JSONDecoder().decode(MoneySnapshot.self, from: copy))
             }
-            let kept = keepAside(data)
-            return .damaged(reason: error.localizedDescription, keptAs: kept)
+            do {
+                let snapshot = try JSONDecoder().decode(MoneySnapshot.self, from: data)
+                try? data.write(to: backup, options: [.atomic, .completeFileProtection])
+                return .loaded(snapshot)
+            } catch let error as TooNew {
+                return .tooNew(version: error.version)
+            } catch {
+                if let copy = try read(backup) {
+                    // Never replace a newer or inaccessible backup with an empty store.
+                    let snapshot = try JSONDecoder().decode(MoneySnapshot.self, from: copy)
+                    guard keepAside(data, in: directory) != nil else {
+                        return .damaged(reason: error.localizedDescription, keptAs: nil)
+                    }
+                    return .loaded(snapshot)
+                }
+                return .damaged(reason: error.localizedDescription, keptAs: keepAside(data, in: directory))
+            }
+        } catch let error as TooNew {
+            return .tooNew(version: error.version)
+        } catch {
+            return .damaged(reason: error.localizedDescription, keptAs: nil)
         }
     }
 
     /// Moves an unreadable file out of the way under a dated name and returns it.
     /// Nothing is ever deleted: it may be the only copy of someone's records.
-    private static func keepAside(_ data: Data) -> String? {
+    private static func keepAside(_ data: Data, in directory: URL) -> String? {
         let stamp = ISO8601DateFormatter().string(from: .now).replacing(":", with: "-")
-        let name = "money-damaged-\(stamp).json"
+        let name = "money-damaged-\(stamp)-\(UUID().uuidString).json"
         let url = directory.appending(path: name)
         do {
             try data.write(to: url, options: [.atomic, .completeFileProtection])
-            try? FileManager.default.removeItem(at: fileURL)
+            try FileManager.default.removeItem(at: directory.appending(path: "money.json"))
             return name
         } catch {
             return nil
@@ -181,7 +194,8 @@ struct MoneySnapshot: Codable, Sendable {
 
     /// Throws if a file is there and couldn't be removed; nothing saved counts as deleted.
     static func deleteSaved() throws {
-        for url in [fileURL, backupURL] {
+        let damaged = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.hasPrefix("money-damaged-") && $0.pathExtension == "json" }
+        for url in damaged + [backupURL, fileURL] {
             do {
                 try FileManager.default.removeItem(at: url)
             } catch CocoaError.fileNoSuchFile {

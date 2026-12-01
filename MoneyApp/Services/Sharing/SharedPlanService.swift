@@ -43,12 +43,14 @@ final class SharedPlanService {
         case notSignedIn
         case stopped
         case incompleteSync
+        case leaveBeforeDeleting
 
         var errorDescription: String? {
             switch self {
             case .notSignedIn: String(localized: "Sign in to iCloud in Settings to share a plan.")
             case .stopped: String(localized: "This shared plan was stopped by its owner.")
             case .incompleteSync: String(localized: "Some shared changes could not be synced. Try again.")
+            case .leaveBeforeDeleting: String(localized: "Leave or stop the shared plan before deleting your data.")
             }
         }
     }

@@ -121,7 +121,6 @@ final class MoneyStore {
                 needsNewerApp: true
             )
             store.isWriteBlocked = true
-            UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
             return store
         case .damaged(let reason, let keptAs):
             let currency = Locale.current.currency?.identifier ?? "USD"
@@ -132,14 +131,28 @@ final class MoneyStore {
                 writer: .shared
             )
             store.loadFailure = LoadFailure(reason: reason, keptAs: keptAs)
-            // There is nothing to show, so the app has to be set up again.
-            UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
+            store.isWriteBlocked = true
             return store
         }
     }
 
     func clearLoadFailure() {
+        guard !isWriteBlocked else { return }
         loadFailure = nil
+    }
+
+    /// Re-read after protected storage becomes available. Never accept a missing
+    /// file as recovery if we already knew that records existed.
+    func retryLoad() {
+        guard isWriteBlocked else { return }
+        switch MoneySnapshot.load() {
+        case .loaded(let saved):
+            apply(saved)
+            loadFailure = nil
+            isWriteBlocked = false
+            saveError = nil
+        default: break
+        }
     }
 
     /// Gives up on a file this build can't read and starts again. The only way
@@ -834,13 +847,18 @@ final class MoneyStore {
     /// What is left is empty. Loading the sample month here means someone who asked
     /// to erase their records is handed invented ones that look like theirs.
     func deleteAll() throws {
+        guard !sharing.isActive else { throw SharedPlanService.SharingError.leaveBeforeDeleting }
         pendingWrite?.cancel()
         writeSequence += 1
         try writer?.delete(sequence: writeSequence)
         apply(.empty(currencyCode: currencyCode, now: now, calendar: calendar))
         loadFailure = nil
         isWriteBlocked = false
-        if writer != nil { UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding") }
+        if writer != nil {
+            UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
+            publishWidgetSnapshot()
+            Task { await Reminders.reschedule(for: self) }
+        }
     }
 
     // MARK: Persistence
@@ -873,6 +891,10 @@ final class MoneyStore {
     func persist() {
         syncDerivedLimit()
         guard !isWriteBlocked, writer != nil else { return }
+        enqueueWrite()
+    }
+
+    private func didPersist() {
         publishWidgetSnapshot()
         if self === MoneyStore.shared {
             // A paid bill or a new payment changes tomorrow's reminders.
@@ -881,7 +903,6 @@ final class MoneyStore {
         if sharing.isActive {
             Task { await syncSharedPlan() }
         }
-        enqueueWrite()
     }
 
     /// Hands the file to `SnapshotWriter` and lets the main actor carry on.
@@ -898,7 +919,9 @@ final class MoneyStore {
             }.value
             guard sequence == self.writeSequence else { return }
             switch result {
-            case .success: self.saveError = nil
+            case .success:
+                self.saveError = nil
+                self.didPersist()
             case .failure(let error): self.saveError = error.localizedDescription
             }
         }
@@ -912,6 +935,7 @@ final class MoneyStore {
         do {
             try writer.write(snapshot, sequence: sequence)
             saveError = nil
+            didPersist()
         } catch {
             saveError = error.localizedDescription
         }

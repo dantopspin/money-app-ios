@@ -280,7 +280,7 @@ private extension HoldToConfirm {
         holdLabel: "Hold to delete",
         workingLabel: "Deleting…",
         doneLabel: "Deleted",
-        failureMessage: "Couldn't delete. Nothing was removed. Try again.",
+        failureMessage: "Couldn't finish deleting. Stop sharing first if needed, then try again.",
         caution: "This can't be undone."
     ) }
 }
