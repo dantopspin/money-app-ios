@@ -68,27 +68,57 @@ struct HistoryScanBenchmarks {
         Double(duration.components.attoseconds) / 1e15 + Double(duration.components.seconds) * 1_000
     }
 
-    @Test("History's default view, with no search")
-    func defaultView() {
+    /// Each keystroke is a query nobody has asked for before, so a cache of the
+    /// last result can't answer it. Measuring the same query five times and
+    /// taking the fastest measures the cache instead of the work, which is how
+    /// a 224 ms keystroke first appeared to become 0.0006 ms.
+    @Test("Typing in History, one keystroke at a time")
+    func searchKeystroke() {
         let store = store(payments: Self.paymentCount)
-        let elapsed = fastest { _ = store.daySections(matching: "", filter: .all) }
-        print("BENCH daySections empty query, \(Self.paymentCount) payments: \(milliseconds(elapsed)) ms")
+        // As a real session would: History has already drawn once.
+        _ = store.daySections(matching: "", filter: .all)
+
+        let typed = ["c", "co", "cof", "coff", "coffe", "coffee"]
+        let clock = ContinuousClock()
+        let elapsed = clock.measure {
+            for query in typed { _ = store.daySections(matching: query, filter: .all) }
+        }
+        let each = milliseconds(elapsed) / Double(typed.count)
+        print("BENCH daySections per keystroke, \(Self.paymentCount) payments: \(each) ms")
+        #expect(each < 2_000)
+    }
+
+    /// The first draw after a change, when the index has to be built again.
+    @Test("History's first draw after a payment is saved")
+    func firstDrawAfterAChange() {
+        let store = store(payments: Self.paymentCount)
+        _ = store.daySections(matching: "", filter: .all)
+        // Any change invalidates the index; this is the cost of rebuilding it.
+        store.now = store.now.addingTimeInterval(1)
+
+        let clock = ContinuousClock()
+        let elapsed = clock.measure { _ = store.daySections(matching: "", filter: .all) }
+        print("BENCH daySections cold, index rebuilt, \(Self.paymentCount) payments: \(milliseconds(elapsed)) ms")
         #expect(milliseconds(elapsed) < 2_000)
     }
 
-    @Test("A keystroke in History's search field")
-    func searchKeystroke() {
+    /// Redrawing without anything changing, which the body does often.
+    @Test("History redrawn with nothing changed")
+    func warmRedraw() {
         let store = store(payments: Self.paymentCount)
-        let elapsed = fastest { _ = store.daySections(matching: "coff", filter: .all) }
-        print("BENCH daySections search \"coff\", \(Self.paymentCount) payments: \(milliseconds(elapsed)) ms")
-        #expect(milliseconds(elapsed) < 2_000)
+        _ = store.daySections(matching: "", filter: .all)
+        let elapsed = fastest { _ = store.daySections(matching: "", filter: .all) }
+        print("BENCH daySections warm redraw, \(Self.paymentCount) payments: \(milliseconds(elapsed)) ms")
+        #expect(milliseconds(elapsed) < 50)
     }
 
     @Test("The search suggestions, which run on every pass of the body")
     func suggestions() {
         let store = store(payments: Self.paymentCount)
-        let elapsed = fastest { _ = store.suggestedHistoryTokens(excluding: []) }
-        print("BENCH suggestedHistoryTokens, \(Self.paymentCount) payments: \(milliseconds(elapsed)) ms")
+        store.now = store.now.addingTimeInterval(1)
+        let clock = ContinuousClock()
+        let elapsed = clock.measure { _ = store.suggestedHistoryTokens(excluding: []) }
+        print("BENCH suggestedHistoryTokens cold, \(Self.paymentCount) payments: \(milliseconds(elapsed)) ms")
         #expect(milliseconds(elapsed) < 500)
     }
 
