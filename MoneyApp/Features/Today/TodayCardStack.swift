@@ -19,6 +19,7 @@ struct TodayCardStack: View {
     let onEdit: @MainActor (CardFilter) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Card height and the strip each stacked card shows grow with Dynamic Type, so the
     /// name and balance never clip; capped so the deck still fits a screen at AX sizes.
@@ -33,7 +34,7 @@ struct TodayCardStack: View {
     @Environment(AppRouter.self) private var router
 
     private var cardHeight: CGFloat { min(scaledCardHeight, 300) }
-    private var peek: CGFloat { min(scaledPeek, 96) }
+    private var peek: CGFloat { dynamicTypeSize.isAccessibilitySize ? max(104, min(scaledPeek * 1.35, 170)) : min(scaledPeek, 96) }
     /// Where the other cards wait while one is raised: under its payments.
     private var tuckedTop: CGFloat { cardHeight + 12 + paymentsHeight + 16 }
 
@@ -103,10 +104,11 @@ struct TodayCardStack: View {
         return Button {
             raised = raised == card.id ? nil : card.id
         } label: {
-            StackCardFace(card: card, height: cardHeight)
+            StackCardFace(card: card, height: cardHeight, peek: peek, isExpanded: raised == card.id, showsFullFace: raised == card.id || (raised == nil && index == cards.count - 1))
         }
         .buttonStyle(.pressable)
         .matchedTransitionSource(id: ZoomSource.card(editorID(of: card)), in: zoom)
+        .opacity(reduceMotion && raised != nil && raised != card.id ? 0.85 : 1)
         .scaleEffect(position.scale, anchor: .top)
         .offset(y: position.top)
         .zIndex(position.z)
@@ -130,10 +132,14 @@ struct TodayCardStack: View {
     /// The board's positions: stacked by `peek` at rest; raised card on top and the
     /// others tucked under the payments, each a little smaller.
     private func placement(of card: CardSummary, index: Int) -> (top: CGFloat, scale: CGFloat, z: Double) {
-        guard let raised else { return (CGFloat(index) * (peek + spread), 1, Double(index)) }
+        guard let raised else {
+            let depth = max(0, cards.count - 1 - index)
+            let scale = reduceMotion || dynamicTypeSize.isAccessibilitySize ? 1 : 1 - min(CGFloat(depth) * 0.012, 0.036)
+            return (CGFloat(index) * (peek + spread), scale, Double(index))
+        }
         if card.id == raised { return (0, 1, 100) }
         let behind = cards.prefix(index).filter { $0.id != raised }.count
-        return (tuckedTop + CGFloat(behind) * 10, max(0.65, 0.92 - CGFloat(behind) * 0.03), Double(50 - behind))
+        return (tuckedTop + CGFloat(behind) * 10, reduceMotion ? 1 : max(0.76, 0.94 - CGFloat(behind) * 0.025), Double(50 - behind))
     }
 
     /// Extra gap per card while the page is pulled past its top: a fifth of the pull,
@@ -154,7 +160,8 @@ struct TodayCardStack: View {
 
     private var stackHeight: CGFloat {
         let tucked = CGFloat(max(0, cards.count - 2)) * 10
-        return raised == nil ? cardHeight + CGFloat(max(0, cards.count - 1)) * peek : tuckedTop + peek + tucked
+        if raised == nil { return cards.isEmpty ? 0 : cardHeight + CGFloat(max(0, cards.count - 1)) * peek }
+        return cards.count > 1 ? tuckedTop + cardHeight + tucked : cardHeight + 12 + paymentsHeight
     }
 
     /// Runs once, on the Today that follows onboarding (`AppRouter.isArrivingFromOnboarding`).
@@ -204,44 +211,116 @@ private struct StackAssembly: ViewModifier {
     }
 }
 
-/// One card in the stack: name and balance along the top strip (the part that
-/// shows when stacked), and a caption at the bottom.
+/// One continuous card surface. The visible strip stays readable in the pile;
+/// the front or selected card has room for a display balance.
 private struct StackCardFace: View {
     let card: CardSummary
     let height: CGFloat
+    let peek: CGFloat
+    let isExpanded: Bool
+    let showsFullFace: Bool
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var amount: String { card.balance.formatted(locale: locale) }
+    private var isAggregate: Bool { card.id == .all }
 
     var body: some View {
-        VStack(alignment: .leading) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(card.name)
-                    .font(.medeo(17, weight: .semibold, relativeTo: .body))
+        VStack(alignment: .leading, spacing: 0) {
+            header
+                .frame(height: peek, alignment: .center)
+            if showsFullFace {
+                Spacer(minLength: 4)
+                Text(amount)
+                    .font(.screenValue)
+                    .tracking(-0.5)
                     .lineLimit(1)
-                Spacer(minLength: 8)
-                Text(card.balance.formatted(locale: locale))
-                    .font(.medeo(17, weight: .semibold, relativeTo: .body))
-                    .monospacedDigit()
-                    .lineLimit(1)
+                    .minimumScaleFactor(0.45)
                     .rollingNumber(card.balance.minorUnits)
+                    .transition(reduceMotion ? .identity : .opacity)
+                Spacer(minLength: 4)
+                HStack(alignment: .bottom, spacing: 8) {
+                    Text(caption)
+                        .font(.rowDetail)
+                        .foregroundStyle(card.tint.secondaryForeground)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 0)
+                    Image.app(isAggregate ? "square.stack" : "creditcard")
+                        .font(.title3)
+                        .foregroundStyle(card.tint.secondaryForeground)
+                        .accessibilityHidden(true)
+                }
+                .padding(.bottom, 16)
+            } else {
+                Spacer(minLength: 0)
             }
-            Spacer()
-            Text(caption)
-                .font(.rowDetail)
-                .foregroundStyle(card.tint.secondaryForeground)
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 18)
-        .frame(maxWidth: .infinity)
-        .frame(height: height)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: height, alignment: .top)
         .foregroundStyle(card.tint.foreground)
         .background(card.tint.background, in: .rect(cornerRadius: Metrics.cardRadius))
+        // A fine rim, not a gradient over the text: the tested tint pairs stay intact.
         .overlay {
             RoundedRectangle(cornerRadius: Metrics.cardRadius)
                 .strokeBorder(card.tint.border, lineWidth: 1)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                .strokeBorder(card.tint.foreground.opacity(contrast == .increased ? 0.18 : 0.09), lineWidth: 0.5)
+        }
+        .clipShape(.rect(cornerRadius: Metrics.cardRadius))
+        .background {
+            RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                .fill(card.tint.background)
+                .shadow(color: Palette.obsidian.opacity(colorScheme == .dark ? 0.30 : 0.13), radius: isExpanded ? 9 : 4, y: isExpanded ? 4 : 2)
         }
         .contentShape(.rect(cornerRadius: Metrics.cardRadius))
+        .accessibilityElement(children: .ignore)
+    }
+
+    private var header: some View {
+        ViewThatFits(in: .horizontal) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                HStack(spacing: 8) {
+                    name
+                    Spacer(minLength: 4)
+                    if !showsFullFace { compactAmount }
+                }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                name
+                if !showsFullFace { compactAmount }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var name: some View {
+        HStack(spacing: 6) {
+            if isAggregate {
+                Image.app("square.stack")
+                    .font(.rowDetail)
+                    .accessibilityHidden(true)
+            }
+            Text(card.name)
+                .font(.rowTitle)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(card.tint.foreground)
+    }
+
+    private var compactAmount: some View {
+        Text(amount)
+            .font(.rowValue)
+            .tracking(-0.25)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .rollingNumber(card.balance.minorUnits)
+            .layoutPriority(1)
     }
 
     private var caption: String {
@@ -258,7 +337,13 @@ private struct RaisedCardPayments: View {
 
     var body: some View {
         let payments = Array(store.payments.filter { filter.includes($0) }.sorted { $0.date > $1.date }.prefix(3))
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Recent payments")
+                .font(.sectionTitle)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, 16)
+                .padding(.top, 14)
+                .padding(.bottom, 8)
             if payments.isEmpty {
                 Text("No payments on this card yet.")
                     .font(.rowDetail)
