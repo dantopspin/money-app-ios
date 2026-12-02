@@ -161,7 +161,7 @@ struct MoneySnapshot: Codable, Sendable {
                     catch let error as TooNew { return .tooNew(version: error.version) }
                     catch { /* A valid main file can replace a corrupt backup. */ }
                 }
-                try? data.write(to: backup, options: [.atomic, .completeFileProtection])
+                try? data.write(to: backup, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
                 return .loaded(snapshot)
             } catch let error as TooNew {
                 return .tooNew(version: error.version)
@@ -200,7 +200,7 @@ struct MoneySnapshot: Codable, Sendable {
 
     func save() throws {
         let data = try JSONEncoder().encode(self)
-        try data.write(to: MoneySnapshot.fileURL, options: [.atomic, .completeFileProtection])
+        try data.write(to: MoneySnapshot.fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     /// Throws if a file is there and couldn't be removed; nothing saved counts as deleted.

@@ -123,20 +123,20 @@ enum CSVImporter {
 
     // MARK: Amounts
 
-    /// Minor units, signed. Handles "-12.50", "£-12.50", "12.50-", and "(12.50)".
+    /// Minor units, signed. Handles "-12.50", "£-12.50", "12.50-" and "(12.50)"; a reference after the amount adds nothing.
     static func parseAmount(_ raw: String, fractionDigits: Int) -> Int? {
         guard (0...9).contains(fractionDigits) else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        let firstDigit = trimmed.firstIndex(where: \.isNumber)
-        let lastDigit = trimmed.lastIndex(where: \.isNumber)
-        let leading = firstDigit.map { trimmed[..<$0].trimmingCharacters(in: .whitespaces) } ?? ""
-        let trailing = lastDigit.map { trimmed[trimmed.index(after: $0)...].trimmingCharacters(in: .whitespaces) } ?? ""
-        let isNegative = (trimmed.hasPrefix("(") && trimmed.hasSuffix(")"))
+        guard let number = number(in: trimmed) else { return nil }
+        let kept = number.text
+        // The sign sits beside the number: "-12.50", "£-12.50", "12.50-", "(12.50)".
+        // A hyphen further on ("12.50 ref A-") is part of a reference, not a sign.
+        let leading = number.before.trimmingCharacters(in: .whitespaces)
+        let trailing = number.after.trimmingCharacters(in: .whitespaces)
+        let isNegative = (leading.hasPrefix("(") && trailing.hasPrefix(")"))
             || leading.hasPrefix("-") || leading.hasPrefix("−")
             || leading.hasSuffix("-") || leading.hasSuffix("−")
             || trailing.hasPrefix("-") || trailing.hasPrefix("−")
-            || trailing.hasSuffix("-") || trailing.hasSuffix("−")
-        guard let kept = number(in: trimmed) else { return nil }
 
         var wholePart = kept
         var fractionPart = ""
@@ -155,7 +155,7 @@ enum CSVImporter {
             if kept.count(where: { $0 == "." }) > 1 {
                 nil
             } else {
-                kept.distance(from: dot, to: kept.endIndex) - 1 == 3 && fractionDigits != 3 && kept.count(where: { $0 == "." }) > 1 ? nil : dot
+                kept.distance(from: dot, to: kept.endIndex) - 1 == 3 && fractionDigits != 3 ? nil : dot
             }
         case (nil, nil):
             nil
@@ -183,14 +183,16 @@ enum CSVImporter {
     /// A comma or dot belongs to it between two digits, or before the first one
     /// (".50", but not "Rs.500"). A space does only where it groups thousands:
     /// "1 234,56" is one number, "12.50 123" is a number and something else.
-    private static func number(in text: String) -> String? {
+    private static func number(in text: String) -> (text: String, before: String, after: String)? {
         let characters = Array(text)
         guard let first = characters.firstIndex(where: \.isNumber) else { return nil }
         func isDigit(_ index: Int) -> Bool { characters.indices.contains(index) && characters[index].isNumber }
 
         var kept = ""
+        var start = first
         if first > 0, ".,".contains(characters[first - 1]), first == 1 || !characters[first - 2].isLetter {
             kept.append(characters[first - 1])
+            start = first - 1
         }
         /// Digits since the last space, while a space may still group them.
         var group: Int? = kept.isEmpty ? 0 : nil
@@ -213,7 +215,7 @@ enum CSVImporter {
             }
             index += 1
         }
-        return kept
+        return (kept, String(characters[..<start]), String(characters[index...]))
     }
 
     // MARK: Dates

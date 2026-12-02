@@ -221,10 +221,10 @@ struct PlanView: View {
 
     /// Today's daily amount, moved by however much the handle is being dragged.
     private var previewDaily: Int {
-        let daily = store.allowance.dailyAmount
-        guard let liveSetAside else { return daily }
-        let change = liveSetAside - (store.plan.setAside ?? 0)
-        return daily - AllowanceCalculator.divideRounded(change, by: max(1, store.daysUntilPayday))
+        guard let liveSetAside else { return store.allowance.dailyAmount }
+        var preview = store.plan
+        preview.setAside = min(max(0, liveSetAside), store.maxSetAside)
+        return AllowanceCalculator.compute(plan: preview, payments: store.payments, bills: store.bills, now: store.now, calendar: store.calendar).dailyAmount
     }
 
     private var splitHint: LocalizedStringResource {

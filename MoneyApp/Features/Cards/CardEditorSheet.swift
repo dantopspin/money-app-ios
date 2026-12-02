@@ -105,6 +105,7 @@ struct CardEditorSheet: View {
     }
 
     private func save() {
+        guard model.canSave, !store.isWriteBlocked else { return }
         let card = model.makeCard()
         store.upsertCard(card)
         onSaved?(card)

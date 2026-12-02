@@ -161,6 +161,15 @@ struct CSVHardeningTests {
         #expect(CSVImporter.parseAmount("1,000,000", fractionDigits: 3) == 1_000_000_000)
         #expect(CSVImporter.parseAmount("12.50 ref A-1", fractionDigits: 2) == 1_250)
         #expect(CSVImporter.parseAmount("12.5 ref A-1", fractionDigits: 2) == 1_250)
+        #expect(CSVImporter.parseAmount("12 ref 99", fractionDigits: 2) == 1_200)
+        #expect(CSVImporter.parseAmount("12.50 ref A-", fractionDigits: 2) == 1_250)
+        #expect(CSVImporter.parseAmount("1.500", fractionDigits: 2) == 150_000)
+        #expect(CSVImporter.parseAmount("1.234", fractionDigits: 3) == 1_234)
+        #expect(CSVImporter.parseAmount("1 234,56", fractionDigits: 2) == 123_456)
+        #expect(CSVImporter.parseAmount("1\u{00A0}234,56", fractionDigits: 2) == 123_456)
+        #expect(CSVImporter.parseAmount("1\u{202F}234,56", fractionDigits: 2) == 123_456)
+        #expect(CSVImporter.parseAmount("1,234.56", fractionDigits: 2) == 123_456)
+        #expect(CSVImporter.parseAmount("(7.00)", fractionDigits: 2) == -700)
     }
 }
 

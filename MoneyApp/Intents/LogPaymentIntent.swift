@@ -15,14 +15,24 @@ struct LogPaymentIntent: AppIntent {
     }
 
     @MainActor
+    static func parse(_ sentence: String, in store: MoneyStore) -> [SpokenPayment] {
+        SpokenPaymentParser.parse(sentence, fractionDigits: CurrencyInfo.fractionDigits(for: store.defaultCard?.currencyCode ?? store.currencyCode))
+    }
+
+    @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let store = MoneyStore.shared
+        guard !store.isWriteBlocked else { throw CocoaError(.fileWriteUnknown) }
         store.now = .now
-        let items = SpokenPaymentParser.parse(sentence, fractionDigits: CurrencyInfo.fractionDigits(for: store.currencyCode))
+        store.rollCyclesIfNeeded()
+        let items = Self.parse(sentence, in: store)
         guard !items.isEmpty, let cardID = store.defaultCard?.id else {
             return .result(dialog: "I didn't catch an amount. Try \"coffee 4.50\".")
         }
-        store.saveSpoken(items, cardID: cardID)
+        guard store.saveSpoken(items, cardID: cardID) else {
+            return .result(dialog: "I couldn't save those payments. Open Money to check your cards and amounts.")
+        }
+        try await store.commitInBackground(scheduleSharing: true)
         let left = Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode)
         let leftText = left.magnitude.formatted()
         let dialog: IntentDialog = left.isNegative

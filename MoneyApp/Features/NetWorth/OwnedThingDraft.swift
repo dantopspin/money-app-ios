@@ -24,11 +24,15 @@ struct OwnedThingDraft: Identifiable {
     }
 
     var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty && value != nil
+        !name.trimmingCharacters(in: .whitespaces).isEmpty && checkedValue != nil
+    }
+
+    private var checkedValue: Money? {
+        value.flatMap { Money.checked(major: $0, currencyCode: currencyCode) }
     }
 
     func makeThing() -> OwnedThing? {
-        guard canSave, let value else { return nil }
-        return OwnedThing(id: id, name: name.trimmingCharacters(in: .whitespaces), value: Money(major: value, currencyCode: currencyCode))
+        guard canSave, let value = checkedValue else { return nil }
+        return OwnedThing(id: id, name: name.trimmingCharacters(in: .whitespaces), value: value)
     }
 }

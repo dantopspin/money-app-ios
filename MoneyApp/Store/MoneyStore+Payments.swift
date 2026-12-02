@@ -230,13 +230,17 @@ extension MoneyStore {
     }
 
     /// Siri / Shortcuts: a payment caught from Apple Pay waits in the Check list.
-    func catchPayment(amount: Money, merchant: String) {
-        guard let cardID = defaultCard?.id else { return }
+    @discardableResult
+    func catchPayment(amount: Money, merchant: String) -> Bool {
+        guard !isWriteBlocked, amount.minorUnits > 0 else { return false }
+        let matchingDefault = defaultCard.flatMap { $0.currencyCode == amount.currencyCode ? $0 : nil }
+        guard let cardID = (matchingDefault ?? cards.first(where: { $0.isSpendable && $0.currencyCode == amount.currencyCode }) ?? defaultCard)?.id else { return false }
         let category = SpokenPaymentParser.guessCategory(for: merchant.lowercased())
         let duplicate = checkItems.contains { $0.amount == amount && $0.merchant == merchant }
             || payments.contains { $0.amount == amount && $0.note == merchant && calendar.isDate($0.date, inSameDayAs: now) }
         checkItems.append(CheckItem(amount: amount, merchant: merchant, source: .applePay, suggestedCategory: category, suggestedCardID: cardID, date: now, isMaybeDuplicate: duplicate))
         persist()
+        return true
     }
 
     @discardableResult
