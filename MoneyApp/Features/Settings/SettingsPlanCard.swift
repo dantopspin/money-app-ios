@@ -31,14 +31,12 @@ struct SettingsPlanCard: View {
             }
             .accessibilityElement(children: .combine)
 
-            ViewThatFits(in: .horizontal) {
-                if !dynamicTypeSize.isAccessibilitySize {
-                    HStack(spacing: 8) {
-                        facts
-                    }
-                }
-                VStack(spacing: 8) {
-                    facts
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: 8) { facts }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { facts }
+                    VStack(spacing: 8) { facts }
                 }
             }
         }
@@ -63,7 +61,6 @@ struct SettingsPlanCard: View {
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12)
