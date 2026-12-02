@@ -45,7 +45,10 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
 
     /// Payday has passed and the app has not opened since, so nothing here is true.
     func isExpired(at date: Date, calendar: Calendar) -> Bool {
-        guard let cycleEnd else { return false }
+        guard let cycleEnd else {
+            let elapsed = calendar.dateComponents([.day], from: calendar.startOfDay(for: day), to: calendar.startOfDay(for: date)).day ?? 0
+            return elapsed >= daysUntilPayday
+        }
         return calendar.startOfDay(for: date) >= calendar.startOfDay(for: cycleEnd)
     }
 
@@ -56,13 +59,26 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
 
     /// The snapshot as it will look at the start of `date` (for midnight entries).
     func rolledOver(to date: Date, calendar: Calendar) -> WidgetSnapshot {
-        guard let tomorrowAmount, calendar.startOfDay(for: date) > day else { return self }
+        let target = calendar.startOfDay(for: date)
+        let original = calendar.startOfDay(for: day)
+        guard target > original else { return self }
         var next = self
-        next.day = calendar.startOfDay(for: date)
-        next.dailyAmount = tomorrowAmount
-        next.remainingToday = tomorrowAmount
+        next.day = target
+        let amount = tomorrowAmount ?? dailyAmount
+        next.dailyAmount = amount
+        next.remainingToday = amount
         next.tomorrowAmount = nil
-        next.daysUntilPayday = max(1, daysUntilPayday - 1)
+        let elapsed = max(0, calendar.dateComponents([.day], from: original, to: target).day ?? 0)
+        if let cycleEnd {
+            next.daysUntilPayday = max(0, calendar.dateComponents([.day], from: target, to: calendar.startOfDay(for: cycleEnd)).day ?? 0)
+        } else {
+            next.daysUntilPayday = max(0, daysUntilPayday - min(elapsed, max(0, daysUntilPayday)))
+        }
+        if let due = nextBillDue, calendar.startOfDay(for: due) < target {
+            next.nextBillDue = nil
+            next.nextBillName = nil
+            next.nextBillAmount = nil
+        }
         return next
     }
 

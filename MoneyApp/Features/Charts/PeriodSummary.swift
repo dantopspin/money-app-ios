@@ -28,17 +28,17 @@ struct PeriodSummary: View {
 
     private var periodTitle: String {
         if model.offset == 0 { return String(localized: "This period so far") }
-        let last = Calendar.current.date(byAdding: .day, value: -1, to: model.interval.end) ?? model.interval.end
+        let last = model.calendar.date(byAdding: .day, value: -1, to: model.interval.end) ?? model.interval.end
+        guard last > model.interval.start else { return model.interval.start.formatted(.dateTime.day().month()) }
         return (model.interval.start..<last).formatted(.interval.day().month())
     }
 
     /// Only once both periods have real data, so "100% more" never shows after one payment.
     private var comparison: (text: String, isLess: Bool)? {
-        guard model.hasEnoughForInsights, let previous = model.previousTotalSpent, previous > 0 else { return nil }
-        let change = Double(model.totalSpent - previous) / Double(previous)
+        guard model.hasEnoughForInsights, let change = model.comparisonChange else { return nil }
         let percent = abs(change).formatted(.percent.precision(.fractionLength(0)))
         return change < 0
-            ? (String(localized: "\(percent) less than the period before"), true)
-            : (String(localized: "\(percent) more than the period before"), false)
+            ? (String(localized: "\(percent) less over the same days"), true)
+            : (String(localized: "\(percent) more over the same days"), false)
     }
 }

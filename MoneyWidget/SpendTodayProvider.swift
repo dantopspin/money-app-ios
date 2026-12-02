@@ -19,7 +19,9 @@ struct SpendTodayProvider: TimelineProvider {
 
     func getSnapshot(in context: Context, completion: @escaping (SpendTodayEntry) -> Void) {
         let snapshot = context.isPreview ? (WidgetSnapshot.load() ?? .placeholder) : WidgetSnapshot.load()
-        completion(SpendTodayEntry(date: .now, snapshot: snapshot))
+        let now = Date.now
+        let calendar = Calendar.current
+        completion(SpendTodayEntry(date: now, snapshot: snapshot?.rolledOver(to: now, calendar: calendar), isCycleOver: snapshot?.isExpired(at: now, calendar: calendar) ?? false))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<SpendTodayEntry>) -> Void) {
