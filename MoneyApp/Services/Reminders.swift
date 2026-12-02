@@ -59,12 +59,17 @@ enum Reminders {
     }
 
     private static func rebuild(for store: MoneyStore, isCurrent: () -> Bool) async {
-        guard await notifications.isAllowed() else { return }
         let stale = await notifications.pendingIdentifiers().filter(isFinancial)
         notifications.removePending(stale)
         // No card means no plan yet: a first run, or onboarding again after "Delete
-        // all data". There's no number or bill to remind anyone about.
-        guard hasPlan(store) else { return }
+        // all data". There's no number or bill to remind anyone about, and none shown
+        // may still carry old amounts: this runs after any rebuild that was already
+        // going, so it also catches one that fired while that rebuild finished.
+        guard hasPlan(store) else {
+            notifications.removeDelivered(await notifications.deliveredIdentifiers().filter(isFinancial))
+            return
+        }
+        guard await notifications.isAllowed() else { return }
 
         for request in buildRequests(for: store) {
             // A newer rebuild is waiting and starts by clearing these.
@@ -76,7 +81,8 @@ enum Reminders {
     /// After everything was deleted. Reminders already on the Lock Screen still show
     /// the old amounts, so they go; so does anything pending. Then one more rebuild:
     /// it waits behind any rebuild that began before the delete (and may still add a
-    /// reminder from it), then reads the empty store and leaves nothing pending.
+    /// reminder from it), then reads the empty store, leaves nothing pending and
+    /// clears what was delivered meanwhile.
     static func forgetFinancialReminders(for store: MoneyStore) async {
         notifications.removeDelivered(await notifications.deliveredIdentifiers().filter(isFinancial))
         notifications.removePending(await notifications.pendingIdentifiers().filter(isFinancial))

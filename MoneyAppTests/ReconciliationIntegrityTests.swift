@@ -72,11 +72,60 @@ struct SharedPlanStopTests {
         let service = ownerService()
         defer { service.forget() }
         let joined = SharedPlanService.State(role: .participant, zoneName: "Theirs", zoneOwnerName: "sam", planName: "Sam's", joinedOn: .now)
-        try await service.stop { _, _, _ in
+        let ended = try await service.stop { _, _, _ in
             // While the request was out, this phone joined someone else's plan.
             service.begin(joined, share: nil)
         }
+        #expect(!ended)
         #expect(service.state == joined)
+    }
+
+    /// The store's "Stop sharing" with a plan holding two of Sam's payments and one of mine.
+    func storeWithShare() -> (MoneyStore, SharedPlanService) {
+        let service = ownerService()
+        let snapshot = MoneyStore.sampleSnapshot(now: .now, calendar: .current)
+        let store = MoneyStore(snapshot: snapshot, sharing: service)
+        for note in ["Sam 1", "Sam 2"] {
+            var payment = Payment(amount: Money(minorUnits: 500, currencyCode: store.currencyCode), category: .groceries, cardID: SharedPlanService.remoteCardID, note: note, date: .now)
+            payment.addedBy = "Sam"
+            store.payments.append(payment)
+        }
+        return (store, service)
+    }
+
+    @Test("Stop sharing removes other people's payments only once the plan really ended")
+    func callerRemovesOnSuccess() async {
+        let (store, service) = storeWithShare()
+        await store.stopSharing { try await service.stop { _, _, _ in } }
+        #expect(!service.isActive)
+        #expect(store.sharedPaymentCount == 0)
+    }
+
+    @Test("A failed stop keeps other people's payments and says why")
+    func callerKeepsOnFailure() async {
+        let (store, service) = storeWithShare()
+        defer { service.forget() }
+        await store.stopSharing {
+            try await service.stop { _, zoneID, _ in
+                try SharedPlanService.confirmDeleted(zoneID, in: [zoneID: .failure(CKError(.networkFailure))])
+            }
+        }
+        #expect(service.isActive)
+        #expect(store.sharedPaymentCount == 2)
+        #expect(service.lastError != nil)
+    }
+
+    @Test("A late stop leaves the new plan's payments alone")
+    func callerKeepsOnStale() async {
+        let (store, service) = storeWithShare()
+        defer { service.forget() }
+        let joined = SharedPlanService.State(role: .participant, zoneName: "Theirs", zoneOwnerName: "sam", planName: "Sam's", joinedOn: .now)
+        await store.stopSharing {
+            try await service.stop { _, _, _ in service.begin(joined, share: nil) }
+        }
+        #expect(service.state == joined)
+        #expect(store.sharedPaymentCount == 2)
+        #expect(service.lastError == nil)
     }
 }
 
@@ -177,10 +226,13 @@ struct DeleteAllRemindersTests {
             // Deleted while that rebuild is part-way through adding the old reminders.
             try? store.deleteAll(leavingShare: true)
             await Reminders.forgetFinancialReminders(for: store)
+            // And while it finishes, an old morning reminder fires.
+            center.delivered.append("morning")
             center.release()
             await before.value
 
             #expect(center.financialPending.isEmpty)
+            #expect(center.delivered.isEmpty)
         }
     }
 }
@@ -274,6 +326,32 @@ struct CrashSafeDeletionTests {
         #expect(throws: (any Error).self) { try MoneySnapshot.deleteSaved(in: directory) }
         #expect(!exists(MoneySnapshot.erasingName, in: directory))
         #expect(exists("money.json", in: directory))
+    }
+
+    @Test("A recovery that fails keeps its marker, launch after launch, until it can finish")
+    func failedRecoveryKeepsMarker() throws {
+        let directory = try makeDirectory()
+        try MoneyStore.sampleSnapshot(now: .now, calendar: .current).save(in: directory)
+        // Interrupted delete, and a backup that can't be removed yet.
+        let locked = directory.appending(path: "money-backup.json/locked")
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        try Data().write(to: locked.appending(path: "file"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked.path(percentEncoded: false))
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path(percentEncoded: false)) }
+        try Data().write(to: directory.appending(path: MoneySnapshot.erasingName))
+
+        for _ in 1...3 {
+            // Never the old records: reported damaged, which blocks writes and retries.
+            guard case .damaged = MoneySnapshot.load(from: directory) else {
+                Issue.record("A launch loaded data that was being deleted")
+                return
+            }
+            #expect(exists(MoneySnapshot.erasingName, in: directory))
+        }
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path(percentEncoded: false))
+        #expect(isEmpty(MoneySnapshot.load(from: directory)))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)).isEmpty)
     }
 
     @Test("If the marker can't be written, nothing is removed")

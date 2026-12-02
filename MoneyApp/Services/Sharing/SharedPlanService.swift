@@ -162,7 +162,10 @@ final class SharedPlanService {
 
     /// Owner: deletes the zone, which ends the share for everyone.
     /// Participant: leaves; the owner's data is untouched.
-    func stop() async throws {
+    /// Returns whether this phone's plan ended: false when a newer plan began while
+    /// the request was out, so the caller leaves that plan's payments alone.
+    @discardableResult
+    func stop() async throws -> Bool {
         try await stop { role, zoneID, shareID in
             switch role {
             case .owner:
@@ -178,14 +181,16 @@ final class SharedPlanService {
     /// `stop()` with the iCloud request passed in, so tests can fail it or finish it late.
     /// This phone forgets the plan only once iCloud confirms it ended: a failed request
     /// would leave everyone else still sharing a plan this phone no longer shows.
-    func stop(deletingRemotely delete: (State.Role, CKRecordZone.ID, CKRecord.ID) async throws -> Void) async throws {
-        guard let state, let zoneID else { return }
+    @discardableResult
+    func stop(deletingRemotely delete: (State.Role, CKRecordZone.ID, CKRecord.ID) async throws -> Void) async throws -> Bool {
+        guard let state, let zoneID else { return false }
         let session = self.session
         let shareID = share?.recordID ?? CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
         try await delete(state.role, zoneID, shareID)
         // A plan joined or started while this was waiting is not the one that ended.
-        guard self.session == session else { return }
+        guard self.session == session else { return false }
         clear()
+        return true
     }
 
     /// A batch request succeeds as a whole even when the one item in it failed, so the

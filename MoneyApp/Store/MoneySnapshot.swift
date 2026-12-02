@@ -148,9 +148,11 @@ struct MoneySnapshot: Codable, Sendable {
             catch CocoaError.fileNoSuchFile { return nil }
         }
         if FileManager.default.fileExists(atPath: directory.appending(path: erasingName).path(percentEncoded: false)) {
-            // A delete didn't finish. Finish it; never load what it was removing.
+            // A delete didn't finish. Finish it; never load what it was removing. If that
+            // fails too, the marker stays, so every later launch tries again rather than
+            // reading what's left.
             do {
-                try deleteSaved(in: directory)
+                try finishDeleting(in: directory)
                 return .empty
             } catch {
                 return .damaged(reason: error.localizedDescription, keptAs: nil)
@@ -229,16 +231,24 @@ struct MoneySnapshot: Codable, Sendable {
         let marker = directory.appending(path: erasingName)
         try Data().write(to: marker, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         do {
-            let damaged = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.hasPrefix("money-damaged-") && $0.pathExtension == "json" }
-            // The main file last: until it goes, the records are still whole.
-            for url in damaged + [directory.appending(path: "money-backup.json"), directory.appending(path: "money.json")] {
-                try removeIfPresent(url)
-            }
+            try finishDeleting(in: directory)
         } catch {
+            // Asked now and refused now: the main file goes last, so what's left is
+            // whole and stays yours. (Recovering at launch keeps the marker instead.)
             try? removeIfPresent(marker)
             throw error
         }
-        try removeIfPresent(marker)
+    }
+
+    /// Removes every saved copy, the main file last, then the marker. Throws with the
+    /// marker still there if any copy couldn't be removed.
+    private static func finishDeleting(in directory: URL) throws {
+        let damaged = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.hasPrefix("money-damaged-") && $0.pathExtension == "json" }
+        // The main file last: until it goes, the records are still whole.
+        for url in damaged + [directory.appending(path: "money-backup.json"), directory.appending(path: "money.json")] {
+            try removeIfPresent(url)
+        }
+        try removeIfPresent(directory.appending(path: erasingName))
     }
 
     private static func removeIfPresent(_ url: URL) throws {
