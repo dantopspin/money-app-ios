@@ -55,7 +55,17 @@ struct DailyBars: View {
         }
         .frame(height: 200)
         .padding(.vertical, 8)
-        .task { await rise() }
+        // Restarts only when Reduce Motion changes: switched on, everything shows grown;
+        // switched off again, it carries on from where it got to. Never on a new period.
+        .task(id: reduceMotion) {
+            await Self.rise(from: risenGroups, reduceMotion: reduceMotion) {
+                try await Task.sleep(for: Self.stagger)
+            } show: { groups in
+                withAnimation(.appSmooth) { risenGroups = groups }
+            } finish: {
+                risenGroups = Self.maxGroups
+            }
+        }
     }
 
     /// docs/MOTION.md, Charts: bars grow from the baseline on first appear only,
@@ -71,30 +81,41 @@ struct DailyBars: View {
     }
 
     private func hasRisen(_ index: Int) -> Bool {
-        if reduceMotion { return true }
-        guard let risenGroups else { return false }
-        return Self.group(of: index, count: days.count) < risenGroups
+        Self.isRisen(index: index, count: days.count, risenGroups: risenGroups, reduceMotion: reduceMotion)
     }
 
-    private func rise() async {
-        let groups = min(Self.maxGroups, days.count)
-        // Nothing to grow (Reduce Motion, or no days yet): later bars just appear.
-        guard !reduceMotion, groups > 0 else {
-            risenGroups = Self.maxGroups
+    /// Whether the bar at `index` of `count` shows its height yet. Read from the days
+    /// on screen now, so a period that changes part-way splits into groups of its own.
+    static func isRisen(index: Int, count: Int, risenGroups: Int?, reduceMotion: Bool) -> Bool {
+        if reduceMotion { return true }
+        guard let risenGroups else { return false }
+        return group(of: index, count: count) < risenGroups
+    }
+
+    /// Steps through all seven groups whatever the day count (groups a short period
+    /// doesn't use just pass), so a period change part-way can't leave groups that
+    /// never rise or pop in. Cancelled (the page left), it stops where it got to and
+    /// the next run carries on. With Reduce Motion, everything at once.
+    static func rise(
+        from risen: Int?,
+        reduceMotion: Bool,
+        pause: () async throws -> Void,
+        show: (Int) -> Void,
+        finish: () -> Void
+    ) async {
+        guard !reduceMotion else {
+            finish()
             return
         }
-        // Interrupted by leaving the page, it carries on from where it got to.
-        let start = risenGroups ?? 0
-        guard start < groups else { return }
-        for next in (start + 1)...groups {
+        let start = risen ?? 0
+        guard start < maxGroups else { return }
+        for next in (start + 1)...maxGroups {
             if next > 1 {
-                do { try await Task.sleep(for: Self.stagger) } catch { return }
+                do { try await pause() } catch { return }
             }
             guard !Task.isCancelled else { return }
-            withAnimation(.appSmooth) { risenGroups = next }
+            show(next)
         }
-        // Done: every bar shows at full height from here on, whatever the period.
-        risenGroups = Self.maxGroups
     }
 
     /// Over-the-number days are amber; with Differentiate Without Color they're also striped.

@@ -57,4 +57,59 @@ struct DailyBarsRiseTests {
     func empty() {
         #expect(DailyBars.group(of: 0, count: 0) == 0)
     }
+
+    /// Runs `rise`, recording each group shown; `cancelAt` throws from that pause.
+    func run(from risen: Int?, reduceMotion: Bool = false, cancelAt: Int? = nil) async -> (shown: [Int], finished: Bool, pauses: Int) {
+        var shown: [Int] = []
+        var finished = false
+        var pauses = 0
+        await DailyBars.rise(from: risen, reduceMotion: reduceMotion) {
+            pauses += 1
+            if pauses == cancelAt { throw CancellationError() }
+        } show: { shown.append($0) } finish: { finished = true }
+        return (shown, finished, pauses)
+    }
+
+    @Test("First appear: seven groups in order, 30 ms apart (six pauses)")
+    func firstAppear() async {
+        let result = await run(from: nil)
+        #expect(result.shown == [1, 2, 3, 4, 5, 6, 7])
+        #expect(result.pauses == 6)
+        #expect(!result.finished)
+    }
+
+    @Test("Leaving mid-rise stops it there; reopening carries on, never starts over")
+    func leaveAndReturn() async {
+        let left = await run(from: nil, cancelAt: 3)
+        #expect(left.shown == [1, 2, 3])
+        let back = await run(from: left.shown.last)
+        #expect(back.shown == [4, 5, 6, 7])
+        let again = await run(from: 7)
+        #expect(again.shown.isEmpty && again.pauses == 0)
+    }
+
+    @Test("Reduce Motion, from the start or switched on mid-rise: all grown at once")
+    func reduceMotion() async {
+        for risen in [nil, 3] as [Int?] {
+            let result = await run(from: risen, reduceMotion: true)
+            #expect(result.finished)
+            #expect(result.shown.isEmpty && result.pauses == 0)
+        }
+        // Shown grown while it's on, whatever the rise had reached.
+        #expect((0..<31).allSatisfy { DailyBars.isRisen(index: $0, count: 31, risenGroups: 2, reduceMotion: true) })
+        #expect((0..<31).allSatisfy { DailyBars.isRisen(index: $0, count: 31, risenGroups: nil, reduceMotion: true) })
+    }
+
+    @Test("A period change mid-rise: the new days rise by their own groups, left to right", arguments: [3, 7, 14, 31])
+    func periodChange(newCount: Int) {
+        // Three of seven groups have risen when the period changes.
+        let risen = (0..<newCount).map { DailyBars.isRisen(index: $0, count: newCount, risenGroups: 3, reduceMotion: false) }
+        // Risen bars come first, then the rest: no gaps.
+        #expect(risen == risen.sorted { $0 && !$1 })
+        #expect(risen.contains(true))
+        // When the rise reaches seven, every day of any period is up.
+        #expect((0..<newCount).allSatisfy { DailyBars.isRisen(index: $0, count: newCount, risenGroups: 7, reduceMotion: false) })
+        // Before it starts, none is.
+        #expect(!(0..<newCount).contains { DailyBars.isRisen(index: $0, count: newCount, risenGroups: nil, reduceMotion: false) })
+    }
 }
