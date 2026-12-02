@@ -37,6 +37,8 @@ struct TodayCardStack: View {
     private var peek: CGFloat { dynamicTypeSize.isAccessibilitySize ? max(104, min(scaledPeek * 1.35, 170)) : min(scaledPeek, 96) }
     /// Where the other cards wait while one is raised: under its payments.
     private var tuckedTop: CGFloat { cardHeight + 12 + paymentsHeight + 16 }
+    private var hasAggregate: Bool { cards.first?.id == .all }
+    private var compactHeight: CGFloat { CardStackLayout.compactHeight(height: cardHeight, peek: peek) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -56,13 +58,16 @@ struct TodayCardStack: View {
                         .transition(reduceMotion ? .opacity : .offset(y: -(cardHeight + 12)).combined(with: .opacity))
                 }
             }
-            .frame(height: stackHeight, alignment: .top)
+            // Reserve the final scroll extent immediately; animate only the cards' transforms.
+            .animation(nil) { content in
+                content.frame(height: stackHeight, alignment: .top)
+            }
             // VoiceOver reads by height in the pile: the raised card, its payments, then
             // the tucked ones (`accessibilitySortPriority` = z), not left-to-right order.
             .accessibilityElement(children: .contain)
         }
         .onAppear(perform: assembleIfArriving)
-        .animation(reduceMotion ? nil : .appCard, value: raised)
+        .animation(reduceMotion ? .appSmooth : .appCard, value: raised)
         .haptic(.selection, trigger: raised)
     }
 
@@ -109,16 +114,17 @@ struct TodayCardStack: View {
                 height: cardHeight,
                 peek: peek,
                 isExpanded: raised == card.id,
-                isTucked: raised != nil && raised != card.id,
-                showsFullFace: raised == card.id || (raised == nil && index == cards.count - 1)
+                showsFullFace: raised == card.id || (raised == nil && card.id == .all)
             )
         }
         .buttonStyle(.pressable)
         .matchedTransitionSource(id: ZoomSource.card(editorID(of: card)), in: zoom)
-        .scaleEffect(position.scale, anchor: .top)
+        // Scale only the horizontal axis; the visible strip and touch height stay intact.
+        .scaleEffect(x: position.scale, y: 1, anchor: .top)
         .offset(y: position.top)
+        .animation(reduceMotion ? nil : .appCard, value: raised)
         .zIndex(position.z)
-        .accessibilitySortPriority(position.z)
+        .accessibilitySortPriority(raised == card.id ? 100 : (raised == nil ? Double(cards.count - index) : 50 - Double(index)))
         .modifier(StackAssembly(trigger: assembly, index: index, reduceMotion: reduceMotion))
         .contextMenu {
             if card.id != .all {
@@ -139,13 +145,13 @@ struct TodayCardStack: View {
     /// others tucked under the payments, each a little smaller.
     private func placement(of card: CardSummary, index: Int) -> (top: CGFloat, scale: CGFloat, z: Double) {
         guard let raised else {
-            let depth = max(0, cards.count - 1 - index)
-            let scale = reduceMotion || dynamicTypeSize.isAccessibilitySize ? 1 : 1 - min(CGFloat(depth) * 0.012, 0.036)
-            return (CGFloat(index) * (peek + spread), scale, Double(index))
+            let scale = CardStackLayout.restScale(index: index, count: cards.count, isAggregate: card.id == .all, flat: reduceMotion || dynamicTypeSize.isAccessibilitySize)
+            let top = CardStackLayout.restTop(index: index, hasAggregate: hasAggregate, height: cardHeight, peek: peek, spread: spread)
+            return (top, scale, Double(index))
         }
         if card.id == raised { return (0, 1, 100) }
         let behind = cards.prefix(index).filter { $0.id != raised }.count
-        return (tuckedTop + CGFloat(behind) * (peek + 6), reduceMotion || dynamicTypeSize.isAccessibilitySize ? 1 : 0.97, Double(50 - behind))
+        return (tuckedTop + CGFloat(behind) * peek, reduceMotion || dynamicTypeSize.isAccessibilitySize ? 1 : 0.97, 1 + 49 * Double(behind) / Double(max(1, cards.count)))
     }
 
     /// Extra gap per card while the page is pulled past its top: a fifth of the pull,
@@ -165,8 +171,8 @@ struct TodayCardStack: View {
     }
 
     private var stackHeight: CGFloat {
-        if raised == nil { return cards.isEmpty ? 0 : cardHeight + CGFloat(max(0, cards.count - 1)) * peek }
-        return cards.count > 1 ? tuckedTop + peek + CGFloat(max(0, cards.count - 2)) * (peek + 6) : cardHeight + 12 + paymentsHeight
+        if raised == nil { return CardStackLayout.restHeight(count: cards.count, hasAggregate: hasAggregate, height: cardHeight, peek: peek) }
+        return cards.count > 1 ? tuckedTop + compactHeight + CGFloat(max(0, cards.count - 2)) * peek : cardHeight + 12 + paymentsHeight
     }
 
     /// Runs once, on the Today that follows onboarding (`AppRouter.isArrivingFromOnboarding`).
@@ -178,6 +184,35 @@ struct TodayCardStack: View {
 
     private var raisedName: String? {
         cards.first { $0.id == raised }?.name
+    }
+}
+
+/// Pure geometry shared by the stack and its regression tests. The aggregate
+/// has an uninterrupted full face; account strips remain readable below it.
+enum CardStackLayout {
+    static func compactHeight(height: CGFloat, peek: CGFloat) -> CGFloat {
+        min(height, peek + 12)
+    }
+
+    static func restScale(index: Int, count: Int, isAggregate: Bool, flat: Bool) -> CGFloat {
+        guard !flat, !isAggregate else { return 1 }
+        let depth = max(1, count - index)
+        return 1 - min(CGFloat(depth) * 0.012, 0.036)
+    }
+
+    static func restTop(index: Int, hasAggregate: Bool, height: CGFloat, peek: CGFloat, spread: CGFloat) -> CGFloat {
+        guard index > 0 else { return 0 }
+        if hasAggregate {
+            return height + 8 + CGFloat(index - 1) * peek + CGFloat(index) * spread
+        }
+        return CGFloat(index) * (peek + spread)
+    }
+
+    static func restHeight(count: Int, hasAggregate: Bool, height: CGFloat, peek: CGFloat) -> CGFloat {
+        guard count > 0 else { return 0 }
+        if hasAggregate && count == 1 { return height }
+        return restTop(index: count - 1, hasAggregate: hasAggregate, height: height, peek: peek, spread: 0)
+            + compactHeight(height: height, peek: peek)
     }
 }
 
@@ -223,87 +258,107 @@ private struct StackCardFace: View {
     let height: CGFloat
     let peek: CGFloat
     let isExpanded: Bool
-    let isTucked: Bool
     let showsFullFace: Bool
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityContrast) private var contrast
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var amount: String { card.balance.formatted(locale: locale) }
     private var isAggregate: Bool { card.id == .all }
+
+    private var visibleHeight: CGFloat {
+        showsFullFace ? height : CardStackLayout.compactHeight(height: height, peek: peek)
+    }
+
+    private var surfaceScale: CGFloat { visibleHeight / max(1, height) }
+
+    private var edge: Color {
+        // Bone already has its own tested hairline. Never stack another stroke on it.
+        card.tint == .bone ? card.tint.border : card.tint.foreground.opacity(contrast == .increased ? 0.18 : 0.09)
+    }
 
     var body: some View {
         GeometryReader { geometry in
             let width = max(1, geometry.size.width - 40)
             let vertical = dynamicTypeSize.isAccessibilitySize
-            let compactScale: CGFloat = 0.425
-            let amountWidth = vertical ? width : width * 0.53
+            let compactScale: CGFloat = vertical ? 0.60 : 0.48
             ZStack(alignment: .topLeading) {
-                name
-                    .frame(width: showsFullFace || vertical ? width : width * 0.43, alignment: .leading)
-                    .frame(height: vertical && !showsFullFace ? peek * 0.46 : peek, alignment: .leading)
+                RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                    .fill(card.tint.background)
+                    .shadow(color: Palette.obsidian.opacity(colorScheme == .dark ? 0.30 : 0.13), radius: 4, y: 2)
+                    .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
+
+                RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                    .fill(card.tint.background)
+                    .shadow(color: Palette.obsidian.opacity(colorScheme == .dark ? 0.18 : 0.08), radius: 9, y: 4)
+                    .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
+                    .opacity(isExpanded ? 1 : 0)
+
+                ZStack(alignment: .topLeading) {
+                    name
+                        .frame(width: vertical ? width : width * 0.46, alignment: .leading)
+                        .frame(height: vertical ? peek * 0.46 : peek, alignment: .leading)
+                        .offset(x: 20)
+
+                    // The font, text layout width and anchor never change on selection.
+                    // Only the scale and translation change; there is one rolling Text.
+                    Text(amount)
+                        .font(.screenValue)
+                        .tracking(-0.5)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .layoutPriority(1)
+                        .rollingNumber(card.balance.minorUnits)
+                        .frame(width: width, height: peek, alignment: .leading)
+                        .scaleEffect(showsFullFace ? 1 : compactScale, anchor: .leading)
+                        .offset(
+                            x: showsFullFace || vertical ? 20 : 20 + width * (1 - compactScale),
+                            y: showsFullFace ? max(peek, height * 0.43 - peek / 2) : (vertical ? peek * 0.24 : 0)
+                        )
+
+                    HStack(alignment: .bottom, spacing: 8) {
+                        Text(caption)
+                            .font(.rowDetail)
+                            .foregroundStyle(card.tint.secondaryForeground)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                        Spacer(minLength: 0)
+                        Image.app(isAggregate ? "square.stack" : "creditcard")
+                            .font(.title3)
+                            .foregroundStyle(card.tint.secondaryForeground)
+                            .accessibilityHidden(true)
+                    }
+                    .frame(width: width)
+                    .frame(height: height - 16, alignment: .bottomLeading)
                     .offset(x: 20)
-
-                // One Text, one identity. Render at the display size and move/scale
-                // it into the compact strip; no duplicated rolling numbers or
-                // matched-geometry sources that can race on interrupted taps.
-                Text(amount)
-                    .font(.screenValue)
-                    .tracking(-0.5)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.4)
-                    .rollingNumber(card.balance.minorUnits)
-                    .frame(width: showsFullFace ? width : amountWidth / compactScale, alignment: .leading)
-                    .scaleEffect(showsFullFace ? 1 : compactScale, anchor: .leading)
-                    .frame(width: showsFullFace ? width : amountWidth, height: peek, alignment: .leading)
-                    .offset(
-                        x: showsFullFace || vertical ? 20 : 20 + width - amountWidth,
-                        y: showsFullFace ? max(peek, height * 0.43 - peek / 2) : (vertical ? peek * 0.24 : 0)
-                    )
-
-                HStack(alignment: .bottom, spacing: 8) {
-                    Text(caption)
-                        .font(.rowDetail)
-                        .foregroundStyle(card.tint.secondaryForeground)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
-                    Spacer(minLength: 0)
-                    Image.app(isAggregate ? "square.stack" : "creditcard")
-                        .font(.title3)
-                        .foregroundStyle(card.tint.secondaryForeground)
-                        .accessibilityHidden(true)
+                    .opacity(showsFullFace ? 1 : 0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(!showsFullFace)
                 }
-                .frame(width: width)
-                .frame(height: height - 16, alignment: .bottomLeading)
-                .offset(x: 20)
-                .opacity(showsFullFace ? 1 : 0)
-                .allowsHitTesting(false)
-                .accessibilityHidden(!showsFullFace)
+                .frame(width: geometry.size.width, height: height, alignment: .topLeading)
+                .mask(alignment: .top) {
+                    RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                        .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
+                }
+
+                RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                    .strokeBorder(edge, lineWidth: card.tint == .bone ? 1 : 0.5)
+                    .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
             .frame(width: geometry.size.width, height: height, alignment: .topLeading)
+            .animation(reduceMotion ? nil : .appCard, value: showsFullFace)
+            .animation(reduceMotion ? .appSmooth : .appCard, value: isExpanded)
         }
-        // Keep the inner surface's coordinate space stable. Only its visible
-        // viewport changes when tucked; the balance and footer never reflow.
         .frame(height: height)
-        .frame(height: isTucked ? peek : height, alignment: .top)
+        // The drawing canvas stays fixed. Reserve the final hit-test/scroll
+        // extent without animating layout; the surface reveal above is a transform.
+        .animation(nil) { content in
+            content.frame(height: visibleHeight, alignment: .top)
+        }
         .foregroundStyle(card.tint.foreground)
-        .background(card.tint.background, in: .rect(cornerRadius: Metrics.cardRadius))
-        .overlay {
-            RoundedRectangle(cornerRadius: Metrics.cardRadius)
-                .strokeBorder(card.tint.border, lineWidth: 1)
-            RoundedRectangle(cornerRadius: Metrics.cardRadius)
-                .strokeBorder(card.tint.foreground.opacity(contrast == .increased ? 0.18 : 0.09), lineWidth: 0.5)
-        }
-        .clipShape(.rect(cornerRadius: Metrics.cardRadius))
-        .background {
-            RoundedRectangle(cornerRadius: Metrics.cardRadius)
-                .fill(card.tint.background)
-                .shadow(color: Palette.obsidian.opacity(colorScheme == .dark ? 0.30 : 0.13), radius: 4, y: 2)
-            RoundedRectangle(cornerRadius: Metrics.cardRadius)
-                .fill(card.tint.background)
-                .shadow(color: Palette.obsidian.opacity(colorScheme == .dark ? 0.18 : 0.08), radius: 9, y: 4)
-                .opacity(isExpanded ? 1 : 0)
-        }
         .contentShape(.rect(cornerRadius: Metrics.cardRadius))
     }
 
