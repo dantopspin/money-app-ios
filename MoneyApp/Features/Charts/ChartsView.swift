@@ -79,6 +79,9 @@ struct ChartsView: View {
                 }
             }
         }
+        .onChange(of: model.categorySlices, initial: true) {
+            selectedCategory = ChartsModel.validSelection(selectedCategory, in: model.categorySlices)
+        }
         .haptic(.selection, trigger: mode)
         .haptic(.selection, trigger: offset)
         .haptic(.selection, trigger: customRange)

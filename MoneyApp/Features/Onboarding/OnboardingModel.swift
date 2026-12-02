@@ -124,8 +124,8 @@ final class OnboardingModel {
     }
 
     @discardableResult
-    func next(beforeAdvance: (() -> Void)? = nil) -> Bool {
-        guard canContinue, let next = step.next, settled() else { return false }
+    func next(beforeAdvance: (() -> Void)? = nil, at now: ContinuousClock.Instant = .now) -> Bool {
+        guard canContinue, let next = step.next, settled(at: now) else { return false }
         beforeAdvance?()
         isMovingBack = false
         step = next
@@ -134,9 +134,9 @@ final class OnboardingModel {
 
     /// Commit only once the transition has been accepted.
     @discardableResult
-    func finishReveal(in store: MoneyStore) -> Bool {
+    func finishReveal(in store: MoneyStore, at now: ContinuousClock.Instant = .now) -> Bool {
         guard step == .reveal, !store.isWriteBlocked else { return false }
-        return next { commit(to: store) }
+        return next(beforeAdvance: { commit(to: store) }, at: now)
     }
 
     func back() {
@@ -149,8 +149,7 @@ final class OnboardingModel {
     /// can't skip a screen (for example straight past the first payment).
     @ObservationIgnored private var lastMove: ContinuousClock.Instant?
 
-    private func settled() -> Bool {
-        let now = ContinuousClock.now
+    private func settled(at now: ContinuousClock.Instant = .now) -> Bool {
         if let lastMove, now - lastMove < .milliseconds(350) { return false }
         lastMove = now
         return true

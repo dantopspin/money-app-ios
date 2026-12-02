@@ -310,8 +310,15 @@ struct WaveTwoStateTests {
         let model = OnboardingModel()
         let store = MoneyStore.sample()
         let before = store.snapshot
-        // A premature reveal action must leave the existing store untouched.
-        #expect(!model.finishReveal(in: store))
+        let start = ContinuousClock.now
+        #expect(model.next(at: start))
+        model.balance = AmountInput(money: model.money(100_000))
+        #expect(model.next(at: start + .seconds(1)))
+        #expect(model.next(at: start + .seconds(2)))
+        #expect(model.next(at: start + .seconds(3)))
+        #expect(model.step == .reveal)
+        #expect(!model.finishReveal(in: store, at: start + .seconds(3)))
+        #expect(model.step == .reveal)
         #expect(store.snapshot.cards == before.cards)
         #expect(store.snapshot.payments == before.payments)
     }
@@ -327,6 +334,13 @@ struct WaveTwoStateTests {
         model.cardID = b
         #expect(model.destinationCardID == nil)
         #expect(model.receivedMajor == nil)
+    }
+
+    @Test func chartsClearSelectionWhenCategoryIsAbsent() {
+        let slices = [ChartsModel.Slice(category: .groceries, total: 100)]
+        #expect(ChartsModel.validSelection(.groceries, in: slices) == .groceries)
+        #expect(ChartsModel.validSelection(.groceries, in: []) == nil)
+        #expect(ChartsModel.validSelection(.other, in: slices) == nil)
     }
 
     @Test func sharedDeletionRespectsJoinBoundary() {

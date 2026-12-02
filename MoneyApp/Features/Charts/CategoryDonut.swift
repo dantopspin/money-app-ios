@@ -18,13 +18,18 @@ struct CategoryBreakdownCard: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var chartHeight: CGFloat = 220
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if mode == .circular {
                 CategoryDonut(slices: slices, currencyCode: currencyCode, selectedCategory: $selectedCategory)
+                    .frame(height: chartHeight)
                     .transition(.opacity)
             } else {
                 LinearCategoryBar(slices: slices, currencyCode: currencyCode, selectedCategory: $selectedCategory)
+                    .frame(height: chartHeight)
                     .transition(.opacity)
             }
             ForEach(slices) { slice in
@@ -62,11 +67,7 @@ struct CategoryBreakdownCard: View {
         }
         .padding(.vertical, 8)
         .haptic(.selection, trigger: selectedCategory)
-        .onChange(of: slices) {
-            if let selectedCategory, !slices.contains(where: { $0.category == selectedCategory }) {
-                self.selectedCategory = nil
-            }
-        }
+
     }
 
     private func share(_ slice: ChartsModel.Slice) -> String {
@@ -84,27 +85,23 @@ private struct CategoryReadout: View {
         let selected = slices.first { $0.category == selectedCategory }
         let total = slices.reduce(0) { $0.addingClamped($1.total) }
         VStack(spacing: 2) {
-            if let selected {
-                Image.app(selected.category.systemImage)
-                    .accessibilityHidden(true)
-                Text(selected.category.title)
-                    .font(.caption)
-                    .foregroundStyle(Palette.iron)
-            } else {
-                Text("Total")
-                    .font(.caption)
-                    .foregroundStyle(Palette.iron)
-            }
+            Image.app(selected?.category.systemImage ?? "chart.pie")
+                .opacity(selected == nil ? 0 : 1)
+                .accessibilityHidden(true)
+            Text(selected.map { String(localized: $0.category.title) } ?? String(localized: "Total"))
+                .font(.caption)
+                .lineLimit(1)
+                .foregroundStyle(Palette.iron)
             Text(Money(minorUnits: selected?.total ?? total, currencyCode: currencyCode).formatted(locale: locale))
                 .font(.rowValue)
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
                 .contentTransition(.numericText())
-            if let selected, total > 0 {
-                Text(ChartsModel.categoryShare(selected, in: slices).formatted(.percent.precision(.fractionLength(0...1))))
-                    .font(.caption)
-                    .foregroundStyle(Palette.iron)
-            }
+            Text(selected.map { ChartsModel.categoryShare($0, in: slices).formatted(.percent.precision(.fractionLength(0...1))) } ?? "100%")
+                .font(.caption)
+                .foregroundStyle(Palette.iron)
+                .opacity(selected == nil ? 0 : 1)
+                .accessibilityHidden(selected == nil)
         }
         .accessibilityElement(children: .combine)
     }
@@ -119,8 +116,18 @@ struct CategoryDonut: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedAngle: Int?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        VStack(spacing: 8) {
+            if dynamicTypeSize.isAccessibilitySize {
+                CategoryReadout(slices: slices, currencyCode: currencyCode, selectedCategory: selectedCategory)
+            }
+            chart
+        }
+    }
+
+    private var chart: some View {
         Chart(slices) { slice in
             SectorMark(angle: .value("Spent", slice.total), innerRadius: .ratio(0.68), angularInset: 2)
                 .cornerRadius(Metrics.chartMarkRadius)
@@ -133,21 +140,24 @@ struct CategoryDonut: View {
         .chartAngleSelection(value: $selectedAngle)
         .onChange(of: selectedAngle) {
             guard let angle = selectedAngle else { return }
-            defer { selectedAngle = nil }
             var running = 0
             for slice in slices {
                 running = running.addingClamped(slice.total)
                 if angle < running {
                     withAnimation(reduceMotion ? .appSmooth : .appSnappy) {
-                        selectedCategory = selectedCategory == slice.category ? nil : slice.category
+                        selectedCategory = slice.category
                     }
                     break
                 }
             }
         }
+        .onChange(of: selectedCategory) {
+            if selectedCategory == nil { selectedAngle = nil }
+        }
+        .onChange(of: slices) { selectedAngle = nil }
         .chartBackground { proxy in
             GeometryReader { geometry in
-                if let frame = proxy.plotFrame {
+                if !dynamicTypeSize.isAccessibilitySize, let frame = proxy.plotFrame {
                     let rect = geometry[frame]
                     CategoryReadout(slices: slices, currencyCode: currencyCode, selectedCategory: selectedCategory)
                         .frame(width: rect.width * 0.58)
@@ -155,7 +165,6 @@ struct CategoryDonut: View {
                 }
             }
         }
-        .frame(height: 220)
     }
 }
 
@@ -166,7 +175,7 @@ struct LinearCategoryBar: View {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColor
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dragCategory: SpendCategory?
+    @GestureState private var isDragging = false
 
     var body: some View {
         VStack(spacing: 16) {
@@ -177,7 +186,7 @@ struct LinearCategoryBar: View {
                 HStack(spacing: 0) {
                     ForEach(Array(slices.enumerated()), id: \.element.category) { index, slice in
                         Button {
-                            choose(slice.category, toggle: true)
+                            if !isDragging { choose(slice.category, toggle: true) }
                         } label: {
                             Rectangle()
                                 .fill(ChartStyle.fill(for: slice.category, withoutColor: withoutColor, scheme: scheme))
@@ -192,6 +201,7 @@ struct LinearCategoryBar: View {
                 .clipShape(.capsule)
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 4)
+                        .updating($isDragging) { _, state, _ in state = true }
                         .onChanged { value in
                             let x = min(max(0, value.location.x), max(0, proxy.size.width - 0.01))
                             var edge: CGFloat = 0
@@ -199,20 +209,18 @@ struct LinearCategoryBar: View {
                                 edge += width
                                 if x < edge {
                                     let category = slices[index].category
-                                    if dragCategory != category {
-                                        dragCategory = category
+                                    if selectedCategory != category {
                                         choose(category, toggle: false)
                                     }
                                     break
                                 }
                             }
                         }
-                        .onEnded { _ in dragCategory = nil }
                 )
             }
             .frame(height: 28)
         }
-        .frame(minHeight: 220)
+        .frame(maxHeight: .infinity)
     }
 
     private func widths(for width: CGFloat) -> [CGFloat] {
