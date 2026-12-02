@@ -269,7 +269,8 @@ extension MoneyStore {
                 lastFour: card.lastFour,
                 // A card you don't live on still shows its money, and a card in
                 // the red shows what it is. Neither is "money you have".
-                caption: cardCaption(for: card)
+                caption: cardCaption(for: card),
+                isSpendable: card.isSpendable
             )
         }
     }

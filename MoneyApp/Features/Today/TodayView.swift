@@ -15,6 +15,7 @@ struct TodayView: View {
     @State private var tour = TourModel()
     @State private var isTourShown = false
     @State private var visibleFrame: CGRect = .zero
+    @AppStorage("privacy.maskBalances") private var maskBalances = false
     @AppStorage("hasSeenTour") private var hasSeenTour = false
 
     var body: some View {
@@ -28,14 +29,22 @@ struct TodayView: View {
                             .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
                             .foregroundStyle(Palette.iron)
                         VStack(alignment: .leading, spacing: 10) {
-                            TodayAmountView(allowance: store.allowance, currencyCode: store.currencyCode)
-                            AllowanceCaption(allowance: store.allowance, currencyCode: store.currencyCode, daysUntilPayday: store.daysUntilPayday)
+                            TodayAmountView(allowance: store.allowance, currencyCode: store.currencyCode, isMasked: maskBalances)
+                            if maskBalances {
+                                Text("Daily allowance · Hidden")
+                                    .font(.rowDetail)
+                                    .foregroundStyle(Palette.iron)
+                            } else {
+                                AllowanceCaption(allowance: store.allowance, currencyCode: store.currencyCode, daysUntilPayday: store.daysUntilPayday)
+                            }
                         }
                         .tourStop(.todaysMoney)
                     }
 
                     TodayCardStack(
                         cards: store.cardSummaries,
+                        flows: store.cardCycleFlows,
+                        isMasked: maskBalances,
                         stretch: stretch,
                         zoom: zoom,
                         raised: $raisedCard,
@@ -46,7 +55,7 @@ struct TodayView: View {
                     .zIndex(1)
                     .tourStop(.cards)
 
-                    if let summary = store.unseenCycleSummary {
+                    if !maskBalances, let summary = store.unseenCycleSummary {
                         CycleSummaryCard(summary: summary) {
                             withAnimation(.appSmooth) { store.dismissCycleSummary() }
                         }
@@ -126,6 +135,14 @@ struct TodayView: View {
                 .navigationTransition(.zoom(sourceID: ZoomSource.card(target.id), in: zoom))
             }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        withAnimation(.appSmooth) { maskBalances.toggle() }
+                    } label: {
+                        Image.app(maskBalances ? "eye.slash" : "eye")
+                    }
+                    .accessibilityLabel(maskBalances ? Text("Show balances") : Text("Hide balances"))
+                }
                 TodayToolbar(
                     zoom: zoom,
                     checkCount: store.checkItems.count,

@@ -12,6 +12,8 @@ import SwiftUI
 /// Editing a card zooms its editor out of that card.
 struct TodayCardStack: View {
     let cards: [CardSummary]
+    var flows: [UUID: CardCycleFlow] = [:]
+    var isMasked = false
     let stretch: StackStretch
     let zoom: Namespace.ID
     @Binding var raised: CardFilter?
@@ -78,6 +80,15 @@ struct TodayCardStack: View {
                 .contentTransition(reduceMotion ? .opacity : .interpolate)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
+            if let raised, raised != .all {
+                Button { onEdit(raised) } label: {
+                    Label { Text("Edit") } icon: { Image.app("pencil") }
+                        .font(.rowDetail)
+                        .foregroundStyle(Palette.violetText)
+                        .frame(minHeight: Metrics.minTapTarget)
+                }
+                .buttonStyle(.pressable)
+            }
             Button {
                 if raised == nil { onNewCard() } else { raised = nil }
             } label: {
@@ -114,7 +125,9 @@ struct TodayCardStack: View {
                 height: cardHeight,
                 peek: peek,
                 isExpanded: raised == card.id,
-                showsFullFace: raised == card.id || (raised == nil && card.id == .all)
+                showsFullFace: raised == card.id || (raised == nil && card.id == .all),
+                flow: cycleFlow(for: card),
+                isMasked: isMasked
             )
         }
         .buttonStyle(.pressable)
@@ -132,13 +145,23 @@ struct TodayCardStack: View {
                     Label { Text("Edit card") } icon: { Image.app("pencil") }
                 }
             }
-            Button(action: onNewCard) {
-                Label { Text("New card") } icon: { Image.app("plus") }
-            }
         }
-        .accessibilityLabel(Text("\(card.name), \(card.balance.formatted(locale: locale))"))
+        .accessibilityLabel(Text(card.name))
+        .accessibilityValue(Text(accessibilityValue(for: card)))
         .accessibilityHint(raised == card.id ? Text("Puts the card back") : Text("Shows its payments"))
         .accessibilityAddTraits(raised == card.id ? .isSelected : [])
+    }
+
+    private func cycleFlow(for card: CardSummary) -> CardCycleFlow? {
+        guard case .card(let id) = card.id else { return nil }
+        return flows[id] ?? CardCycleFlow()
+    }
+
+    private func accessibilityValue(for card: CardSummary) -> String {
+        guard !isMasked else { return String(localized: "Hidden") }
+        let amount = card.balance.formatted(locale: locale)
+        guard raised == card.id, let flow = cycleFlow(for: card) else { return amount }
+        return amount + ", " + flow.caption(currencyCode: card.balance.currencyCode, locale: locale, isSpendable: card.isSpendable, isMasked: false)
     }
 
     /// The board's positions: stacked by `peek` at rest; raised card on top and the
@@ -253,18 +276,20 @@ private struct StackAssembly: ViewModifier {
 
 /// One continuous card surface. The visible strip stays readable in the pile;
 /// the front or selected card has room for a display balance.
-private struct StackCardFace: View {
+struct StackCardFace: View {
     let card: CardSummary
     let height: CGFloat
     let peek: CGFloat
     let isExpanded: Bool
     let showsFullFace: Bool
+    var flow: CardCycleFlow? = nil
+    var isMasked = false
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private var amount: String { card.balance.formatted(locale: locale) }
+    private var amount: String { isMasked ? "••••••" : card.balance.formatted(locale: locale) }
     private var isAggregate: Bool { card.id == .all }
 
     private var visibleHeight: CGFloat {
@@ -309,7 +334,8 @@ private struct StackCardFace: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .layoutPriority(1)
-                        .rollingNumber(card.balance.minorUnits)
+                        .contentTransition(isMasked ? .opacity : .numericText(value: Double(card.balance.minorUnits)))
+                        .animation(.appSmooth, value: isMasked)
                         .frame(width: width, height: peek, alignment: .leading)
                         .scaleEffect(showsFullFace ? 1 : compactScale, anchor: .leading)
                         .offset(
@@ -318,11 +344,23 @@ private struct StackCardFace: View {
                         )
 
                     HStack(alignment: .bottom, spacing: 8) {
-                        Text(caption)
-                            .font(.rowDetail)
-                            .foregroundStyle(card.tint.secondaryForeground)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.8)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(caption)
+                                .font(.rowDetail)
+                                .foregroundStyle(card.tint.secondaryForeground)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.8)
+                            if let flow {
+                                Text(flow.caption(currencyCode: card.balance.currencyCode, locale: locale, isSpendable: card.isSpendable, isMasked: isMasked))
+                                    .font(.caption)
+                                    .foregroundStyle(card.tint.secondaryForeground)
+                                    .lineLimit(vertical ? 3 : 1)
+                                    .minimumScaleFactor(0.65)
+                                    .contentTransition(.opacity)
+                                    .opacity(isExpanded ? 1 : 0)
+                                    .accessibilityHidden(!isExpanded)
+                            }
+                        }
                         Spacer(minLength: 0)
                         Image.app(isAggregate ? "square.stack" : "creditcard")
                             .font(.title3)
@@ -349,6 +387,7 @@ private struct StackCardFace: View {
                     .accessibilityHidden(true)
             }
             .frame(width: geometry.size.width, height: height, alignment: .topLeading)
+            .animation(.appSmooth, value: isMasked)
             .animation(reduceMotion ? nil : .appCard, value: showsFullFace)
             .animation(reduceMotion ? .appSmooth : .appCard, value: isExpanded)
         }
@@ -414,5 +453,18 @@ private struct RaisedCardPayments: View {
             }
         }
         .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
+    }
+}
+
+extension CardCycleFlow {
+    func caption(currencyCode: String, locale: Locale, isSpendable: Bool, isMasked: Bool) -> String {
+        if isMasked { return String(localized: "This cycle · ••••••") }
+        if income == 0 && expenses == 0 { return String(localized: "No activity this cycle") }
+        let outgoing = Money(minorUnits: expenses, currencyCode: currencyCode).formatted(locale: locale, showsFraction: false)
+        if !isSpendable && income == 0 {
+            return String(localized: "This cycle · −\(outgoing) out")
+        }
+        let incoming = Money(minorUnits: income, currencyCode: currencyCode).formatted(locale: locale, showsFraction: false)
+        return String(localized: "This cycle · +\(incoming) in · −\(outgoing) out")
     }
 }
