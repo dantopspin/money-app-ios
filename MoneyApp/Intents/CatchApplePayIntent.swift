@@ -29,8 +29,10 @@ struct CatchApplePayIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         let store = MoneyStore.shared
+        guard !store.isWriteBlocked else { throw CocoaError(.fileWriteUnknown) }
         store.now = .now
-        guard amount.isFinite, amount > 0 else { return .result() }
+        store.rollCyclesIfNeeded()
+        guard amount.isFinite, amount > 0 else { throw CocoaError(.validationMissingMandatoryProperty) }
         // Via a string: Decimal(someDouble) carries the binary artefacts of 4.50
         // straight into a money amount.
         let decimal = Decimal(string: String(amount)) ?? Decimal(amount)
@@ -38,8 +40,10 @@ struct CatchApplePayIntent: AppIntent {
         let code = (typed?.count == 3 ? typed : nil)
             ?? store.defaultCard?.currencyCode
             ?? store.currencyCode
-        let money = Money(major: decimal, currencyCode: code)
-        store.catchPayment(amount: money, merchant: merchant.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard let money = Money.checked(major: decimal, currencyCode: code), money.minorUnits > 0,
+              store.catchPayment(amount: money, merchant: merchant.trimmingCharacters(in: .whitespacesAndNewlines))
+        else { throw CocoaError(.validationMissingMandatoryProperty) }
+        try await store.commitInBackground(scheduleSharing: true)
         return .result()
     }
 }

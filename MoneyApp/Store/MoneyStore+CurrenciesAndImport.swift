@@ -58,16 +58,21 @@ extension MoneyStore {
     /// Gets fresh rates (at most every 12 hours) and converts any payments that were waiting.
     /// False when a fetch was needed and failed.
     @discardableResult
-    func refreshRates(force: Bool = false) async -> Bool {
+    func refreshRates(force: Bool = false, fetch: () async throws -> RateTable = ExchangeRateService.fetch) async -> Bool {
+        guard !isWriteBlocked else { return false }
         if valueBills() { persist() }
         if !force, let rates, now.timeIntervalSince(rates.updatedAt) < RateTable.maxAge { return true }
-        guard let fresh = try? await ExchangeRateService.fetch() else { return false }
+        guard let fresh = try? await fetch() else { return false }
         rates = fresh
         let repairedBills = valueBills()
-        if pendingConversionCount > 0 {
+        let repairPayments = pendingConversionCount > 0
+        if repairPayments {
             payments = payments.map { $0.isConversionPending(planCurrency: currencyCode) ? withPlanAmount($0) : $0 }
-            persist()
-        } else if repairedBills { persist() }
+        }
+        let refreshCash = cards.contains { $0.isSpendable && $0.currencyCode != currencyCode }
+            && !(sharing.isActive && !sharing.isOwner)
+        if refreshCash { refreshOpeningCash() }
+        if repairPayments || repairedBills || refreshCash { persist() }
         return true
     }
 

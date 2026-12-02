@@ -11,7 +11,7 @@ extension MoneyStore {
     /// and the daily number freezes at the whole limit for ever.
     @discardableResult
     func rollCyclesIfNeeded() -> Bool {
-        guard !isWriteBlocked else { return false }
+        guard !isWriteBlocked, !(sharing.isActive && !sharing.isOwner) else { return false }
         let currencyCode = self.currencyCode
         let rates = self.rates
         guard let result = CycleRoller.roll(
