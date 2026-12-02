@@ -19,6 +19,7 @@ extension Card.Tint {
     var foreground: Color {
         switch self {
         case .ink, .mint, .ocean, .berry: .white
+        // These two go dark in Dark Mode, so their words have to turn light with them.
         case .lavender, .bone: Palette.ink
         case .violet, .sun: Color(red: 0.06, green: 0.06, blue: 0.06)
         }

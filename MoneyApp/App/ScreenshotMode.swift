@@ -13,7 +13,13 @@ enum ScreenshotMode {
         case "history": router.selectedTab = .history
         case "plan": router.selectedTab = .plan
         case "add": router.presentAdd()
-        case "settings": router.presentSettings()
+        case "settings":
+            // Pushed from Today once it's up, as a person does it: opening straight into
+            // Settings showed a Back button that the real way in had lost.
+            Task {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                router.presentSettings()
+            }
         case "checklist": router.presentCheckList()
         case "addmenu": router.showsAddMenuForScreenshot = true
         default: router.selectedTab = .today
