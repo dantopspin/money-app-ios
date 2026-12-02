@@ -51,14 +51,25 @@ struct PlanSetAsideStepper: View {
                 .background(Palette.bone, in: .circle)
         }
         .buttonStyle(.pressable)
+        // Hold to keep stepping, at the system's repeat rate. Each step commits and
+        // ticks the selection haptic; the button disables itself at the bound, which
+        // ends the repeat there.
+        .buttonRepeatBehavior(.enabled)
     }
 
     private func less() {
-        onCommit(max(0, setAside - step))
+        onCommit(Self.stepped(setAside, by: -step, max: maxSetAside))
     }
 
     private func more() {
-        onCommit(min(maxSetAside, setAside + step))
+        onCommit(Self.stepped(setAside, by: step, max: maxSetAside))
+    }
+
+    /// One step from `value`, kept within 0...max. Saturating, so a held button on a
+    /// huge amount can't overflow on its way to the bound.
+    static func stepped(_ value: Int, by delta: Int, max upper: Int) -> Int {
+        let ceiling = Swift.max(0, upper)
+        return Swift.min(ceiling, Swift.max(0, value.addingClamped(delta)))
     }
 
     private func money(_ minorUnits: Int) -> String {
