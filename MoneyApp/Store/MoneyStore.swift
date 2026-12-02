@@ -5,19 +5,19 @@ import Observation
 @MainActor
 @Observable
 final class MoneyStore {
-    var cards: [Card] { didSet { revision &+= 1 } }
-    var payments: [Payment] { didSet { revision &+= 1 } }
-    var bills: [Bill] { didSet { revision &+= 1 } }
-    var plan: SpendingPlan { didSet { revision &+= 1 } }
-    var checkItems: [CheckItem]
-    var debts: [Debt]
-    var things: [OwnedThing]
+    var cards: [Card] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
+    var payments: [Payment] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
+    var bills: [Bill] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
+    var plan: SpendingPlan { didSet { revision &+= 1; persistenceRevision &+= 1 } }
+    var checkItems: [CheckItem] { didSet { persistenceRevision &+= 1 } }
+    var debts: [Debt] { didSet { persistenceRevision &+= 1 } }
+    var things: [OwnedThing] { didSet { persistenceRevision &+= 1 } }
     /// Pay cycles that have closed, oldest first.
-    var archivedCycles: [CycleSummary] { didSet { revision &+= 1 } }
+    var archivedCycles: [CycleSummary] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     /// A cycle closed and nobody has seen how it went yet. Today shows it once.
-    var unseenCycleSummary: CycleSummary?
+    var unseenCycleSummary: CycleSummary? { didSet { persistenceRevision &+= 1 } }
     /// The card bills and caught payments come out of.
-    var defaultCardID: Card.ID? { didSet { revision &+= 1 } }
+    var defaultCardID: Card.ID? { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     /// Today's exchange rates (cached on disk; refreshed when the app opens).
     var rates: RateTable?
 
@@ -38,6 +38,8 @@ final class MoneyStore {
     private static var nextWriteSequence = 0
     /// Counts changes so a queued write can tell whether it is still the newest.
     @ObservationIgnored private var writeSequence = 0
+    @ObservationIgnored private var persistenceRevision = 0
+    @ObservationIgnored private var lastPersistedRevision: Int?
     @ObservationIgnored private var pendingWrite: Task<Void, Never>?
     @ObservationIgnored private let writer: SnapshotWriter?
     /// Set when the saved file was written by a newer version of the app. Nothing
@@ -85,8 +87,10 @@ final class MoneyStore {
     /// A queued change was replaced by a durable write before it could ask for a sync.
     @ObservationIgnored var hasUnsyncedWrite = false
 
-    init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current, writer: SnapshotWriter? = nil, sharing: SharedPlanService? = nil) {
+    init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current, writer: SnapshotWriter? = nil, sharing: SharedPlanService? = nil, snapshotIsPersisted: Bool = false, loadFailure: LoadFailure? = nil) {
         self.writer = writer
+        self.loadFailure = loadFailure
+        self.isWriteBlocked = loadFailure != nil
         cards = snapshot.cards
         payments = snapshot.payments
         bills = CycleRoller.materialize(snapshot.bills, before: snapshot.plan.end, calendar: calendar)
@@ -102,6 +106,7 @@ final class MoneyStore {
         self.now = now
         self.calendar = calendar
         valueBills()
+        if snapshotIsPersisted, bills == snapshot.bills { lastPersistedRevision = persistenceRevision }
     }
 
     /// The app's one store. Siri and Shortcuts intents run in the app process
@@ -119,7 +124,7 @@ final class MoneyStore {
         case .loaded(let saved):
             // Rolling here would re-enter `shared`'s own initialisation, because
             // `persist()` reads it. The app rolls on its first task instead.
-            return MoneyStore(snapshot: saved, now: now, calendar: calendar, writer: .shared)
+            return MoneyStore(snapshot: saved, now: now, calendar: calendar, writer: .shared, snapshotIsPersisted: true)
         case .empty:
             return MoneyStore(snapshot: sampleSnapshot(now: now, calendar: calendar), now: now, calendar: calendar, writer: .shared)
         case .tooNew(let version):
@@ -165,6 +170,8 @@ final class MoneyStore {
         switch MoneySnapshot.load() {
         case .loaded(let saved):
             apply(saved)
+            lastPersistedRevision = bills == saved.bills ? persistenceRevision : nil
+            hasUnsyncedWrite = false
             loadFailure = nil
             isWriteBlocked = false
             saveError = nil
@@ -198,6 +205,7 @@ final class MoneyStore {
 
     /// Replaces everything with the plan built in onboarding.
     func start(with plan: SpendingPlan, bills: [Bill], card: Card) {
+        guard !isWriteBlocked else { return }
         clearTransientState()
         var plan = plan
         // The cycle opens with the cash that is on the card, and the rhythm is
@@ -223,6 +231,7 @@ final class MoneyStore {
     }
 
     func loadSample() {
+        guard !isWriteBlocked else { return }
         let sample = MoneyStore.sampleSnapshot(now: now, calendar: calendar)
         apply(sample)
         persist()
@@ -244,6 +253,8 @@ final class MoneyStore {
         apply(.empty(currencyCode: currencyCode, now: now, calendar: calendar))
         loadFailure = nil
         isWriteBlocked = false
+        lastPersistedRevision = persistenceRevision
+        hasUnsyncedWrite = false
         if writer != nil {
             UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
             publishWidgetSnapshot()
@@ -274,8 +285,14 @@ final class MoneyStore {
     /// get a chance to run before the process is suspended, and the point of
     /// writing at all is that it survives that.
     func save() {
-        persist()
-        flush()
+        guard !isWriteBlocked else { return }
+        if writer == nil {
+            // In-memory stores still maintain the same derived financial state.
+            persist()
+            return
+        }
+        guard lastPersistedRevision != persistenceRevision else { return }
+        do { try commitDurably() } catch { saveError = error.localizedDescription }
     }
 
     /// `syncShared` is false for a change that came from the shared plan itself.
@@ -314,6 +331,7 @@ final class MoneyStore {
         let sequence = allocateWriteSequence()
         pendingWrite?.cancel()
         let value = snapshot
+        let savedRevision = persistenceRevision
         pendingWrite = Task { @MainActor [weak self] in
             guard let self, !Task.isCancelled, sequence == self.writeSequence else { return }
             let result = await Task.detached(priority: .utility) {
@@ -322,28 +340,27 @@ final class MoneyStore {
             guard sequence == self.writeSequence else { return }
             switch result {
             case .success:
+                self.lastPersistedRevision = savedRevision
                 self.saveError = nil
-                self.didPersist(scheduleSharing: self.hasUnsyncedWrite)
+                self.didPersist(scheduleSharing: self.hasUnsyncedWrite && savedRevision == self.persistenceRevision)
             case .failure(let error): self.saveError = error.localizedDescription
             }
         }
-    }
-
-    private func flush() {
-        guard !isWriteBlocked, writer != nil else { return }
-        do { try commitDurably() } catch { saveError = error.localizedDescription }
     }
 
     /// A sync checkpoint must not advance until the applied records are durable.
     /// Waits for the write, but encodes and writes away from the main actor.
     func commitInBackground(scheduleSharing: Bool = false) async throws {
         guard !isWriteBlocked, let writer else { throw CocoaError(.fileWriteUnknown) }
+        // An intent's sync request survives a newer queued write replacing this one.
+        if scheduleSharing { hasUnsyncedWrite = true }
         let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
         if expanded != bills { bills = expanded }
         syncDerivedLimit()
         let sequence = allocateWriteSequence()
         pendingWrite?.cancel()
         let value = snapshot
+        let savedRevision = persistenceRevision
         let result = await Task.detached(priority: .utility) {
             Result { try writer.write(value, sequence: sequence) }
         }.value
@@ -352,8 +369,9 @@ final class MoneyStore {
         switch result {
         case .success:
             guard isNewest else { return }
+            lastPersistedRevision = savedRevision
             saveError = nil
-            didPersist(scheduleSharing: scheduleSharing)
+            didPersist(scheduleSharing: scheduleSharing && savedRevision == persistenceRevision)
         case .failure(let error):
             if isNewest { saveError = error.localizedDescription }
             throw error
@@ -369,6 +387,7 @@ final class MoneyStore {
         pendingWrite?.cancel()
         do {
             try writer.write(snapshot, sequence: sequence)
+            lastPersistedRevision = persistenceRevision
             saveError = nil
             didPersist()
         } catch {

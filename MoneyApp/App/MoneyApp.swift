@@ -46,7 +46,7 @@ struct MoneyApp: App {
                 store.save()
                 QuickAction.install(isReady: UserDefaults.standard.bool(forKey: "hasFinishedOnboarding"))
             default:
-                store.save()
+                break
             }
         }
     }
