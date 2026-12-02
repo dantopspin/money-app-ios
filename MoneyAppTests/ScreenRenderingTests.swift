@@ -58,6 +58,16 @@ struct ScreenRenderingTests {
         }
     }
 
+    /// Under the header (44 + 12 + 16), halfway down a card's visible strip, placed by
+    /// the stack's own layout (default text size: 196 pt cards, 56 pt strips).
+    func cardLight(_ index: Int, in window: UIWindow) -> Double {
+        let top = CardStackLayout.restTop(index: index, hasAggregate: true, height: 196, peek: 56, spread: 0)
+        return brightness(of: window, at: CGPoint(x: window.bounds.midX, y: 72 + top + 28))
+    }
+
+    /// The ink face is dark; the white page behind a missing card is not.
+    static func hasFace(_ light: Double) -> Bool { light >= 0 && light < 0.4 }
+
     @Test("Every card keeps its face, after onboarding and without it", arguments: [true, false])
     func cardsKeepTheirFaces(arriving: Bool) async throws {
         let router = AppRouter()
@@ -67,13 +77,24 @@ struct ScreenRenderingTests {
             CardSummary(id: index == 0 ? .all : .card(UUID()), name: "Card", balance: Money(minorUnits: 100, currencyCode: "GBP"), tint: tint, lastFour: nil, caption: nil)
         }
         try await show(Stack(cards: cards).environment(router).environment(MoneyStore.sample())) { window in
-            try await Task.sleep(for: .seconds(2))
-            // Under the header (44 + 12 + 16), halfway down each card's visible strip, placed
-            // by the stack's own layout (default text size: 196 pt cards, 56 pt strips).
+            // Wait on what the test is about, not on a guess at how long it takes. A fixed
+            // pause failed once on a starved CI runner: the arrival hadn't begun when it
+            // ended, so every card was still at its first, invisible keyframe.
+            // First the arrival has to have been taken up (cards have faces before it starts,
+            // so without this the test could pass without playing it), then every card has
+            // to settle with a face. The waits end as soon as that's true; the limits only
+            // bound a failure.
+            let start = ContinuousClock.now
+            if arriving {
+                let started = try await until { !router.isArrivingFromOnboarding }
+                #expect(started, "The arrival never started")
+            }
+            _ = try await until(10) { cards.indices.allSatisfy { Self.hasFace(cardLight($0, in: window)) } }
+            let waited = ContinuousClock.now - start
+            let state = window.windowScene?.activationState == .foregroundActive ? "active" : "not active"
             for index in cards.indices {
-                let top = CardStackLayout.restTop(index: index, hasAggregate: true, height: 196, peek: 56, spread: 0)
-                let light = brightness(of: window, at: CGPoint(x: window.bounds.midX, y: 72 + top + 28))
-                #expect(light >= 0 && light < 0.4, "Card \(index) has no face: \(light)")
+                let value = cardLight(index, in: window)
+                #expect(Self.hasFace(value), "Card \(index) has no face: \(value), after \(waited), scene \(state)")
             }
         }
     }
