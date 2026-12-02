@@ -98,6 +98,7 @@ struct WidgetSnapshotTests {
         let today = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 17)))
         var snapshot = WidgetSnapshot.placeholder
         snapshot.day = today
+        snapshot.cycleEnd = calendar.date(byAdding: .day, value: snapshot.daysUntilPayday, to: today)
         snapshot.remainingToday = -400
         snapshot.tomorrowAmount = 5_051
         let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: today))

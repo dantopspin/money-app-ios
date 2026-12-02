@@ -48,14 +48,6 @@ struct TodayView: View {
                     .zIndex(1)
                     .tourStop(.cards)
 
-                    if let failure = store.loadFailure {
-                        DataRecoveryCard(failure: failure) {
-                            withAnimation(.appSmooth) { store.clearLoadFailure() }
-                        }
-                        .padding(.horizontal)
-                        .transition(.opacity)
-                    }
-
                     if let summary = store.unseenCycleSummary {
                         CycleSummaryCard(summary: summary) {
                             withAnimation(.appSmooth) { store.dismissCycleSummary() }

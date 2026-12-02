@@ -1,0 +1,145 @@
+import Foundation
+import Testing
+@testable import MoneyApp
+
+@MainActor
+struct WaveTwoStateTests {
+    private final class Disk: @unchecked Sendable {
+        private let lock = NSLock()
+        private var snapshots: [MoneySnapshot] = []
+        func write(_ value: MoneySnapshot) { lock.withLock { snapshots.append(value) } }
+        var count: Int { lock.withLock { snapshots.count } }
+        var last: MoneySnapshot? { lock.withLock { snapshots.last } }
+    }
+
+    @Test func allSnapshotFieldsAreDirtyButClockIsNot() throws {
+        let disk = Disk()
+        let initial = MoneyStore.sample().snapshot
+        let store = MoneyStore(snapshot: initial, writer: SnapshotWriter(save: { disk.write($0) }, remove: {}), snapshotIsPersisted: true)
+        store.save()
+        // Initialization may repair/materialize bills, which legitimately needs a write.
+        let baseline = disk.count
+        store.now = store.now.addingTimeInterval(60)
+        store.save()
+        #expect(disk.count == baseline)
+        let card = try #require(store.cards.first)
+        let amount = Money(minorUnits: 100, currencyCode: store.currencyCode)
+        let summary = CycleSummary(start: store.plan.start, end: store.plan.end, limit: amount, spent: amount, billsPaid: 0, billsDue: 0)
+        func changes(_ mutate: () -> Void) {
+            let before = disk.count
+            mutate()
+            store.save()
+            #expect(disk.count == before + 1)
+            store.save()
+            #expect(disk.count == before + 1)
+        }
+        changes { store.cards[0].name += " edited" }
+        changes { store.payments.append(Payment(amount: amount, category: .groceries, cardID: card.id, date: store.now)) }
+        changes { store.bills.removeAll() }
+        changes { store.plan.setAside = 1 }
+        changes { store.checkItems.append(CheckItem(amount: amount, merchant: "Test", source: .applePay, suggestedCategory: .groceries, suggestedCardID: card.id, date: store.now)) }
+        changes { store.debts.append(Debt(person: "Sam", amount: amount, direction: .iOwe)) }
+        changes { store.things.append(OwnedThing(name: "Bike", value: amount)) }
+        changes { store.archivedCycles.append(summary) }
+        changes { store.unseenCycleSummary = summary }
+        changes { store.defaultCardID = card.id }
+        #expect(disk.last?.unseenCycleSummary == summary)
+        #expect(disk.last?.debts == store.debts)
+        #expect(disk.last?.things == store.things)
+        #expect(disk.last?.checkItems == store.checkItems)
+    }
+
+    @Test func queuedLocalChangeSurvivesBackgroundCommit() async throws {
+        let disk = Disk()
+        let store = MoneyStore(snapshot: MoneyStore.sample().snapshot, writer: SnapshotWriter(save: { disk.write($0) }, remove: {}))
+        let amount = Money(minorUnits: 100, currencyCode: store.currencyCode)
+        store.debts.append(Debt(person: "First", amount: amount, direction: .iOwe))
+        store.persist()
+        try await store.commitInBackground()
+        #expect(store.hasUnsyncedWrite)
+        store.things.append(OwnedThing(name: "Second", value: amount))
+        store.persist(syncShared: false)
+        try await store.commitInBackground(scheduleSharing: true)
+        #expect(!store.hasUnsyncedWrite)
+        #expect(disk.last?.debts == store.debts)
+        #expect(disk.last?.things == store.things)
+        let before = disk.count
+        store.save()
+        #expect(disk.count == before)
+    }
+
+    @Test func multiDayWidgetPresentation() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let day = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_800_000_000))
+        let later = try #require(calendar.date(byAdding: .day, value: 3, to: day))
+        let end = try #require(calendar.date(byAdding: .day, value: 10, to: day))
+        var snapshot = WidgetSnapshot.placeholder
+        snapshot.day = day
+        snapshot.daysUntilPayday = 10
+        snapshot.cycleEnd = nil
+        snapshot.nextBillDue = calendar.date(byAdding: .day, value: 1, to: day)
+        let rolled = try #require(WidgetSnapshot.presentation(snapshot, at: later, calendar: calendar).snapshot)
+        #expect(rolled.daysUntilPayday == 7)
+        #expect(rolled.nextBillDue == nil)
+        #expect(rolled.remainingToday == snapshot.tomorrowAmount)
+        snapshot.cycleEnd = end
+        snapshot.daysUntilPayday = 99
+        #expect(snapshot.rolledOver(to: later, calendar: calendar).daysUntilPayday == 7)
+        #expect(WidgetSnapshot.presentation(snapshot, at: end, calendar: calendar).isCycleOver)
+    }
+
+    @Test func equalElapsedComparisonAndCalendarPeriods() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 1)))
+        let end = try #require(calendar.date(byAdding: .month, value: 1, to: start))
+        let prior = try #require(calendar.date(byAdding: .month, value: -1, to: start))
+        let now = try #require(calendar.date(byAdding: .day, value: 9, to: start))
+        let amount = Money(minorUnits: 100, currencyCode: "GBP")
+        let card = UUID()
+        var payments: [Payment] = []
+        for day in 0..<10 {
+            for anchor in [start, prior] {
+                let date = try #require(calendar.date(byAdding: .day, value: day, to: anchor))
+                payments.append(Payment(amount: amount, category: .groceries, cardID: card, date: date))
+            }
+        }
+        payments.append(Payment(amount: Money(minorUnits: 9000, currencyCode: "GBP"), category: .groceries, cardID: card, date: try #require(calendar.date(byAdding: .day, value: 20, to: prior))))
+        let current = DateInterval(start: start, end: end)
+        let previous = DateInterval(start: prior, end: start)
+        #expect(ChartsModel.fairComparison(payments: payments, current: current, previous: previous, now: now, calendar: calendar) == 0)
+        var plan = SpendingPlan(limit: amount, start: start, end: end, rhythm: .monthly)
+        #expect(ChartsModel.interval(offset: -1, plan: plan, calendar: calendar) == previous)
+        plan.rhythm = nil
+        #expect(ChartsModel.interval(offset: -1, plan: plan, calendar: calendar).duration == current.duration)
+        let single = DateInterval(start: start, end: try #require(calendar.date(byAdding: .day, value: 1, to: start)))
+        #expect(!PeriodSummary.periodTitle(interval: single, offset: -1, calendar: calendar).isEmpty)
+    }
+
+    @Test func sharedDeletionRespectsJoinBoundary() {
+        let joined = Date(timeIntervalSince1970: 1_800_000_000)
+        let amount = Money(minorUnits: 100, currencyCode: "GBP")
+        let card = UUID()
+        let privatePayment = Payment(amount: amount, category: .groceries, cardID: card, date: joined.addingTimeInterval(-1))
+        let historical = Payment(amount: amount, category: .groceries, cardID: card, date: joined.addingTimeInterval(1))
+        #expect(SharedPlanService.removedPaymentIDs(uploaded: [privatePayment.id, historical.id], payments: [privatePayment, historical], joinedOn: joined) == [privatePayment.id])
+    }
+
+    @Test func blockedStoreRejectsShareBeforeCloudKit() async {
+        let store = MoneyStore(snapshot: MoneyStore.sample().snapshot, loadFailure: .init(reason: "Protected data unavailable", keptAs: nil))
+        #expect(store.isWriteBlocked)
+        var attempted = false
+        await store.acceptShare(ownerName: "Owner") { attempted = true }
+        #expect(!attempted)
+        #expect(store.sharedWelcome == nil)
+    }
+
+    @Test func widgetLinkPopsTodayDestination() throws {
+        let router = AppRouter()
+        router.presentSettings()
+        router.open(try #require(URL(string: "moneyapp://today")), isReady: true)
+        #expect(router.todayDestination == nil)
+        #expect(router.selectedTab == .today)
+        #expect(router.sheet == nil)
+    }
+}

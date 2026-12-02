@@ -179,7 +179,7 @@ extension MoneyStore {
     func setAside(_ minorUnits: Int) {
         let value = min(max(0, minorUnits), maxSetAside)
         plan.setAside = value == 0 ? nil : value
-        save()
+        persist()
     }
 
     /// The occurrence kept beyond payday is shown, but belongs to the next cycle.

@@ -31,7 +31,8 @@ struct ChartsView: View {
                     DailyBars(
                         days: model.dailyTotals,
                         dailyAllowance: offset == 0 ? store.allowance.dailyAmount : model.dailyAverage,
-                        currencyCode: store.currencyCode
+                        currencyCode: store.currencyCode,
+                        referenceLabel: offset == 0 ? "Daily number" : "Daily average"
                     )
                 }
 
