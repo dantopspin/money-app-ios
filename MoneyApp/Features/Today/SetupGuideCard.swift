@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// First-week guide. Starts with two steps already done (endowed progress).
+/// First-day guide: only progress we can verify from the current plan.
 struct SetupGuideCard: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
@@ -42,12 +42,9 @@ struct SetupGuideCard: View {
 
     private var steps: [SetupStep] {
         [
-            SetupStep(title: "Tell us about payday", isDone: true),
+            SetupStep(title: "Tell us about payday", isDone: store.plan.end > store.plan.start),
             SetupStep(title: "Add your bills", isDone: !store.bills.isEmpty),
             SetupStep(title: "Add your first payment", isDone: !store.payments.isEmpty),
-            SetupStep(title: "Check 3 caught payments", isDone: false),
-            SetupStep(title: "Put the widget on your Home Screen", isDone: false),
-            SetupStep(title: "Look back at your first week", isDone: false),
         ]
     }
 

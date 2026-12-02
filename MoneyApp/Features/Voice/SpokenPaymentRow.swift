@@ -11,7 +11,7 @@ struct SpokenPaymentRow: View {
         HStack(spacing: Metrics.rowSpacing) {
             Menu {
                 Picker("What for", selection: $item.category) {
-                    ForEach(SpendCategory.allCases) { category in
+                    ForEach(item.kind == .moneyIn ? SpendCategory.incoming : SpendCategory.spending) { category in
                         Label(category.title, systemImage: category.systemImage).tag(category)
                     }
                 }

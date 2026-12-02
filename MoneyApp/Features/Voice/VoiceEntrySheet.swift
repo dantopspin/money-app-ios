@@ -94,7 +94,8 @@ struct VoiceEntrySheet: View {
     }
 
     private func parse(_ text: String) {
-        items = SpokenPaymentParser.parse(text, fractionDigits: CurrencyInfo.fractionDigits(for: store.defaultCard?.currencyCode ?? store.currencyCode))
+        let parsed = SpokenPaymentParser.parse(text, fractionDigits: CurrencyInfo.fractionDigits(for: store.defaultCard?.currencyCode ?? store.currencyCode))
+        items = SpokenPayment.preservingCategories(from: items, in: parsed)
     }
 
     private func saveAll() {

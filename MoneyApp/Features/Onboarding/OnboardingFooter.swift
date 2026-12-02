@@ -77,7 +77,7 @@ struct OnboardingFooter: View {
         case .card, .payday: "Next"
         case .bills: model.bills.isEmpty ? "No bills before payday" : "Next"
         case .reveal: "Log a payment"
-        case .firstPayment: model.firstPayment == nil ? "Next" : "Nice. Next"
+        case .firstPayment: model.hasFirstPayment ? "Nice. Next" : "Next"
         case .reminders:
             switch notifications {
             case .authorized, .provisional, .ephemeral: "Next"
@@ -91,7 +91,7 @@ struct OnboardingFooter: View {
     private var secondaryTitle: LocalizedStringResource? {
         switch model.step {
         case .welcome: "I already use another app"
-        case .firstPayment where model.firstPayment == nil: "Skip for now"
+        case .firstPayment where !model.hasFirstPayment: "Skip for now"
         case .reminders: "Not now"
         case .trial: "Keep the free version"
         default: nil
@@ -100,6 +100,9 @@ struct OnboardingFooter: View {
 
     private func primaryAction() {
         switch model.step {
+        case .welcome:
+            importAfterOnboarding = false
+            model.next()
         case .reveal:
             guard model.canContinue else { return }
             model.commit(to: store)

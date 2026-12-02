@@ -21,7 +21,7 @@ struct CheckListSheet: View {
                     }
                 } header: {
                     if !store.checkItems.isEmpty {
-                        Text("Caught from Apple Pay and your voice. They already count in today's number; keep them, or tell us they're not yours.")
+                        Text("Caught from Apple Pay. Confirm payments to count them in your daily number, or remove anything that isn't yours.")
                             .font(.rowDetail)
                             .foregroundStyle(Palette.iron)
                             .textCase(nil)

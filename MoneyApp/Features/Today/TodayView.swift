@@ -142,6 +142,9 @@ struct TodayView: View {
                 )
             }
         }
+        .onChange(of: store.cards.map(\.id)) { _, ids in
+            if case .card(let id) = raisedCard, !ids.contains(id) { raisedCard = nil }
+        }
         .environment(\.tour, tour)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { visibleFrame = $0 }
         .tourOverlay(tour, isPresented: $isTourShown) { hasSeenTour = true }
