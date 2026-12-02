@@ -24,6 +24,26 @@ struct HistoryDateRange: Equatable, Hashable, Sendable {
         return "\(start.formatted(style)) – \(end.formatted(style))"
     }
 
+    /// An inclusive range from payday through today, not the calendar month.
+    static func currentCycle(plan: SpendingPlan, today: Date, calendar: Calendar) -> Self {
+        let end = min(calendar.startOfDay(for: today), calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: plan.end)) ?? today)
+        return Self(start: min(calendar.startOfDay(for: plan.start), end), end: end)
+    }
+
+    static func confirmationLabel(for range: Self?, cycle: Self?, today: Date, calendar: Calendar, locale: Locale = .current) -> String {
+        guard let range else { return String(localized: "Apply: All dates", locale: locale) }
+        func matches(_ other: Self) -> Bool {
+            calendar.isDate(range.start, inSameDayAs: other.start) && calendar.isDate(range.end, inSameDayAs: other.end)
+        }
+        if let cycle, matches(cycle) { return String(localized: "Apply: This cycle", locale: locale) }
+        for preset in Preset.allCases where matches(preset.range(today: today, calendar: calendar)) {
+            let title = String(localized: preset.title, locale: locale)
+            return String(localized: "Apply: \(title)", locale: locale)
+        }
+        let title = range.formatted(calendar: calendar, now: today, locale: locale)
+        return String(localized: "Apply: \(title)", locale: locale)
+    }
+
     /// Quick picks shown above the two date pickers.
     enum Preset: CaseIterable, Identifiable {
         case last7Days, thisMonth, lastMonth, last3Months

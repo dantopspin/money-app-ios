@@ -109,7 +109,7 @@ struct HistoryView: View {
                 .navigationSubtitle(subtitle(for: sections))
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        DateRangeButton(range: $dateRange, today: store.startOfToday)
+                        DateRangeButton(range: $dateRange, today: store.startOfToday, cycle: HistoryDateRange.currentCycle(plan: store.plan, today: store.now, calendar: store.calendar))
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {

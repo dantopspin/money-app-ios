@@ -285,6 +285,27 @@ struct WaveTwoStateTests {
         #expect(store.cardCycleFlows[card.id]?.expenses == 0)
     }
 
+    @Test func dateRangeConfirmationLabelsUseActualPaydayCycle() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 1)))
+        let today = start.addingTimeInterval(14 * 86400)
+        let plan = SpendingPlan(limit: Money(minorUnits: 1000, currencyCode: "GBP"), start: start.addingTimeInterval(4 * 86400), end: start.addingTimeInterval(30 * 86400))
+        let cycle = HistoryDateRange.currentCycle(plan: plan, today: today, calendar: calendar)
+        let locale = Locale(identifier: "en_US")
+        func label(_ range: HistoryDateRange?) -> String {
+            HistoryDateRange.confirmationLabel(for: range, cycle: cycle, today: today, calendar: calendar, locale: locale)
+        }
+        #expect(cycle.start == plan.start)
+        #expect(cycle.end == today)
+        #expect(label(cycle) == "Apply: This cycle")
+        #expect(label(HistoryDateRange.Preset.last7Days.range(today: today, calendar: calendar)) == "Apply: Last 7 days")
+        #expect(label(HistoryDateRange(start: start, end: today)) == "Apply: This month")
+        let custom = HistoryDateRange(start: start, end: today.addingTimeInterval(-86400))
+        #expect(label(custom) == "Apply: " + custom.formatted(calendar: calendar, now: today, locale: locale))
+        #expect(label(nil) == "Apply: All dates")
+    }
+
     @Test func sharedDeletionRespectsJoinBoundary() {
         let joined = Date(timeIntervalSince1970: 1_800_000_000)
         let amount = Money(minorUnits: 100, currencyCode: "GBP")
