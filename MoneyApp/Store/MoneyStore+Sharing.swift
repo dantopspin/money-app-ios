@@ -38,10 +38,19 @@ extension MoneyStore {
     }
 
     func acceptShare(_ metadata: CKShare.Metadata) async {
+        await acceptShare(ownerName: metadata.ownerIdentity.nameComponents?.formatted()) {
+            try await self.sharing.accept(metadata)
+        }
+    }
+
+    /// The boundary is testable without an actual iCloud invitation.
+    func acceptShare(ownerName: String?, accept: () async throws -> Void) async {
+        guard !isWriteBlocked else { return }
         do {
-            try await sharing.accept(metadata)
+            try await accept()
             await syncSharedPlan()
-            sharedWelcome = SharedPlanWelcome(ownerName: metadata.ownerIdentity.nameComponents?.formatted())
+            guard !isWriteBlocked else { return }
+            sharedWelcome = SharedPlanWelcome(ownerName: ownerName)
         } catch {
             sharing.report(error)
         }
@@ -64,7 +73,7 @@ extension MoneyStore {
     /// Takes what fits this plan and leaves out what can't be counted in it. One
     /// record that doesn't fit must not hold back every one after it.
     func applyShared(_ changes: SharedPlanService.Changes) {
-        guard !changes.isEmpty else { return }
+        guard !isWriteBlocked, !changes.isEmpty else { return }
         for payment in changes.upserts {
             // A move is private, and a shared record never replaces your own.
             guard payment.kind != .move,
@@ -93,6 +102,7 @@ extension MoneyStore {
                 plan.start = shared.start
                 plan.end = shared.end
                 plan.rhythm = shared.rhythm ?? plan.rhythm
+                plan.monthlyAnchorDay = shared.monthlyAnchorDay
                 // A participant's limit is the owner's, not derived from this
                 // phone's cards, so it must not be recomputed on the next save.
                 plan.cycleOpeningCash = nil

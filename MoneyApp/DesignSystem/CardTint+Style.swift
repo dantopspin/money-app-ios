@@ -9,7 +9,7 @@ extension Card.Tint {
         case .ink: Palette.obsidian
         case .lavender: Palette.lavender
         case .bone: Palette.bone
-        case .mint: Color(red: 0.08, green: 0.52, blue: 0.36)
+        case .mint: Color(red: 0.06, green: 0.45, blue: 0.31)
         case .ocean: Color(red: 0.13, green: 0.36, blue: 0.75)
         case .sun: Color(red: 0.96, green: 0.76, blue: 0.29)
         case .berry: Color(red: 0.62, green: 0.16, blue: 0.36)
@@ -19,10 +19,20 @@ extension Card.Tint {
     var foreground: Color {
         switch self {
         case .ink, .mint, .ocean, .berry: .white
-        case .violet, .sun: Color(red: 0.06, green: 0.06, blue: 0.06)
         // These two go dark in Dark Mode, so their words have to turn light with them.
         case .lavender, .bone: Palette.ink
+        case .violet, .sun: Color(red: 0.06, green: 0.06, blue: 0.06)
         }
+    }
+
+    /// The green and blue cards need more opacity than the other tints
+    /// to keep a comfortable 4.5:1 contrast margin.
+    var secondaryForeground: Color {
+        foreground.opacity(self == .mint || self == .ocean ? 0.9 : 0.82)
+    }
+
+    var border: Color {
+        self == .bone ? Palette.ink.opacity(0.12) : .clear
     }
 
     var title: LocalizedStringResource {

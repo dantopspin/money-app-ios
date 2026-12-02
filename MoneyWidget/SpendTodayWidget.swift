@@ -23,14 +23,7 @@ struct SpendTodayWidgetView: View {
 
     var body: some View {
         if entry.isCycleOver {
-            VStack(spacing: 6) {
-                Image(systemName: "arrow.clockwise.circle")
-                    .font(.title2)
-                Text("Payday's been. Open the app for your new number.")
-                    .font(.caption)
-                    .multilineTextAlignment(.center)
-            }
-            .foregroundStyle(.secondary)
+            unavailable(symbol: "arrow.clockwise.circle", short: "New cycle · Open Money", detail: "Payday's been. Open the app for your new number.")
         } else if let snapshot = entry.snapshot {
             switch family {
             case .systemMedium: MediumView(snapshot: snapshot)
@@ -40,10 +33,24 @@ struct SpendTodayWidgetView: View {
             default: SmallView(snapshot: snapshot)
             }
         } else {
+            unavailable(symbol: "circle.dashed", short: "Set up Money", detail: "Open the app to set up your plan")
+        }
+    }
+
+    @ViewBuilder
+    private func unavailable(symbol: String, short: LocalizedStringResource, detail: LocalizedStringResource) -> some View {
+        switch family {
+        case .accessoryInline:
+            Text(short)
+        case .accessoryCircular:
+            Image(systemName: symbol)
+                .font(.title2)
+                .accessibilityLabel(Text(detail))
+        default:
             VStack(spacing: 6) {
-                Image(systemName: "circle.dashed")
+                Image(systemName: symbol)
                     .font(.title2)
-                Text("Open the app to set up your plan")
+                Text(detail)
                     .font(.caption)
                     .multilineTextAlignment(.center)
             }
@@ -52,7 +59,7 @@ struct SpendTodayWidgetView: View {
     }
 
     private func inlineText(_ snapshot: WidgetSnapshot) -> String {
-        let amount = snapshot.format(abs(snapshot.remainingToday))
+        let amount = snapshot.format(Int(clamping: snapshot.remainingToday.magnitude))
         return snapshot.isOver ? String(localized: "\(amount) over today") : String(localized: "\(amount) to spend today")
     }
 }
@@ -121,7 +128,7 @@ private struct SmallView: View {
             Text(snapshot.isOver ? "Over today" : "Can spend today")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Text(snapshot.format(abs(snapshot.remainingToday)))
+            Text(snapshot.format(Int(clamping: snapshot.remainingToday.magnitude)))
                 .font(.system(.title, design: .rounded, weight: .semibold))
                 .modifier(WidgetAmount(isOver: snapshot.isOver))
                 .lineLimit(1)
@@ -142,7 +149,7 @@ private struct MediumView: View {
         HStack(spacing: 16) {
             ZStack {
                 WidgetRing(snapshot: snapshot, lineWidth: 10)
-                Text(snapshot.format(abs(snapshot.remainingToday), showsFraction: false))
+                Text(snapshot.format(Int(clamping: snapshot.remainingToday.magnitude), showsFraction: false))
                     .font(.system(.headline, design: .rounded, weight: .semibold))
                     .modifier(WidgetAmount(isOver: snapshot.isOver))
                     .lineLimit(1)
@@ -183,9 +190,9 @@ private struct CircularView: View {
 
     var body: some View {
         Gauge(value: snapshot.ringProgress) {
-            Text("Today")
+            Text(snapshot.isOver ? "Over" : "Today")
         } currentValueLabel: {
-            Text(snapshot.format(abs(snapshot.remainingToday), showsFraction: false))
+            Text(snapshot.format(snapshot.remainingToday, showsFraction: false))
                 .minimumScaleFactor(0.5)
         }
         .gaugeStyle(.accessoryCircularCapacity)
@@ -201,7 +208,7 @@ private struct RectangularView: View {
             Text(snapshot.isOver ? "Over today" : "Can spend today")
                 .font(.caption)
                 .widgetAccentable()
-            Text(snapshot.format(abs(snapshot.remainingToday)))
+            Text(snapshot.format(Int(clamping: snapshot.remainingToday.magnitude)))
                 .font(.system(.title3, design: .rounded, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)

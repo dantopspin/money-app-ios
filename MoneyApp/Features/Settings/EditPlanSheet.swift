@@ -12,6 +12,7 @@ struct EditPlanSheet: View {
 
     @State private var payday: Date
     @State private var rhythm: PayRhythm
+    @State private var stagedSpendable: [Card.ID: Bool] = [:]
 
     init(plan: SpendingPlan) {
         _payday = State(initialValue: plan.end)
@@ -47,7 +48,7 @@ struct EditPlanSheet: View {
                         }
                     }
                     LabeledContent("You can spend") {
-                        Text(store.spendableCash.formatted(locale: locale))
+                        Text(previewCash.formatted(locale: locale))
                             .font(.medeo(17, weight: .medium, relativeTo: .body))
                             .foregroundStyle(Palette.ink)
                     }
@@ -74,14 +75,29 @@ struct EditPlanSheet: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    Button("Save", role: .confirm) {
+                        guard !store.isWriteBlocked else { return }
+                        for index in store.cards.indices {
+                            if let staged = stagedSpendable[store.cards[index].id] {
+                                store.cards[index].isSpendable = staged
+                            }
+                        }
                         store.updatePlan(payday: payday, rhythm: rhythm)
                         dismiss()
                     }
-                    .buttonStyle(.glassProminent)
                 }
             }
         }
+    }
+
+    private var previewCash: Money {
+        let cards = store.cards.map { card in
+            var copy = card
+            copy.isSpendable = stagedSpendable[card.id] ?? card.isSpendable
+            return copy
+        }
+        let value = CycleRoller.spendableCash(at: tomorrow, cards: cards, payments: store.payments, currencyCode: store.currencyCode, convert: { store.rates?.convert($0, to: store.currencyCode) })
+        return Money(minorUnits: value, currencyCode: store.currencyCode)
     }
 
     private var tomorrow: Date {
@@ -90,8 +106,8 @@ struct EditPlanSheet: View {
 
     private func spendableBinding(for card: Card) -> Binding<Bool> {
         Binding(
-            get: { store.card(id: card.id)?.isSpendable ?? true },
-            set: { store.setSpendable($0, forCardID: card.id) }
+            get: { stagedSpendable[card.id] ?? card.isSpendable },
+            set: { stagedSpendable[card.id] = $0 }
         )
     }
 }

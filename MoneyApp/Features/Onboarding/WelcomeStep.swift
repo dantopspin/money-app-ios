@@ -27,6 +27,7 @@ struct WelcomeStep: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Know what you can spend today.")
                         .font(.displayTitle)
+                        .tracking(-0.5)
                         .lineHeight(.multiple(factor: 1.05))
                         .foregroundStyle(Palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
@@ -41,7 +42,7 @@ struct WelcomeStep: View {
                 .offset(y: isShown || reduceMotion ? 0 : 16)
                 .animation(.appHero.delay(reduceMotion ? 0 : 0.35), value: isShown)
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal)
         }
         .scrollBounceBehavior(.basedOnSize)
         .task { await play() }
@@ -86,7 +87,8 @@ struct WelcomeStep: View {
                     .foregroundStyle(tint.foreground)
                     .padding(18)
             }
-            .frame(width: 300, height: 186)
+            .frame(maxWidth: 300)
+            .frame(height: 186)
             .shadow(color: Palette.obsidian.opacity(0.2), radius: 12, y: 6)
             // Scattered while the number is unknown; squared up, Today-style, once it lands.
             .rotationEffect(.degrees(isShown && !isSettled ? angle : 0))
@@ -105,13 +107,15 @@ struct WelcomeStep: View {
             // Rolls inside the beat's own animation (no animation modifier of its own here).
             Text(isCounted ? exampleAmount : Money(minorUnits: 0, currencyCode: model.currencyCode).formatted(locale: locale, showsFraction: false))
                 .font(.screenValue)
+                .tracking(-0.5)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(isCounted ? exampleMinorUnits : 0)))
         }
         .foregroundStyle(Card.Tint.violet.foreground)
         .padding(18)
-        .frame(width: 300, height: 186, alignment: .leading)
+        .frame(maxWidth: 300, alignment: .leading)
+        .frame(height: 186, alignment: .leading)
         .background(Card.Tint.violet.background, in: .rect(cornerRadius: Metrics.cardRadius))
         .shadow(color: Palette.obsidian.opacity(0.2), radius: 12, y: 6)
     }

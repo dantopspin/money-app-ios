@@ -43,7 +43,6 @@ struct PlanView: View {
                             .font(.rowDetail)
                             .foregroundStyle(Palette.iron)
                             .lineHeight(.multiple(factor: Metrics.readingLineHeight))
-                            .padding(.horizontal, 4)
                     }
 
                     billsSection
@@ -62,7 +61,7 @@ struct PlanView: View {
 
                     moreSection
                 }
-                .padding(.horizontal, 16)
+                .containerHorizontalMargins()
                 .padding(.bottom, 32)
             }
             // Swipe actions on the bill rows outside a List (iOS 27).
@@ -89,23 +88,38 @@ struct PlanView: View {
     // MARK: Pieces
 
     private var header: some View {
-        HStack(alignment: .center) {
-            Text("Plan")
-                .font(.displayTitle)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            Label {
-                Text("Payday \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
-            } icon: {
-                Image.app("calendar").foregroundStyle(Palette.violetText)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center) {
+                planTitle.fixedSize()
+                Spacer()
+                paydayPill.fixedSize()
             }
-            .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
-            .padding(.horizontal, 12)
-            .frame(minHeight: 36)
-            .background(Palette.paper, in: .capsule)
+            VStack(alignment: .leading, spacing: 8) {
+                planTitle
+                paydayPill
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 4)
         .padding(.top, 8)
+    }
+
+    private var planTitle: some View {
+        Text("Plan")
+            .font(.displayTitle)
+            .tracking(-0.5)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var paydayPill: some View {
+        Label {
+            Text("Payday \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale)))")
+        } icon: {
+            Image.app("calendar").foregroundStyle(Palette.violetText)
+        }
+        .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+        .padding(.horizontal, 12)
+        .frame(minHeight: 36)
+        .background(Palette.paper, in: .capsule)
     }
 
     private var billsSection: some View {
@@ -129,7 +143,6 @@ struct PlanView: View {
                 .buttonStyle(.pressable)
                 .accessibilityLabel(Text("Add a bill"))
             }
-            .padding(.horizontal, 4)
 
             card {
                 if bills.isEmpty {
@@ -188,7 +201,7 @@ struct PlanView: View {
                 .font(.rowDetail)
                 .foregroundStyle(Palette.iron)
                 .lineLimit(1)
-            Image.app("chevron.forward")
+            Image.app("chevron.right")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Palette.ash)
                 .accessibilityHidden(true)
@@ -200,7 +213,6 @@ struct PlanView: View {
     private func sectionTitle(_ title: LocalizedStringResource) -> some View {
         Text(title)
             .font(.sectionTitle)
-            .padding(.horizontal, 4)
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -221,10 +233,10 @@ struct PlanView: View {
 
     /// Today's daily amount, moved by however much the handle is being dragged.
     private var previewDaily: Int {
-        let daily = store.allowance.dailyAmount
-        guard let liveSetAside else { return daily }
-        let change = liveSetAside - (store.plan.setAside ?? 0)
-        return daily - AllowanceCalculator.divideRounded(change, by: max(1, store.daysUntilPayday))
+        guard let liveSetAside else { return store.allowance.dailyAmount }
+        var preview = store.plan
+        preview.setAside = min(max(0, liveSetAside), store.maxSetAside)
+        return AllowanceCalculator.compute(plan: preview, payments: store.payments, bills: store.bills, now: store.now, calendar: store.calendar).dailyAmount
     }
 
     private var splitHint: LocalizedStringResource {
@@ -279,7 +291,6 @@ private struct PlanDailyRate: View {
                 .foregroundStyle(Palette.iron)
                 .lineLimit(2)
         }
-        .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
     }
 }

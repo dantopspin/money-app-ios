@@ -15,6 +15,9 @@ struct CardEditorSheet: View {
         self.onSaved = onSaved
     }
 
+    @ScaledMetric(relativeTo: .body) private var previewHeight: CGFloat = 196
+    @ScaledMetric(relativeTo: .body) private var previewPeek: CGFloat = 56
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var isBalanceFocused: Bool
     @FocusState private var isLastFourFocused: Bool
 
@@ -24,7 +27,7 @@ struct CardEditorSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    CardTile(card: model.preview(balance: store.balance(of: model.makeCard())))
+                    StackCardFace(card: model.preview(balance: store.balance(of: model.makeCard())), height: dynamicTypeSize.isAccessibilitySize ? max(360, previewHeight * 1.30) : min(previewHeight, 300), peek: dynamicTypeSize.isAccessibilitySize ? max(104, min(previewPeek * 1.35, 170)) : min(previewPeek, 96), isExpanded: false, showsFullFace: true)
                         .animation(.appSnappy, value: model.tint)
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
@@ -87,8 +90,7 @@ struct CardEditorSheet: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(model.isEditing ? "Save" : "Add card", action: save)
-                        .buttonStyle(.glassProminent)
+                    Button(model.isEditing ? "Save" : "Add card", role: .confirm, action: save)
                         .disabled(!model.canSave)
                 }
             }
@@ -105,6 +107,7 @@ struct CardEditorSheet: View {
     }
 
     private func save() {
+        guard model.canSave, !store.isWriteBlocked else { return }
         let card = model.makeCard()
         store.upsertCard(card)
         onSaved?(card)

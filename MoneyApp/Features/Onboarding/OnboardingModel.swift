@@ -4,7 +4,8 @@ import Observation
 @MainActor
 @Observable
 final class OnboardingModel {
-    private(set) var step: OnboardingStep = .welcome
+    private(set) var step: OnboardingStep = .welcome { didSet { if step != oldValue { visitID = UUID() } } }
+    private(set) var visitID = UUID()
     /// Drives the push direction of the step transition.
     private(set) var isMovingBack = false
 
@@ -35,7 +36,16 @@ final class OnboardingModel {
             nextPayday = calendar.date(byAdding: .day, value: rhythm.defaultDaysToPayday, to: today) ?? nextPayday
         }
     }
-    var nextPayday: Date
+    var nextPayday: Date {
+        didSet {
+            guard nextPayday < oldValue else { return }
+            let last = lastDayBeforePayday
+            for index in bills.indices where bills[index].dueDate > last {
+                bills[index].dueDate = last
+            }
+            bills.sort { $0.dueDate < $1.dueDate }
+        }
+    }
 
     // MARK: Bills
 
@@ -45,6 +55,9 @@ final class OnboardingModel {
 
     private(set) var firstPayment: ExamplePayment?
     private var firstPaymentID: Payment.ID?
+    private(set) var spokenFirstPayments: [Payment] = []
+
+    var hasFirstPayment: Bool { firstPayment != nil || !spokenFirstPayments.isEmpty }
     /// The plan picked on the Pro screen.
     var trialProductID = PurchaseManager.yearlyID
     /// True while a purchase sheet is up, so the button can't be double-tapped.
@@ -110,14 +123,35 @@ final class OnboardingModel {
         }
     }
 
-    func next() {
-        guard canContinue, let next = step.next, settled() else { return }
+    func next() { _ = next(at: .now) }
+
+    @discardableResult
+    func next(beforeAdvance: (() -> Void)? = nil, at now: ContinuousClock.Instant) -> Bool {
+        guard canContinue, let next = step.next, settled(at: now) else { return false }
+        beforeAdvance?()
         isMovingBack = false
         step = next
+        return true
     }
 
-    func back() {
-        guard canGoBack, let previous = step.previous, settled() else { return }
+    /// A permission result belongs only to the visit that requested it.
+    @discardableResult
+    func completeReminderRequest(visit: UUID, at now: ContinuousClock.Instant = .now) -> Bool {
+        guard step == .reminders, visitID == visit else { return false }
+        return next(at: now)
+    }
+
+    /// Commit only once the transition has been accepted.
+    @discardableResult
+    func finishReveal(in store: MoneyStore, at now: ContinuousClock.Instant = .now) -> Bool {
+        guard step == .reveal, !store.isWriteBlocked else { return false }
+        return next(beforeAdvance: { self.commit(to: store) }, at: now)
+    }
+
+    func back() { back(at: .now) }
+
+    func back(at now: ContinuousClock.Instant) {
+        guard canGoBack, let previous = step.previous, settled(at: now) else { return }
         isMovingBack = true
         step = previous
     }
@@ -126,8 +160,7 @@ final class OnboardingModel {
     /// can't skip a screen (for example straight past the first payment).
     @ObservationIgnored private var lastMove: ContinuousClock.Instant?
 
-    private func settled() -> Bool {
-        let now = ContinuousClock.now
+    private func settled(at now: ContinuousClock.Instant = .now) -> Bool {
         if let lastMove, now - lastMove < .milliseconds(350) { return false }
         lastMove = now
         return true
@@ -163,6 +196,8 @@ final class OnboardingModel {
     }
 
     func save(_ draft: BillDraft) {
+        var draft = draft
+        draft.dueDate = min(max(draft.dueDate, today), lastDayBeforePayday)
         if let index = bills.firstIndex(where: { $0.id == draft.id }) {
             bills[index] = draft
         } else {
@@ -204,7 +239,8 @@ final class OnboardingModel {
             start: today,
             end: end,
             rhythm: rhythm,
-            cycleOpeningCash: max(0, balance.minorUnits)
+            cycleOpeningCash: max(0, balance.minorUnits),
+            monthlyAnchorDay: rhythm == .monthly ? calendar.component(.day, from: end) : nil
         )
     }
 
@@ -275,14 +311,24 @@ final class OnboardingModel {
 
     /// Saves one example as a real payment. Tapping another replaces it, so only one is ever kept.
     func logExample(_ example: ExamplePayment, in store: MoneyStore) {
+        let payment = Payment(amount: money(example.amount), category: example.category, cardID: cardID, note: example.note, date: now)
+        guard store.save(payment) else { return }
         if let firstPaymentID, let previous = store.payments.first(where: { $0.id == firstPaymentID }) {
             store.delete(previous, offersUndo: false)
         }
-        let payment = Payment(amount: money(example.amount), category: example.category, cardID: cardID, note: example.note, date: now)
-        store.save(payment)
         store.clearUndo()
         firstPaymentID = payment.id
         firstPayment = example
+    }
+
+    /// Voice entries are real payments, not examples to be replaced by later taps.
+    func recordSpokenPayments(in store: MoneyStore, excluding existingIDs: Set<Payment.ID>) {
+        let saved = store.payments.filter { !existingIDs.contains($0.id) && $0.addedBy == nil }
+        guard !saved.isEmpty else { return }
+        spokenFirstPayments.append(contentsOf: saved.filter { payment in
+            !spokenFirstPayments.contains(where: { $0.id == payment.id })
+        })
+        store.clearUndo()
     }
 
     // MARK: Finish
@@ -296,5 +342,6 @@ final class OnboardingModel {
         store.start(with: plan, bills: plannedBills, card: startingCard)
         firstPayment = nil
         firstPaymentID = nil
+        spokenFirstPayments = []
     }
 }

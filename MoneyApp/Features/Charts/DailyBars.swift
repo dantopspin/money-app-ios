@@ -6,6 +6,7 @@ struct DailyBars: View {
     let days: [ChartsModel.DayTotal]
     let dailyAllowance: Int
     let currencyCode: String
+    var referenceLabel: LocalizedStringResource = "Daily number"
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColor
     @Environment(\.colorScheme) private var colorScheme
@@ -21,14 +22,14 @@ struct DailyBars: View {
                 .cornerRadius(Metrics.chartMarkRadius)
                 .accessibilityLabel(Text(day.day, format: .dateTime.weekday(.wide).day().month()))
                 .accessibilityValue(Text(day.total > dailyAllowance
-                    ? "\(money(day.total)), over the daily number"
+                    ? "\(money(day.total)), over \(String(localized: referenceLabel))"
                     : "\(money(day.total))"))
             }
-            RuleMark(y: .value("Daily number", major(dailyAllowance)))
+            RuleMark(y: .value(String(localized: referenceLabel), major(dailyAllowance)))
                 .foregroundStyle(Palette.iron)
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                 .annotation(position: .top, alignment: .leading) {
-                    Text("Daily number")
+                    Text(referenceLabel)
                         .font(.caption)
                         .foregroundStyle(Palette.iron)
                 }

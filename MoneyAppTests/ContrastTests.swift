@@ -103,6 +103,42 @@ struct ContrastTests {
         }
     }
 
+    @Test("Every card tint has readable primary and composited secondary text in light and dark")
+    func cardTintsMeetTheirFloor() {
+        for trait in Self.traits where !trait.name.contains("contrast") {
+            for tint in Card.Tint.allCases {
+                let background = Self.components(of: tint.background, in: trait.value)
+                for (name, foreground) in [("primary", tint.foreground), ("secondary", tint.secondaryForeground)] {
+                    let front = Self.components(of: foreground, in: trait.value)
+                    let alpha = front.alpha
+                    let composited = (
+                        red: front.red * alpha + background.red * (1 - alpha),
+                        green: front.green * alpha + background.green * (1 - alpha),
+                        blue: front.blue * alpha + background.blue * (1 - alpha)
+                    )
+                    let first = Self.rgbLuminance(red: composited.red, green: composited.green, blue: composited.blue)
+                    let second = Self.rgbLuminance(red: background.red, green: background.green, blue: background.blue)
+                    let ratio = (max(first, second) + 0.05) / (min(first, second) + 0.05)
+                    #expect(ratio >= 4.5, "\(tint), \(name), \(trait.name): \(Self.rounded(ratio)) is under 4.5")
+                }
+            }
+        }
+    }
+
+    private static func components(of color: Color, in traits: UITraitCollection) -> (red: Double, green: Double, blue: Double, alpha: Double) {
+        let resolved = UIColor(color).resolvedColor(with: traits)
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        resolved.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        return (Double(red), Double(green), Double(blue), Double(alpha))
+    }
+
+    private static func rgbLuminance(red: Double, green: Double, blue: Double) -> Double {
+        func channel(_ value: Double) -> Double {
+            value <= 0.040_45 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
+    }
+
     // MARK: WCAG relative luminance
 
     static func ratio(_ foreground: Color, on background: Color, in traits: UITraitCollection) -> Double {

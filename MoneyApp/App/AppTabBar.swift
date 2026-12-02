@@ -30,7 +30,7 @@ struct AppTabBar: View {
                 }
                 .padding(4)
                 .frame(maxWidth: .infinity)
-                .frame(height: 62)
+                .frame(minHeight: 62)
                 .glassEffect(.regular, in: .capsule)
 
                 // The menu hangs above the + as an overlay, so the tab pill keeps its size.
@@ -50,7 +50,7 @@ struct AppTabBar: View {
                     }
             }
         }
-        .padding(.horizontal, 16)
+        .containerHorizontalMargins()
         .padding(.bottom, 4)
         .animation(.appMorph, value: isAddMenuOpen)
         .animation(.appSnappy, value: selection)
@@ -69,7 +69,8 @@ struct AppTabBar: View {
                     .font(.medeo(12, weight: isSelected ? .semibold : .medium, relativeTo: .caption))
             }
             .foregroundStyle(isSelected ? Palette.violetText : Palette.iron)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
             .background {
                 if isSelected {
                     Capsule()
@@ -80,6 +81,8 @@ struct AppTabBar: View {
             .contentShape(.capsule)
         }
         .buttonStyle(.pressable)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .accessibilityShowsLargeContentViewer { Text(item.title) }
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
         .haptic(.selection, trigger: isSelected)
     }

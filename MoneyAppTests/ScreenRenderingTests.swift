@@ -68,9 +68,11 @@ struct ScreenRenderingTests {
         }
         try await show(Stack(cards: cards).environment(router).environment(MoneyStore.sample())) { window in
             try await Task.sleep(for: .seconds(2))
-            // Under the header (44 + 12 + 16), between the name and the balance of each strip.
+            // Under the header (44 + 12 + 16), halfway down each card's visible strip, placed
+            // by the stack's own layout (default text size: 196 pt cards, 56 pt strips).
             for index in cards.indices {
-                let light = brightness(of: window, at: CGPoint(x: window.bounds.midX, y: 72 + CGFloat(index) * 56 + 28))
+                let top = CardStackLayout.restTop(index: index, hasAggregate: true, height: 196, peek: 56, spread: 0)
+                let light = brightness(of: window, at: CGPoint(x: window.bounds.midX, y: 72 + top + 28))
                 #expect(light >= 0 && light < 0.4, "Card \(index) has no face: \(light)")
             }
         }

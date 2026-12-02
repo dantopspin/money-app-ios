@@ -35,10 +35,14 @@ final class CardEditorModel {
 
     var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
 
-    var canSave: Bool { !trimmedName.isEmpty }
+    var canSave: Bool { !trimmedName.isEmpty && checkedOpeningBalance != nil }
+
+    private var checkedOpeningBalance: Money? {
+        Money.checked(major: openingBalance ?? 0, currencyCode: currencyCode)
+    }
 
     var openingMinorUnits: Int {
-        Money(major: openingBalance ?? 0, currencyCode: currencyCode).minorUnits
+        checkedOpeningBalance?.minorUnits ?? 0
     }
 
     /// What the live preview shows while typing.

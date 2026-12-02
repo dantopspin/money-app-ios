@@ -1,10 +1,16 @@
 import SwiftUI
 
+enum HistoryDestination: Hashable {
+    case charts
+    case weekCharts
+}
+
 /// Every payment, grouped by day with day totals. Native List: inset grouped
 /// spacing, swipe actions, context menus and search all come from the system.
 struct HistoryView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
+    @Environment(\.locale) private var locale
     @State private var searchText = ""
     @State private var tokens: [HistoryToken] = []
     @State private var filter: HistoryFilter = .all
@@ -13,6 +19,8 @@ struct HistoryView: View {
     @State private var isImportPresented = false
     @State private var jumpedDay: Date?
     @State private var dateRange: HistoryDateRange?
+    @Namespace private var chartsZoom
+    @State private var destination: HistoryDestination?
 
     var body: some View {
         let sections = store.daySections(matching: searchText, tokens: tokens, filter: filter, range: dateRange)
@@ -46,10 +54,12 @@ struct HistoryView: View {
                                 spentByDay: spentByDay,
                                 earliest: store.payments.map(\.date).min() ?? store.now,
                                 today: store.startOfToday,
-                                selection: jumpedDay
+                                selection: jumpedDay,
+                                onCharts: { destination = .weekCharts }
                             ) { day in
                                 jump(to: day, in: sections, proxy: proxy)
                             }
+                            .matchedTransitionSource(id: "history.weekCharts", in: chartsZoom)
                         }
                     }
                 }
@@ -99,7 +109,26 @@ struct HistoryView: View {
                 .navigationSubtitle(subtitle(for: sections))
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        DateRangeButton(range: $dateRange, today: store.startOfToday)
+                        DateRangeButton(range: $dateRange, today: store.startOfToday, cycle: HistoryDateRange.currentCycle(plan: store.plan, today: store.now, calendar: store.calendar))
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            destination = .charts
+                        } label: {
+                            Label { Text("Charts") } icon: { Image.app("chart.bar") }
+                        }
+                        .accessibilityLabel(Text("Charts"))
+                    }
+                    .matchedTransitionSource(id: "history.charts", in: chartsZoom)
+                }
+                .navigationDestination(item: $destination) { destination in
+                    switch destination {
+                    case .charts:
+                        ChartsView(initialCustomRange: dateRange)
+                            .navigationTransition(.zoom(sourceID: "history.charts", in: chartsZoom))
+                    case .weekCharts:
+                        ChartsView(initialCustomRange: dateRange)
+                            .navigationTransition(.zoom(sourceID: "history.weekCharts", in: chartsZoom))
                     }
                 }
                 .sheet(isPresented: $isImportPresented) {
@@ -135,7 +164,7 @@ struct HistoryView: View {
         }
         .scrollIndicators(.hidden)
         .scrollEdgeFade()
-        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .containerScrollMargins()
         // A horizontal scroll view takes all the height it's offered; the chips need one row.
         .fixedSize(horizontal: false, vertical: true)
         .haptic(.selection, trigger: filter)
@@ -143,9 +172,9 @@ struct HistoryView: View {
 
     private func subtitle(for sections: [DaySection]) -> String {
         guard let dateRange else { return "" }
-        let out = sections.reduce(0) { $0 + $1.totalOut.minorUnits }
-        let total = Money(minorUnits: out, currencyCode: store.currencyCode).formatted()
-        return String(localized: "\(dateRange.formatted(calendar: store.calendar, now: store.now)) · \(total) out")
+        let out = sections.reduce(0) { $0.addingClamped($1.totalOut.minorUnits) }
+        let total = Money(minorUnits: out, currencyCode: store.currencyCode).formatted(locale: locale)
+        return String(localized: "\(dateRange.formatted(calendar: store.calendar, now: store.now, locale: locale)) · \(total) out")
     }
 
     private var showsWeekStrip: Bool {

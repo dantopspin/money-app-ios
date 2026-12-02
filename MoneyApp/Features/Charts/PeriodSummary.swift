@@ -13,9 +13,24 @@ struct PeriodSummary: View {
                 .foregroundStyle(Palette.iron)
             Text(Money(minorUnits: model.totalSpent, currencyCode: currencyCode).formatted(locale: locale))
                 .font(.screenValue)
+                .tracking(-0.5)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .rollingNumber(model.totalSpent, animated: false)
+            if let utilization = model.utilization {
+                utilizationBar(utilization)
+            }
+            if model.unvaluedCount > 0 {
+                Text("Some foreign-currency amounts are waiting for rates. Totals are partial.")
+                    .font(.caption)
+                    .foregroundStyle(Palette.iron)
+            }
+            if let pace = model.paceRemaining {
+                let amount = money(pace >= 0 ? pace : 0.subtractingClamped(pace))
+                Text(pace >= 0 ? "At this pace, \(amount) left by payday" : "At this pace, \(amount) over before payday")
+                    .font(.caption)
+                    .foregroundStyle(Palette.iron)
+            }
             if let comparison {
                 Label(comparison.text, systemImage: comparison.isLess ? "arrow.down.right" : "arrow.up.right")
                     .font(.rowDetail)
@@ -26,19 +41,66 @@ struct PeriodSummary: View {
         .accessibilityElement(children: .combine)
     }
 
+    private func money(_ units: Int) -> String {
+        Money(minorUnits: units, currencyCode: currencyCode).formatted(locale: locale)
+    }
+
+    private func utilizationBar(_ value: ChartsModel.CycleUtilization) -> some View {
+        let parts: [(Int, Color)] = [(value.spent, Palette.violet), (value.reserved, Palette.iron), (value.remaining, Palette.lavender)]
+        let total = parts.reduce(0.0) { $0 + Double($1.0) }
+        return VStack(alignment: .leading, spacing: 6) {
+            GeometryReader { proxy in
+                HStack(spacing: 0) {
+                    ForEach(parts.indices, id: \.self) { index in
+                        Rectangle().fill(parts[index].1)
+                            .frame(width: total > 0 ? proxy.size.width * CGFloat(Double(parts[index].0) / total) : 0)
+                    }
+                }
+                .clipShape(.capsule)
+            }
+            .frame(height: 8)
+            .accessibilityHidden(true)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    Text("Spent \(money(value.spent))")
+                    if value.reserved > 0 { Text("Reserved \(money(value.reserved))") }
+                    Text(value.overBy > 0 ? "Over by \(money(value.overBy))" : "Free left \(money(value.remaining))")
+                        .foregroundStyle(value.overBy > 0 ? Palette.over : Palette.ink)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Spent \(money(value.spent))")
+                    if value.reserved > 0 { Text("Reserved \(money(value.reserved))") }
+                    Text(value.overBy > 0 ? "Over by \(money(value.overBy))" : "Free left \(money(value.remaining))")
+                        .foregroundStyle(value.overBy > 0 ? Palette.over : Palette.ink)
+                }
+            }
+            .font(.caption)
+            Text("Full cycle · not today's spending allowance")
+                .font(.caption)
+                .foregroundStyle(Palette.iron)
+        }
+    }
+
     private var periodTitle: String {
-        if model.offset == 0 { return String(localized: "This period so far") }
-        let last = Calendar.current.date(byAdding: .day, value: -1, to: model.interval.end) ?? model.interval.end
-        return (model.interval.start..<last).formatted(.interval.day().month())
+        if let range = model.customRange {
+            return range.formatted(calendar: model.calendar, now: model.now, locale: locale)
+        }
+        return Self.periodTitle(interval: model.interval, offset: model.offset, calendar: model.calendar)
+    }
+
+    static func periodTitle(interval: DateInterval, offset: Int, calendar: Calendar) -> String {
+        if offset == 0 { return String(localized: "This period so far") }
+        let last = calendar.date(byAdding: .day, value: -1, to: interval.end) ?? interval.end
+        guard last > interval.start else { return interval.start.formatted(.dateTime.day().month()) }
+        return (interval.start..<last).formatted(.interval.day().month())
     }
 
     /// Only once both periods have real data, so "100% more" never shows after one payment.
     private var comparison: (text: String, isLess: Bool)? {
-        guard model.hasEnoughForInsights, let previous = model.previousTotalSpent, previous > 0 else { return nil }
-        let change = Double(model.totalSpent - previous) / Double(previous)
+        guard model.hasEnoughForInsights, let change = model.comparisonChange else { return nil }
         let percent = abs(change).formatted(.percent.precision(.fractionLength(0)))
         return change < 0
-            ? (String(localized: "\(percent) less than the period before"), true)
-            : (String(localized: "\(percent) more than the period before"), false)
+            ? (String(localized: "\(percent) less over the same days"), true)
+            : (String(localized: "\(percent) more over the same days"), false)
     }
 }

@@ -1,13 +1,15 @@
 import SwiftUI
 
-/// One quiet tip. Real tips will come from the user's own data.
+/// One quiet tip based on the bills that the current plan reserves.
 struct TipCard: View {
+    @Environment(MoneyStore.self) private var store
+    @Environment(\.locale) private var locale
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Bills come first")
                     .font(.rowTitle)
-                Text("Your daily number already leaves room for rent, phone and gym.")
+                Text(detail)
                     .font(.rowDetail)
                     .foregroundStyle(Palette.iron)
             }
@@ -18,5 +20,12 @@ struct TipCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
         .background(Palette.lavender, in: .rect(cornerRadius: Metrics.cardRadius))
+    }
+
+    private var detail: String {
+        let names = store.upcomingBills.filter { $0.dueDate < store.plan.end && !$0.isValuationPending(planCurrency: store.currencyCode) }.map(\.name)
+        guard !names.isEmpty else { return String(localized: "Add your bills so your daily number can leave room for them first.") }
+        let list = names.formatted(.list(type: .and).locale(locale))
+        return String(localized: "Your daily number leaves room for \(list).")
     }
 }

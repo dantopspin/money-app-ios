@@ -17,6 +17,8 @@ struct SnapReceiptSheet: View {
     @State private var category: SpendCategory = .groceries
     @State private var failed = false
     @State private var savedTicks = 0
+    @State private var cardID: Card.ID?
+    @State private var saveFailure: String?
 
     @FocusState private var isMerchantFocused: Bool
     @FocusState private var isTotalFocused: Bool
@@ -33,6 +35,17 @@ struct SnapReceiptSheet: View {
                     }
                 } footer: {
                     Text("Receipts are read on your iPhone. Nothing is uploaded.")
+                }
+
+                if store.cards.count > 1 {
+                    Section {
+                        Picker("Pay with", selection: $cardID) {
+                            ForEach(store.cards) { card in
+                                Text("\(card.name) · \(card.currencyCode)").tag(Optional(card.id))
+                            }
+                        }
+                        .disabled(isReading)
+                    }
                 }
 
                 if isReading {
@@ -83,7 +96,7 @@ struct SnapReceiptSheet: View {
             }
             .safeAreaBar(edge: .bottom) {
                 if reading != nil, !isReading {
-                    PrimaryActionButton("Save payment", isEnabled: (total ?? 0) > 0, action: save)
+                    PrimaryActionButton("Save payment", isEnabled: checkedTotal != nil && selectedCard != nil && !store.isWriteBlocked, action: save)
                         .padding(.horizontal)
                         .padding(.bottom, 8)
                 }
@@ -93,6 +106,12 @@ struct SnapReceiptSheet: View {
                     Task { await read(data) }
                 }
                 .ignoresSafeArea()
+            }
+            .task { if cardID == nil { cardID = store.defaultCard?.id } }
+            .alert("Couldn't save payment", isPresented: Binding(get: { saveFailure != nil }, set: { if !$0 { saveFailure = nil } })) {
+                Button("OK", role: .cancel) { saveFailure = nil }
+            } message: {
+                Text(saveFailure ?? "")
             }
             .task(id: photoItem) {
                 guard let photoItem, let data = try? await photoItem.loadTransferable(type: Data.self) else { return }
@@ -104,11 +123,26 @@ struct SnapReceiptSheet: View {
         .presentationDetents([.medium, .large])
     }
 
+    private var selectedCard: Card? {
+        if let cardID { return store.card(id: cardID) }
+        return store.defaultCard
+    }
+
+    private var currencyCode: String {
+        selectedCard?.currencyCode ?? store.defaultCard?.currencyCode ?? store.currencyCode
+    }
+
+    private var checkedTotal: Money? {
+        guard let total, let money = Money.checked(major: total, currencyCode: currencyCode), money.minorUnits > 0 else { return nil }
+        return money
+    }
+
     private func read(_ data: Data) async {
         isReading = true
         failed = false
         defer { isReading = false }
-        let digits = CurrencyInfo.fractionDigits(for: store.currencyCode)
+        let code = currencyCode
+        let digits = CurrencyInfo.fractionDigits(for: code)
         do {
             let result = try await ReceiptReader.read(imageData: data, fractionDigits: digits)
             guard result.total != nil || result.merchant != nil else {
@@ -118,7 +152,7 @@ struct SnapReceiptSheet: View {
             withAnimation(.appSmooth) {
                 reading = result
                 merchant = result.merchant ?? ""
-                total = result.total.map { Money(minorUnits: $0, currencyCode: store.currencyCode).decimalValue }
+                total = result.total.map { Money(minorUnits: $0, currencyCode: code).decimalValue }
                 category = SpokenPaymentParser.guessCategory(for: merchant.lowercased())
                 if category == .other { category = .groceries }
             }
@@ -128,14 +162,18 @@ struct SnapReceiptSheet: View {
     }
 
     private func save() {
-        guard let total, total > 0, let cardID = store.defaultCard?.id else { return }
+        guard let amount = checkedTotal, let cardID = selectedCard?.id else { return }
         let payment = Payment(
-            amount: Money(major: total, currencyCode: store.currencyCode),
+            amount: amount,
             category: category,
             cardID: cardID,
-            note: merchant.trimmingCharacters(in: .whitespaces)
+            note: merchant.trimmingCharacters(in: .whitespaces),
+            date: store.now
         )
-        store.save(payment)
+        guard store.save(payment) else {
+            saveFailure = store.saveProblem.map { String(localized: $0.message) } ?? String(localized: "Check the card and amount, then try again.")
+            return
+        }
         savedTicks += 1
         dismiss()
         onFinish()

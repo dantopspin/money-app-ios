@@ -40,15 +40,19 @@ struct DebtDraft: Identifiable {
     }
 
     var canSave: Bool {
-        !person.trimmingCharacters(in: .whitespaces).isEmpty && (amount ?? 0) > 0
+        !person.trimmingCharacters(in: .whitespaces).isEmpty && (checkedAmount?.minorUnits ?? 0) > 0
+    }
+
+    private var checkedAmount: Money? {
+        amount.flatMap { Money.checked(major: $0, currencyCode: currencyCode) }
     }
 
     func makeDebt() -> Debt? {
-        guard canSave, let amount else { return nil }
+        guard canSave, let amount = checkedAmount else { return nil }
         return Debt(
             id: id,
             person: person.trimmingCharacters(in: .whitespaces),
-            amount: Money(major: amount, currencyCode: currencyCode),
+            amount: amount,
             direction: direction,
             dueDate: hasDueDate ? dueDate : nil,
             note: note.trimmingCharacters(in: .whitespaces),

@@ -15,6 +15,13 @@ struct ImportSheet: View {
     /// Kept so the file can be read again in another currency's decimals when the
     /// card changes: "1,234" is twelve pounds thirty-four and 1,234 yen.
     @State private var fileText: String?
+    @State private var preview = PreviewSummary()
+
+    private struct PreviewSummary {
+        var newRows: [ImportedRow] = []
+        var copies = 0
+        var otherCurrencies = 0
+    }
 
     /// Rows belong to the card they are going on, not to the plan.
     private var importCurrencyCode: String {
@@ -40,15 +47,12 @@ struct ImportSheet: View {
                                 Text(card.name).tag(Optional(card.id))
                             }
                         }
-                        LabeledContent("New payments", value: "\(newRows(in: result).count)")
-                        if otherCurrencyCount(in: result) > 0 {
-                            LabeledContent("Different currency", value: "\(otherCurrencyCount(in: result))")
+                        LabeledContent("New payments", value: "\(preview.newRows.count)")
+                        if preview.otherCurrencies > 0 {
+                            LabeledContent("Different currency", value: "\(preview.otherCurrencies)")
                         }
-                        if copyCount(in: result) > 0 {
-                            LabeledContent("Copies skipped", value: "\(copyCount(in: result))")
-                        }
-                        if otherCurrencyCount(in: result) > 0 {
-                            LabeledContent("In another currency", value: "\(otherCurrencyCount(in: result))")
+                        if preview.copies > 0 {
+                            LabeledContent("Copies skipped", value: "\(preview.copies)")
                         }
                         if result.skippedLines > 0 {
                             LabeledContent("Lines we couldn't read", value: "\(result.skippedLines)")
@@ -56,7 +60,7 @@ struct ImportSheet: View {
                     }
 
                     Section("Preview") {
-                        ForEach(newRows(in: result).prefix(30)) { row in
+                        ForEach(preview.newRows.prefix(30)) { row in
                             ImportRowView(row: row, currencyCode: importCurrencyCode)
                         }
                     }
@@ -85,11 +89,10 @@ struct ImportSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
-                if let result, addedCount == nil {
+                if result != nil, addedCount == nil {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Add ^[\(newRows(in: result).count) payment](inflect: true)") { add(result) }
-                            .buttonStyle(.glassProminent)
-                            .disabled(newRows(in: result).isEmpty || cardID == nil)
+                        Button("Add ^[\(preview.newRows.count) payment](inflect: true)", role: .confirm) { add() }
+                            .disabled(preview.newRows.isEmpty || cardID == nil || store.isWriteBlocked)
                     }
                 }
             }
@@ -100,24 +103,25 @@ struct ImportSheet: View {
                 if cardID == nil { cardID = store.defaultCard?.id }
             }
             .onChange(of: cardID) { _, _ in reparse() }
+            .onChange(of: store.payments) { _, _ in updatePreview() }
             .haptic(.success, trigger: addedCount)
         }
     }
 
-    private func newRows(in result: CSVImporter.Result) -> [ImportedRow] {
-        result.rows.filter {
-            store.importable($0, onto: importCurrencyCode)
-                && !store.isLikelyCopy($0, currencyCode: importCurrencyCode, cardID: cardID)
+    private func updatePreview() {
+        var summary = PreviewSummary()
+        if let result {
+            for row in result.rows {
+                if !store.importable(row, onto: importCurrencyCode) {
+                    summary.otherCurrencies += 1
+                } else if store.isLikelyCopy(row, currencyCode: importCurrencyCode, cardID: cardID) {
+                    summary.copies += 1
+                } else {
+                    summary.newRows.append(row)
+                }
+            }
         }
-    }
-
-    /// Rows the file marks as another currency than the chosen card's.
-    private func otherCurrencyCount(in result: CSVImporter.Result) -> Int {
-        result.rows.count { !store.importable($0, onto: importCurrencyCode) }
-    }
-
-    private func copyCount(in result: CSVImporter.Result) -> Int {
-        result.rows.count - newRows(in: result).count - otherCurrencyCount(in: result)
+        preview = summary
     }
 
     private func read(_ picked: Result<URL, any Error>) {
@@ -127,9 +131,23 @@ struct ImportSheet: View {
             defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
             let text = try String(contentsOf: url, encoding: .utf8)
             fileText = text
-            result = try CSVImporter.parse(text, fractionDigits: CurrencyInfo.fractionDigits(for: importCurrencyCode))
+            reparse()
+        } catch {
+            result = nil
+            fileText = nil
+            errorMessage = "The file couldn't be opened. Save it as UTF-8 CSV and try again."
+            updatePreview()
+        }
+    }
+
+    /// Reads the same file again for the card now chosen.
+    private func reparse() {
+        guard let fileText, addedCount == nil else { return }
+        defer { updatePreview() }
+        do {
+            result = try CSVImporter.parse(fileText, fractionDigits: CurrencyInfo.fractionDigits(for: importCurrencyCode))
             errorMessage = nil
-        } catch let error as CSVImporter.ImportError {
+        } catch {
             result = nil
             errorMessage = switch error {
             case .empty: "The file has no payments in it."
@@ -137,23 +155,14 @@ struct ImportSheet: View {
             case .noAmountColumn: "We couldn't find an amount column (or paid in and paid out)."
             case .unreadableDates: "The dates are in a format we don't know yet."
             }
-        } catch {
-            result = nil
-            errorMessage = "The file couldn't be opened. Save it as UTF-8 CSV and try again."
         }
     }
 
-    /// Reads the same file again for the card now chosen, so its amounts are
-    /// scaled by that currency's minor units rather than the plan's.
-    private func reparse() {
-        guard let fileText, addedCount == nil else { return }
-        result = try? CSVImporter.parse(fileText, fractionDigits: CurrencyInfo.fractionDigits(for: importCurrencyCode))
-    }
-
-    private func add(_ result: CSVImporter.Result) {
-        guard let cardID else { return }
+    private func add() {
+        guard let cardID, !store.isWriteBlocked else { return }
+        updatePreview()
         withAnimation(.appSmooth) {
-            addedCount = store.importPayments(newRows(in: result), into: cardID)
+            addedCount = store.importPayments(preview.newRows, into: cardID)
         }
     }
 }

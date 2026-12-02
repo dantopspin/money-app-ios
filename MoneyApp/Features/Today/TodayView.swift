@@ -15,6 +15,7 @@ struct TodayView: View {
     @State private var tour = TourModel()
     @State private var isTourShown = false
     @State private var visibleFrame: CGRect = .zero
+    @AppStorage("privacy.maskBalances") private var maskBalances = false
     @AppStorage("hasSeenTour") private var hasSeenTour = false
 
     var body: some View {
@@ -28,39 +29,30 @@ struct TodayView: View {
                             .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
                             .foregroundStyle(Palette.iron)
                         VStack(alignment: .leading, spacing: 10) {
-                            TodayAmountView(allowance: store.allowance, currencyCode: store.currencyCode)
-                            AllowanceCaption(allowance: store.allowance, currencyCode: store.currencyCode, daysUntilPayday: store.daysUntilPayday)
+                            TodayAmountView(allowance: store.allowance, currencyCode: store.currencyCode, isMasked: maskBalances)
+                            AllowanceCaption(allowance: store.allowance, currencyCode: store.currencyCode, daysUntilPayday: store.daysUntilPayday, isMasked: maskBalances)
                         }
                         .tourStop(.todaysMoney)
                     }
-                    .padding(.horizontal, 20)
 
                     TodayCardStack(
                         cards: store.cardSummaries,
+                        flows: store.cardCycleFlows,
+                        isMasked: maskBalances,
                         stretch: stretch,
                         zoom: zoom,
                         raised: $raisedCard,
                         onNewCard: { editingCard = .new },
                         onEdit: editCard
                     )
-                    .padding(.horizontal, 16)
                     // Spread cards may overhang the next section while pulled; keep them on top.
                     .zIndex(1)
                     .tourStop(.cards)
 
-                    if let failure = store.loadFailure {
-                        DataRecoveryCard(failure: failure) {
-                            withAnimation(.appSmooth) { store.clearLoadFailure() }
-                        }
-                        .padding(.horizontal)
-                        .transition(.opacity)
-                    }
-
                     if let summary = store.unseenCycleSummary {
-                        CycleSummaryCard(summary: summary) {
+                        CycleSummaryCard(summary: summary, isMasked: maskBalances) {
                             withAnimation(.appSmooth) { store.dismissCycleSummary() }
                         }
-                        .padding(.horizontal)
                         .transition(.opacity)
                     }
 
@@ -71,7 +63,6 @@ struct TodayView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding()
                             .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
-                            .padding(.horizontal)
                     }
 
                     if store.pendingConversionCount > 0 {
@@ -81,23 +72,20 @@ struct TodayView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding()
                             .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
-                            .padding(.horizontal)
                     }
 
                     if store.payments.isEmpty {
                         SetupGuideCard()
-                            .padding(.horizontal)
                     }
 
                     BillsComingUpSection(bills: store.upcomingBills)
-                        .padding(.horizontal)
 
                     TodayPaymentsSection(payments: store.todaysPayments(for: .all))
-                        .padding(.horizontal)
 
                     TipCard()
-                        .padding(.horizontal)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .containerHorizontalMargins()
                 .padding(.bottom, Metrics.sectionSpacing)
             }
             .softTopEdge()
@@ -141,6 +129,14 @@ struct TodayView: View {
                 .navigationTransition(.zoom(sourceID: ZoomSource.card(target.id), in: zoom))
             }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        withAnimation(.appSmooth) { maskBalances.toggle() }
+                    } label: {
+                        Image.app(maskBalances ? "eye.slash" : "eye")
+                    }
+                    .accessibilityLabel(maskBalances ? Text("Show balances") : Text("Hide balances"))
+                }
                 TodayToolbar(
                     zoom: zoom,
                     checkCount: store.checkItems.count,
@@ -149,6 +145,9 @@ struct TodayView: View {
                     openCheckList: openCheckList
                 )
             }
+        }
+        .onChange(of: store.cards.map(\.id)) { _, ids in
+            if case .card(let id) = raisedCard, !ids.contains(id) { raisedCard = nil }
         }
         .environment(\.tour, tour)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { visibleFrame = $0 }
