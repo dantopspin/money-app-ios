@@ -89,6 +89,7 @@ final class AppRouter {
         switch url.host() {
         case "today":
             dismissSheets()
+            todayDestination = nil
             selectedTab = .today
         case "add":
             selectedTab = .today

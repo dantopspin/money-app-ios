@@ -20,6 +20,7 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
 
     @discardableResult
     private func perform(_ item: UIApplicationShortcutItem) -> Bool {
+        guard !MoneyStore.shared.isWriteBlocked else { return false }
         guard let action = QuickAction(rawValue: item.type) else { return false }
         AppRouter.shared.perform(action)
         return true
@@ -32,6 +33,7 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
 
     private func accept(_ metadata: CKShare.Metadata) {
         Task { @MainActor in
+            guard !MoneyStore.shared.isWriteBlocked else { return }
             await MoneyStore.shared.acceptShare(metadata)
         }
     }

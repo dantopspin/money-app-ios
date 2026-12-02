@@ -25,6 +25,18 @@ struct RootView: View {
                     Text("Your records are protected. Try again after unlocking your iPhone, or update Money if your data was saved by a newer version.")
                         .font(.rowDetail)
                         .multilineTextAlignment(.center)
+                    if let failure = store.loadFailure {
+                        Text(failure.reason)
+                            .font(.rowDetail)
+                        if let keptAs = failure.keptAs {
+                            Text("Recovery copy: \(keptAs)")
+                                .font(.rowDetail)
+                        }
+                        if failure.needsNewerApp {
+                            Text("Update Money to open your saved data.")
+                                .font(.rowDetail)
+                        }
+                    }
                     PrimaryActionButton("Try again") { store.retryLoad() }
                     Button("Delete saved data and start again", role: .destructive) { confirmReset = true }
                     if let resetError { Text(resetError).font(.rowDetail) }
@@ -42,7 +54,7 @@ struct RootView: View {
         .environment(\.zoomNamespace, zoom)
         // Each sheet grows out of the control that asked for it and shrinks back into it
         // on dismiss, including an interactive swipe down. No source on screen: a plain sheet.
-        .sheet(item: $router.sheet) { sheet in
+        .sheet(item: store.isWriteBlocked ? .constant(nil) : $router.sheet) { sheet in
             switch sheet {
             case .add:
                 AddPaymentSheet()
@@ -60,7 +72,7 @@ struct RootView: View {
                     .navigationTransition(.zoom(sourceID: ZoomSource.checkList, in: zoom))
             }
         }
-        .sheet(item: $store.sharedWelcome) { welcome in
+        .sheet(item: store.isWriteBlocked ? .constant(nil) : $store.sharedWelcome) { welcome in
             SharedPlanWelcomeSheet(welcome: welcome)
         }
         .confirmationDialog("Permanently delete your saved data?", isPresented: $confirmReset, titleVisibility: .visible) {
@@ -72,6 +84,13 @@ struct RootView: View {
                 Text("This removes your financial records and recovery copies from this iPhone, and it stops syncing your shared plan. The plan stays in iCloud for the others. It cannot be undone.")
             } else {
                 Text("This removes your financial records and recovery copies from this iPhone. It cannot be undone.")
+            }
+        }
+        .onChange(of: store.isWriteBlocked, initial: true) { _, blocked in
+            if blocked {
+                router.sheet = nil
+                router.todayDestination = nil
+                store.sharedWelcome = nil
             }
         }
         .onOpenURL { url in

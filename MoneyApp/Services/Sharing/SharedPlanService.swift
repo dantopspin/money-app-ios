@@ -69,6 +69,7 @@ final class SharedPlanService {
     nonisolated static let maxBatchSize = 200
 
     private var session = UUID()
+    private var currentUserRecordName: String?
     private(set) var state: State?
     private(set) var share: CKShare?
     private(set) var isSyncing = false
@@ -126,6 +127,7 @@ final class SharedPlanService {
         for (_, saved) in result.saveResults { _ = try saved.get() }
 
         session = UUID()
+        currentUserRecordName = nil
         state = State(
             role: .owner,
             zoneName: zone.zoneID.zoneName,
@@ -144,6 +146,7 @@ final class SharedPlanService {
         let accepted = try await container.accept(metadata)
         let zoneID = accepted.recordID.zoneID
         session = UUID()
+        currentUserRecordName = nil
         state = State(
             role: .participant,
             zoneName: zoneID.zoneName,
@@ -191,8 +194,7 @@ final class SharedPlanService {
         // the current cycle instead would wipe everyone's history from the zone the
         // moment payday rolls the window forward, because last cycle's payments all
         // stop being "mine" at once.
-        let stillHere = Set(payments.filter { $0.addedBy == nil }.map(\.id))
-        let removed = state.uploaded.keys.filter { !stillHere.contains($0) }
+        let removed = Self.removedPaymentIDs(uploaded: Set(state.uploaded.keys), payments: payments, joinedOn: state.joinedOn)
 
         let planSignature = CloudRecords.signature(of: plan)
         var saves: [(payment: Payment?, record: CKRecord)] = changed.map {
@@ -243,6 +245,11 @@ final class SharedPlanService {
         if incomplete { throw SharingError.incompleteSync }
     }
 
+    static func removedPaymentIDs(uploaded: Set<UUID>, payments: [Payment], joinedOn: Date) -> Set<UUID> {
+        let eligible = Set(payments.filter { $0.addedBy == nil && $0.kind != .move && $0.date >= joinedOn }.map(\.id))
+        return uploaded.subtracting(eligible)
+    }
+
     struct UploadBatch: Equatable, Sendable {
         var saves: Range<Int>
         var deletes: Range<Int>
@@ -281,6 +288,14 @@ final class SharedPlanService {
     private func download(since savedToken: Data?) async throws -> Changes {
         guard let state, let zoneID else { return Changes() }
         let session = self.session
+        let userRecordName: String
+        if let cached = currentUserRecordName {
+            userRecordName = cached
+        } else {
+            userRecordName = try await container.userRecordID().recordName
+            guard self.session == session, self.zoneID == zoneID else { throw SharingError.stopped }
+            currentUserRecordName = userRecordName
+        }
         var changes = Changes()
         var token = savedToken.flatMap { try? NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: $0) }
 
@@ -291,7 +306,8 @@ final class SharedPlanService {
                 for (_, result) in batch.modificationResultsByID {
                     let record = try result.get().record
                     // Your own uploads come back too; you already have them.
-                    let isMine = record.creatorUserRecordID?.recordName == CKCurrentUserDefaultName
+                    let creatorName = record.creatorUserRecordID?.recordName
+                    let isMine = creatorName == CKCurrentUserDefaultName || creatorName == userRecordName
                     Self.add(record, isMine: isMine, role: state.role, to: &changes)
                 }
                 for deletion in batch.deletions where deletion.recordType == CloudRecords.paymentType {
@@ -372,6 +388,7 @@ final class SharedPlanService {
 
     private func clear() {
         session = UUID()
+        currentUserRecordName = nil
         state = nil
         share = nil
         UserDefaults.standard.removeObject(forKey: Self.stateKey)

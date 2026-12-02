@@ -17,7 +17,10 @@ struct SharedPlanInvite: Transferable, @unchecked Sendable {
                 return .existing(share, container: invite.container)
             }
             return .prepareShare(container: invite.container) {
-                try await invite.service.createShare(plan: invite.plan, planName: invite.planName)
+                guard await !MoneyStore.shared.isWriteBlocked else { throw CocoaError(.fileWriteUnknown) }
+                let share = try await invite.service.createShare(plan: invite.plan, planName: invite.planName)
+                await MoneyStore.shared.syncSharedPlan()
+                return share
             }
         }
     }

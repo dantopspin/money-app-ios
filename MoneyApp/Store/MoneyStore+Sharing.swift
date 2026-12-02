@@ -38,9 +38,11 @@ extension MoneyStore {
     }
 
     func acceptShare(_ metadata: CKShare.Metadata) async {
+        guard !isWriteBlocked else { return }
         do {
             try await sharing.accept(metadata)
             await syncSharedPlan()
+            guard !isWriteBlocked else { return }
             sharedWelcome = SharedPlanWelcome(ownerName: metadata.ownerIdentity.nameComponents?.formatted())
         } catch {
             sharing.report(error)
@@ -64,7 +66,7 @@ extension MoneyStore {
     /// Takes what fits this plan and leaves out what can't be counted in it. One
     /// record that doesn't fit must not hold back every one after it.
     func applyShared(_ changes: SharedPlanService.Changes) {
-        guard !changes.isEmpty else { return }
+        guard !isWriteBlocked, !changes.isEmpty else { return }
         for payment in changes.upserts {
             // A move is private, and a shared record never replaces your own.
             guard payment.kind != .move,
