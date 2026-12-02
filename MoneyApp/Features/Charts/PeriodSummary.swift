@@ -17,6 +17,20 @@ struct PeriodSummary: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .rollingNumber(model.totalSpent, animated: false)
+            if let utilization = model.utilization {
+                utilizationBar(utilization)
+            }
+            if model.unvaluedCount > 0 {
+                Text("Some foreign-currency amounts are waiting for rates. Totals are partial.")
+                    .font(.caption)
+                    .foregroundStyle(Palette.iron)
+            }
+            if let pace = model.paceRemaining {
+                let amount = money(pace >= 0 ? pace : 0.subtractingClamped(pace))
+                Text(pace >= 0 ? "At this pace, \(amount) left by payday" : "At this pace, \(amount) over before payday")
+                    .font(.caption)
+                    .foregroundStyle(Palette.iron)
+            }
             if let comparison {
                 Label(comparison.text, systemImage: comparison.isLess ? "arrow.down.right" : "arrow.up.right")
                     .font(.rowDetail)
@@ -25,6 +39,46 @@ struct PeriodSummary: View {
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
+    }
+
+    private func money(_ units: Int) -> String {
+        Money(minorUnits: units, currencyCode: currencyCode).formatted(locale: locale)
+    }
+
+    private func utilizationBar(_ value: ChartsModel.CycleUtilization) -> some View {
+        let parts: [(Int, Color)] = [(value.spent, Palette.violet), (value.reserved, Palette.iron), (value.remaining, Palette.lavender)]
+        let total = parts.reduce(0.0) { $0 + Double($1.0) }
+        return VStack(alignment: .leading, spacing: 6) {
+            GeometryReader { proxy in
+                HStack(spacing: 0) {
+                    ForEach(parts.indices, id: \.self) { index in
+                        Rectangle().fill(parts[index].1)
+                            .frame(width: total > 0 ? proxy.size.width * CGFloat(Double(parts[index].0) / total) : 0)
+                    }
+                }
+                .clipShape(.capsule)
+            }
+            .frame(height: 8)
+            .accessibilityHidden(true)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    Text("Spent \(money(value.spent))")
+                    if value.reserved > 0 { Text("Reserved \(money(value.reserved))") }
+                    Text(value.overBy > 0 ? "Over by \(money(value.overBy))" : "Free left \(money(value.remaining))")
+                        .foregroundStyle(value.overBy > 0 ? Palette.over : Palette.ink)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Spent \(money(value.spent))")
+                    if value.reserved > 0 { Text("Reserved \(money(value.reserved))") }
+                    Text(value.overBy > 0 ? "Over by \(money(value.overBy))" : "Free left \(money(value.remaining))")
+                        .foregroundStyle(value.overBy > 0 ? Palette.over : Palette.ink)
+                }
+            }
+            .font(.caption)
+            Text("Full cycle · not today's spending allowance")
+                .font(.caption)
+                .foregroundStyle(Palette.iron)
+        }
     }
 
     private var periodTitle: String {

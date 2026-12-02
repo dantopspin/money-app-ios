@@ -164,6 +164,42 @@ struct WaveTwoStateTests {
         #expect(ChartsModel(store: store).cycleLimit == 9000)
     }
 
+    @Test func chartsUtilizationCountsBillPaidTodayOnce() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 1)))
+        let today = start.addingTimeInterval(4 * 86400)
+        let end = start.addingTimeInterval(10 * 86400)
+        let store = MoneyStore(snapshot: MoneyStore.sample().snapshot, now: today, calendar: calendar)
+        func money(_ units: Int) -> Money { Money(minorUnits: units, currencyCode: "GBP") }
+        store.plan = SpendingPlan(limit: money(10000), start: start, end: end)
+        store.plan.setAside = 1000
+        let paid = Bill(name: "Paid today", amount: money(2000), dueDate: today, paidOn: today)
+        store.bills = [paid, Bill(name: "Unpaid", amount: money(1500), dueDate: today)]
+        store.payments = [
+            Payment(amount: money(2000), category: .bills, cardID: UUID(), date: today, billID: paid.id),
+            Payment(amount: money(500), category: .groceries, cardID: UUID(), date: today)
+        ]
+        let model = ChartsModel(store: store)
+        let value = try #require(model.utilization)
+        #expect(value.spent == 2500)
+        #expect(value.reserved == 2500)
+        #expect(value.remaining == 5000)
+        #expect(value.overBy == 0)
+        #expect(model.categorySlices.map(\.total).reduce(0, +) == model.totalSpent)
+        #expect(ChartsModel(store: store, customRange: HistoryDateRange(start: start, end: today)).utilization == nil)
+    }
+
+    @Test func chartsUtilizationAndPaceBounds() throws {
+        let over = try #require(ChartsModel.CycleUtilization(limit: 100, spent: 80, reserved: 40))
+        #expect(over.remaining == 0)
+        #expect(over.overBy == 20)
+        #expect(ChartsModel.CycleUtilization(limit: 0, spent: 10, reserved: 0) == nil)
+        #expect(ChartsModel.CycleUtilization(limit: nil, spent: 10, reserved: 0) == nil)
+        #expect(ChartsModel.pace(limit: 1000, reserved: 100, dailyAverage: 50, days: 10, paidBills: 100) == 300)
+        #expect(ChartsModel.pace(limit: 1000, reserved: 100, dailyAverage: 100, days: 10) == -100)
+    }
+
     @Test func sharedDeletionRespectsJoinBoundary() {
         let joined = Date(timeIntervalSince1970: 1_800_000_000)
         let amount = Money(minorUnits: 100, currencyCode: "GBP")
