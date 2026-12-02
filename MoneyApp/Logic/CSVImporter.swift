@@ -156,7 +156,7 @@ enum CSVImporter {
             if kept.count(where: { $0 == "." }) > 1 {
                 nil
             } else {
-                kept.distance(from: dot, to: kept.endIndex) - 1 == 3 && fractionDigits != 3 && kept.count(where: { $0 == "." }) > 1 ? nil : dot
+                kept.distance(from: dot, to: kept.endIndex) - 1 == 3 && fractionDigits != 3 ? nil : dot
             }
         case (nil, nil):
             nil

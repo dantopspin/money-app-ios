@@ -333,7 +333,7 @@ final class MoneyStore {
 
     /// A sync checkpoint must not advance until the applied records are durable.
     /// Waits for the write, but encodes and writes away from the main actor.
-    func commitInBackground() async throws {
+    func commitInBackground(scheduleSharing: Bool = false) async throws {
         guard !isWriteBlocked, let writer else { throw CocoaError(.fileWriteUnknown) }
         let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
         if expanded != bills { bills = expanded }
@@ -350,7 +350,7 @@ final class MoneyStore {
         case .success:
             guard isNewest else { return }
             saveError = nil
-            didPersist(scheduleSharing: false)
+            didPersist(scheduleSharing: scheduleSharing)
         case .failure(let error):
             if isNewest { saveError = error.localizedDescription }
             throw error

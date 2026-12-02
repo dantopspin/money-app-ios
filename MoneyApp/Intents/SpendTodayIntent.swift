@@ -11,8 +11,11 @@ struct SpendTodayIntent: AppIntent {
         let store = MoneyStore.shared
         guard !store.isWriteBlocked else { throw CocoaError(.fileReadUnknown) }
         store.now = .now
+        if store.rollCyclesIfNeeded() {
+            try await store.commitInBackground(scheduleSharing: true)
+        }
         let allowance = store.allowance
-        let amount = Money(minorUnits: abs(allowance.remainingToday), currencyCode: store.currencyCode).formatted()
+        let amount = Money(minorUnits: allowance.remainingToday, currencyCode: store.currencyCode).magnitude.formatted()
         let dialog: IntentDialog = allowance.isOver
             ? "You're \(amount) over today."
             : "You can spend \(amount) today."
