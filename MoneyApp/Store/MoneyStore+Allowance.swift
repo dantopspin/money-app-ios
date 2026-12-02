@@ -88,6 +88,7 @@ extension MoneyStore {
         let end = max(calendar.startOfDay(for: payday), calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday)
         plan.end = end
         plan.rhythm = rhythm
+        plan.monthlyAnchorDay = rhythm == .monthly ? calendar.component(.day, from: end) : nil
         refreshOpeningCash()
         // A shorter cycle can leave less room than is already put aside.
         let clamped = min(plan.setAside ?? 0, maxSetAside)

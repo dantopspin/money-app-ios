@@ -43,10 +43,12 @@ enum CycleRoller {
             let closing = plan
             let nextStart = closing.end
             let rhythm = closing.rhythm ?? PayRhythm.inferred(fromDays: closing.days(calendar: calendar))
+            let anchor = rhythm == .monthly ? closing.resolvedMonthlyAnchor(calendar: calendar) : nil
             let nextEnd = rhythm.nextPayday(
                 after: nextStart,
                 lastCycleDays: closing.days(calendar: calendar),
-                calendar: calendar
+                calendar: calendar,
+                monthlyAnchorDay: anchor
             )
 
             guard nextEnd > nextStart else { break }
@@ -64,6 +66,7 @@ enum CycleRoller {
             plan.start = nextStart
             plan.end = nextEnd
             plan.rhythm = rhythm
+            plan.monthlyAnchorDay = anchor
             plan.cycleOpeningCash = opening
             plan.limit = Money(minorUnits: opening, currencyCode: closing.currencyCode)
             // Money put aside belongs to the cycle that held it.

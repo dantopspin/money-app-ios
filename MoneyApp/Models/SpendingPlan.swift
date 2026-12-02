@@ -19,6 +19,9 @@ struct SpendingPlan: Hashable, Codable, Sendable {
     /// How often payday comes round. `nil` in plans saved before cycles rolled
     /// over; the roller fills it in from the cycle's own length.
     var rhythm: PayRhythm?
+    /// Intended monthly payday, independent of a short month's actual payday.
+    /// Optional for older snapshots; resolve with the ledger calendar before rolling.
+    var monthlyAnchorDay: Int?
     /// Spendable cash in the plan's currency when this cycle opened.
     ///
     /// `limit` is this plus money that has arrived since, so a refund or a side
@@ -32,7 +35,8 @@ struct SpendingPlan: Hashable, Codable, Sendable {
         end: Date,
         categoryLimits: [SpendCategory: Int] = [:],
         rhythm: PayRhythm? = nil,
-        cycleOpeningCash: Int? = nil
+        cycleOpeningCash: Int? = nil,
+        monthlyAnchorDay: Int? = nil
     ) {
         self.limit = limit
         self.start = start
@@ -40,6 +44,13 @@ struct SpendingPlan: Hashable, Codable, Sendable {
         self.categoryLimits = categoryLimits
         self.rhythm = rhythm
         self.cycleOpeningCash = cycleOpeningCash
+        self.monthlyAnchorDay = monthlyAnchorDay
+    }
+
+    /// Missing legacy anchors are resolved in the caller's calendar, never UTC by guess.
+    func resolvedMonthlyAnchor(calendar: Calendar) -> Int {
+        if let monthlyAnchorDay, (1...31).contains(monthlyAnchorDay) { return monthlyAnchorDay }
+        return calendar.component(.day, from: end)
     }
 
     var currencyCode: String { limit.currencyCode }

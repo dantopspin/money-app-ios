@@ -183,7 +183,7 @@ struct ChartsModel {
         if let rhythm = plan.rhythm, rhythm != .changes {
             func shifted(_ date: Date, by periods: Int) -> Date {
                 switch rhythm {
-                case .monthly: calendar.date(byAdding: .month, value: periods, to: date) ?? date
+                case .monthly: PayRhythm.monthlyBoundary(from: date, by: periods, anchorDay: plan.resolvedMonthlyAnchor(calendar: calendar), calendar: calendar)
                 case .weekly: calendar.date(byAdding: .day, value: periods * 7, to: date) ?? date
                 case .everyTwoWeeks: calendar.date(byAdding: .day, value: periods * 14, to: date) ?? date
                 case .changes: date
