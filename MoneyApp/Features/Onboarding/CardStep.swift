@@ -75,7 +75,7 @@ struct CardStep: View {
                         .font(.caption)
                         .padding(.horizontal, 10)
                         .frame(minHeight: 30)
-                        .background(Palette.paper.opacity(0.55), in: .rect(cornerRadius: Metrics.chipRadius))
+                        .background(model.cardTint.foreground.opacity(0.14), in: .rect(cornerRadius: Metrics.chipRadius))
                         .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
                         .contentShape(.rect)
                 }
@@ -88,7 +88,7 @@ struct CardStep: View {
                 .tracking(-1.0)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                .opacity(model.balance.isEmpty ? 0.4 : 1)
+                .opacity(model.balance.isEmpty ? 0.6 : 1)
                 .contentTransition(.numericText())
                 .animation(.appSnappy, value: model.balance)
             Text("Balance now")
@@ -98,6 +98,12 @@ struct CardStep: View {
         .padding(20)
         .frame(maxWidth: .infinity, minHeight: 190, alignment: .leading)
         .background(model.cardTint.background, in: .rect(cornerRadius: Metrics.cardRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                .strokeBorder(model.cardTint.border, lineWidth: 1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .animation(.appSmooth, value: model.cardTint)
     }
 

@@ -42,6 +42,12 @@ struct OnboardingMiniCard: View {
         .padding(.horizontal, 18)
         .frame(maxWidth: .infinity, minHeight: 56)
         .background(tint.background, in: .rect(cornerRadius: Metrics.tileRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: Metrics.tileRadius)
+                .strokeBorder(tint.border, lineWidth: 1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .hero(hero)
         .accessibilityElement(children: .combine)
     }

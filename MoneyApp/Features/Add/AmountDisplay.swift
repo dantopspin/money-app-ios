@@ -21,7 +21,7 @@ struct AmountDisplay: View {
             Text(resultText)
                 .font(.entryAmount)
                 .tracking(-1.0)
-                .foregroundStyle(input.isEmpty ? Palette.ash : (kind == .moneyIn ? Palette.ok : Palette.ink))
+                .foregroundStyle(input.isEmpty ? Palette.iron.opacity(0.65) : (kind == .moneyIn ? Palette.ok : Palette.ink))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 // Typed by you, many times a day: instant, no roll.
