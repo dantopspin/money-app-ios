@@ -17,7 +17,7 @@ struct PaymentQuery: EntityQuery {
     func suggestedEntities() async throws -> [PaymentEntity] {
         guard !MoneyStore.shared.isWriteBlocked else { throw CocoaError(.fileReadUnknown) }
         return MoneyStore.shared.payments
-            .sorted { $0.date > $1.date }
+            .newestFirst()
             .prefix(10)
             .map { PaymentEntity(payment: $0) }
     }

@@ -6,7 +6,7 @@ enum CSVExporter {
     static func csv(payments: [Payment], cards: [Card]) -> String {
         let cardNames = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0.name) })
         var lines = ["Date,Amount,Currency,Type,What for,Card,Description,Destination account,Destination amount,Destination currency"]
-        for payment in payments.sorted(by: { $0.date < $1.date }) {
+        for payment in payments.oldestFirst() {
             let sign = payment.kind == .moneyOut ? "-" : ""
             let fields = [
                 isoDate(payment.date),

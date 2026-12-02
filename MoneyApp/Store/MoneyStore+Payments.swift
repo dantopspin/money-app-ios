@@ -124,6 +124,7 @@ extension MoneyStore {
     /// Removes a payment. Offers Undo unless the delete is itself an undo.
     func delete(_ payment: Payment, offersUndo: Bool = true) {
         guard !isWriteBlocked, let payment = payments.first(where: { $0.id == payment.id }), payment.addedBy == nil else { return }
+        lastDeletedIndex = payments.firstIndex { $0.id == payment.id }
         payments.removeAll { $0.id == payment.id }
         var billPaidOn: Date?
         if let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == payment.date }) {
@@ -166,7 +167,7 @@ extension MoneyStore {
                 guard bills.contains(where: { $0.id == billID && !$0.isPaid }),
                       !payments.contains(where: { $0.billID == billID }) else { return }
             }
-            payments.append(payment)
+            payments.insert(payment, at: min(lastDeletedIndex ?? payments.count, payments.count))
             if let billPaidOn, let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == nil }) {
                 bills[index].paidOn = billPaidOn
             }

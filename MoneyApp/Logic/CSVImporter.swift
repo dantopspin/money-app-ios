@@ -123,22 +123,20 @@ enum CSVImporter {
 
     // MARK: Amounts
 
-    /// Minor units, signed. Handles "-12.50", "£-12.50", "12.50-", and "(12.50)".
+    /// Minor units, signed. Handles "-12.50", "£-12.50", "12.50-" and "(12.50)"; a reference after the amount adds nothing.
     static func parseAmount(_ raw: String, fractionDigits: Int) -> Int? {
         guard (0...9).contains(fractionDigits) else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        // Extract one amount, not every digit in the field. Spaces are accepted
-        // only before three-digit groups, so a following reference is not a
-        // second part of the amount. Include nonbreaking and narrow NBSP.
-        let pattern = #/\d+(?:(?:[,.]\d+)|(?:[ \u{00A0}\u{202F}]\d{3}(?!\d)))*/#
-        guard let match = trimmed.firstMatch(of: pattern) else { return nil }
-        let leading = trimmed[..<match.range.lowerBound].trimmingCharacters(in: .whitespaces)
-        let trailing = trimmed[match.range.upperBound...].trimmingCharacters(in: .whitespaces)
+        guard let number = number(in: trimmed) else { return nil }
+        let kept = number.text
+        // The sign sits beside the number: "-12.50", "£-12.50", "12.50-", "(12.50)".
+        // A hyphen further on ("12.50 ref A-") is part of a reference, not a sign.
+        let leading = number.before.trimmingCharacters(in: .whitespaces)
+        let trailing = number.after.trimmingCharacters(in: .whitespaces)
         let isNegative = (leading.hasPrefix("(") && trailing.hasPrefix(")"))
             || leading.hasPrefix("-") || leading.hasPrefix("−")
             || leading.hasSuffix("-") || leading.hasSuffix("−")
             || trailing.hasPrefix("-") || trailing.hasPrefix("−")
-        let kept = match.output.filter { $0.isNumber || $0 == "," || $0 == "." }
 
         var wholePart = kept
         var fractionPart = ""
@@ -177,6 +175,47 @@ enum CSVImporter {
         let (minor, additionOverflow) = scaled.addingReportingOverflow(fractionValue)
         guard !additionOverflow else { return nil }
         return isNegative ? -minor : minor
+    }
+
+    /// The first number in the text, as digits, commas and dots. It ends where the
+    /// number does, so a reference after it ("12.5 ref A-1") adds no digits.
+    ///
+    /// A comma or dot belongs to it between two digits, or before the first one
+    /// (".50", but not "Rs.500"). A space does only where it groups thousands:
+    /// "1 234,56" is one number, "12.50 123" is a number and something else.
+    private static func number(in text: String) -> (text: String, before: String, after: String)? {
+        let characters = Array(text)
+        guard let first = characters.firstIndex(where: \.isNumber) else { return nil }
+        func isDigit(_ index: Int) -> Bool { characters.indices.contains(index) && characters[index].isNumber }
+
+        var kept = ""
+        var start = first
+        if first > 0, ".,".contains(characters[first - 1]), first == 1 || !characters[first - 2].isLetter {
+            kept.append(characters[first - 1])
+            start = first - 1
+        }
+        /// Digits since the last space, while a space may still group them.
+        var group: Int? = kept.isEmpty ? 0 : nil
+        var index = first
+        while index < characters.count {
+            let character = characters[index]
+            if character.isNumber {
+                kept.append(character)
+                group = group.map { $0 + 1 }
+            } else if ".,".contains(character), isDigit(index + 1) {
+                kept.append(character)
+                group = nil
+            } else if "'’".contains(character), isDigit(index + 1) {
+                group = nil
+            } else if character.isWhitespace, let digits = group, (1...3).contains(digits),
+                      isDigit(index + 1), isDigit(index + 2), isDigit(index + 3), !isDigit(index + 4) {
+                group = 0
+            } else {
+                break
+            }
+            index += 1
+        }
+        return (kept, String(characters[..<start]), String(characters[index...]))
     }
 
     // MARK: Dates

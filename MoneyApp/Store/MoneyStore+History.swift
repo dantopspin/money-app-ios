@@ -97,7 +97,7 @@ extension MoneyStore {
         }
         let grouped = Dictionary(grouping: matching) { calendar.startOfDay(for: $0.date) }
         let sections = grouped.keys.sorted(by: >).map { day in
-            let items = (grouped[day] ?? []).sorted { $0.date > $1.date }
+            let items = (grouped[day] ?? []).newestFirst()
             let out = items.filter(\.isSpending).sum
             return DaySection(day: day, payments: items, totalOut: Money(minorUnits: out, currencyCode: currencyCode))
         }

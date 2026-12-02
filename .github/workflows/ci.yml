@@ -64,7 +64,7 @@ jobs:
             -destination "id=${{ steps.sim.outputs.id }}" -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
             || { grep -E -B6 -A2 "error:" build.log | head -200; exit 1; }
-          grep -E "warning:.*\.swift" build.log | sort -u | head -50 || true
+          grep -E "\.swift:[0-9]+:[0-9]+: warning:" build.log | sort -u | head -50 || true
 
       - name: Run the tests
         run: |
