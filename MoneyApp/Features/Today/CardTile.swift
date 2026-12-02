@@ -33,6 +33,12 @@ struct CardTile: View {
         .frame(minHeight: 140)
         .foregroundStyle(foreground)
         .background(background, in: .rect(cornerRadius: Metrics.cardRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                .strokeBorder(card.tint.border, lineWidth: 1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .accessibilityElement(children: .combine)
     }
 

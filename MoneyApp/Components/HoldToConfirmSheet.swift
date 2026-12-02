@@ -50,7 +50,7 @@ private struct HoldToConfirmPresenter: ViewModifier {
 
 /// Based on Kavsoft's CDialog, adapted: the fill is one linear animation and a
 /// cancellable task (no polling timer), app tokens, Reduce Motion, a VoiceOver action
-/// that confirms without holding, an honest failure state, and no confetti, because
+/// that asks for confirmation without holding, an honest failure state, and no confetti, because
 /// deleting your data isn't a celebration.
 ///
 /// Phases: idle → holding → (released early: idle) → working → done | failed → idle.
@@ -64,6 +64,8 @@ private struct HoldToConfirmSheet: View {
     @State private var phase = Phase.idle
     @State private var progress = 0.0
     @State private var holdTask: Task<Void, Never>?
+    @State private var completionTask: Task<Void, Never>?
+    @State private var isAccessibilityConfirmationShown = false
     @State private var holdCount = 0
     /// The action threw: error haptic and shake.
     @State private var failCount = 0
@@ -128,7 +130,16 @@ private struct HoldToConfirmSheet: View {
             // A call or the app switcher interrupts the hold: treat it as letting go.
             if newPhase != .active { release() }
         }
-        .onDisappear { holdTask?.cancel() }
+        .alert(confirm.title, isPresented: $isAccessibilityConfirmationShown) {
+            Button("Cancel", role: .cancel) {}
+            Button("Confirm", role: .destructive) { confirmWithoutHolding() }
+        } message: {
+            Text(confirm.message)
+        }
+        .onDisappear {
+            holdTask?.cancel()
+            completionTask?.cancel()
+        }
         .haptic(.selection, trigger: holdCount)
         .haptic(.error, trigger: failCount)
         .haptic(.impact(weight: .light), trigger: releaseCount)
@@ -194,8 +205,11 @@ private struct HoldToConfirmSheet: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(buttonLabel)
-        .accessibilityHint("Confirms right away with VoiceOver.")
-        .accessibilityAction { confirmWithoutHolding() }
+        .accessibilityHint("Opens a confirmation before deleting.")
+        .accessibilityAction {
+            guard canLeave else { return }
+            isAccessibilityConfirmationShown = true
+        }
     }
 
     private var buttonLabel: LocalizedStringKey {
@@ -210,7 +224,7 @@ private struct HoldToConfirmSheet: View {
     // MARK: Actions
 
     private func begin() {
-        guard canLeave else { return }
+        guard canLeave, !isAccessibilityConfirmationShown else { return }
         phase = .holding
         holdCount += 1
         withAnimation(.appHold(confirm.holdDuration)) { progress = 1 }
@@ -241,10 +255,12 @@ private struct HoldToConfirmSheet: View {
         guard phase == .holding else { return }
         holdTask = nil
         phase = .working
-        Task {
+        completionTask = Task {
+            guard !Task.isCancelled else { return }
             do {
                 try await action()
             } catch {
+                guard !Task.isCancelled else { return }
                 failCount += 1
                 withAnimation(.appSmooth) {
                     phase = .failed
@@ -253,9 +269,11 @@ private struct HoldToConfirmSheet: View {
                 return
             }
             // Recorded before the pause, so a dismissal from elsewhere still finishes the flow.
+            guard !Task.isCancelled else { return }
             onSuccess()
             withAnimation(.appSnappy) { phase = .done }
-            try? await Task.sleep(for: .seconds(1))
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            guard !Task.isCancelled else { return }
             dismiss()
         }
     }

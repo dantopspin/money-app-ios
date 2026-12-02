@@ -13,7 +13,14 @@ final class AddPaymentModel {
     var incomeCategory: SpendCategory
     /// Picked from the note (a past payment with the same note). Marked on its chip.
     private(set) var suggestedCategory: SpendCategory?
-    var cardID: Card.ID?
+    var cardID: Card.ID? {
+        didSet {
+            if cardID != oldValue {
+                if cardID == destinationCardID { destinationCardID = nil }
+                receivedMajor = nil
+            }
+        }
+    }
     var destinationCardID: Card.ID?
     var receivedMajor: Decimal?
     var note: String

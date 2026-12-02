@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// Permission priming: a lock screen with the person's real reminders drops in on a
-/// loop (after Kavsoft's NotificationPermission sample), before iOS asks.
+/// Permission priming: the lock screen reminders drop in once before iOS asks.
 struct RemindersStep: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @State private var shown = 0
+    @State private var hapticTick = 0
 
     var body: some View {
         ScrollView {
@@ -23,8 +23,8 @@ struct RemindersStep: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .softTopEdge()
-        .haptic(.impact(flexibility: .soft, intensity: 0.5), trigger: shown)
-        .task { await play() }
+        .haptic(.impact(flexibility: .soft, intensity: 0.5), trigger: hapticTick)
+        .task(id: reduceMotion) { await play() }
     }
 
     private var lockScreen: some View {
@@ -70,15 +70,13 @@ struct RemindersStep: View {
             shown = 2
             return
         }
-        while !Task.isCancelled {
-            for stage in 1...2 {
-                try? await Task.sleep(for: .milliseconds(stage == 1 ? 500 : 800))
-                guard !Task.isCancelled else { return }
-                withAnimation(.appCard) { shown = stage }
-            }
-            try? await Task.sleep(for: .seconds(3))
+        guard shown < 2 else { return }
+        for stage in (shown + 1)...2 {
+            do { try await Task.sleep(for: .milliseconds(stage == 1 ? 500 : 800)) } catch { return }
             guard !Task.isCancelled else { return }
-            withAnimation(.appSmooth) { shown = 0 }
+            if reduceMotion { shown = 2; return }
+            withAnimation(.appCard) { shown = stage }
+            if stage == 1 || store.bills.first != nil { hapticTick += 1 }
         }
     }
 }

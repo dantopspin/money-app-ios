@@ -91,8 +91,7 @@ struct ImportSheet: View {
                 }
                 if result != nil, addedCount == nil {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Add ^[\(preview.newRows.count) payment](inflect: true)") { add() }
-                            .buttonStyle(.glassProminent)
+                        Button("Add ^[\(preview.newRows.count) payment](inflect: true)", role: .confirm) { add() }
                             .disabled(preview.newRows.isEmpty || cardID == nil || store.isWriteBlocked)
                     }
                 }

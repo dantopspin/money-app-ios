@@ -7,6 +7,7 @@ import SwiftUI
 /// number that matters — what was left — and nothing else.
 struct CycleSummaryCard: View {
     let summary: CycleSummary
+    var isMasked = false
     let onDismiss: () -> Void
 
     @Environment(\.locale) private var locale
@@ -32,11 +33,11 @@ struct CycleSummaryCard: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(headline)
+                stableText(headline, masked: summary.isOver ? String(localized: "•••••• over") : String(localized: "•••••• left over"))
                     .font(.medeo(32, weight: .semibold, relativeTo: .title))
                     .foregroundStyle(summary.isOver ? Palette.over : Palette.ink)
-                    .contentTransition(.numericText())
-                Text(detail)
+                    .contentTransition(.opacity)
+                stableText(detail, masked: maskedDetail)
                     .font(.rowDetail)
                     .foregroundStyle(Palette.iron)
             }
@@ -49,6 +50,22 @@ struct CycleSummaryCard: View {
         .padding()
         .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
         .accessibilityElement(children: .combine)
+    }
+
+    private func stableText(_ visible: String, masked: String) -> some View {
+        ZStack(alignment: .leading) {
+            Text(visible).hidden().accessibilityHidden(true)
+            Text(masked).hidden().accessibilityHidden(true)
+            Text(isMasked ? masked : visible)
+                .contentTransition(.opacity)
+                .accessibilityLabel(Text(isMasked ? String(localized: "Hidden") : visible))
+        }
+        .animation(.appSmooth, value: isMasked)
+    }
+
+    private var maskedDetail: String {
+        guard summary.billsDue > 0 else { return String(localized: "•••••• spent.") }
+        return String(localized: "•••••• spent · \(summary.billsPaid) of \(summary.billsDue) bills paid.")
     }
 
     private var headline: String {

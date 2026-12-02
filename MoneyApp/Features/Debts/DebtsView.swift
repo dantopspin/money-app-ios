@@ -17,6 +17,7 @@ struct DebtsView: View {
                         .foregroundStyle(Palette.iron)
                     Text(store.openDebtsTotal(direction).formatted(locale: locale))
                         .font(.screenValue)
+                        .tracking(-0.5)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .rollingNumber(store.openDebtsTotal(direction).minorUnits)

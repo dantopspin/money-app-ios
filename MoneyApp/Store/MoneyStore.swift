@@ -61,6 +61,7 @@ final class MoneyStore {
     @ObservationIgnored var revision = 0
     @ObservationIgnored var allowanceCache: (revision: Int, value: DailyAllowance)?
     @ObservationIgnored var forecastCache: (revision: Int, value: PaydayForecast)?
+    @ObservationIgnored var cardCycleFlowsCache: (revision: Int, value: [UUID: CardCycleFlow])?
     @ObservationIgnored var balancesCache: (revision: Int, value: [Card.ID: Int])?
     @ObservationIgnored var searchIndexCache: (revision: Int, value: [IndexedPayment])?
     @ObservationIgnored var daySectionsCache: (key: DaySectionsKey, value: [DaySection])?
@@ -215,6 +216,9 @@ final class MoneyStore {
         }
         if plan.rhythm == nil {
             plan.rhythm = PayRhythm.inferred(fromDays: plan.days(calendar: calendar))
+        }
+        if plan.rhythm == .monthly {
+            plan.monthlyAnchorDay = plan.resolvedMonthlyAnchor(calendar: calendar)
         }
         self.plan = plan
         self.bills = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)

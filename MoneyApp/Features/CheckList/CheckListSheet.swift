@@ -21,7 +21,7 @@ struct CheckListSheet: View {
                     }
                 } header: {
                     if !store.checkItems.isEmpty {
-                        Text("Caught from Apple Pay and your voice. They already count in today's number; keep them, or tell us they're not yours.")
+                        Text("Caught from Apple Pay. Confirm payments to count them in your daily number, or remove anything that isn't yours.")
                             .font(.rowDetail)
                             .foregroundStyle(Palette.iron)
                             .textCase(nil)
@@ -53,8 +53,7 @@ struct CheckListSheet: View {
                     Button("Close", role: .close) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Keep all \(store.checkItems.count)", action: confirmAll)
-                        .buttonStyle(.glassProminent)
+                    Button("Keep all \(store.checkItems.count)", role: .confirm, action: confirmAll)
                         .disabled(store.checkItems.isEmpty)
                 }
             }

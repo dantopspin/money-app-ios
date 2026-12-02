@@ -9,4 +9,5 @@ struct CardSummary: Identifiable, Hashable, Sendable {
     let lastFour: String?
     /// Overrides "Money you have", e.g. "Across your cards, at today's rate".
     var caption: String? = nil
+    var isSpendable: Bool = true
 }

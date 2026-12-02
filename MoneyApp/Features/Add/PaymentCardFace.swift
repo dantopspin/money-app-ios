@@ -45,7 +45,13 @@ struct PaymentCardFace: View {
         .frame(maxWidth: .infinity, minHeight: 196, alignment: .leading)
         .foregroundStyle(foreground)
         .background(card.tint.background, in: .rect(cornerRadius: Metrics.cardRadius))
-        .opacity(isSelected ? 1 : 0.55)
+        .overlay {
+            RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                .strokeBorder(card.tint.border, lineWidth: 1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .opacity(isSelected ? 1 : 0.72)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(card.name), balance \(balance.formatted(locale: locale))"))
         .accessibilityValue(isSelected ? Text("Amount: \(amountText)") : Text(""))
@@ -57,13 +63,14 @@ struct PaymentCardFace: View {
             if let expression = AmountDisplay.expressionText(input, currencyCode: card.currencyCode, locale: locale) {
                 Text(expression)
                     .font(.medeo(20, weight: .medium, relativeTo: .title3))
-                    .opacity(0.7)
+                    .foregroundStyle(card.tint.secondaryForeground)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
             }
             Text(amountText)
                 .font(.entryAmount)
-                .opacity(input.isEmpty ? 0.35 : 1)
+                .tracking(-1.0)
+                .opacity(input.isEmpty ? 0.55 : 1)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
                 // Typed by you, many times a day: instant, no roll.
@@ -89,18 +96,18 @@ struct PaymentCardFace: View {
                 Spacer(minLength: 8)
                 Text(balance.formatted(locale: locale))
                     .font(.rowDetail)
-                    .opacity(0.7)
+                    .foregroundStyle(card.tint.secondaryForeground)
             } else if isSelected {
                 // Nothing typed yet, so the big figure is the amount being
                 // entered, not the balance. The word on its own captioned a
                 // number that wasn't there, and read as a balance of zero.
                 Text("Balance \(balance.formatted(locale: locale))")
                     .font(.rowDetail)
-                    .opacity(0.7)
+                    .foregroundStyle(card.tint.secondaryForeground)
             } else {
                 Text("Balance")
                     .font(.rowDetail)
-                    .opacity(0.7)
+                    .foregroundStyle(card.tint.secondaryForeground)
             }
         }
         .lineLimit(1)

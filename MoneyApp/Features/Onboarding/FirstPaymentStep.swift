@@ -12,6 +12,7 @@ struct FirstPaymentStep: View {
     @Environment(\.locale) private var locale
     @Environment(\.heroNamespace) private var heroes
     @State private var isVoiceShown = false
+    @State private var voiceExistingIDs: Set<Payment.ID> = []
 
     var body: some View {
         ScrollView {
@@ -25,6 +26,7 @@ struct FirstPaymentStep: View {
                 }
                 VStack(spacing: 10) {
                     Button {
+                        voiceExistingIDs = Set(store.payments.map(\.id))
                         isVoiceShown = true
                     } label: {
                         Label("Say your own", systemImage: "mic.fill")
@@ -52,7 +54,9 @@ struct FirstPaymentStep: View {
         .softTopEdge()
         .haptic(.success, trigger: model.firstPayment)
         .sheet(isPresented: $isVoiceShown) {
-            VoiceEntrySheet { }
+            VoiceEntrySheet {
+                withAnimation(.appCard) { model.recordSpokenPayments(in: store, excluding: voiceExistingIDs) }
+            }
         }
     }
 
@@ -84,12 +88,33 @@ struct FirstPaymentStep: View {
                 .transition(.appRise)
                 .accessibilityElement(children: .combine)
             }
+            ForEach(model.spokenFirstPayments) { payment in
+                Divider()
+                    .padding(.vertical, 6)
+                HStack(spacing: 12) {
+                    CategoryIcon(systemImage: payment.category.systemImage)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(payment.note.isEmpty ? String(localized: payment.category.title) : payment.note)
+                            .font(.rowTitle)
+                        Text("\(store.card(id: payment.cardID)?.name ?? model.cardName) · now")
+                            .font(.caption)
+                            .foregroundStyle(Palette.iron)
+                    }
+                    Spacer(minLength: 8)
+                    Text((payment.kind == .moneyIn ? "+" : "−") + payment.amount.formatted(locale: locale))
+                        .font(.rowValue)
+                        .foregroundStyle(payment.kind == .moneyIn ? Palette.ok : Palette.ink)
+                }
+                .transition(.appRise)
+                .accessibilityElement(children: .combine)
+            }
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
         .hero(heroes?.hero(OnboardingHero.figure))
         .animation(.appCard, value: model.firstPayment)
+        .animation(.appCard, value: model.spokenFirstPayments)
     }
 
     private func exampleButton(_ example: ExamplePayment) -> some View {

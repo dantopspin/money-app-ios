@@ -12,6 +12,7 @@ struct WeekStrip: View {
     let earliest: Date
     let today: Date
     let selection: Date?
+    var onCharts: (@MainActor () -> Void)? = nil
     let onSelect: @MainActor (Date) -> Void
 
     @Environment(\.calendar) private var calendar
@@ -22,12 +23,24 @@ struct WeekStrip: View {
         let weeks = weekStarts
 
         VStack(alignment: .leading, spacing: 8) {
-            Text(visibleWeek ?? today, format: .dateTime.month(.wide).year())
-                .font(.caption)
-                .foregroundStyle(Palette.iron)
-                .padding(.horizontal)
-                .contentTransition(.numericText())
-                .animation(.appSnappy, value: visibleWeek)
+            HStack {
+                Text(visibleWeek ?? today, format: .dateTime.month(.wide).year())
+                    .font(.caption)
+                    .foregroundStyle(Palette.iron)
+                    .contentTransition(.numericText())
+                    .animation(.appSnappy, value: visibleWeek)
+                Spacer()
+                if let onCharts {
+                    Button(action: onCharts) {
+                        Label { Text("Charts") } icon: { Image.app("chart.bar") }
+                            .font(.caption)
+                            .foregroundStyle(Palette.violetText)
+                            .frame(minHeight: Metrics.minTapTarget)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal)
 
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {

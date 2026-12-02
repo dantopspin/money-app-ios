@@ -1,6 +1,32 @@
 import Foundation
 
+struct CardCycleFlow: Equatable, Sendable {
+    var income: Int = 0
+    var expenses: Int = 0
+}
+
 extension MoneyStore {
+    /// External flows in each card's own currency, computed once per store revision.
+    var cardCycleFlows: [UUID: CardCycleFlow] {
+        let (cards, payments, plan) = (self.cards, self.payments, self.plan)
+        if let cached = cardCycleFlowsCache, cached.revision == revision { return cached.value }
+        let currencies = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0.currencyCode) })
+        var flows = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, CardCycleFlow()) })
+        for payment in payments where plan.contains(payment.date) {
+            guard currencies[payment.cardID] == payment.amount.currencyCode else { continue }
+            switch payment.kind {
+            case .moneyIn:
+                flows[payment.cardID, default: CardCycleFlow()].income = (flows[payment.cardID]?.income ?? 0).addingClamped(payment.amount.minorUnits)
+            case .moneyOut:
+                flows[payment.cardID, default: CardCycleFlow()].expenses = (flows[payment.cardID]?.expenses ?? 0).addingClamped(payment.amount.minorUnits)
+            case .move:
+                continue
+            }
+        }
+        cardCycleFlowsCache = (revision, flows)
+        return flows
+    }
+
     // MARK: Pay cycles
 
     /// Moves the plan on when payday has passed, closing every cycle that ended
@@ -62,6 +88,7 @@ extension MoneyStore {
         let end = max(calendar.startOfDay(for: payday), calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday)
         plan.end = end
         plan.rhythm = rhythm
+        plan.monthlyAnchorDay = rhythm == .monthly ? calendar.component(.day, from: end) : nil
         refreshOpeningCash()
         // A shorter cycle can leave less room than is already put aside.
         let clamped = min(plan.setAside ?? 0, maxSetAside)
@@ -243,7 +270,8 @@ extension MoneyStore {
                 lastFour: card.lastFour,
                 // A card you don't live on still shows its money, and a card in
                 // the red shows what it is. Neither is "money you have".
-                caption: cardCaption(for: card)
+                caption: cardCaption(for: card),
+                isSpendable: card.isSpendable
             )
         }
     }

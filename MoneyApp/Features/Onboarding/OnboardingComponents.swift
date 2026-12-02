@@ -39,7 +39,8 @@ struct OnboardingChip: View {
                 .padding(.horizontal, 14)
                 .frame(minHeight: Metrics.minTapTarget - 8)
                 .background(isOn ? Palette.ink : Palette.paper, in: .capsule)
-                .contentShape(.capsule)
+                .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
+                .contentShape(.rect)
         }
         .buttonStyle(.pressable)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -75,17 +76,20 @@ struct OnboardingButton: View {
     let action: @MainActor () -> Void
 
     var body: some View {
-        if isEnabled {
-            available
-        } else {
-            Button(action: action) {
-                WaitingButtonLabel(title: title)
+        ZStack {
+            if isEnabled {
+                available
+            } else {
+                Button(action: action) {
+                    WaitingButtonLabel(title: title)
+                }
+                // The outline is the sign that it isn't available; fading it as well
+                // takes the label to 1.9:1.
+                .buttonStyle(.pressableUndimmed)
+                .disabled(true)
             }
-            // The outline is the sign that it isn't available; fading it as well
-            // takes the label to 1.9:1.
-            .buttonStyle(.pressableUndimmed)
-            .disabled(true)
         }
+        .animation(.appSnappy, value: isEnabled)
     }
 
     private var available: some View {
@@ -98,7 +102,6 @@ struct OnboardingButton: View {
         .tint(baseTint)
         .foregroundStyle(Palette.inkInverse)
         .controlSize(.large)
-        .animation(.appSnappy, value: isEnabled)
     }
 
     private var baseTint: Color { isDark ? Palette.ink : Palette.violetText }

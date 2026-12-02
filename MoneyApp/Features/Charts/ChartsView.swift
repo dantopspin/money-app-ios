@@ -6,10 +6,19 @@ import SwiftUI
 /// Averages use tracked days only; comparisons wait for 7 tracked days and 10 payments.
 struct ChartsView: View {
     @Environment(MoneyStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("charts.categoryMode") private var mode: CategoryChartMode = .circular
+    @State private var selectedCategory: SpendCategory?
+    @Namespace private var modeSelection
     @State private var offset = 0
+    @State private var customRange: HistoryDateRange?
+
+    init(initialCustomRange: HistoryDateRange? = nil) {
+        _customRange = State(initialValue: initialCustomRange)
+    }
 
     var body: some View {
-        let model = ChartsModel(store: store, offset: offset)
+        let model = ChartsModel(store: store, offset: offset, customRange: customRange)
 
         List {
             Section {
@@ -20,19 +29,25 @@ struct ChartsView: View {
                 ContentUnavailableView(
                     "Nothing to chart yet",
                     systemImage: "chart.pie",
-                    description: Text(offset == 0 ? "Charts fill in as you add payments." : "No payments in this period.")
+                    description: Text(model.isCurrentCycle ? "Charts fill in as you add payments." : "No payments in this period.")
                 )
             } else {
-                Section("What for") {
-                    CategoryDonut(slices: model.categorySlices, currencyCode: store.currencyCode)
+                Section {
+                    CategoryBreakdownCard(slices: model.categorySlices, currencyCode: store.currencyCode, mode: mode, selectedCategory: $selectedCategory)
+                } header: {
+                    HStack {
+                        Text("What for")
+                        Spacer()
+                        modePicker
+                    }
                 }
 
                 Section("Each day") {
                     DailyBars(
                         days: model.dailyTotals,
-                        dailyAllowance: offset == 0 ? store.allowance.dailyAmount : model.dailyAverage,
+                        dailyAllowance: model.isCurrentCycle ? store.allowance.dailyAmount : model.dailyAverage,
                         currencyCode: store.currencyCode,
-                        referenceLabel: offset == 0 ? "Daily number" : "Daily average"
+                        referenceLabel: model.isCurrentCycle ? "Daily number" : "Daily average"
                     )
                 }
 
@@ -49,13 +64,55 @@ struct ChartsView: View {
         .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("Earlier period", systemImage: "chevron.backward") { offset -= 1 }
-                    .disabled(!hasEarlierPayments(before: model.interval.start))
-                Button("Later period", systemImage: "chevron.forward") { offset += 1 }
-                    .disabled(offset >= 0)
+                if customRange != nil {
+                    Button("This cycle") {
+                        withAnimation(reduceMotion ? .appSmooth : .appSnappy) {
+                            customRange = nil
+                            offset = 0
+                        }
+                    }
+                } else {
+                    Button("Earlier period", systemImage: "chevron.backward") { offset -= 1 }
+                        .disabled(!hasEarlierPayments(before: model.interval.start))
+                    Button("Later period", systemImage: "chevron.forward") { offset += 1 }
+                        .disabled(offset >= 0)
+                }
             }
         }
+        .onChange(of: model.categorySlices, initial: true) {
+            selectedCategory = ChartsModel.validSelection(selectedCategory, in: model.categorySlices)
+        }
+        .haptic(.selection, trigger: mode)
         .haptic(.selection, trigger: offset)
+        .haptic(.selection, trigger: customRange)
+    }
+
+    private var modePicker: some View {
+        HStack(spacing: 0) {
+            ForEach(CategoryChartMode.allCases) { option in
+                Button {
+                    withAnimation(reduceMotion ? .appSmooth : .appSnappy) { mode = option }
+                } label: {
+                    Image.app(option.icon)
+                        .foregroundStyle(mode == option ? Palette.inkInverse : Palette.ink)
+                        .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                        .background {
+                            if mode == option {
+                                if reduceMotion {
+                                    Capsule().fill(Palette.ink).transition(.opacity)
+                                } else {
+                                    Capsule().fill(Palette.ink)
+                                        .matchedGeometryEffect(id: "mode", in: modeSelection)
+                                }
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(option.title))
+                .accessibilityAddTraits(mode == option ? .isSelected : [])
+            }
+        }
+        .background(Palette.bone, in: .capsule)
     }
 
     private func hasEarlierPayments(before date: Date) -> Bool {

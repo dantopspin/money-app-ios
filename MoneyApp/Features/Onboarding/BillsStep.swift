@@ -103,7 +103,8 @@ struct BillsStep: View {
                         .padding(.horizontal, 12)
                         .frame(minHeight: Metrics.minTapTarget - 8)
                         .background(Palette.lavender, in: .capsule)
-                        .contentShape(.capsule)
+                        .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
+                        .contentShape(.rect)
                     }
                     .buttonStyle(.pressable)
                     .accessibilityLabel(Text("Add \(Text(preset.title))"))
@@ -150,8 +151,7 @@ struct BillEditorSheet: View {
                     Button("Cancel", systemImage: "xmark") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", systemImage: "checkmark", action: save)
-                        .buttonStyle(.glassProminent)
+                    Button("Save", systemImage: "checkmark", role: .confirm, action: save)
                         .disabled(input.isEmpty)
                 }
                 if model.isAdded(draft) {
