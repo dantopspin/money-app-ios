@@ -136,7 +136,7 @@ struct HistoryView: View {
         }
         .scrollIndicators(.hidden)
         .scrollEdgeFade()
-        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .containerScrollMargins()
         // A horizontal scroll view takes all the height it's offered; the chips need one row.
         .fixedSize(horizontal: false, vertical: true)
         .haptic(.selection, trigger: filter)

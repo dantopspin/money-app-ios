@@ -50,7 +50,7 @@ struct AppTabBar: View {
                     }
             }
         }
-        .padding(.horizontal, 16)
+        .containerHorizontalMargins()
         .padding(.bottom, 4)
         .animation(.appMorph, value: isAddMenuOpen)
         .animation(.appSnappy, value: selection)

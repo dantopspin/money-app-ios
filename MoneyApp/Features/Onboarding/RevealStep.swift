@@ -42,7 +42,7 @@ struct RevealStep: View {
                     figureCard
                 }
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal)
             .padding(.top, 16)
             .padding(.bottom, 24)
         }

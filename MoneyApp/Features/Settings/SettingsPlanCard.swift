@@ -7,6 +7,7 @@ struct SettingsPlanCard: View {
     @Environment(MoneyStore.self) private var store
     @Environment(PurchaseManager.self) private var purchases
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -30,14 +31,26 @@ struct SettingsPlanCard: View {
             }
             .accessibilityElement(children: .combine)
 
-            HStack(spacing: 8) {
-                fact("Left today", value: Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode).formatted(locale: locale))
-                fact("Currency", value: store.currencyCode)
-                fact("Subscription", value: purchases.isPro ? "Pro" : String(localized: "Free"))
+            ViewThatFits(in: .horizontal) {
+                if !dynamicTypeSize.isAccessibilitySize {
+                    HStack(spacing: 8) {
+                        facts
+                    }
+                }
+                VStack(spacing: 8) {
+                    facts
+                }
             }
         }
         .padding(18)
         .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
+    }
+
+    @ViewBuilder
+    private var facts: some View {
+        fact("Left today", value: Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode).formatted(locale: locale))
+        fact("Currency", value: store.currencyCode)
+        fact("Subscription", value: purchases.isPro ? "Pro" : String(localized: "Free"))
     }
 
     private func fact(_ title: LocalizedStringResource, value: String) -> some View {
@@ -50,6 +63,7 @@ struct SettingsPlanCard: View {
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12)

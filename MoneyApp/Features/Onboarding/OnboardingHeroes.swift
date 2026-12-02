@@ -196,6 +196,7 @@ struct OnboardingFigure: View {
             Text(amount)
                 .opacity(showsAmount ? 1 : 0)
                 .font(.heroAmount)
+                .tracking(-1.0)
                 .foregroundStyle(Palette.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
