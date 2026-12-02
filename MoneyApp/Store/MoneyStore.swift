@@ -79,6 +79,9 @@ final class MoneyStore {
     /// The shared plan, when there is one. Observable on its own.
     @ObservationIgnored let sharing: SharedPlanService
 
+    /// Where the last deleted payment was, so Undo puts it back among payments of the
+    /// same time rather than after them.
+    @ObservationIgnored var lastDeletedIndex: Int?
     /// Why the last `save` refused, so the sheet that asked can say so: a notice
     /// would show behind it.
     @ObservationIgnored var saveProblem: PaymentProblem?

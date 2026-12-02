@@ -36,22 +36,22 @@ struct ContrastTests {
     ]
 
     static let traits: [(name: String, value: UITraitCollection)] = [
-        ("light", UITraitCollection(traitsFrom: [
-            UITraitCollection(userInterfaceStyle: .light),
-            UITraitCollection(accessibilityContrast: .normal),
-        ])),
-        ("dark", UITraitCollection(traitsFrom: [
-            UITraitCollection(userInterfaceStyle: .dark),
-            UITraitCollection(accessibilityContrast: .normal),
-        ])),
-        ("light + increase contrast", UITraitCollection(traitsFrom: [
-            UITraitCollection(userInterfaceStyle: .light),
-            UITraitCollection(accessibilityContrast: .high),
-        ])),
-        ("dark + increase contrast", UITraitCollection(traitsFrom: [
-            UITraitCollection(userInterfaceStyle: .dark),
-            UITraitCollection(accessibilityContrast: .high),
-        ])),
+        ("light", UITraitCollection {
+            $0.userInterfaceStyle = .light
+            $0.accessibilityContrast = .normal
+        }),
+        ("dark", UITraitCollection {
+            $0.userInterfaceStyle = .dark
+            $0.accessibilityContrast = .normal
+        }),
+        ("light + increase contrast", UITraitCollection {
+            $0.userInterfaceStyle = .light
+            $0.accessibilityContrast = .high
+        }),
+        ("dark + increase contrast", UITraitCollection {
+            $0.userInterfaceStyle = .dark
+            $0.accessibilityContrast = .high
+        }),
     ]
 
     @Test("Every text colour clears 4.5:1 on every surface, and 7:1 with Increase Contrast")
@@ -76,10 +76,10 @@ struct ContrastTests {
     /// the only way past the paywall at the end of the flow.
     @Test("Text on onboarding's dark steps clears 4.5:1")
     func onboardingDarkStepsReadable() {
-        let dark = UITraitCollection(traitsFrom: [
-            UITraitCollection(userInterfaceStyle: .dark),
-            UITraitCollection(accessibilityContrast: .normal),
-        ])
+        let dark = UITraitCollection {
+            $0.userInterfaceStyle = .dark
+            $0.accessibilityContrast = .normal
+        }
         for text in [("iron", Palette.iron), ("ink", Palette.ink), ("inkInverse", Palette.inkInverse)] {
             // inkInverse sits on the button's ink fill, not on the page.
             let background = text.0 == "inkInverse" ? Palette.ink : Palette.obsidian
