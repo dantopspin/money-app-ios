@@ -227,7 +227,7 @@ private struct StackCardFace: View {
             Spacer()
             Text(caption)
                 .font(.rowDetail)
-                .opacity(0.6)
+                .foregroundStyle(card.tint.secondaryForeground)
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 18)
@@ -235,6 +235,12 @@ private struct StackCardFace: View {
         .frame(height: height)
         .foregroundStyle(card.tint.foreground)
         .background(card.tint.background, in: .rect(cornerRadius: Metrics.cardRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                .strokeBorder(card.tint.border, lineWidth: 1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .contentShape(.rect(cornerRadius: Metrics.cardRadius))
     }
 
