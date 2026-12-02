@@ -104,9 +104,7 @@ struct OnboardingFooter: View {
             importAfterOnboarding = false
             model.next()
         case .reveal:
-            guard model.canContinue else { return }
-            model.commit(to: store)
-            model.next()
+            model.finishReveal(in: store)
         case .reminders where notifications == .denied:
             if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
                 openURL(url)
@@ -114,6 +112,7 @@ struct OnboardingFooter: View {
         case .reminders:
             guard !isAskingForReminders else { return }
             isAskingForReminders = true
+            let visit = model.visitID
             Task {
                 defer { isAskingForReminders = false }
                 var allowed = await Reminders.isAllowed()
@@ -124,7 +123,7 @@ struct OnboardingFooter: View {
                     await Reminders.reschedule(for: store)
                 }
                 // The person may have gone back while iOS was asking.
-                guard model.step == .reminders else { return }
+                guard !Task.isCancelled, model.step == .reminders, model.visitID == visit else { return }
                 model.next()
             }
         case .trial:

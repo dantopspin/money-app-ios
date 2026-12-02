@@ -306,6 +306,29 @@ struct WaveTwoStateTests {
         #expect(label(nil) == "Apply: All dates")
     }
 
+    @Test func rejectedRevealDoesNotCommit() throws {
+        let model = OnboardingModel()
+        let store = MoneyStore.sample()
+        let before = store.snapshot
+        // A premature reveal action must leave the existing store untouched.
+        #expect(!model.finishReveal(in: store))
+        #expect(store.snapshot.cards == before.cards)
+        #expect(store.snapshot.payments == before.payments)
+    }
+
+    @Test func transferSourceCannotRemainItsOwnDestination() {
+        let model = AddPaymentModel(editing: nil, currencyCode: "GBP")
+        let a = UUID()
+        let b = UUID()
+        model.kind = .move
+        model.cardID = a
+        model.destinationCardID = b
+        model.receivedMajor = 20
+        model.cardID = b
+        #expect(model.destinationCardID == nil)
+        #expect(model.receivedMajor == nil)
+    }
+
     @Test func sharedDeletionRespectsJoinBoundary() {
         let joined = Date(timeIntervalSince1970: 1_800_000_000)
         let amount = Money(minorUnits: 100, currencyCode: "GBP")

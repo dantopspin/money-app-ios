@@ -4,7 +4,8 @@ import Observation
 @MainActor
 @Observable
 final class OnboardingModel {
-    private(set) var step: OnboardingStep = .welcome
+    private(set) var step: OnboardingStep = .welcome { didSet { if step != oldValue { visitID = UUID() } } }
+    private(set) var visitID = UUID()
     /// Drives the push direction of the step transition.
     private(set) var isMovingBack = false
 
@@ -122,10 +123,20 @@ final class OnboardingModel {
         }
     }
 
-    func next() {
-        guard canContinue, let next = step.next, settled() else { return }
+    @discardableResult
+    func next(beforeAdvance: (() -> Void)? = nil) -> Bool {
+        guard canContinue, let next = step.next, settled() else { return false }
+        beforeAdvance?()
         isMovingBack = false
         step = next
+        return true
+    }
+
+    /// Commit only once the transition has been accepted.
+    @discardableResult
+    func finishReveal(in store: MoneyStore) -> Bool {
+        guard step == .reveal, !store.isWriteBlocked else { return false }
+        return next { commit(to: store) }
     }
 
     func back() {
