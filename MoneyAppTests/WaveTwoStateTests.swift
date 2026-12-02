@@ -243,6 +243,48 @@ struct WaveTwoStateTests {
         #expect(ChartsModel(store: store).paceRemaining == nil)
     }
 
+    @Test func cardCycleFlowsUseNativeAmountsAndExcludeMoves() {
+        let store = MoneyStore.sample()
+        let gbp = Card(name: "GBP", currencyCode: "GBP", tint: .violet, openingBalance: 0)
+        let other = Card(name: "Other", currencyCode: "GBP", tint: .violet, openingBalance: 0)
+        let usd = Card(name: "USD", currencyCode: "USD", tint: .violet, openingBalance: 0)
+        store.cards = [gbp, other, usd]
+        let date = store.plan.start
+        func money(_ n: Int, _ code: String = "GBP") -> Money { Money(minorUnits: n, currencyCode: code) }
+        store.payments = [
+            Payment(kind: .move, amount: money(500), category: .other, cardID: gbp.id, date: date, destinationCardID: other.id, destinationAmount: money(500)),
+            Payment(kind: .move, amount: money(500), category: .other, cardID: gbp.id, date: date, destinationCardID: usd.id, destinationAmount: money(650, "USD")),
+            Payment(kind: .moneyIn, amount: money(100), category: .refund, cardID: gbp.id, date: date),
+            Payment(amount: money(200), category: .bills, cardID: gbp.id, date: date, billID: UUID()),
+            Payment(amount: money(350, "USD"), planAmount: money(250), category: .groceries, cardID: usd.id, date: date),
+            Payment(amount: money(900), category: .other, cardID: gbp.id, date: store.plan.end),
+            Payment(amount: money(900), category: .other, cardID: gbp.id, date: date.addingTimeInterval(-1))
+        ]
+        #expect(store.cardCycleFlows[gbp.id] == CardCycleFlow(income: 100, expenses: 200))
+        #expect(store.cardCycleFlows[other.id] == CardCycleFlow())
+        #expect(store.cardCycleFlows[usd.id] == CardCycleFlow(income: 0, expenses: 350))
+    }
+
+    @Test func cardCycleFlowsInvalidateOnPaymentMutationsAndCycleChange() throws {
+        let store = MoneyStore.sample()
+        let card = try #require(store.cards.first)
+        store.payments = []
+        let date = store.plan.start
+        var payment = Payment(amount: Money(minorUnits: 100, currencyCode: card.currencyCode), category: .groceries, cardID: card.id, date: date)
+        #expect(store.cardCycleFlows[card.id] == CardCycleFlow())
+        #expect(store.save(payment))
+        #expect(store.cardCycleFlows[card.id]?.expenses == 100)
+        payment.amount = Money(minorUnits: 200, currencyCode: card.currencyCode)
+        #expect(store.save(payment))
+        #expect(store.cardCycleFlows[card.id]?.expenses == 200)
+        store.delete(payment)
+        #expect(store.cardCycleFlows[card.id]?.expenses == 0)
+        store.undoLastChange()
+        #expect(store.cardCycleFlows[card.id]?.expenses == 200)
+        store.plan.start = date.addingTimeInterval(1)
+        #expect(store.cardCycleFlows[card.id]?.expenses == 0)
+    }
+
     @Test func sharedDeletionRespectsJoinBoundary() {
         let joined = Date(timeIntervalSince1970: 1_800_000_000)
         let amount = Money(minorUnits: 100, currencyCode: "GBP")
