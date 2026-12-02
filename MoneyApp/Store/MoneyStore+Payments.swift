@@ -124,7 +124,7 @@ extension MoneyStore {
     /// Removes a payment. Offers Undo unless the delete is itself an undo.
     func delete(_ payment: Payment, offersUndo: Bool = true) {
         guard !isWriteBlocked, let payment = payments.first(where: { $0.id == payment.id }), payment.addedBy == nil else { return }
-        lastDeletedIndex = payments.firstIndex { $0.id == payment.id }
+        let place = UndoableChange.Place(of: payment.id, in: payments)
         payments.removeAll { $0.id == payment.id }
         var billPaidOn: Date?
         if let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == payment.date }) {
@@ -132,7 +132,7 @@ extension MoneyStore {
             bills[index].paidOn = nil
         }
         if offersUndo {
-            offerUndo(.deleted(payment, billPaidOn: billPaidOn))
+            offerUndo(.deleted(payment, billPaidOn: billPaidOn, place: place))
         }
         persist()
     }
@@ -160,14 +160,14 @@ extension MoneyStore {
         switch change {
         case .saved(let payment):
             delete(payment, offersUndo: false)
-        case .deleted(let payment, let billPaidOn):
+        case .deleted(let payment, let billPaidOn, let place):
             let legacyMove = payment.kind == .move && payment.destinationCardID == nil && payment.destinationAmount == nil
             guard !isWriteBlocked, (legacyMove ? card(id: payment.cardID)?.currencyCode == payment.amount.currencyCode : validatedPayment(payment) != nil), !payments.contains(where: { $0.id == payment.id }) else { return }
             if let billID = payment.billID, billPaidOn != nil {
                 guard bills.contains(where: { $0.id == billID && !$0.isPaid }),
                       !payments.contains(where: { $0.billID == billID }) else { return }
             }
-            payments.insert(payment, at: min(lastDeletedIndex ?? payments.count, payments.count))
+            payments.insert(payment, at: place.index(in: payments))
             if let billPaidOn, let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == nil }) {
                 bills[index].paidOn = billPaidOn
             }

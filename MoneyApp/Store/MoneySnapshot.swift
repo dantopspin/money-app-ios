@@ -112,6 +112,10 @@ struct MoneySnapshot: Codable, Sendable {
     static var fileURL: URL { directory.appending(path: "money.json") }
     /// The last file that opened cleanly. Written after every successful load.
     static var backupURL: URL { directory.appending(path: "money-backup.json") }
+    /// Written before "Delete all data" removes anything, removed once it's all gone.
+    /// While it's there, nothing saved before the delete may load: a crash between
+    /// removing one copy and the next would otherwise bring the other one back.
+    static let erasingName = "money-erasing"
 
     /// What `load` found. A file that is there but unreadable is never treated as
     /// "no data": that is how a person's whole history gets replaced by a blank
@@ -142,6 +146,17 @@ struct MoneySnapshot: Codable, Sendable {
             do { return try Data(contentsOf: url) }
             catch CocoaError.fileReadNoSuchFile { return nil }
             catch CocoaError.fileNoSuchFile { return nil }
+        }
+        if FileManager.default.fileExists(atPath: directory.appending(path: erasingName).path(percentEncoded: false)) {
+            // A delete didn't finish. Finish it; never load what it was removing. If that
+            // fails too, the marker stays, so every later launch tries again rather than
+            // reading what's left.
+            do {
+                try finishDeleting(in: directory)
+                return .empty
+            } catch {
+                return .damaged(reason: error.localizedDescription, keptAs: nil)
+            }
         }
         do {
             guard let data = try read(main) else {
@@ -198,20 +213,49 @@ struct MoneySnapshot: Codable, Sendable {
         }
     }
 
-    func save() throws {
+    func save(in directory: URL = MoneySnapshot.directory) throws {
         let data = try JSONEncoder().encode(self)
-        try data.write(to: MoneySnapshot.fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try data.write(to: directory.appending(path: "money.json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        // Written after a delete that failed part-way: these are the records now, so the
+        // unfinished delete must not remove them at the next launch.
+        try MoneySnapshot.removeIfPresent(directory.appending(path: MoneySnapshot.erasingName))
     }
 
     /// Throws if a file is there and couldn't be removed; nothing saved counts as deleted.
-    static func deleteSaved() throws {
+    ///
+    /// Crash-safe: the marker is written first, so if the app stops part-way the next
+    /// `load` finishes the delete instead of reading a copy that was left behind. If
+    /// removing fails here (not a crash), the marker goes again and what's left
+    /// stays yours, so "couldn't delete" is true.
+    static func deleteSaved(in directory: URL = MoneySnapshot.directory) throws {
+        let marker = directory.appending(path: erasingName)
+        try Data().write(to: marker, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        do {
+            try finishDeleting(in: directory)
+        } catch {
+            // Asked now and refused now: the main file goes last, so what's left is
+            // whole and stays yours. (Recovering at launch keeps the marker instead.)
+            try? removeIfPresent(marker)
+            throw error
+        }
+    }
+
+    /// Removes every saved copy, the main file last, then the marker. Throws with the
+    /// marker still there if any copy couldn't be removed.
+    private static func finishDeleting(in directory: URL) throws {
         let damaged = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.hasPrefix("money-damaged-") && $0.pathExtension == "json" }
-        for url in damaged + [backupURL, fileURL] {
-            do {
-                try FileManager.default.removeItem(at: url)
-            } catch CocoaError.fileNoSuchFile {
-                continue
-            }
+        // The main file last: until it goes, the records are still whole.
+        for url in damaged + [directory.appending(path: "money-backup.json"), directory.appending(path: "money.json")] {
+            try removeIfPresent(url)
+        }
+        try removeIfPresent(directory.appending(path: erasingName))
+    }
+
+    private static func removeIfPresent(_ url: URL) throws {
+        do {
+            try FileManager.default.removeItem(at: url)
+        } catch CocoaError.fileNoSuchFile {
+            return
         }
     }
 }
