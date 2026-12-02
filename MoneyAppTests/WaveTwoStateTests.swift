@@ -89,7 +89,8 @@ struct WaveTwoStateTests {
     }
 
     @Test func equalElapsedComparisonAndCalendarPeriods() throws {
-        let calendar = Calendar(identifier: .gregorian)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 1)))
         let end = try #require(calendar.date(byAdding: .month, value: 1, to: start))
         let prior = try #require(calendar.date(byAdding: .month, value: -1, to: start))
@@ -122,6 +123,15 @@ struct WaveTwoStateTests {
         let privatePayment = Payment(amount: amount, category: .groceries, cardID: card, date: joined.addingTimeInterval(-1))
         let historical = Payment(amount: amount, category: .groceries, cardID: card, date: joined.addingTimeInterval(1))
         #expect(SharedPlanService.removedPaymentIDs(uploaded: [privatePayment.id, historical.id], payments: [privatePayment, historical], joinedOn: joined) == [privatePayment.id])
+    }
+
+    @Test func blockedStoreRejectsShareBeforeCloudKit() async {
+        let store = MoneyStore(snapshot: MoneyStore.sample().snapshot, loadFailure: .init(reason: "Protected data unavailable", keptAs: nil))
+        #expect(store.isWriteBlocked)
+        var attempted = false
+        await store.acceptShare(ownerName: "Owner") { attempted = true }
+        #expect(!attempted)
+        #expect(store.sharedWelcome == nil)
     }
 
     @Test func widgetLinkPopsTodayDestination() throws {
