@@ -21,7 +21,8 @@ struct SpendTodayProvider: TimelineProvider {
         let snapshot = context.isPreview ? (WidgetSnapshot.load() ?? .placeholder) : WidgetSnapshot.load()
         let now = Date.now
         let calendar = Calendar.current
-        completion(SpendTodayEntry(date: now, snapshot: snapshot?.rolledOver(to: now, calendar: calendar), isCycleOver: snapshot?.isExpired(at: now, calendar: calendar) ?? false))
+        let presentation = WidgetSnapshot.presentation(snapshot, at: now, calendar: calendar)
+        completion(SpendTodayEntry(date: now, snapshot: presentation.snapshot, isCycleOver: presentation.isCycleOver))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<SpendTodayEntry>) -> Void) {
@@ -30,18 +31,11 @@ struct SpendTodayProvider: TimelineProvider {
         let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
         let saved = WidgetSnapshot.load()
         // A snapshot from an earlier day is stale: show the rolled-over number.
-        let current = saved?.rolledOver(to: now, calendar: calendar)
-        var entries = [SpendTodayEntry(
-            date: now,
-            snapshot: current,
-            isCycleOver: saved?.isExpired(at: now, calendar: calendar) ?? false
-        )]
-        if let current {
-            entries.append(SpendTodayEntry(
-                date: midnight,
-                snapshot: current.rolledOver(to: midnight, calendar: calendar),
-                isCycleOver: saved?.isExpired(at: midnight, calendar: calendar) ?? false
-            ))
+        let current = WidgetSnapshot.presentation(saved, at: now, calendar: calendar)
+        var entries = [SpendTodayEntry(date: now, snapshot: current.snapshot, isCycleOver: current.isCycleOver)]
+        if saved != nil {
+            let next = WidgetSnapshot.presentation(saved, at: midnight, calendar: calendar)
+            entries.append(SpendTodayEntry(date: midnight, snapshot: next.snapshot, isCycleOver: next.isCycleOver))
         }
         let refresh = calendar.date(byAdding: .day, value: 1, to: midnight) ?? midnight
         completion(Timeline(entries: entries, policy: .after(refresh)))

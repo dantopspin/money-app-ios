@@ -84,7 +84,7 @@ final class MoneyStore {
     /// A queued change was replaced by a durable write before it could ask for a sync.
     @ObservationIgnored var hasUnsyncedWrite = false
 
-    init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current, writer: SnapshotWriter? = nil, sharing: SharedPlanService? = nil) {
+    init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current, writer: SnapshotWriter? = nil, sharing: SharedPlanService? = nil, snapshotIsPersisted: Bool = false) {
         self.writer = writer
         cards = snapshot.cards
         payments = snapshot.payments
@@ -101,6 +101,7 @@ final class MoneyStore {
         self.now = now
         self.calendar = calendar
         valueBills()
+        if snapshotIsPersisted, bills == snapshot.bills { lastPersistedRevision = persistenceRevision }
     }
 
     /// The app's one store. Siri and Shortcuts intents run in the app process
@@ -118,7 +119,7 @@ final class MoneyStore {
         case .loaded(let saved):
             // Rolling here would re-enter `shared`'s own initialisation, because
             // `persist()` reads it. The app rolls on its first task instead.
-            return MoneyStore(snapshot: saved, now: now, calendar: calendar, writer: .shared)
+            return MoneyStore(snapshot: saved, now: now, calendar: calendar, writer: .shared, snapshotIsPersisted: true)
         case .empty:
             return MoneyStore(snapshot: sampleSnapshot(now: now, calendar: calendar), now: now, calendar: calendar, writer: .shared)
         case .tooNew(let version):
@@ -164,6 +165,8 @@ final class MoneyStore {
         switch MoneySnapshot.load() {
         case .loaded(let saved):
             apply(saved)
+            lastPersistedRevision = bills == saved.bills ? persistenceRevision : nil
+            hasUnsyncedWrite = false
             loadFailure = nil
             isWriteBlocked = false
             saveError = nil
@@ -284,7 +287,7 @@ final class MoneyStore {
             return
         }
         guard lastPersistedRevision != persistenceRevision else { return }
-        flush()
+        do { try commitDurably() } catch { saveError = error.localizedDescription }
     }
 
     /// `syncShared` is false for a change that came from the shared plan itself.
@@ -334,21 +337,18 @@ final class MoneyStore {
             case .success:
                 self.lastPersistedRevision = savedRevision
                 self.saveError = nil
-                self.didPersist(scheduleSharing: self.hasUnsyncedWrite)
+                self.didPersist(scheduleSharing: self.hasUnsyncedWrite && savedRevision == self.persistenceRevision)
             case .failure(let error): self.saveError = error.localizedDescription
             }
         }
-    }
-
-    private func flush() {
-        guard !isWriteBlocked, writer != nil else { return }
-        do { try commitDurably() } catch { saveError = error.localizedDescription }
     }
 
     /// A sync checkpoint must not advance until the applied records are durable.
     /// Waits for the write, but encodes and writes away from the main actor.
     func commitInBackground(scheduleSharing: Bool = false) async throws {
         guard !isWriteBlocked, let writer else { throw CocoaError(.fileWriteUnknown) }
+        // An intent's sync request survives a newer queued write replacing this one.
+        if scheduleSharing { hasUnsyncedWrite = true }
         let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
         if expanded != bills { bills = expanded }
         syncDerivedLimit()
@@ -366,7 +366,7 @@ final class MoneyStore {
             guard isNewest else { return }
             lastPersistedRevision = savedRevision
             saveError = nil
-            didPersist(scheduleSharing: scheduleSharing)
+            didPersist(scheduleSharing: scheduleSharing && savedRevision == persistenceRevision)
         case .failure(let error):
             if isNewest { saveError = error.localizedDescription }
             throw error

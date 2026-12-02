@@ -38,12 +38,19 @@ extension MoneyStore {
     }
 
     func acceptShare(_ metadata: CKShare.Metadata) async {
+        await acceptShare(ownerName: metadata.ownerIdentity.nameComponents?.formatted()) {
+            try await self.sharing.accept(metadata)
+        }
+    }
+
+    /// The boundary is testable without an actual iCloud invitation.
+    func acceptShare(ownerName: String?, accept: () async throws -> Void) async {
         guard !isWriteBlocked else { return }
         do {
-            try await sharing.accept(metadata)
+            try await accept()
             await syncSharedPlan()
             guard !isWriteBlocked else { return }
-            sharedWelcome = SharedPlanWelcome(ownerName: metadata.ownerIdentity.nameComponents?.formatted())
+            sharedWelcome = SharedPlanWelcome(ownerName: ownerName)
         } catch {
             sharing.report(error)
         }

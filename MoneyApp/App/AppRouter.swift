@@ -85,6 +85,10 @@ final class AppRouter {
     /// Anyone can call a URL scheme, so it only ever opens screens: it never
     /// saves, deletes or reads out data, and unknown hosts do nothing.
     func open(_ url: URL) {
+        open(url, isReady: isReady)
+    }
+
+    func open(_ url: URL, isReady: Bool) {
         guard url.scheme == "moneyapp", isReady else { return }
         switch url.host() {
         case "today":

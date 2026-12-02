@@ -82,6 +82,11 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         return next
     }
 
+    /// Shared by both provider entry points, so preview and timeline use identical dates.
+    static func presentation(_ saved: WidgetSnapshot?, at date: Date, calendar: Calendar) -> (snapshot: WidgetSnapshot?, isCycleOver: Bool) {
+        (saved?.rolledOver(to: date, calendar: calendar), saved?.isExpired(at: date, calendar: calendar) ?? false)
+    }
+
     func format(_ minorUnits: Int, showsFraction: Bool = true, locale: Locale = .current) -> String {
         var scale = Decimal(1)
         for _ in 0..<fractionDigits { scale *= 10 }

@@ -27,10 +27,14 @@ struct PeriodSummary: View {
     }
 
     private var periodTitle: String {
-        if model.offset == 0 { return String(localized: "This period so far") }
-        let last = model.calendar.date(byAdding: .day, value: -1, to: model.interval.end) ?? model.interval.end
-        guard last > model.interval.start else { return model.interval.start.formatted(.dateTime.day().month()) }
-        return (model.interval.start..<last).formatted(.interval.day().month())
+        Self.periodTitle(interval: model.interval, offset: model.offset, calendar: model.calendar)
+    }
+
+    static func periodTitle(interval: DateInterval, offset: Int, calendar: Calendar) -> String {
+        if offset == 0 { return String(localized: "This period so far") }
+        let last = calendar.date(byAdding: .day, value: -1, to: interval.end) ?? interval.end
+        guard last > interval.start else { return interval.start.formatted(.dateTime.day().month()) }
+        return (interval.start..<last).formatted(.interval.day().month())
     }
 
     /// Only once both periods have real data, so "100% more" never shows after one payment.
