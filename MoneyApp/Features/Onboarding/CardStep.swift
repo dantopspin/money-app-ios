@@ -54,7 +54,7 @@ struct CardStep: View {
                 .toolbarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done", systemImage: "checkmark") { isCurrencyPickerShown = false }
+                        Button("Done", systemImage: "checkmark", role: .confirm) { isCurrencyPickerShown = false }
                     }
                 }
             }
@@ -85,6 +85,7 @@ struct CardStep: View {
             Spacer(minLength: 16)
             Text(model.formatted(model.balance.minorUnits, locale: locale))
                 .font(.entryAmount)
+                .tracking(-1.0)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .opacity(model.balance.isEmpty ? 0.4 : 1)
