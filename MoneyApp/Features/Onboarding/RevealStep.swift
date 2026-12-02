@@ -25,7 +25,7 @@ struct RevealStep: View {
     }
 
     @State private var beat = Beat.arrived
-    private enum Playback { case idle, playing, finished }
+    private enum Playback: Equatable { case idle, playing(UUID), finished }
     @State private var playback = Playback.idle
     @State private var scroll = ScrollPosition(edge: .top)
     @Environment(\.heroNamespace) private var heroes
@@ -154,9 +154,15 @@ struct RevealStep: View {
             return
         }
         guard playback != .finished else { return }
-        playback = .playing
+        let session = UUID()
+        playback = .playing(session)
         beat = .arrived
-        defer { if playback == .playing { playback = .idle } }
+        defer {
+            if playback == .playing(session) {
+                playback = .idle
+                beat = .arrived
+            }
+        }
         #if DEBUG
         // CI photographs each step a few seconds after launch: show the finished sum.
         if UserDefaults.standard.string(forKey: "screenshotOnboardingStep") != nil {
@@ -167,15 +173,15 @@ struct RevealStep: View {
         #endif
         // Beat 1 waits for the money card to land from Bills (one step transition).
         await Animation.appExpand.delay(0.45).run { beat = .billsOut }
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, playback == .playing(session) else { return }
         await Animation.appExpand.delay(0.2).run { beat = .divided }
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, playback == .playing(session) else { return }
         await Animation.appHero.delay(0.25).run {
             beat = .today
             // On a small screen the number may sit below the fold: bring it up as it lands.
             scroll.scrollTo(edge: .bottom)
         }
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, playback == .playing(session) else { return }
         playback = .finished
     }
 }

@@ -29,12 +29,11 @@ struct TodayAmountView: View {
 
             Text(isMasked ? "••••••" : amountText)
                 .font(.heroAmount)
-                .monospacedDigit()
                 .tracking(-1.0)
                 .foregroundStyle(allowance.isOver ? Palette.over : Palette.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
-                .contentTransition(.opacity)
+                .contentTransition(isMasked || reduceMotion ? .opacity : .numericText(value: Double(shownAmount)))
                 .animation(.appSmooth, value: isMasked)
 
             TodayBar(progress: allowance.ringProgress, tint: allowance.isOver ? Palette.over : Palette.violet)

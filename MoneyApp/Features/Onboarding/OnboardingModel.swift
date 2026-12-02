@@ -123,13 +123,22 @@ final class OnboardingModel {
         }
     }
 
+    func next() { _ = next(at: .now) }
+
     @discardableResult
-    func next(beforeAdvance: (() -> Void)? = nil, at now: ContinuousClock.Instant = .now) -> Bool {
+    func next(beforeAdvance: (() -> Void)? = nil, at now: ContinuousClock.Instant) -> Bool {
         guard canContinue, let next = step.next, settled(at: now) else { return false }
         beforeAdvance?()
         isMovingBack = false
         step = next
         return true
+    }
+
+    /// A permission result belongs only to the visit that requested it.
+    @discardableResult
+    func completeReminderRequest(visit: UUID, at now: ContinuousClock.Instant = .now) -> Bool {
+        guard step == .reminders, visitID == visit else { return false }
+        return next(at: now)
     }
 
     /// Commit only once the transition has been accepted.
@@ -139,8 +148,10 @@ final class OnboardingModel {
         return next(beforeAdvance: { commit(to: store) }, at: now)
     }
 
-    func back() {
-        guard canGoBack, let previous = step.previous, settled() else { return }
+    func back() { back(at: .now) }
+
+    func back(at now: ContinuousClock.Instant) {
+        guard canGoBack, let previous = step.previous, settled(at: now) else { return }
         isMovingBack = true
         step = previous
     }

@@ -11,8 +11,11 @@ struct OnboardingFooter: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.purchase) private var purchase
     @State private var purchaseFailed = false
-    /// True while iOS shows the notification prompt, so a second tap can't ask twice.
-    @State private var isAskingForReminders = false
+    private struct ReminderRequest: Equatable {
+        let id = UUID()
+        let visit: UUID
+    }
+    @State private var reminderRequest: ReminderRequest?
     /// Re-running onboarding, or a "Don't Allow" from before, changes what the button can do.
     @State private var notifications: UNAuthorizationStatus = .notDetermined
     @Environment(\.openURL) private var openURL
@@ -44,13 +47,24 @@ struct OnboardingFooter: View {
         }
         .padding(.horizontal)
         .padding(.bottom, 8)
-        .task(id: model.step) {
+        .onChange(of: model.visitID) { _, visit in
+            if reminderRequest?.visit != visit { reminderRequest = nil }
+        }
+        .task(id: model.visitID) {
             guard model.step == .reminders else { return }
-            notifications = await Reminders.authorizationStatus()
+            let visit = model.visitID
+            let status = await Reminders.authorizationStatus()
+            guard !Task.isCancelled, model.visitID == visit else { return }
+            notifications = status
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, model.step == .reminders else { return }
-            Task { notifications = await Reminders.authorizationStatus() }
+            let visit = model.visitID
+            Task {
+                let status = await Reminders.authorizationStatus()
+                guard model.visitID == visit else { return }
+                notifications = status
+            }
         }
         .alert("The purchase didn't go through", isPresented: $purchaseFailed) {
             Button("OK", role: .cancel) { }
@@ -62,7 +76,7 @@ struct OnboardingFooter: View {
     private var canContinue: Bool {
         model.canContinue
             && !model.isPurchasing
-            && !isAskingForReminders
+            && reminderRequest?.visit != model.visitID
             && !(model.step == .trial && selectedProduct == nil)
     }
 
@@ -110,11 +124,11 @@ struct OnboardingFooter: View {
                 openURL(url)
             }
         case .reminders:
-            guard !isAskingForReminders else { return }
-            isAskingForReminders = true
-            let visit = model.visitID
+            guard reminderRequest?.visit != model.visitID else { return }
+            let request = ReminderRequest(visit: model.visitID)
+            reminderRequest = request
             Task {
-                defer { isAskingForReminders = false }
+                defer { if reminderRequest == request { reminderRequest = nil } }
                 var allowed = await Reminders.isAllowed()
                 if !allowed {
                     allowed = await Reminders.requestPermission()
@@ -123,8 +137,8 @@ struct OnboardingFooter: View {
                     await Reminders.reschedule(for: store)
                 }
                 // The person may have gone back while iOS was asking.
-                guard !Task.isCancelled, model.step == .reminders, model.visitID == visit else { return }
-                model.next()
+                guard !Task.isCancelled, reminderRequest == request else { return }
+                model.completeReminderRequest(visit: request.visit)
             }
         case .trial:
             Task { await buy() }
@@ -163,6 +177,9 @@ struct OnboardingFooter: View {
     private func secondaryAction() {
         switch model.step {
         case .trial: finish()
+        case .reminders:
+            reminderRequest = nil
+            model.next()
         case .welcome:
             // Setup still comes first: the number needs a card, payday and bills.
             // Import follows, into the card you just made.

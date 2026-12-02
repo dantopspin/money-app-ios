@@ -321,6 +321,34 @@ struct WaveTwoStateTests {
         #expect(model.step == .reveal)
         #expect(store.snapshot.cards == before.cards)
         #expect(store.snapshot.payments == before.payments)
+        #expect(model.finishReveal(in: store, at: start + .seconds(4)))
+        #expect(model.step == .firstPayment)
+        let card = try #require(store.cards.first)
+        let payment = Payment(amount: model.money(100), category: .groceries, cardID: card.id, date: model.now)
+        #expect(store.save(payment))
+        #expect(!model.finishReveal(in: store, at: start + .seconds(5)))
+        #expect(store.payments.contains { $0.id == payment.id })
+    }
+
+    @Test func staleReminderVisitCannotAdvance() {
+        let model = OnboardingModel()
+        let start = ContinuousClock.now
+        #expect(model.next(at: start))
+        model.balance = AmountInput(money: model.money(100_000))
+        for index in 1...5 {
+            #expect(model.next(at: start + .seconds(index)))
+        }
+        #expect(model.step == .reminders)
+        let oldVisit = model.visitID
+        model.back(at: start + .seconds(6))
+        #expect(model.step == .firstPayment)
+        #expect(model.next(at: start + .seconds(7)))
+        #expect(model.step == .reminders)
+        #expect(model.visitID != oldVisit)
+        #expect(!model.completeReminderRequest(visit: oldVisit, at: start + .seconds(8)))
+        #expect(model.step == .reminders)
+        #expect(model.completeReminderRequest(visit: model.visitID, at: start + .seconds(8)))
+        #expect(model.step == .trial)
     }
 
     @Test func transferSourceCannotRemainItsOwnDestination() {
@@ -341,6 +369,10 @@ struct WaveTwoStateTests {
         #expect(ChartsModel.validSelection(.groceries, in: slices) == .groceries)
         #expect(ChartsModel.validSelection(.groceries, in: []) == nil)
         #expect(ChartsModel.validSelection(.other, in: slices) == nil)
+        var selection = ChartsModel.validSelection(.groceries, in: slices)
+        selection = ChartsModel.validSelection(selection, in: [])
+        selection = ChartsModel.validSelection(selection, in: [.init(category: .transport, total: 50)])
+        #expect(selection == nil)
     }
 
     @Test func longDateConfirmationUsesConciseLabel() throws {

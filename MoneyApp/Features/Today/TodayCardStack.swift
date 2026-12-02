@@ -333,7 +333,6 @@ struct StackCardFace: View {
                     // Only the scale and translation change; there is one rolling Text.
                     Text(amount)
                         .font(.screenValue)
-                        .monospacedDigit()
                         .tracking(-0.5)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)

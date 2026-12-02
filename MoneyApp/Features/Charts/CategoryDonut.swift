@@ -86,17 +86,19 @@ private struct CategoryReadout: View {
         let total = slices.reduce(0) { $0.addingClamped($1.total) }
         VStack(spacing: 2) {
             Image.app(selected?.category.systemImage ?? "chart.pie")
+                .font(.caption)
                 .opacity(selected == nil ? 0 : 1)
                 .accessibilityHidden(true)
             Text(selected.map { String(localized: $0.category.title) } ?? String(localized: "Total"))
                 .font(.caption)
                 .lineLimit(1)
                 .foregroundStyle(Palette.iron)
+                .contentTransition(.opacity)
             Text(Money(minorUnits: selected?.total ?? total, currencyCode: currencyCode).formatted(locale: locale))
                 .font(.rowValue)
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
-                .contentTransition(.numericText())
+                .contentTransition(.opacity)
             Text(selected.map { ChartsModel.categoryShare($0, in: slices).formatted(.percent.precision(.fractionLength(0...1))) } ?? "100%")
                 .font(.caption)
                 .foregroundStyle(Palette.iron)
@@ -144,6 +146,7 @@ struct CategoryDonut: View {
             for slice in slices {
                 running = running.addingClamped(slice.total)
                 if angle < running {
+                    guard selectedCategory != slice.category else { return }
                     withAnimation(reduceMotion ? .appSmooth : .appSnappy) {
                         selectedCategory = slice.category
                     }
@@ -160,7 +163,7 @@ struct CategoryDonut: View {
                 if !dynamicTypeSize.isAccessibilitySize, let frame = proxy.plotFrame {
                     let rect = geometry[frame]
                     CategoryReadout(slices: slices, currencyCode: currencyCode, selectedCategory: selectedCategory)
-                        .frame(width: rect.width * 0.58)
+                        .frame(width: min(rect.width, rect.height) * 0.58, height: min(rect.width, rect.height) * 0.60)
                         .position(x: rect.midX, y: rect.midY)
                 }
             }
@@ -186,7 +189,7 @@ struct LinearCategoryBar: View {
                 HStack(spacing: 0) {
                     ForEach(Array(slices.enumerated()), id: \.element.category) { index, slice in
                         Button {
-                            if !isDragging { choose(slice.category, toggle: true) }
+                            if !isDragging { choose(slice.category, toggle: false) }
                         } label: {
                             Rectangle()
                                 .fill(ChartStyle.fill(for: slice.category, withoutColor: withoutColor, scheme: scheme))
