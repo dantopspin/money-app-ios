@@ -18,6 +18,7 @@ struct TodayCardStack: View {
     let onNewCard: @MainActor () -> Void
     let onEdit: @MainActor (CardFilter) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
     /// Card height and the strip each stacked card shows grow with Dynamic Type, so the
     /// name and balance never clip; capped so the deck still fits a screen at AX sizes.
@@ -121,7 +122,7 @@ struct TodayCardStack: View {
                 Label { Text("New card") } icon: { Image.app("plus") }
             }
         }
-        .accessibilityLabel(Text("\(card.name), \(card.balance.formatted())"))
+        .accessibilityLabel(Text("\(card.name), \(card.balance.formatted(locale: locale))"))
         .accessibilityHint(raised == card.id ? Text("Puts the card back") : Text("Shows its payments"))
         .accessibilityAddTraits(raised == card.id ? .isSelected : [])
     }

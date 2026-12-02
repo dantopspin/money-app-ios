@@ -12,6 +12,7 @@ struct AddPaymentSheet: View {
     /// Say, Snap or New card while its sheet is up. One value, so only one can be open.
     @State private var sheet: AddSheet?
     @State private var problem: PaymentProblem?
+    @FocusState private var isReceivedAmountFocused: Bool
     /// The payment being edited, so its old amount isn't counted twice.
     private let original: Payment?
 
@@ -62,7 +63,9 @@ struct AddPaymentSheet: View {
                     PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil && (model.kind != .move || transferReady), action: save)
 
                     // Three columns, as on the board: no calculator keys here.
-                    Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, keyFill: Palette.paper, onKey: model.press)
+                    if !isReceivedAmountFocused {
+                        Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, keyFill: Palette.paper, onKey: model.press)
+                    }
                 }
                 .padding(.horizontal)
                 .padding(.bottom, 8)
@@ -70,6 +73,7 @@ struct AddPaymentSheet: View {
             // As on the board: grey ground, with white keys, chips and pills on it.
             .containerBackground(Palette.ground, for: .navigation)
             .toolbarTitleDisplayMode(.inline)
+            .keyboardDoneButton { isReceivedAmountFocused = false }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() }
@@ -123,16 +127,19 @@ struct AddPaymentSheet: View {
         .haptic(.error, trigger: model.refusedTicks)
         .task { model.start(in: store) }
         .onChange(of: model.cardID) {
+            isReceivedAmountFocused = false
             model.matchCurrency(currencyCode)
             model.receivedMajor = nil
         }
         .onChange(of: model.destinationCardID) {
+            isReceivedAmountFocused = false
             model.receivedMajor = nil
         }
         .onChange(of: model.note) {
             model.suggestCategory(from: store.payments)
         }
         .onChange(of: model.kind) {
+            if model.kind != .move { isReceivedAmountFocused = false }
             model.suggestCategory(from: store.payments)
         }
     }
@@ -250,10 +257,19 @@ struct AddPaymentSheet: View {
                     Text("\(card.name) · \(card.currencyCode)").tag(Optional(card.id))
                 }
             }
+            .pickerStyle(.menu)
+            .tint(Palette.ink)
+            .padding(.horizontal, PillLabel.textInset(height: Metrics.minTapTarget))
+            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
+            .background(Palette.paper, in: .capsule)
             if let destination, destination.currencyCode != currencyCode {
                 TextField("Amount received (\(destination.currencyCode))", value: $model.receivedMajor, format: .number)
                     .keyboardType(.decimalPad)
+                    .focused($isReceivedAmountFocused)
                     .font(.rowTitle)
+                    .padding(.horizontal, PillLabel.textInset(height: Metrics.minTapTarget))
+                    .frame(minHeight: Metrics.minTapTarget)
+                    .background(Palette.paper, in: .capsule)
                 Text("Enter the actual credited amount. Record any separate bank fee as an expense.")
                     .font(.rowDetail)
                     .foregroundStyle(Palette.iron)
@@ -371,7 +387,8 @@ private struct KindSwitch: View {
                             .shadow(color: Palette.ink.opacity(0.12), radius: 2, y: 1)
                     }
                 }
-                .contentShape(.capsule)
+                .frame(minHeight: Metrics.minTapTarget)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)

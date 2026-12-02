@@ -55,15 +55,20 @@ extension Animation {
     @MainActor
     func run(_ body: () -> Void) async {
         let gate = ResumeOnce()
-        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-            gate.continuation = done
-            withAnimation(self, completionCriteria: .logicallyComplete, body) {
-                gate.resume()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                gate.install(done)
+                guard !Task.isCancelled, !gate.isResumed else { gate.resume(); return }
+                gate.fallback = Task { @MainActor in
+                    do { try await Task.sleep(for: .seconds(2.5)) } catch { return }
+                    gate.resume()
+                }
+                withAnimation(self, completionCriteria: .logicallyComplete, body) {
+                    gate.resume()
+                }
             }
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(2.5))
-                gate.resume()
-            }
+        } onCancel: {
+            Task { @MainActor in gate.resume() }
         }
     }
 }
@@ -71,11 +76,22 @@ extension Animation {
 /// Resumes `run`'s continuation exactly once: on completion or the fallback, first wins.
 @MainActor
 private final class ResumeOnce {
-    var continuation: CheckedContinuation<Void, Never>?
+    private var continuation: CheckedContinuation<Void, Never>?
+    var fallback: Task<Void, Never>?
+    private(set) var isResumed = false
+
+    func install(_ done: CheckedContinuation<Void, Never>) {
+        if isResumed { done.resume() } else { continuation = done }
+    }
 
     func resume() {
-        continuation?.resume()
+        guard !isResumed else { return }
+        isResumed = true
+        fallback?.cancel()
+        fallback = nil
+        let done = continuation
         continuation = nil
+        done?.resume()
     }
 }
 

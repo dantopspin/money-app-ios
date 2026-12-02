@@ -28,6 +28,9 @@ struct PlanSplitBar: View {
     @State private var dragStart: Int?
     /// Counts arrivals at £0 or the most you can put aside, for a firmer tick there.
     @State private var edgeHits = 0
+    @State private var selectionTicks = 0
+    @State private var cancellationTask: Task<Void, Never>?
+    @State private var dragGeneration = 0
     /// True only while the finger is down. Resets by itself when the system cancels the
     /// drag (a call, Control Center, a scroll taking over), when `onEnded` never runs.
     @GestureState private var isDragging = false
@@ -35,16 +38,16 @@ struct PlanSplitBar: View {
     private let height: CGFloat = 200
     private let gap: CGFloat = 3
     /// The empty slot's width at £0: room for the handle and "£0".
-    private let minSlot: CGFloat = 44
+    @ScaledMetric(relativeTo: .title3) private var minSlot: CGFloat = 44
 
     var body: some View {
         let saved = live ?? setAside
-        let free = max(0, limit - bills - saved)
+        let free = max(0, limit.subtractingClamped(bills).subtractingClamped(saved))
 
         // GeometryReader takes the full width it's offered, so the three blocks
         // always fill the bar and the handle sits exactly on their seam.
         GeometryReader { proxy in
-            let geometry = PlanSplit.Geometry(width: proxy.size.width, gap: gap, minSlot: minSlot, limit: limit, bills: bills)
+            let geometry = PlanSplit.Geometry(width: proxy.size.width, gap: gap, minSlot: min(minSlot, max(0, proxy.size.width - gap * 2)), limit: limit, bills: bills)
             let slotWidth = geometry.slotWidth(saved: saved)
 
             ZStack(alignment: .leading) {
@@ -72,19 +75,29 @@ struct PlanSplitBar: View {
         .frame(height: height)
         // A cancelled drag: put the handle back where the store has it, save nothing.
         .onChange(of: isDragging) { _, dragging in
-            if !dragging { endDrag() }
+            if !dragging, dragStart != nil {
+                // GestureState may reset just before onEnded. Give release the current
+                // actor turn to commit before treating the reset as cancellation.
+                let generation = dragGeneration
+                cancellationTask?.cancel()
+                cancellationTask = Task { @MainActor in
+                    await Task.yield()
+                    guard !Task.isCancelled, !isDragging, generation == dragGeneration, dragStart != nil else { return }
+                    endDrag()
+                }
+            }
         }
         .onDisappear(perform: endDrag)
         // One tick per tenth of the plan, not per step: a fast drag stays smooth.
-        .haptic(.selection, trigger: limit > 0 ? saved * 10 / limit : 0)
+        .haptic(.selection, trigger: selectionTicks)
         .haptic(.impact(weight: .medium), trigger: edgeHits)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Put aside before payday"))
         .accessibilityValue(Text("\(money(saved)). \(money(free)) free to spend"))
         .accessibilityAdjustableAction { direction in
             switch direction {
-            case .increment: onCommit(min(maxSetAside, saved + step))
-            case .decrement: onCommit(max(0, saved - step))
+            case .increment: onCommit(min(maxSetAside, saved.addingClamped(step)))
+            case .decrement: onCommit(max(0, saved.subtractingClamped(step)))
             @unknown default: break
             }
         }
@@ -97,35 +110,47 @@ struct PlanSplitBar: View {
             .updating($isDragging) { _, state, _ in state = true }
             .onChanged { value in
                 let start = dragStart ?? setAside
-                if dragStart == nil { dragStart = start }
+                if dragStart == nil {
+                    cancellationTask?.cancel()
+                    dragGeneration &+= 1
+                    dragStart = start
+                }
                 let next = PlanSplit.setAside(
                     from: start,
                     dragged: value.translation.width,
                     track: geometry.track,
-                    room: max(0, limit - bills),
+                    room: max(0, limit.subtractingClamped(bills)),
                     max: maxSetAside,
                     step: step
                 )
                 if next != saved, next == 0 || next == maxSetAside { edgeHits += 1 }
+                if dragStart != nil, selectionBucket(next) != selectionBucket(live ?? setAside) { selectionTicks += 1 }
                 live = next
             }
-            // Worked out again from the gesture, not from `live`: if the cancel path
-            // above ran first and cleared it, the release still saves where you let go.
+            // Commit before clearing the preview, so the saved number replaces it without a snap.
             .onEnded { value in
                 let final = PlanSplit.setAside(
                     from: dragStart ?? setAside,
                     dragged: value.translation.width,
                     track: geometry.track,
-                    room: max(0, limit - bills),
+                    room: max(0, limit.subtractingClamped(bills)),
                     max: maxSetAside,
                     step: step
                 )
-                endDrag()
+                cancellationTask?.cancel()
                 onCommit(final)
+                endDrag()
             }
     }
 
+    private func selectionBucket(_ value: Int) -> Int {
+        guard limit > 0 else { return 0 }
+        return Int(min(10, max(0, Double(value) / Double(limit) * 10)))
+    }
+
     private func endDrag() {
+        cancellationTask?.cancel()
+        cancellationTask = nil
         live = nil
         dragStart = nil
     }
@@ -134,7 +159,7 @@ struct PlanSplitBar: View {
 
     /// One coloured block, words at the bottom. When the block is too thin for its
     /// title, only the amount shows; thinner still, the words scale down.
-    private func block(title: LocalizedStringResource, amount: Int, detail: Text?, fill: Color, text: Color) -> some View {
+    private func block(title: LocalizedStringResource, amount: Int, detail: Text?, fill: Color, text: Color, horizontalPadding: CGFloat = 12) -> some View {
         fill
             .overlay(alignment: .bottomLeading) {
                 ViewThatFits(in: .horizontal) {
@@ -153,7 +178,8 @@ struct PlanSplitBar: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .foregroundStyle(text)
-                .padding(12)
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, 12)
             }
             .clipped()
     }
@@ -161,7 +187,7 @@ struct PlanSplitBar: View {
     /// Put aside: a filled block once there's money in it, an empty dashed slot at £0.
     private func slot(saved: Int) -> some View {
         let shape = RoundedRectangle(cornerRadius: Metrics.chipRadius)
-        return block(title: "Put aside", amount: saved, detail: nil, fill: saved > 0 ? Palette.ok.opacity(0.22) : .clear, text: Palette.ok)
+        return block(title: "Put aside", amount: saved, detail: nil, fill: saved > 0 ? Palette.ok.opacity(0.22) : .clear, text: Palette.ok, horizontalPadding: 4)
             .clipShape(shape)
             .overlay {
                 shape
