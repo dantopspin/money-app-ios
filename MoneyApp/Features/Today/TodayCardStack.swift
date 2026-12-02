@@ -62,7 +62,7 @@ struct TodayCardStack: View {
             .accessibilityElement(children: .contain)
         }
         .onAppear(perform: assembleIfArriving)
-        .animation(reduceMotion ? .appSmooth : .appCard, value: raised)
+        .animation(reduceMotion ? nil : .appCard, value: raised)
         .haptic(.selection, trigger: raised)
     }
 
@@ -104,7 +104,14 @@ struct TodayCardStack: View {
         return Button {
             raised = raised == card.id ? nil : card.id
         } label: {
-            StackCardFace(card: card, height: raised != nil && raised != card.id ? peek : cardHeight, peek: peek, isExpanded: raised == card.id, showsFullFace: raised == card.id || (raised == nil && index == cards.count - 1))
+            StackCardFace(
+                card: card,
+                height: cardHeight,
+                peek: peek,
+                isExpanded: raised == card.id,
+                isTucked: raised != nil && raised != card.id,
+                showsFullFace: raised == card.id || (raised == nil && index == cards.count - 1)
+            )
         }
         .buttonStyle(.pressable)
         .matchedTransitionSource(id: ZoomSource.card(editorID(of: card)), in: zoom)
@@ -216,30 +223,44 @@ private struct StackCardFace: View {
     let height: CGFloat
     let peek: CGFloat
     let isExpanded: Bool
+    let isTucked: Bool
     let showsFullFace: Bool
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityContrast) private var contrast
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     private var amount: String { card.balance.formatted(locale: locale) }
     private var isAggregate: Bool { card.id == .all }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-                .frame(height: peek, alignment: .center)
-            if showsFullFace {
-                Spacer(minLength: 4)
+        GeometryReader { geometry in
+            let width = max(1, geometry.size.width - 40)
+            let vertical = dynamicTypeSize.isAccessibilitySize
+            let compactScale: CGFloat = 0.425
+            let amountWidth = vertical ? width : width * 0.53
+            ZStack(alignment: .topLeading) {
+                name
+                    .frame(width: showsFullFace || vertical ? width : width * 0.43, alignment: .leading)
+                    .frame(height: vertical && !showsFullFace ? peek * 0.46 : peek, alignment: .leading)
+                    .offset(x: 20)
+
+                // One Text, one identity. Render at the display size and move/scale
+                // it into the compact strip; no duplicated rolling numbers or
+                // matched-geometry sources that can race on interrupted taps.
                 Text(amount)
                     .font(.screenValue)
                     .tracking(-0.5)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.45)
+                    .minimumScaleFactor(0.4)
                     .rollingNumber(card.balance.minorUnits)
-                    .transition(reduceMotion ? .identity : .opacity)
-                Spacer(minLength: 4)
+                    .frame(width: showsFullFace ? width : amountWidth / compactScale, alignment: .leading)
+                    .scaleEffect(showsFullFace ? 1 : compactScale, anchor: .leading)
+                    .frame(width: showsFullFace ? width : amountWidth, height: peek, alignment: .leading)
+                    .offset(
+                        x: showsFullFace || vertical ? 20 : 20 + width - amountWidth,
+                        y: showsFullFace ? max(peek, height * 0.43 - peek / 2) : (vertical ? peek * 0.24 : 0)
+                    )
+
                 HStack(alignment: .bottom, spacing: 8) {
                     Text(caption)
                         .font(.rowDetail)
@@ -252,17 +273,21 @@ private struct StackCardFace: View {
                         .foregroundStyle(card.tint.secondaryForeground)
                         .accessibilityHidden(true)
                 }
-                .padding(.bottom, 16)
-            } else {
-                Spacer(minLength: 0)
+                .frame(width: width)
+                .frame(height: height - 16, alignment: .bottomLeading)
+                .offset(x: 20)
+                .opacity(showsFullFace ? 1 : 0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(!showsFullFace)
             }
+            .frame(width: geometry.size.width, height: height, alignment: .topLeading)
         }
-        .padding(.horizontal, 20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: height, alignment: .top)
+        // Keep the inner surface's coordinate space stable. Only its visible
+        // viewport changes when tucked; the balance and footer never reflow.
+        .frame(height: height)
+        .frame(height: isTucked ? peek : height, alignment: .top)
         .foregroundStyle(card.tint.foreground)
         .background(card.tint.background, in: .rect(cornerRadius: Metrics.cardRadius))
-        // A fine rim, not a gradient over the text: the tested tint pairs stay intact.
         .overlay {
             RoundedRectangle(cornerRadius: Metrics.cardRadius)
                 .strokeBorder(card.tint.border, lineWidth: 1)
@@ -273,34 +298,13 @@ private struct StackCardFace: View {
         .background {
             RoundedRectangle(cornerRadius: Metrics.cardRadius)
                 .fill(card.tint.background)
-                .shadow(color: Palette.obsidian.opacity(colorScheme == .dark ? 0.30 : 0.13), radius: isExpanded ? 9 : 4, y: isExpanded ? 4 : 2)
+                .shadow(color: Palette.obsidian.opacity(colorScheme == .dark ? 0.30 : 0.13), radius: 4, y: 2)
+            RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                .fill(card.tint.background)
+                .shadow(color: Palette.obsidian.opacity(colorScheme == .dark ? 0.18 : 0.08), radius: 9, y: 4)
+                .opacity(isExpanded ? 1 : 0)
         }
         .contentShape(.rect(cornerRadius: Metrics.cardRadius))
-    }
-
-    private var header: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                verticalHeader
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) {
-                        name
-                        Spacer(minLength: 4)
-                        if !showsFullFace { compactAmount }
-                    }
-                    verticalHeader
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var verticalHeader: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            name
-            if !showsFullFace { compactAmount }
-        }
     }
 
     private var name: some View {
@@ -316,16 +320,6 @@ private struct StackCardFace: View {
                 .minimumScaleFactor(0.7)
         }
         .foregroundStyle(card.tint.foreground)
-    }
-
-    private var compactAmount: some View {
-        Text(amount)
-            .font(.rowValue)
-            .tracking(-0.25)
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-            .rollingNumber(card.balance.minorUnits)
-            .layoutPriority(1)
     }
 
     private var caption: String {
