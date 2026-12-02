@@ -145,7 +145,7 @@ final class OnboardingModel {
     @discardableResult
     func finishReveal(in store: MoneyStore, at now: ContinuousClock.Instant = .now) -> Bool {
         guard step == .reveal, !store.isWriteBlocked else { return false }
-        return next(beforeAdvance: { commit(to: store) }, at: now)
+        return next(beforeAdvance: { self.commit(to: store) }, at: now)
     }
 
     func back() { back(at: .now) }
