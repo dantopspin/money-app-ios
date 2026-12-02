@@ -46,7 +46,7 @@ struct CategoryBreakdownCard: View {
                         VStack(alignment: .trailing, spacing: 2) {
                             Text(Money(minorUnits: slice.total, currencyCode: currencyCode).formatted(locale: locale))
                                 .font(.rowValue)
-                            Text(share(slice.total))
+                            Text(share(slice))
                                 .font(.caption)
                                 .foregroundStyle(Palette.iron)
                         }
@@ -69,9 +69,8 @@ struct CategoryBreakdownCard: View {
         }
     }
 
-    private func share(_ amount: Int) -> String {
-        let total = slices.reduce(0.0) { $0 + Double($1.total) }
-        return (total > 0 ? Double(amount) / total : 0).formatted(.percent.precision(.fractionLength(0)))
+    private func share(_ slice: ChartsModel.Slice) -> String {
+        ChartsModel.categoryShare(slice, in: slices).formatted(.percent.precision(.fractionLength(0...1)))
     }
 }
 
@@ -102,7 +101,7 @@ private struct CategoryReadout: View {
                 .lineLimit(1)
                 .contentTransition(.numericText())
             if let selected, total > 0 {
-                Text((Double(selected.total) / Double(total)).formatted(.percent.precision(.fractionLength(0))))
+                Text(ChartsModel.categoryShare(selected, in: slices).formatted(.percent.precision(.fractionLength(0...1))))
                     .font(.caption)
                     .foregroundStyle(Palette.iron)
             }

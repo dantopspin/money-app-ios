@@ -9,6 +9,12 @@ struct ChartsModel {
         var id: SpendCategory { category }
     }
 
+    /// Shared by both chart modes and the legend; use Double to avoid integer overflow.
+    static func categoryShare(_ slice: Slice, in slices: [Slice]) -> Double {
+        let total = slices.reduce(0.0) { $0 + Double($1.total) }
+        return total > 0 ? Double(slice.total) / total : 0
+    }
+
     struct DayTotal: Identifiable, Hashable {
         let day: Date
         let total: Int
@@ -115,7 +121,7 @@ struct ChartsModel {
         let missing = spending.count { $0.isConversionPending(planCurrency: store.currencyCode) } + unpaid.count { $0.isValuationPending(planCurrency: store.currencyCode) }
         unvaluedCount = missing
         let elapsed = (calendar.dateComponents([.day], from: interval.start, to: today).day ?? -1) + 1
-        if current, let limit = cycleLimit, limit > 0, elapsed >= 3, trackedDays > 0, missing == 0 {
+        if current, let limit = cycleLimit, limit > 0, elapsed >= 3, store.now >= interval.start, store.now < interval.end, trackedDays > 0, missing == 0 {
             // The daily average excludes bills; paid bills must still be deducted once.
             paceRemaining = Self.pace(limit: limit, reserved: reserved, dailyAverage: dailyAverage, days: store.plan.days(calendar: calendar), paidBills: spending.filter { !$0.isEveryday }.sum)
         } else {

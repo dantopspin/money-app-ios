@@ -200,6 +200,49 @@ struct WaveTwoStateTests {
         #expect(ChartsModel.pace(limit: 1000, reserved: 100, dailyAverage: 100, days: 10) == -100)
     }
 
+    @Test func chartSharesIncludeSmallCategories() {
+        let slices = [
+            ChartsModel.Slice(category: .groceries, total: 970),
+            ChartsModel.Slice(category: .bills, total: 29),
+            ChartsModel.Slice(category: .other, total: 1)
+        ]
+        let shares = slices.map { ChartsModel.categoryShare($0, in: slices) }
+        #expect(abs(shares.reduce(0, +) - 1) < 0.000001)
+        #expect(shares[2] == 0.001)
+        #expect(ChartsModel.categoryShare(slices[0], in: []) == 0)
+    }
+
+    @Test func chartsPaceVisibilityAndHistoricalUtilization() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 1)))
+        let end = start.addingTimeInterval(10 * 86400)
+        let store = MoneyStore(snapshot: MoneyStore.sample().snapshot, now: start, calendar: calendar)
+        func money(_ units: Int) -> Money { Money(minorUnits: units, currencyCode: "GBP") }
+        store.plan = SpendingPlan(limit: money(10000), start: start, end: end)
+        store.plan.setAside = 1000
+        store.bills = []
+        store.payments = [Payment(amount: money(300), category: .groceries, cardID: UUID(), date: start)]
+        store.now = start.addingTimeInterval(86400)
+        #expect(ChartsModel(store: store).paceRemaining == nil)
+        store.now = start.addingTimeInterval(2 * 86400)
+        #expect(ChartsModel(store: store).paceRemaining == 8000)
+        let prior = ChartsModel.interval(offset: -1, plan: store.plan, calendar: calendar)
+        store.archivedCycles = []
+        #expect(ChartsModel(store: store, offset: -1).utilization == nil)
+        store.archivedCycles = [CycleSummary(start: prior.start, end: prior.end, limit: money(5000), spent: money(700), billsPaid: 0, billsDue: 0)]
+        store.payments.append(Payment(amount: money(700), category: .bills, cardID: UUID(), date: prior.start))
+        let historical = ChartsModel(store: store, offset: -1)
+        #expect(historical.utilization?.spent == 700)
+        #expect(historical.utilization?.reserved == 0)
+        #expect(historical.utilization?.remaining == 4300)
+        #expect(historical.paceRemaining == nil)
+        #expect(ChartsModel(store: store, customRange: HistoryDateRange(start: start, end: store.now)).paceRemaining == nil)
+        store.payments.append(Payment(amount: Money(minorUnits: 500, currencyCode: "USD"), planAmount: money(0), category: .other, cardID: UUID(), date: store.now))
+        #expect(ChartsModel(store: store).unvaluedCount == 1)
+        #expect(ChartsModel(store: store).paceRemaining == nil)
+    }
+
     @Test func sharedDeletionRespectsJoinBoundary() {
         let joined = Date(timeIntervalSince1970: 1_800_000_000)
         let amount = Money(minorUnits: 100, currencyCode: "GBP")
