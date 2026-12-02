@@ -53,8 +53,7 @@ struct CheckListSheet: View {
                     Button("Close", role: .close) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Keep all \(store.checkItems.count)", action: confirmAll)
-                        .buttonStyle(.glassProminent)
+                    Button("Keep all \(store.checkItems.count)", role: .confirm, action: confirmAll)
                         .disabled(store.checkItems.isEmpty)
                 }
             }

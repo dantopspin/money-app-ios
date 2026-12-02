@@ -55,8 +55,7 @@ struct DebtEditorSheet: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save)
-                        .buttonStyle(.glassProminent)
+                    Button("Save", role: .confirm, action: save)
                         .disabled(!draft.canSave)
                 }
             }
