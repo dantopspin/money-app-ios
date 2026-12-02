@@ -46,6 +46,24 @@ struct HistoryDateRange: Equatable, Hashable, Sendable {
         return String(localized: "Apply: \(title)", locale: locale)
     }
 
+    /// Keep the action label short; the full range remains in its accessibility label and form.
+    static func compactConfirmationLabel(for range: Self?, cycle: Self?, today: Date, calendar: Calendar, locale: Locale = .current) -> String {
+        let full = confirmationLabel(for: range, cycle: cycle, today: today, calendar: calendar, locale: locale)
+        guard full.count > 24, let range else { return full }
+        var style: Date.FormatStyle = .dateTime.month(.abbreviated).day()
+        style.locale = locale
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
+        if !calendar.isDate(range.start, equalTo: range.end, toGranularity: .year) {
+            return String(localized: "Apply: Custom dates", locale: locale)
+        }
+        let title = calendar.isDate(range.start, inSameDayAs: range.end)
+            ? range.start.formatted(style)
+            : "\(range.start.formatted(style))–\(range.end.formatted(style))"
+        let short = String(localized: "Apply: \(title)", locale: locale)
+        return short.count <= 24 ? short : String(localized: "Apply: Custom dates", locale: locale)
+    }
+
     /// Quick picks shown above the two date pickers.
     enum Preset: CaseIterable, Identifiable {
         case last7Days, thisMonth, lastMonth, last3Months

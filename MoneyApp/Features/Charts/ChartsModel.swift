@@ -15,6 +15,11 @@ struct ChartsModel {
         return total > 0 ? Double(slice.total) / total : 0
     }
 
+    static func validSelection(_ selection: SpendCategory?, in slices: [Slice]) -> SpendCategory? {
+        guard let selection, slices.contains(where: { $0.category == selection }) else { return nil }
+        return selection
+    }
+
     struct DayTotal: Identifiable, Hashable {
         let day: Date
         let total: Int

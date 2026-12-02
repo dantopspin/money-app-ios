@@ -25,7 +25,8 @@ struct RevealStep: View {
     }
 
     @State private var beat = Beat.arrived
-    @State private var hasPlayed = false
+    private enum Playback: Equatable { case idle, playing(UUID), finished }
+    @State private var playback = Playback.idle
     @State private var scroll = ScrollPosition(edge: .top)
     @Environment(\.heroNamespace) private var heroes
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -48,7 +49,7 @@ struct RevealStep: View {
         }
         .scrollPosition($scroll)
         .scrollBounceBehavior(.basedOnSize)
-        .task { await play() }
+        .task(id: reduceMotion || voiceOver) { await play() }
         .haptic(.impact(weight: .light), trigger: beat)
         .haptic(.success, trigger: beat == .today)
     }
@@ -146,28 +147,41 @@ struct RevealStep: View {
     // MARK: The beats
 
     private func play() async {
-        guard !hasPlayed, !model.billsExceedMoney else { return }
-        hasPlayed = true
+        guard !model.billsExceedMoney else { return }
+        if reduceMotion || voiceOver {
+            beat = .today
+            playback = .finished
+            return
+        }
+        guard playback != .finished else { return }
+        let session = UUID()
+        playback = .playing(session)
+        beat = .arrived
+        defer {
+            if playback == .playing(session) {
+                playback = .idle
+                beat = .arrived
+            }
+        }
         #if DEBUG
         // CI photographs each step a few seconds after launch: show the finished sum.
         if UserDefaults.standard.string(forKey: "screenshotOnboardingStep") != nil {
             beat = .today
+            playback = .finished
             return
         }
         #endif
-        if reduceMotion || voiceOver {
-            withAnimation(.appSmooth) { beat = .today }
-            return
-        }
         // Beat 1 waits for the money card to land from Bills (one step transition).
         await Animation.appExpand.delay(0.45).run { beat = .billsOut }
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, playback == .playing(session) else { return }
         await Animation.appExpand.delay(0.2).run { beat = .divided }
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, playback == .playing(session) else { return }
         await Animation.appHero.delay(0.25).run {
             beat = .today
             // On a small screen the number may sit below the fold: bring it up as it lands.
             scroll.scrollTo(edge: .bottom)
         }
+        guard !Task.isCancelled, playback == .playing(session) else { return }
+        playback = .finished
     }
 }

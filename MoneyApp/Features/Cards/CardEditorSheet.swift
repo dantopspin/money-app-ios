@@ -27,7 +27,7 @@ struct CardEditorSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    StackCardFace(card: model.preview(balance: store.balance(of: model.makeCard())), height: dynamicTypeSize.isAccessibilitySize ? max(320, min(previewHeight, 420)) : min(previewHeight, 300), peek: dynamicTypeSize.isAccessibilitySize ? max(104, min(previewPeek * 1.35, 170)) : min(previewPeek, 96), isExpanded: false, showsFullFace: true)
+                    StackCardFace(card: model.preview(balance: store.balance(of: model.makeCard())), height: dynamicTypeSize.isAccessibilitySize ? max(360, previewHeight * 1.30) : min(previewHeight, 300), peek: dynamicTypeSize.isAccessibilitySize ? max(104, min(previewPeek * 1.35, 170)) : min(previewPeek, 96), isExpanded: false, showsFullFace: true)
                         .animation(.appSnappy, value: model.tint)
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)

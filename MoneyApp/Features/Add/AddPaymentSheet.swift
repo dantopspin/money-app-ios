@@ -13,6 +13,7 @@ struct AddPaymentSheet: View {
     @State private var sheet: AddSheet?
     @State private var problem: PaymentProblem?
     @FocusState private var isReceivedAmountFocused: Bool
+    @FocusState private var isNoteFocused: Bool
     /// The payment being edited, so its old amount isn't counted twice.
     private let original: Payment?
 
@@ -26,7 +27,8 @@ struct AddPaymentSheet: View {
 
         NavigationStack {
             VStack(spacing: 12) {
-                Spacer(minLength: 0)
+                ScrollView {
+                    VStack(spacing: 12) {
 
                 if store.cards.isEmpty {
                     NewCardTile { sheet = .newCard }
@@ -46,8 +48,6 @@ struct AddPaymentSheet: View {
                 meter
                     .frame(minHeight: 20)
 
-                Spacer(minLength: 0)
-
                 VStack(spacing: 10) {
                     detailsRow
                         .containerHorizontalMargins()
@@ -62,11 +62,18 @@ struct AddPaymentSheet: View {
                             .containerHorizontalMargins()
                     }
 
+                    }
+                    }
+                    .padding(.vertical, 8)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .defaultScrollAnchor(.center, for: .alignment)
+                VStack(spacing: 10) {
                     PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil && (model.kind != .move || transferReady), action: save)
                         .containerHorizontalMargins()
 
                     // Three columns, as on the board: no calculator keys here.
-                    if !isReceivedAmountFocused {
+                    if !isReceivedAmountFocused && !isNoteFocused {
                         Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, keyFill: Palette.paper, onKey: model.press)
                             .containerHorizontalMargins()
                     }
@@ -76,7 +83,7 @@ struct AddPaymentSheet: View {
             // As on the board: grey ground, with white keys, chips and pills on it.
             .containerBackground(Palette.ground, for: .navigation)
             .toolbarTitleDisplayMode(.inline)
-            .keyboardDoneButton { isReceivedAmountFocused = false }
+            .keyboardDoneButton { isReceivedAmountFocused = false; isNoteFocused = false }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() }
@@ -170,6 +177,7 @@ struct AddPaymentSheet: View {
                     .foregroundStyle(Palette.iron)
                     .accessibilityHidden(true)
                 TextField("Add a note", text: $model.note)
+                    .focused($isNoteFocused)
                     .font(.rowDetail)
                     .submitLabel(.done)
             }

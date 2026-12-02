@@ -33,7 +33,7 @@ struct TodayAmountView: View {
                 .foregroundStyle(allowance.isOver ? Palette.over : Palette.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
-                .contentTransition(isMasked ? .opacity : .numericText(value: Double(shownAmount)))
+                .contentTransition(isMasked || reduceMotion ? .opacity : .numericText(value: Double(shownAmount)))
                 .animation(.appSmooth, value: isMasked)
 
             TodayBar(progress: allowance.ringProgress, tint: allowance.isOver ? Palette.over : Palette.violet)

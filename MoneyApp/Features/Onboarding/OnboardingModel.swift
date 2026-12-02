@@ -4,7 +4,8 @@ import Observation
 @MainActor
 @Observable
 final class OnboardingModel {
-    private(set) var step: OnboardingStep = .welcome
+    private(set) var step: OnboardingStep = .welcome { didSet { if step != oldValue { visitID = UUID() } } }
+    private(set) var visitID = UUID()
     /// Drives the push direction of the step transition.
     private(set) var isMovingBack = false
 
@@ -122,14 +123,35 @@ final class OnboardingModel {
         }
     }
 
-    func next() {
-        guard canContinue, let next = step.next, settled() else { return }
+    func next() { _ = next(at: .now) }
+
+    @discardableResult
+    func next(beforeAdvance: (() -> Void)? = nil, at now: ContinuousClock.Instant) -> Bool {
+        guard canContinue, let next = step.next, settled(at: now) else { return false }
+        beforeAdvance?()
         isMovingBack = false
         step = next
+        return true
     }
 
-    func back() {
-        guard canGoBack, let previous = step.previous, settled() else { return }
+    /// A permission result belongs only to the visit that requested it.
+    @discardableResult
+    func completeReminderRequest(visit: UUID, at now: ContinuousClock.Instant = .now) -> Bool {
+        guard step == .reminders, visitID == visit else { return false }
+        return next(at: now)
+    }
+
+    /// Commit only once the transition has been accepted.
+    @discardableResult
+    func finishReveal(in store: MoneyStore, at now: ContinuousClock.Instant = .now) -> Bool {
+        guard step == .reveal, !store.isWriteBlocked else { return false }
+        return next(beforeAdvance: { self.commit(to: store) }, at: now)
+    }
+
+    func back() { back(at: .now) }
+
+    func back(at now: ContinuousClock.Instant) {
+        guard canGoBack, let previous = step.previous, settled(at: now) else { return }
         isMovingBack = true
         step = previous
     }
@@ -138,8 +160,7 @@ final class OnboardingModel {
     /// can't skip a screen (for example straight past the first payment).
     @ObservationIgnored private var lastMove: ContinuousClock.Instant?
 
-    private func settled() -> Bool {
-        let now = ContinuousClock.now
+    private func settled(at now: ContinuousClock.Instant = .now) -> Bool {
         if let lastMove, now - lastMove < .milliseconds(350) { return false }
         lastMove = now
         return true

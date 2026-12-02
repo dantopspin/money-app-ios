@@ -306,6 +306,93 @@ struct WaveTwoStateTests {
         #expect(label(nil) == "Apply: All dates")
     }
 
+    @Test func rejectedRevealDoesNotCommit() throws {
+        let model = OnboardingModel()
+        let store = MoneyStore.sample()
+        let before = store.snapshot
+        let start = ContinuousClock.now
+        #expect(model.next(at: start))
+        model.balance = AmountInput(money: model.money(100_000))
+        #expect(model.next(at: start + .seconds(1)))
+        #expect(model.next(at: start + .seconds(2)))
+        #expect(model.next(at: start + .seconds(3)))
+        #expect(model.step == .reveal)
+        #expect(!model.finishReveal(in: store, at: start + .seconds(3)))
+        #expect(model.step == .reveal)
+        #expect(store.snapshot.cards == before.cards)
+        #expect(store.snapshot.payments == before.payments)
+        #expect(model.finishReveal(in: store, at: start + .seconds(4)))
+        #expect(model.step == .firstPayment)
+        let card = try #require(store.cards.first)
+        let payment = Payment(amount: model.money(100), category: .groceries, cardID: card.id, date: model.now)
+        #expect(store.save(payment))
+        #expect(!model.finishReveal(in: store, at: start + .seconds(5)))
+        #expect(store.payments.contains { $0.id == payment.id })
+    }
+
+    @Test func staleReminderVisitCannotAdvance() {
+        let model = OnboardingModel()
+        let start = ContinuousClock.now
+        #expect(model.next(at: start))
+        model.balance = AmountInput(money: model.money(100_000))
+        for index in 1...5 {
+            #expect(model.next(at: start + .seconds(index)))
+        }
+        #expect(model.step == .reminders)
+        let oldVisit = model.visitID
+        model.back(at: start + .seconds(6))
+        #expect(model.step == .firstPayment)
+        #expect(model.next(at: start + .seconds(7)))
+        #expect(model.step == .reminders)
+        #expect(model.visitID != oldVisit)
+        #expect(!model.completeReminderRequest(visit: oldVisit, at: start + .seconds(8)))
+        #expect(model.step == .reminders)
+        #expect(model.completeReminderRequest(visit: model.visitID, at: start + .seconds(8)))
+        #expect(model.step == .trial)
+    }
+
+    @Test func transferSourceCannotRemainItsOwnDestination() {
+        let model = AddPaymentModel(editing: nil, currencyCode: "GBP")
+        let a = UUID()
+        let b = UUID()
+        model.kind = .move
+        model.cardID = a
+        model.destinationCardID = b
+        model.receivedMajor = 20
+        model.cardID = b
+        #expect(model.destinationCardID == nil)
+        #expect(model.receivedMajor == nil)
+    }
+
+    @Test func chartsClearSelectionWhenCategoryIsAbsent() {
+        let slices = [ChartsModel.Slice(category: .groceries, total: 100)]
+        #expect(ChartsModel.validSelection(.groceries, in: slices) == .groceries)
+        #expect(ChartsModel.validSelection(.groceries, in: []) == nil)
+        #expect(ChartsModel.validSelection(.other, in: slices) == nil)
+        var selection = ChartsModel.validSelection(.groceries, in: slices)
+        selection = ChartsModel.validSelection(selection, in: [])
+        selection = ChartsModel.validSelection(selection, in: [.init(category: .transport, total: 50)])
+        #expect(selection == nil)
+    }
+
+    @Test func longDateConfirmationUsesConciseLabel() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = try #require(calendar.date(from: DateComponents(year: 2024, month: 12, day: 10)))
+        let end = try #require(calendar.date(from: DateComponents(year: 2025, month: 11, day: 25)))
+        let today = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 15)))
+        let range = HistoryDateRange(start: start, end: end)
+        let locale = Locale(identifier: "en_US")
+        let full = HistoryDateRange.confirmationLabel(for: range, cycle: nil, today: today, calendar: calendar, locale: locale)
+        let compact = HistoryDateRange.compactConfirmationLabel(for: range, cycle: nil, today: today, calendar: calendar, locale: locale)
+        #expect(full.contains("2024"))
+        #expect(full.contains("2025"))
+        #expect(compact == "Apply: Custom dates")
+        #expect(compact.count <= 24)
+        let lastWeek = HistoryDateRange.Preset.last7Days.range(today: today, calendar: calendar)
+        #expect(HistoryDateRange.compactConfirmationLabel(for: lastWeek, cycle: nil, today: today, calendar: calendar, locale: locale) == "Apply: Last 7 days")
+    }
+
     @Test func sharedDeletionRespectsJoinBoundary() {
         let joined = Date(timeIntervalSince1970: 1_800_000_000)
         let amount = Money(minorUnits: 100, currencyCode: "GBP")
