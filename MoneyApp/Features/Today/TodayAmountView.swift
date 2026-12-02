@@ -11,6 +11,7 @@ import SwiftUI
 struct TodayAmountView: View {
     let allowance: DailyAllowance
     let currencyCode: String
+    var isMasked = false
     @Environment(\.locale) private var locale
     @Environment(AppRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -26,13 +27,14 @@ struct TodayAmountView: View {
                 .id(allowance.isOver)
                 .transition(.blurReplace)
 
-            Text(amountText)
+            Text(isMasked ? "••••••" : amountText)
                 .font(.heroAmount)
                 .tracking(-1.0)
                 .foregroundStyle(allowance.isOver ? Palette.over : Palette.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
-                .rollingNumber(shownAmount)
+                .contentTransition(isMasked ? .opacity : .numericText(value: Double(shownAmount)))
+                .animation(.appSmooth, value: isMasked)
 
             TodayBar(progress: allowance.ringProgress, tint: allowance.isOver ? Palette.over : Palette.violet)
                 .animation(.appSmooth, value: allowance.ringProgress)
@@ -41,7 +43,7 @@ struct TodayAmountView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(.appSmooth, value: allowance.isOver)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(allowance.isOver ? Text("Over today by \(realAmountText)") : Text("You can spend \(realAmountText) today"))
+        .accessibilityLabel(isMasked ? Text("Today's amount, Hidden") : (allowance.isOver ? Text("Over today by \(realAmountText)") : Text("You can spend \(realAmountText) today")))
         .onAppear(perform: rollForOpen)
         .onDisappear { rollTask?.cancel(); openingAmount = nil }
         .onChange(of: reduceMotion) { _, reduced in
@@ -92,7 +94,7 @@ struct TodayAmountView: View {
             UserDefaults.standard.removeObject(forKey: Self.arrivesKnownKey)
             return
         }
-        guard !reduceMotion else { return }
+        guard !reduceMotion, !isMasked else { return }
 
         let start = lastSeen.flatMap { $0 == current ? nil : $0 } ?? 0
         guard start != current else { return }

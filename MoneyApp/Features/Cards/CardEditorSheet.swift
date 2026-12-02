@@ -15,6 +15,9 @@ struct CardEditorSheet: View {
         self.onSaved = onSaved
     }
 
+    @ScaledMetric(relativeTo: .body) private var previewHeight: CGFloat = 196
+    @ScaledMetric(relativeTo: .body) private var previewPeek: CGFloat = 56
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var isBalanceFocused: Bool
     @FocusState private var isLastFourFocused: Bool
 
@@ -24,7 +27,7 @@ struct CardEditorSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    CardTile(card: model.preview(balance: store.balance(of: model.makeCard())))
+                    StackCardFace(card: model.preview(balance: store.balance(of: model.makeCard())), height: dynamicTypeSize.isAccessibilitySize ? max(320, min(previewHeight, 420)) : min(previewHeight, 300), peek: dynamicTypeSize.isAccessibilitySize ? max(104, min(previewPeek * 1.35, 170)) : min(previewPeek, 96), isExpanded: false, showsFullFace: true)
                         .animation(.appSnappy, value: model.tint)
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
