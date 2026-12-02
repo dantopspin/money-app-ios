@@ -34,13 +34,14 @@ struct AmountInput: Equatable, Sendable {
     static let maxWholeDigits = 12
 
     init(fractionDigits: Int, text: String = "") {
-        self.fractionDigits = fractionDigits
+        self.fractionDigits = min(max(fractionDigits, 0), 9)
         self.text = text
     }
 
     init(money: Money) {
-        self.fractionDigits = money.fractionDigits
-        self.text = money.minorUnits == 0 ? "" : AmountInput.plainText(minor: abs(money.minorUnits), fractionDigits: money.fractionDigits)
+        self.fractionDigits = min(max(money.fractionDigits, 0), 9)
+        let magnitude = money.minorUnits == Int.min ? Int.max : abs(money.minorUnits)
+        self.text = magnitude == 0 ? "" : AmountInput.plainText(minor: magnitude, fractionDigits: self.fractionDigits)
     }
 
     var isEmpty: Bool { minorUnits == 0 }
@@ -108,7 +109,8 @@ struct AmountInput: Equatable, Sendable {
         let result: Int
         switch pendingOperator {
         case .add:
-            result = accumulated + operandMinorUnits
+            let (sum, overflow) = accumulated.addingReportingOverflow(operandMinorUnits)
+            result = overflow ? maxMinorUnits : sum
         case .subtract:
             result = accumulated - operandMinorUnits
         case .multiply:
@@ -123,12 +125,13 @@ struct AmountInput: Equatable, Sendable {
     /// The largest amount the keypad can make: 12 whole digits. Sums are capped
     /// here, so 999,999,999,999 × 999,999,999,999 can't overflow and crash.
     var maxMinorUnits: Int {
-        AmountInput.scale(AmountInput.maxWholeDigits) * AmountInput.scale(fractionDigits) - 1
+        let (bound, overflow) = AmountInput.scale(AmountInput.maxWholeDigits).multipliedReportingOverflow(by: AmountInput.scale(fractionDigits))
+        return overflow ? Int.max : bound - 1
     }
 
     /// × and ÷ results, rounded, within 0...maxMinorUnits before they become an Int.
     private func clamped(_ value: Decimal) -> Int {
-        if value <= 0 { return 0 }
+        if value.isNaN || value <= 0 { return 0 }
         if value >= Decimal(maxMinorUnits) { return maxMinorUnits }
         return AmountInput.round(value)
     }
@@ -159,10 +162,18 @@ struct AmountInput: Equatable, Sendable {
     /// The operand as money, in minor units.
     private var operandMinorUnits: Int {
         let parts = text.split(separator: ".", omittingEmptySubsequences: false)
-        let whole = Int(parts.first.map(String.init) ?? "") ?? 0
-        var fraction = parts.count > 1 ? String(parts[1].prefix(fractionDigits)) : ""
+        guard !text.isEmpty, parts.count <= 2,
+              parts.allSatisfy({ $0.utf8.allSatisfy { (48...57).contains($0) } }) else { return 0 }
+        let wholeText = parts[0]
+        let significant = wholeText.drop(while: { $0 == "0" })
+        if significant.count > Self.maxWholeDigits { return maxMinorUnits }
+        let whole = Int(significant) ?? 0
+        var fraction = parts.count == 2 ? String(parts[1].prefix(fractionDigits)) : ""
         while fraction.count < fractionDigits { fraction += "0" }
-        return whole * AmountInput.scale(fractionDigits) + (Int(fraction) ?? 0)
+        let (scaled, scaleOverflow) = whole.multipliedReportingOverflow(by: Self.scale(fractionDigits))
+        guard !scaleOverflow else { return maxMinorUnits }
+        let (minor, additionOverflow) = scaled.addingReportingOverflow(Int(fraction) ?? 0)
+        return additionOverflow ? maxMinorUnits : min(minor, maxMinorUnits)
     }
 
     /// The operand as a plain number, for × and ÷.

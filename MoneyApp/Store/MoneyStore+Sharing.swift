@@ -102,6 +102,7 @@ extension MoneyStore {
                 plan.start = shared.start
                 plan.end = shared.end
                 plan.rhythm = shared.rhythm ?? plan.rhythm
+                plan.monthlyAnchorDay = shared.monthlyAnchorDay
                 // A participant's limit is the owner's, not derived from this
                 // phone's cards, so it must not be recomputed on the next save.
                 plan.cycleOpeningCash = nil

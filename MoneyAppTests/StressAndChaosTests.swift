@@ -457,4 +457,29 @@ struct StressAndChaosTests {
         #expect(ChartsModel(store: store).categorySlices == chart.categorySlices)
         assertReferences(store)
     }
+
+    @Test func legacyPlanDecodesAndKeepsMonthlyPaydayAnchor() throws {
+        let cal = calendar()
+        let jan = date(2027, 1, 31, in: cal)
+        let original = SpendingPlan(limit: money(100_000), start: date(2027, 1, 1, in: cal), end: jan, rhythm: .monthly)
+        let encoded = try JSONEncoder().encode(original)
+        var legacy = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        legacy.removeValue(forKey: "monthlyAnchorDay")
+        let decoded = try JSONDecoder().decode(SpendingPlan.self, from: JSONSerialization.data(withJSONObject: legacy))
+        #expect(decoded.end == jan)
+        #expect(decoded.resolvedMonthlyAnchor(calendar: cal) == 31)
+        let feb = try #require(CycleRoller.roll(plan: decoded, bills: [], payments: [], cards: [], now: jan, calendar: cal))
+        #expect(feb.plan.end == date(2027, 2, 28, in: cal))
+        #expect(feb.plan.monthlyAnchorDay == 31)
+        let restored = try JSONDecoder().decode(SpendingPlan.self, from: JSONEncoder().encode(feb.plan))
+        let march = try #require(CycleRoller.roll(plan: restored, bills: [], payments: [], cards: [], now: restored.end, calendar: cal))
+        #expect(march.plan.end == date(2027, 3, 31, in: cal))
+        let card = Card(name: "Cash", currencyCode: "GBP", tint: .violet, openingBalance: 100_000)
+        let store = makeStore(plan: march.plan, now: march.plan.start, cal: cal, cards: [card])
+        store.updatePlan(payday: date(2027, 3, 20, in: cal), rhythm: .monthly)
+        #expect(store.plan.monthlyAnchorDay == 20)
+        store.now = store.plan.end
+        #expect(store.rollCyclesIfNeeded())
+        #expect(store.plan.end == date(2027, 4, 20, in: cal))
+    }
 }

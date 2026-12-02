@@ -214,6 +214,9 @@ final class MoneyStore {
         if plan.rhythm == nil {
             plan.rhythm = PayRhythm.inferred(fromDays: plan.days(calendar: calendar))
         }
+        if plan.rhythm == .monthly {
+            plan.monthlyAnchorDay = plan.resolvedMonthlyAnchor(calendar: calendar)
+        }
         self.plan = plan
         self.bills = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
         cards = [card]

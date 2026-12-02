@@ -239,7 +239,8 @@ final class OnboardingModel {
             start: today,
             end: end,
             rhythm: rhythm,
-            cycleOpeningCash: max(0, balance.minorUnits)
+            cycleOpeningCash: max(0, balance.minorUnits),
+            monthlyAnchorDay: rhythm == .monthly ? calendar.component(.day, from: end) : nil
         )
     }
 
