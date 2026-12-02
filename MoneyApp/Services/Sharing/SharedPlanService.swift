@@ -126,18 +126,14 @@ final class SharedPlanService {
         let result = try await container.privateCloudDatabase.modifyRecords(saving: [newShare, planRecord], deleting: [], savePolicy: .allKeys)
         for (_, saved) in result.saveResults { _ = try saved.get() }
 
-        session = UUID()
-        currentUserRecordName = nil
-        state = State(
+        begin(State(
             role: .owner,
             zoneName: zone.zoneID.zoneName,
             zoneOwnerName: zone.zoneID.ownerName,
             planName: planName,
             joinedOn: plan.start,
             uploadedPlan: CloudRecords.signature(of: plan)
-        )
-        share = newShare
-        saveState()
+        ), share: newShare)
         return newShare
     }
 
@@ -145,31 +141,65 @@ final class SharedPlanService {
     func accept(_ metadata: CKShare.Metadata) async throws {
         let accepted = try await container.accept(metadata)
         let zoneID = accepted.recordID.zoneID
-        session = UUID()
-        currentUserRecordName = nil
-        state = State(
+        begin(State(
             role: .participant,
             zoneName: zoneID.zoneName,
             zoneOwnerName: zoneID.ownerName,
             planName: (accepted[CKShare.SystemFieldKey.title] as? String) ?? String(localized: "Shared plan"),
             joinedOn: .now
-        )
-        share = accepted
+        ), share: accepted)
+    }
+
+    /// A new plan, started or joined: a new session, so work still running for an
+    /// earlier one can tell its answer no longer applies.
+    func begin(_ state: State, share: CKShare?) {
+        session = UUID()
+        currentUserRecordName = nil
+        self.state = state
+        self.share = share
         saveState()
     }
 
     /// Owner: deletes the zone, which ends the share for everyone.
     /// Participant: leaves; the owner's data is untouched.
     func stop() async throws {
-        guard let state, let zoneID else { return }
-        switch state.role {
-        case .owner:
-            _ = try await container.privateCloudDatabase.modifyRecordZones(saving: [], deleting: [zoneID])
-        case .participant:
-            let shareID = share?.recordID ?? CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
-            _ = try await container.sharedCloudDatabase.modifyRecords(saving: [], deleting: [shareID])
+        try await stop { role, zoneID, shareID in
+            switch role {
+            case .owner:
+                let result = try await self.container.privateCloudDatabase.modifyRecordZones(saving: [], deleting: [zoneID])
+                try Self.confirmDeleted(zoneID, in: result.deleteResults)
+            case .participant:
+                let result = try await self.container.sharedCloudDatabase.modifyRecords(saving: [], deleting: [shareID])
+                try Self.confirmDeleted(shareID, in: result.deleteResults)
+            }
         }
+    }
+
+    /// `stop()` with the iCloud request passed in, so tests can fail it or finish it late.
+    /// This phone forgets the plan only once iCloud confirms it ended: a failed request
+    /// would leave everyone else still sharing a plan this phone no longer shows.
+    func stop(deletingRemotely delete: (State.Role, CKRecordZone.ID, CKRecord.ID) async throws -> Void) async throws {
+        guard let state, let zoneID else { return }
+        let session = self.session
+        let shareID = share?.recordID ?? CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
+        try await delete(state.role, zoneID, shareID)
+        // A plan joined or started while this was waiting is not the one that ended.
+        guard self.session == session else { return }
         clear()
+    }
+
+    /// A batch request succeeds as a whole even when the one item in it failed, so the
+    /// item's own result decides. Already gone counts as done; no answer for it doesn't.
+    nonisolated static func confirmDeleted<ID: Hashable>(_ id: ID, in results: [ID: Result<Void, any Error>]) throws {
+        switch results[id] {
+        case .success?:
+            return
+        case .failure(let error)?:
+            if let code = (error as? CKError)?.code, code == .zoneNotFound || code == .unknownItem { return }
+            throw error
+        case nil:
+            throw SharingError.incompleteSync
+        }
     }
 
     /// Fetches the share so the participant list and "Invite" work after a relaunch.

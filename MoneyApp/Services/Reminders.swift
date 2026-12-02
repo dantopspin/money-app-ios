@@ -36,10 +36,16 @@ enum Reminders {
     }
 
     static func isAllowed() async -> Bool {
-        switch await center.notificationSettings().authorizationStatus {
-        case .authorized, .provisional, .ephemeral: true
-        default: false
-        }
+        await notifications.isAllowed()
+    }
+
+    /// Where bill and morning reminders go. Tests put their own here.
+    static var notifications: any ReminderCenter = SystemReminderCenter()
+
+    /// Bill and morning reminders carry amounts; the trial one is about the
+    /// subscription, which deleting your records doesn't end.
+    static func isFinancial(_ identifier: String) -> Bool {
+        identifier.hasPrefix(billPrefix) || identifier == morningID
     }
 
     private static let rescheduling = LatestOnly()
@@ -53,16 +59,32 @@ enum Reminders {
     }
 
     private static func rebuild(for store: MoneyStore, isCurrent: () -> Bool) async {
-        guard await isAllowed() else { return }
-        let pending = await center.pendingNotificationRequests()
-        let stale = pending.map(\.identifier).filter { $0.hasPrefix(billPrefix) || $0 == morningID }
-        center.removePendingNotificationRequests(withIdentifiers: stale)
+        guard await notifications.isAllowed() else { return }
+        let stale = await notifications.pendingIdentifiers().filter(isFinancial)
+        notifications.removePending(stale)
+        // No card means no plan yet: a first run, or onboarding again after "Delete
+        // all data". There's no number or bill to remind anyone about.
+        guard hasPlan(store) else { return }
 
         for request in buildRequests(for: store) {
             // A newer rebuild is waiting and starts by clearing these.
             guard isCurrent() else { return }
-            try? await center.add(request)
+            try? await notifications.add(request)
         }
+    }
+
+    /// After everything was deleted. Reminders already on the Lock Screen still show
+    /// the old amounts, so they go; so does anything pending. Then one more rebuild:
+    /// it waits behind any rebuild that began before the delete (and may still add a
+    /// reminder from it), then reads the empty store and leaves nothing pending.
+    static func forgetFinancialReminders(for store: MoneyStore) async {
+        notifications.removeDelivered(await notifications.deliveredIdentifiers().filter(isFinancial))
+        notifications.removePending(await notifications.pendingIdentifiers().filter(isFinancial))
+        await reschedule(for: store)
+    }
+
+    static func hasPlan(_ store: MoneyStore) -> Bool {
+        !store.cards.isEmpty
     }
 
     /// Everything that should be pending for what the store holds now.
@@ -182,5 +204,50 @@ final class LatestOnly {
             let current = generation
             await next { self.generation == current }
         }
+    }
+}
+
+/// The parts of the notification center the bill and morning reminders use.
+@MainActor
+protocol ReminderCenter: AnyObject {
+    func isAllowed() async -> Bool
+    func pendingIdentifiers() async -> [String]
+    func deliveredIdentifiers() async -> [String]
+    func removePending(_ identifiers: [String])
+    func removeDelivered(_ identifiers: [String])
+    func add(_ request: UNNotificationRequest) async throws
+}
+
+@MainActor
+final class SystemReminderCenter: ReminderCenter {
+    private var center: UNUserNotificationCenter { .current() }
+
+    func isAllowed() async -> Bool {
+        switch await center.notificationSettings().authorizationStatus {
+        case .authorized, .provisional, .ephemeral: true
+        default: false
+        }
+    }
+
+    func pendingIdentifiers() async -> [String] {
+        await center.pendingNotificationRequests().map(\.identifier)
+    }
+
+    func deliveredIdentifiers() async -> [String] {
+        await center.deliveredNotifications().map(\.request.identifier)
+    }
+
+    func removePending(_ identifiers: [String]) {
+        guard !identifiers.isEmpty else { return }
+        center.removePendingNotificationRequests(withIdentifiers: identifiers)
+    }
+
+    func removeDelivered(_ identifiers: [String]) {
+        guard !identifiers.isEmpty else { return }
+        center.removeDeliveredNotifications(withIdentifiers: identifiers)
+    }
+
+    func add(_ request: UNNotificationRequest) async throws {
+        try await center.add(request)
     }
 }
