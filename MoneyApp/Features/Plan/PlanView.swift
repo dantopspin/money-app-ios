@@ -43,7 +43,6 @@ struct PlanView: View {
                             .font(.rowDetail)
                             .foregroundStyle(Palette.iron)
                             .lineHeight(.multiple(factor: Metrics.readingLineHeight))
-                            .padding(.horizontal, 4)
                     }
 
                     billsSection
@@ -62,7 +61,7 @@ struct PlanView: View {
 
                     moreSection
                 }
-                .padding(.horizontal, 16)
+                .containerHorizontalMargins()
                 .padding(.bottom, 32)
             }
             // Swipe actions on the bill rows outside a List (iOS 27).
@@ -101,13 +100,13 @@ struct PlanView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 4)
         .padding(.top, 8)
     }
 
     private var planTitle: some View {
         Text("Plan")
             .font(.displayTitle)
+            .tracking(-0.5)
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -144,7 +143,6 @@ struct PlanView: View {
                 .buttonStyle(.pressable)
                 .accessibilityLabel(Text("Add a bill"))
             }
-            .padding(.horizontal, 4)
 
             card {
                 if bills.isEmpty {
@@ -215,7 +213,6 @@ struct PlanView: View {
     private func sectionTitle(_ title: LocalizedStringResource) -> some View {
         Text(title)
             .font(.sectionTitle)
-            .padding(.horizontal, 4)
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -294,7 +291,6 @@ private struct PlanDailyRate: View {
                 .foregroundStyle(Palette.iron)
                 .lineLimit(2)
         }
-        .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
     }
 }

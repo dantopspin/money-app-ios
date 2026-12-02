@@ -151,8 +151,7 @@ struct BillEditorSheet: View {
                     Button("Cancel", systemImage: "xmark") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", systemImage: "checkmark", action: save)
-                        .buttonStyle(.glassProminent)
+                    Button("Save", systemImage: "checkmark", role: .confirm, action: save)
                         .disabled(input.isEmpty)
                 }
                 if model.isAdded(draft) {

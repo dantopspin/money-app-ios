@@ -18,6 +18,7 @@ struct NetWorthView: View {
                         .foregroundStyle(Palette.iron)
                     Text(money(worth.total))
                         .font(.screenValue)
+                        .tracking(-0.5)
                         .foregroundStyle(worth.total < 0 ? Palette.over : Palette.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)

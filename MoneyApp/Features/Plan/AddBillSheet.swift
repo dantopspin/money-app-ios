@@ -54,8 +54,7 @@ struct AddBillSheet: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save bill", action: save)
-                        .buttonStyle(.glassProminent)
+                    Button("Save bill", role: .confirm, action: save)
                         .disabled(!canSave)
                 }
             }

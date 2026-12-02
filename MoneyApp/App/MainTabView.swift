@@ -116,7 +116,7 @@ private extension View {
         padding(.horizontal, 16)
             .frame(minHeight: 48)
             .glassEffect(.regular, in: .capsule)
-            .padding(.horizontal, 16)
+            .containerHorizontalMargins()
             .transition(.appRise(distance: 24))
     }
 }

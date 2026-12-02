@@ -38,8 +38,7 @@ struct CategoryChips: View {
         }
         .scrollIndicators(.hidden)
         .scrollEdgeFade()
-        .contentMargins(.horizontal, 16, for: .scrollContent)
-        .padding(.horizontal, -16)
+        .containerScrollMargins()
         .haptic(.selection, trigger: selection)
     }
 

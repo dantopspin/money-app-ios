@@ -63,6 +63,7 @@ struct PaymentCardFace: View {
             }
             Text(amountText)
                 .font(.entryAmount)
+                .tracking(-1.0)
                 .opacity(input.isEmpty ? 0.35 : 1)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)

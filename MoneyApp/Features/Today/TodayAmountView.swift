@@ -28,6 +28,7 @@ struct TodayAmountView: View {
 
             Text(amountText)
                 .font(.heroAmount)
+                .tracking(-1.0)
                 .foregroundStyle(allowance.isOver ? Palette.over : Palette.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
