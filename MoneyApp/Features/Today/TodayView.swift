@@ -33,7 +33,6 @@ struct TodayView: View {
                         }
                         .tourStop(.todaysMoney)
                     }
-                    .padding(.horizontal, 20)
 
                     TodayCardStack(
                         cards: store.cardSummaries,
@@ -43,7 +42,6 @@ struct TodayView: View {
                         onNewCard: { editingCard = .new },
                         onEdit: editCard
                     )
-                    .padding(.horizontal, 16)
                     // Spread cards may overhang the next section while pulled; keep them on top.
                     .zIndex(1)
                     .tourStop(.cards)
@@ -52,7 +50,6 @@ struct TodayView: View {
                         CycleSummaryCard(summary: summary) {
                             withAnimation(.appSmooth) { store.dismissCycleSummary() }
                         }
-                        .padding(.horizontal)
                         .transition(.opacity)
                     }
 
@@ -63,7 +60,6 @@ struct TodayView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding()
                             .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
-                            .padding(.horizontal)
                     }
 
                     if store.pendingConversionCount > 0 {
@@ -73,23 +69,20 @@ struct TodayView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding()
                             .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
-                            .padding(.horizontal)
                     }
 
                     if store.payments.isEmpty {
                         SetupGuideCard()
-                            .padding(.horizontal)
                     }
 
                     BillsComingUpSection(bills: store.upcomingBills)
-                        .padding(.horizontal)
 
                     TodayPaymentsSection(payments: store.todaysPayments(for: .all))
-                        .padding(.horizontal)
 
                     TipCard()
-                        .padding(.horizontal)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .containerHorizontalMargins()
                 .padding(.bottom, Metrics.sectionSpacing)
             }
             .softTopEdge()

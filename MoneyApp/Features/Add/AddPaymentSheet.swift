@@ -30,7 +30,7 @@ struct AddPaymentSheet: View {
 
                 if store.cards.isEmpty {
                     NewCardTile { sheet = .newCard }
-                        .padding(.horizontal)
+                        .containerHorizontalMargins()
                 } else {
                     PayWithCarousel(cards: store.cards, selection: $model.cardID) { card, isSelected in
                         PaymentCardFace(
@@ -50,6 +50,7 @@ struct AddPaymentSheet: View {
 
                 VStack(spacing: 10) {
                     detailsRow
+                        .containerHorizontalMargins()
 
                     switch model.kind {
                     case .moneyOut:
@@ -58,16 +59,18 @@ struct AddPaymentSheet: View {
                         CategoryChips(selection: $model.incomeCategory, options: SpendCategory.incoming, suggested: model.suggestedCategory)
                     case .move:
                         destinationPicker
+                            .containerHorizontalMargins()
                     }
 
                     PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil && (model.kind != .move || transferReady), action: save)
+                        .containerHorizontalMargins()
 
                     // Three columns, as on the board: no calculator keys here.
                     if !isReceivedAmountFocused {
                         Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, keyFill: Palette.paper, onKey: model.press)
+                            .containerHorizontalMargins()
                     }
                 }
-                .padding(.horizontal)
                 .padding(.bottom, 8)
             }
             // As on the board: grey ground, with white keys, chips and pills on it.
