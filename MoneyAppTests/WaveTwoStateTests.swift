@@ -343,6 +343,24 @@ struct WaveTwoStateTests {
         #expect(ChartsModel.validSelection(.other, in: slices) == nil)
     }
 
+    @Test func longDateConfirmationUsesConciseLabel() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = try #require(calendar.date(from: DateComponents(year: 2024, month: 12, day: 10)))
+        let end = try #require(calendar.date(from: DateComponents(year: 2025, month: 11, day: 25)))
+        let today = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 15)))
+        let range = HistoryDateRange(start: start, end: end)
+        let locale = Locale(identifier: "en_US")
+        let full = HistoryDateRange.confirmationLabel(for: range, cycle: nil, today: today, calendar: calendar, locale: locale)
+        let compact = HistoryDateRange.compactConfirmationLabel(for: range, cycle: nil, today: today, calendar: calendar, locale: locale)
+        #expect(full.contains("2024"))
+        #expect(full.contains("2025"))
+        #expect(compact == "Apply: Custom dates")
+        #expect(compact.count <= 24)
+        let lastWeek = HistoryDateRange.Preset.last7Days.range(today: today, calendar: calendar)
+        #expect(HistoryDateRange.compactConfirmationLabel(for: lastWeek, cycle: nil, today: today, calendar: calendar, locale: locale) == "Apply: Last 7 days")
+    }
+
     @Test func sharedDeletionRespectsJoinBoundary() {
         let joined = Date(timeIntervalSince1970: 1_800_000_000)
         let amount = Money(minorUnits: 100, currencyCode: "GBP")

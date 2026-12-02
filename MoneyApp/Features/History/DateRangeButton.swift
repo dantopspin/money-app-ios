@@ -33,6 +33,7 @@ private struct DateRangeForm: View {
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @State private var draft: HistoryDateRange?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(range: Binding<HistoryDateRange?>, today: Date, cycle: HistoryDateRange?) {
         _range = range
@@ -67,15 +68,18 @@ private struct DateRangeForm: View {
                         withAnimation(.appSnappy) { range = draft }
                         dismiss()
                     } label: {
-                        Text(confirmationLabel)
+                        Text(dynamicTypeSize.isAccessibilitySize ? String(localized: "Apply") : compactConfirmationLabel)
                             .font(.caption)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.5)
                     }
                     .accessibilityLabel(Text(confirmationLabel))
                 }
             }
         }
+    }
+
+    private var compactConfirmationLabel: String {
+        HistoryDateRange.compactConfirmationLabel(for: draft, cycle: cycle, today: today, calendar: calendar, locale: locale)
     }
 
     private var confirmationLabel: String {

@@ -35,7 +35,7 @@ struct TodayCardStack: View {
     @State private var assembly = 0
     @Environment(AppRouter.self) private var router
 
-    private var cardHeight: CGFloat { dynamicTypeSize.isAccessibilitySize ? max(320, min(scaledCardHeight, 420)) : min(scaledCardHeight, 300) }
+    private var cardHeight: CGFloat { dynamicTypeSize.isAccessibilitySize ? max(360, scaledCardHeight * 1.30) : min(scaledCardHeight, 300) }
     private var peek: CGFloat { dynamicTypeSize.isAccessibilitySize ? max(104, min(scaledPeek * 1.35, 170)) : min(scaledPeek, 96) }
     /// Where the other cards wait while one is raised: under its payments.
     private var tuckedTop: CGFloat { cardHeight + 12 + paymentsHeight + 16 }
@@ -308,6 +308,9 @@ struct StackCardFace: View {
             let width = max(1, geometry.size.width - 40)
             let vertical = dynamicTypeSize.isAccessibilitySize
             let compactScale: CGFloat = vertical ? 0.60 : 0.48
+            let nameHeight = vertical ? peek * 0.55 : peek
+            let footerHeight = vertical ? height * 0.48 : (flow == nil ? 42 : 62)
+            let balanceHeight = max(1, height - nameHeight - footerHeight - 16)
             ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: Metrics.cardRadius)
                     .fill(card.tint.background)
@@ -323,24 +326,25 @@ struct StackCardFace: View {
                 ZStack(alignment: .topLeading) {
                     name
                         .frame(width: vertical ? width : width * 0.46, alignment: .leading)
-                        .frame(height: vertical ? peek * 0.46 : peek, alignment: .leading)
+                        .frame(height: showsFullFace ? nameHeight : (vertical ? peek * 0.46 : peek), alignment: .leading)
                         .offset(x: 20)
 
                     // The font, text layout width and anchor never change on selection.
                     // Only the scale and translation change; there is one rolling Text.
                     Text(amount)
                         .font(.screenValue)
+                        .monospacedDigit()
                         .tracking(-0.5)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .layoutPriority(1)
                         .contentTransition(isMasked ? .opacity : .numericText(value: Double(card.balance.minorUnits)))
                         .animation(.appSmooth, value: isMasked)
-                        .frame(width: width, height: peek, alignment: .leading)
+                        .frame(width: width, height: showsFullFace ? balanceHeight : peek, alignment: .leading)
                         .scaleEffect(showsFullFace ? 1 : compactScale, anchor: .leading)
                         .offset(
                             x: showsFullFace || vertical ? 20 : 20 + width * (1 - compactScale),
-                            y: showsFullFace ? max(peek, height * 0.43 - peek / 2) : (vertical ? peek * 0.24 : 0)
+                            y: showsFullFace ? nameHeight : (vertical ? peek * 0.24 : 0)
                         )
 
                     HStack(alignment: .bottom, spacing: 8) {
@@ -354,7 +358,7 @@ struct StackCardFace: View {
                                 Text(flow.caption(currencyCode: card.balance.currencyCode, locale: locale, isSpendable: card.isSpendable, isMasked: isMasked))
                                     .font(.caption)
                                     .foregroundStyle(card.tint.secondaryForeground)
-                                    .lineLimit(vertical ? 3 : 1)
+                                    .lineLimit(vertical ? 4 : 2)
                                     .minimumScaleFactor(0.65)
                                     .contentTransition(.opacity)
                                     .opacity(isExpanded ? 1 : 0)
@@ -368,7 +372,8 @@ struct StackCardFace: View {
                             .accessibilityHidden(true)
                     }
                     .frame(width: width)
-                    .frame(height: height - 16, alignment: .bottomLeading)
+                    .frame(height: footerHeight, alignment: .bottomLeading)
+                    .offset(y: height - footerHeight - 16)
                     .offset(x: 20)
                     .opacity(showsFullFace ? 1 : 0)
                     .allowsHitTesting(false)

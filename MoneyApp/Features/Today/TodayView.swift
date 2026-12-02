@@ -30,13 +30,7 @@ struct TodayView: View {
                             .foregroundStyle(Palette.iron)
                         VStack(alignment: .leading, spacing: 10) {
                             TodayAmountView(allowance: store.allowance, currencyCode: store.currencyCode, isMasked: maskBalances)
-                            if maskBalances {
-                                Text("Daily allowance · Hidden")
-                                    .font(.rowDetail)
-                                    .foregroundStyle(Palette.iron)
-                            } else {
-                                AllowanceCaption(allowance: store.allowance, currencyCode: store.currencyCode, daysUntilPayday: store.daysUntilPayday)
-                            }
+                            AllowanceCaption(allowance: store.allowance, currencyCode: store.currencyCode, daysUntilPayday: store.daysUntilPayday, isMasked: maskBalances)
                         }
                         .tourStop(.todaysMoney)
                     }
@@ -55,8 +49,8 @@ struct TodayView: View {
                     .zIndex(1)
                     .tourStop(.cards)
 
-                    if !maskBalances, let summary = store.unseenCycleSummary {
-                        CycleSummaryCard(summary: summary) {
+                    if let summary = store.unseenCycleSummary {
+                        CycleSummaryCard(summary: summary, isMasked: maskBalances) {
                             withAnimation(.appSmooth) { store.dismissCycleSummary() }
                         }
                         .transition(.opacity)
