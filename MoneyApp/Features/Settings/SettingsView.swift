@@ -86,14 +86,14 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.pressable)
                 SettingsValueRow(icon: "banknote", title: "This cycle", value: store.plan.limit.formatted(locale: locale))
-                SettingsValueRow(icon: "dollarsign.circle", title: "Main currency", value: Locale.current.localizedString(forCurrencyCode: store.currencyCode) ?? store.currencyCode)
+                SettingsValueRow(icon: "dollarsign.circle", title: "Main currency", value: locale.localizedString(forCurrencyCode: store.currencyCode) ?? store.currencyCode)
                 if let rates = store.rates {
                     SettingsValueRow(icon: "clock", title: "Rates updated", value: rates.updatedAt.formatted(.relative(presentation: .named)))
                 }
                 Button {
                     Task {
                         isRefreshingRates = true
-                        await store.refreshRates(force: true)
+                        if !(await store.refreshRates(force: true)) { store.post(.ratesFailed) }
                         isRefreshingRates = false
                     }
                 } label: {
@@ -173,10 +173,8 @@ struct SettingsView: View {
                 Button { requestReview() } label: {
                     Label { Text("Rate Money") } icon: { Image.app("star") }
                 }
-                if let privacy = URL(string: "https://github.com/dantopspin/money-app-ios/blob/main/PRIVACY.md") {
-                    Link(destination: privacy) {
-                        Label { Text("Privacy") } icon: { Image.app("lock") }
-                    }
+                Link(destination: LegalLinks.privacy) {
+                    Label { Text("Privacy") } icon: { Image.app("lock") }
                 }
             }
             .tint(Palette.ink)

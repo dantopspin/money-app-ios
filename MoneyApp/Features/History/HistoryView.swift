@@ -5,6 +5,7 @@ import SwiftUI
 struct HistoryView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
+    @Environment(\.locale) private var locale
     @State private var searchText = ""
     @State private var tokens: [HistoryToken] = []
     @State private var filter: HistoryFilter = .all
@@ -143,9 +144,9 @@ struct HistoryView: View {
 
     private func subtitle(for sections: [DaySection]) -> String {
         guard let dateRange else { return "" }
-        let out = sections.reduce(0) { $0 + $1.totalOut.minorUnits }
-        let total = Money(minorUnits: out, currencyCode: store.currencyCode).formatted()
-        return String(localized: "\(dateRange.formatted(calendar: store.calendar, now: store.now)) · \(total) out")
+        let out = sections.reduce(0) { $0.addingClamped($1.totalOut.minorUnits) }
+        let total = Money(minorUnits: out, currencyCode: store.currencyCode).formatted(locale: locale)
+        return String(localized: "\(dateRange.formatted(calendar: store.calendar, now: store.now, locale: locale)) · \(total) out")
     }
 
     private var showsWeekStrip: Bool {

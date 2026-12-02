@@ -11,10 +11,13 @@ struct HistoryDateRange: Equatable, Hashable, Sendable {
     }
 
     /// "3 Nov – 15 Nov", with the year only when it isn't this year.
-    func formatted(calendar: Calendar, now: Date) -> String {
+    func formatted(calendar: Calendar, now: Date, locale: Locale = .current) -> String {
         let sameYear = calendar.isDate(start, equalTo: now, toGranularity: .year)
             && calendar.isDate(end, equalTo: now, toGranularity: .year)
-        let style: Date.FormatStyle = sameYear ? .dateTime.day().month() : .dateTime.day().month().year()
+        var style: Date.FormatStyle = sameYear ? .dateTime.day().month() : .dateTime.day().month().year()
+        style.locale = locale
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
         if calendar.isDate(start, inSameDayAs: end) {
             return start.formatted(style)
         }
