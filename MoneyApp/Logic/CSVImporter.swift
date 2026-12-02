@@ -127,17 +127,18 @@ enum CSVImporter {
     static func parseAmount(_ raw: String, fractionDigits: Int) -> Int? {
         guard (0...9).contains(fractionDigits) else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        let firstDigit = trimmed.firstIndex(where: \.isNumber)
-        let lastDigit = trimmed.lastIndex(where: \.isNumber)
-        let leading = firstDigit.map { trimmed[..<$0].trimmingCharacters(in: .whitespaces) } ?? ""
-        let trailing = lastDigit.map { trimmed[trimmed.index(after: $0)...].trimmingCharacters(in: .whitespaces) } ?? ""
-        let isNegative = (trimmed.hasPrefix("(") && trimmed.hasSuffix(")"))
+        // Extract one amount, not every digit in the field. Spaces are accepted
+        // only before three-digit groups, so a following reference is not a
+        // second part of the amount. Include nonbreaking and narrow NBSP.
+        let pattern = #/\d+(?:(?:[,.]\d+)|(?:[ \u{00A0}\u{202F}]\d{3}(?!\d)))*/#
+        guard let match = trimmed.firstMatch(of: pattern) else { return nil }
+        let leading = trimmed[..<match.range.lowerBound].trimmingCharacters(in: .whitespaces)
+        let trailing = trimmed[match.range.upperBound...].trimmingCharacters(in: .whitespaces)
+        let isNegative = (leading.hasPrefix("(") && trailing.hasPrefix(")"))
             || leading.hasPrefix("-") || leading.hasPrefix("−")
             || leading.hasSuffix("-") || leading.hasSuffix("−")
             || trailing.hasPrefix("-") || trailing.hasPrefix("−")
-            || trailing.hasSuffix("-") || trailing.hasSuffix("−")
-        let kept = trimmed.filter { $0.isNumber || $0 == "," || $0 == "." }
-        guard kept.contains(where: \.isNumber) else { return nil }
+        let kept = match.output.filter { $0.isNumber || $0 == "," || $0 == "." }
 
         var wholePart = kept
         var fractionPart = ""
