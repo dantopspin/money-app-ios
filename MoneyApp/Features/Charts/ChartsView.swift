@@ -7,6 +7,9 @@ import SwiftUI
 struct ChartsView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("charts.categoryMode") private var mode: CategoryChartMode = .circular
+    @State private var selectedCategory: SpendCategory?
+    @Namespace private var modeSelection
     @State private var offset = 0
     @State private var customRange: HistoryDateRange?
 
@@ -29,8 +32,14 @@ struct ChartsView: View {
                     description: Text(model.isCurrentCycle ? "Charts fill in as you add payments." : "No payments in this period.")
                 )
             } else {
-                Section("What for") {
-                    CategoryDonut(slices: model.categorySlices, currencyCode: store.currencyCode)
+                Section {
+                    CategoryBreakdownCard(slices: model.categorySlices, currencyCode: store.currencyCode, mode: mode, selectedCategory: $selectedCategory)
+                } header: {
+                    HStack {
+                        Text("What for")
+                        Spacer()
+                        modePicker
+                    }
                 }
 
                 Section("Each day") {
@@ -70,8 +79,37 @@ struct ChartsView: View {
                 }
             }
         }
+        .haptic(.selection, trigger: mode)
         .haptic(.selection, trigger: offset)
         .haptic(.selection, trigger: customRange)
+    }
+
+    private var modePicker: some View {
+        HStack(spacing: 0) {
+            ForEach(CategoryChartMode.allCases) { option in
+                Button {
+                    withAnimation(reduceMotion ? .appSmooth : .appSnappy) { mode = option }
+                } label: {
+                    Image.app(option.icon)
+                        .foregroundStyle(mode == option ? Palette.inkInverse : Palette.ink)
+                        .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                        .background {
+                            if mode == option {
+                                if reduceMotion {
+                                    Capsule().fill(Palette.ink).transition(.opacity)
+                                } else {
+                                    Capsule().fill(Palette.ink)
+                                        .matchedGeometryEffect(id: "mode", in: modeSelection)
+                                }
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(option.title))
+                .accessibilityAddTraits(mode == option ? .isSelected : [])
+            }
+        }
+        .background(Palette.bone, in: .capsule)
     }
 
     private func hasEarlierPayments(before date: Date) -> Bool {

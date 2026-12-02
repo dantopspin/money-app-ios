@@ -9,6 +9,12 @@ struct ChartsModel {
         var id: SpendCategory { category }
     }
 
+    /// Shared by both chart modes and the legend; use Double to avoid integer overflow.
+    static func categoryShare(_ slice: Slice, in slices: [Slice]) -> Double {
+        let total = slices.reduce(0.0) { $0 + Double($1.total) }
+        return total > 0 ? Double(slice.total) / total : 0
+    }
+
     struct DayTotal: Identifiable, Hashable {
         let day: Date
         let total: Int
@@ -31,6 +37,30 @@ struct ChartsModel {
     let customRange: HistoryDateRange?
     let cycleLimit: Int?
     let now: Date
+    let utilization: CycleUtilization?
+    let unvaluedCount: Int
+    let paceRemaining: Int?
+
+    struct CycleUtilization: Equatable {
+        let spent: Int
+        let reserved: Int
+        let remaining: Int
+        let overBy: Int
+
+        init?(limit: Int?, spent: Int, reserved: Int) {
+            guard let limit, limit > 0 else { return nil }
+            self.spent = max(0, spent)
+            self.reserved = max(0, reserved)
+            let free = limit.subtractingClamped(self.spent).subtractingClamped(self.reserved)
+            remaining = max(0, free)
+            overBy = max(0, 0.subtractingClamped(free))
+        }
+    }
+
+    static func pace(limit: Int, reserved: Int, dailyAverage: Int, days: Int, paidBills: Int = 0) -> Int {
+        let (product, overflow) = max(0, dailyAverage).multipliedReportingOverflow(by: max(0, days))
+        return limit.subtractingClamped(reserved).subtractingClamped(paidBills).subtractingClamped(overflow ? Int.max : product)
+    }
 
     init(store: MoneyStore, offset: Int = 0, customRange: HistoryDateRange? = nil) {
         let calendar = store.calendar
@@ -59,7 +89,8 @@ struct ChartsModel {
 
         categorySlices = Dictionary(grouping: spending, by: \.category)
             .map { Slice(category: $0.key, total: $0.value.sum) }
-            .sorted { $0.total > $1.total }
+            .filter { $0.total > 0 }
+            .sorted { $0.total == $1.total ? $0.category.systemImage < $1.category.systemImage : $0.total > $1.total }
 
         dailyTotals = Dictionary(grouping: everyday) { calendar.startOfDay(for: $0.date) }
             .map { DayTotal(day: $0.key, total: $0.value.sum) }
@@ -83,6 +114,19 @@ struct ChartsModel {
         dailyAverage = trackedDays > 0 ? AllowanceCalculator.divideRounded(everyday.sum, by: trackedDays) : 0
         biggestPayment = spending.max { $0.planAmount.minorUnits < $1.planAmount.minorUnits }
         totalSpent = spending.sum
+        let current = customRange == nil && offset == 0
+        let unpaid = current ? store.bills.filter { !$0.isPaid && $0.dueDate < store.plan.end } : []
+        let reserved = current ? (store.plan.setAside ?? 0).addingClamped(unpaid.reduce(0) { $0.addingClamped($1.reservedUnits(in: store.currencyCode)) }) : 0
+        utilization = CycleUtilization(limit: cycleLimit, spent: spending.sum, reserved: reserved)
+        let missing = spending.count { $0.isConversionPending(planCurrency: store.currencyCode) } + unpaid.count { $0.isValuationPending(planCurrency: store.currencyCode) }
+        unvaluedCount = missing
+        let elapsed = (calendar.dateComponents([.day], from: interval.start, to: today).day ?? -1) + 1
+        if current, let limit = cycleLimit, limit > 0, elapsed >= 3, store.now >= interval.start, store.now < interval.end, trackedDays > 0, missing == 0 {
+            // The daily average excludes bills; paid bills must still be deducted once.
+            paceRemaining = Self.pace(limit: limit, reserved: reserved, dailyAverage: dailyAverage, days: store.plan.days(calendar: calendar), paidBills: spending.filter { !$0.isEveryday }.sum)
+        } else {
+            paceRemaining = nil
+        }
         if customRange != nil {
             // A custom range has no corresponding prior pay cycle.
             previousTotalSpent = nil
