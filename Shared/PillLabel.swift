@@ -41,6 +41,7 @@ struct PillLabel: View {
     var placement: IconPlacement = .leading
     var font: Font
     var metrics: FontMetrics
+    private var systemWeight: Font.Weight? = nil
     /// Space above and below the text line (`py`). Total height = line height + 2·py.
     var vertical: Double = 8
     /// Base space at the text end (`px`), before the rounded-end correction.
@@ -70,7 +71,7 @@ struct PillLabel: View {
                 icon(systemImage, size: lineHeight)
             }
         }
-        .font(font)
+        .font(systemWeight.map { Font.system(size: metrics.size * scale, weight: $0) } ?? font)
         .frame(height: lineHeight)
         .padding(.vertical, py)
         .padding(.leading, hasIcon && placement == .leading ? iconEnd : textEnd)
@@ -146,6 +147,7 @@ extension PillLabel {
         self.systemImage = systemImage
         self.placement = placement
         self.font = .system(size: size, weight: weight)
+        self.systemWeight = weight
         self.metrics = .system(size)
         self.vertical = vertical
         self.horizontal = horizontal

@@ -20,17 +20,20 @@ struct PrimaryActionButton: View {
     @Environment(\.isEnabled) private var environmentEnabled
 
     var body: some View {
-        if isEnabled && environmentEnabled {
-            available
-        } else {
-            Button(action: action) {
-                WaitingButtonLabel(title: title)
+        ZStack {
+            if isEnabled && environmentEnabled {
+                available
+            } else {
+                Button(action: action) {
+                    WaitingButtonLabel(title: title)
+                }
+                // The outline is the sign that it isn't available; fading it as well
+                // takes the label to 1.9:1.
+                .buttonStyle(.pressableUndimmed)
+                .disabled(true)
             }
-            // The outline is the sign that it isn't available; fading it as well
-            // takes the label to 1.9:1.
-            .buttonStyle(.pressableUndimmed)
-            .disabled(true)
         }
+        .animation(.appSnappy, value: isEnabled && environmentEnabled)
     }
 
     private var available: some View {
@@ -43,7 +46,6 @@ struct PrimaryActionButton: View {
         .tint(Palette.ink)
         .foregroundStyle(Palette.inkInverse)
         .controlSize(.large)
-        .animation(.appSnappy, value: isEnabled)
     }
 }
 

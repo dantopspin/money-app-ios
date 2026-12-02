@@ -76,6 +76,7 @@ struct CardStep: View {
                         .padding(.horizontal, 10)
                         .frame(minHeight: 30)
                         .background(Palette.paper.opacity(0.55), in: .rect(cornerRadius: Metrics.chipRadius))
+                        .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)

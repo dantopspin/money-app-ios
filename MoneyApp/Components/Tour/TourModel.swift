@@ -9,13 +9,14 @@ import SwiftUI
 @MainActor @Observable
 final class TourModel {
     // Not observed: frames change on every scroll, and nothing should redraw for that.
-    // The overlay reads them when the playlist (observed) changes.
+    // Only an active tour observes frame changes through frameRevision.
     @ObservationIgnored private var stops: [Int: TourStop] = [:]
     @ObservationIgnored private var frames: [Int: CGRect] = [:]
     @ObservationIgnored private var frozenFrames: [Int: CGRect] = [:]
 
     /// The stops a running tour plays, in order. Empty when no tour is running.
     private(set) var playlist: [TourStop] = []
+    private(set) var frameRevision = 0
 
     /// Whether any stop is laid out. Written only when it flips, so Today redraws once, not per scroll.
     private(set) var hasStops = false
@@ -40,19 +41,23 @@ final class TourModel {
 
     /// The live frame when the view is still on screen, else where it was when the tour began.
     func frame(for stop: TourStop) -> CGRect? {
-        frames[stop.order] ?? frozenFrames[stop.order]
+        _ = frameRevision
+        return frames[stop.order] ?? frozenFrames[stop.order]
     }
 
 
-    fileprivate func register(_ stop: TourStop, frame: CGRect) {
+    func register(_ stop: TourStop, frame: CGRect) {
+        let changed = frames[stop.order] != frame
         stops[stop.order] = stop
         frames[stop.order] = frame
+        if changed, !playlist.isEmpty { frameRevision &+= 1 }
         updateHasStops()
     }
 
     fileprivate func remove(_ order: Int) {
         stops[order] = nil
-        frames[order] = nil
+        let removed = frames.removeValue(forKey: order) != nil
+        if removed, !playlist.isEmpty { frameRevision &+= 1 }
         updateHasStops()
     }
 
