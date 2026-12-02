@@ -116,6 +116,54 @@ struct WaveTwoStateTests {
         #expect(!PeriodSummary.periodTitle(interval: single, offset: -1, calendar: calendar).isEmpty)
     }
 
+    @Test func chartsCustomRangeUsesInclusiveDaysAndNoCycleLimit() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 1)))
+        let end = try #require(calendar.date(byAdding: .day, value: 10, to: start))
+        let store = MoneyStore(snapshot: MoneyStore.sample().snapshot, now: end, calendar: calendar)
+        store.plan = SpendingPlan(limit: Money(minorUnits: 9000, currencyCode: "GBP"), start: start, end: end)
+        let card = UUID()
+        func payment(_ day: Int, _ units: Int, kind: Payment.Kind = .moneyOut) -> Payment {
+            Payment(kind: kind, amount: Money(minorUnits: units, currencyCode: "GBP"), category: .groceries, cardID: card, date: start.addingTimeInterval(Double(day) * 86400 + 3600))
+        }
+        store.payments = [payment(0, 999), payment(1, 100), payment(3, 200), payment(3, 500, kind: .moneyIn), payment(4, 999)]
+        let range = HistoryDateRange(start: start.addingTimeInterval(86400), end: start.addingTimeInterval(3 * 86400))
+        let model = ChartsModel(store: store, customRange: range)
+        #expect(model.totalSpent == 300)
+        #expect(model.categorySlices.map(\.total) == [300])
+        #expect(model.dailyTotals.map(\.total) == [100, 200])
+        #expect(model.paymentCount == 3)
+        #expect(model.trackedDays == 3)
+        #expect(model.dailyAverage == 100)
+        #expect(model.cycleLimit == nil)
+        #expect(model.comparisonChange == nil)
+        #expect(!model.isCurrentCycle)
+        let reset = ChartsModel(store: store, offset: 0, customRange: nil)
+        #expect(reset.isCurrentCycle)
+        #expect(reset.offset == 0)
+        #expect(reset.cycleLimit == 9000)
+        #expect(reset.totalSpent == 2298)
+    }
+
+    @Test func chartsHistoricalLimitRequiresMatchingArchive() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 1)))
+        let end = try #require(calendar.date(byAdding: .month, value: 1, to: start))
+        let store = MoneyStore(snapshot: MoneyStore.sample().snapshot, now: start, calendar: calendar)
+        store.plan = SpendingPlan(limit: Money(minorUnits: 9000, currencyCode: "GBP"), start: start, end: end, rhythm: .monthly)
+        store.archivedCycles = []
+        #expect(ChartsModel(store: store, offset: -1).cycleLimit == nil)
+        let prior = ChartsModel.interval(offset: -1, plan: store.plan, calendar: calendar)
+        let limit = Money(minorUnits: 7000, currencyCode: "GBP")
+        let spent = Money(minorUnits: 3000, currencyCode: "GBP")
+        store.archivedCycles = [CycleSummary(start: prior.start, end: prior.end, limit: limit, spent: spent, billsPaid: 0, billsDue: 0)]
+        #expect(ChartsModel(store: store, offset: -1).cycleLimit == 7000)
+        #expect(ChartsModel(store: store, offset: -2).cycleLimit == nil)
+        #expect(ChartsModel(store: store).cycleLimit == 9000)
+    }
+
     @Test func sharedDeletionRespectsJoinBoundary() {
         let joined = Date(timeIntervalSince1970: 1_800_000_000)
         let amount = Money(minorUnits: 100, currencyCode: "GBP")
