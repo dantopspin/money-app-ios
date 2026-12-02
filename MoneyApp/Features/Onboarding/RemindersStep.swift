@@ -16,6 +16,11 @@ struct RemindersStep: View {
                     subtitle: "Your number each morning, and a heads-up the day before a bill. Nothing else."
                 )
                 lockScreen
+                Text("You can change or turn off reminders anytime in Settings.")
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.iron)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
             }
             .padding(.horizontal)
             .padding(.top, 8)

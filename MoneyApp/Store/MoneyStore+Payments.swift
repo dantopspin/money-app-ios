@@ -183,6 +183,13 @@ extension MoneyStore {
         persist()
     }
 
+    /// One − / + step on Put aside, from the amount saved now rather than one a view
+    /// read earlier: a held button repeats faster than the view redraws, and each
+    /// repeat has to build on the last.
+    func stepSetAside(by delta: Int) {
+        setAside(PlanSetAsideStepper.stepped(plan.setAside ?? 0, by: delta, max: maxSetAside))
+    }
+
     /// The occurrence kept beyond payday is shown, but belongs to the next cycle.
     func canMarkPaid(_ bill: Bill) -> Bool {
         !bill.isPaid && bill.dueDate < plan.end

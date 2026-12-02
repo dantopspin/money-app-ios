@@ -7,7 +7,10 @@ struct PlanSetAsideStepper: View {
     let maxSetAside: Int
     let step: Int
     let currencyCode: String
-    let onCommit: @MainActor (Int) -> Void
+    /// Takes the step, + or −, not the new amount: while the button is held, the
+    /// repeats come in before `setAside` here catches up, so the owner adds the step
+    /// to what it has saved.
+    let onStep: @MainActor (Int) -> Void
 
     @Environment(\.locale) private var locale
 
@@ -51,14 +54,25 @@ struct PlanSetAsideStepper: View {
                 .background(Palette.bone, in: .circle)
         }
         .buttonStyle(.pressable)
+        // Hold to keep stepping, at the system's repeat rate. Each step commits and
+        // ticks the selection haptic; the button disables itself at the bound, which
+        // ends the repeat there.
+        .buttonRepeatBehavior(.enabled)
     }
 
     private func less() {
-        onCommit(max(0, setAside - step))
+        onStep(-step)
     }
 
     private func more() {
-        onCommit(min(maxSetAside, setAside + step))
+        onStep(step)
+    }
+
+    /// One step from `value`, kept within 0...max. Saturating, so a held button on a
+    /// huge amount can't overflow on its way to the bound.
+    static func stepped(_ value: Int, by delta: Int, max upper: Int) -> Int {
+        let ceiling = Swift.max(0, upper)
+        return Swift.min(ceiling, Swift.max(0, value.addingClamped(delta)))
     }
 
     private func money(_ minorUnits: Int) -> String {
