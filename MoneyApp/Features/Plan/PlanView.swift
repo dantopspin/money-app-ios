@@ -89,23 +89,38 @@ struct PlanView: View {
     // MARK: Pieces
 
     private var header: some View {
-        HStack(alignment: .center) {
-            Text("Plan")
-                .font(.displayTitle)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            Label {
-                Text("Payday \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
-            } icon: {
-                Image.app("calendar").foregroundStyle(Palette.violetText)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center) {
+                planTitle.fixedSize()
+                Spacer()
+                paydayPill.fixedSize()
             }
-            .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
-            .padding(.horizontal, 12)
-            .frame(minHeight: 36)
-            .background(Palette.paper, in: .capsule)
+            VStack(alignment: .leading, spacing: 8) {
+                planTitle
+                paydayPill
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 4)
         .padding(.top, 8)
+    }
+
+    private var planTitle: some View {
+        Text("Plan")
+            .font(.displayTitle)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var paydayPill: some View {
+        Label {
+            Text("Payday \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale)))")
+        } icon: {
+            Image.app("calendar").foregroundStyle(Palette.violetText)
+        }
+        .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+        .padding(.horizontal, 12)
+        .frame(minHeight: 36)
+        .background(Palette.paper, in: .capsule)
     }
 
     private var billsSection: some View {
@@ -188,7 +203,7 @@ struct PlanView: View {
                 .font(.rowDetail)
                 .foregroundStyle(Palette.iron)
                 .lineLimit(1)
-            Image.app("chevron.forward")
+            Image.app("chevron.right")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Palette.ash)
                 .accessibilityHidden(true)
