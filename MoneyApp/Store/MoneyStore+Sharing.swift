@@ -57,9 +57,15 @@ extension MoneyStore {
     }
 
     func stopSharing() async {
+        await stopSharing { try await self.sharing.stop() }
+    }
+
+    /// `stopSharing()` with the stop passed in, for tests. Other people's payments go
+    /// only when this plan really ended: not when iCloud refused, and not when the
+    /// answer came back after a new plan began (they'd be the new plan's).
+    func stopSharing(_ stop: () async throws -> Bool) async {
         do {
-            try await sharing.stop()
-            removeSharedPayments()
+            if try await stop() { removeSharedPayments() }
         } catch {
             sharing.report(error)
         }

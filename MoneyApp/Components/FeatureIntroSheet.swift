@@ -64,16 +64,11 @@ struct FeatureIntroSheet<Footer: View>: View {
         .frame(maxWidth: 480)
         .interactiveDismissDisabled(stage < 3 + points.count)
         .presentationSizing(.form)
-        .task {
-            guard stage == 0 else { return }
-            let last = 3 + points.count
-            if reduceMotion {
-                stage = last
-                return
-            }
-            for next in 1...last {
-                try? await Task.sleep(for: .seconds(next == 1 ? 0.3 : 0.12))
-                withAnimation(.appSmooth) { stage = next }
+        .task(id: reduceMotion) {
+            await StagedReveal.run(from: stage, to: 3 + points.count, reduceMotion: reduceMotion) { next in
+                try await Task.sleep(for: .seconds(next == 1 ? 0.3 : 0.12))
+            } show: { next in
+                if reduceMotion { stage = next } else { withAnimation(.appSmooth) { stage = next } }
             }
         }
     }
@@ -111,5 +106,30 @@ private struct Reveal: ViewModifier {
             .opacity(isShown ? 1 : 0)
             .offset(y: isShown || reduceMotion ? 0 : 8)
             .blur(radius: isShown || reduceMotion ? 0 : 4)
+    }
+}
+
+/// Shows stages one at a time, each after its pause. Cancelled, it stops where it is:
+/// it never shows the next stage after its wait was cut short, and the next run
+/// (the sheet appearing again) carries on from the stage already shown.
+enum StagedReveal {
+    @MainActor
+    static func run(
+        from stage: Int,
+        to last: Int,
+        reduceMotion: Bool,
+        pause: (_ next: Int) async throws -> Void,
+        show: (_ stage: Int) -> Void
+    ) async {
+        guard stage < last else { return }
+        if reduceMotion {
+            show(last)
+            return
+        }
+        for next in (stage + 1)...last {
+            do { try await pause(next) } catch { return }
+            guard !Task.isCancelled else { return }
+            show(next)
+        }
     }
 }
