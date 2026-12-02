@@ -28,13 +28,30 @@ struct ChartsModel {
     let offset: Int
     let calendar: Calendar
     let comparisonChange: Double?
+    let customRange: HistoryDateRange?
+    let cycleLimit: Int?
+    let now: Date
 
-    init(store: MoneyStore, offset: Int = 0) {
+    init(store: MoneyStore, offset: Int = 0, customRange: HistoryDateRange? = nil) {
         let calendar = store.calendar
-        let interval = ChartsModel.interval(offset: offset, plan: store.plan, calendar: calendar)
+        let interval = customRange.map { Self.interval(for: $0, calendar: calendar) }
+            ?? Self.interval(offset: offset, plan: store.plan, calendar: calendar)
         self.interval = interval
         self.offset = offset
         self.calendar = calendar
+        self.customRange = customRange
+        self.now = store.now
+        if customRange != nil {
+            cycleLimit = nil
+        } else if offset == 0 {
+            cycleLimit = store.plan.limit.minorUnits
+        } else if offset < 0 {
+            cycleLimit = store.archivedCycles.last {
+                $0.start == interval.start && $0.end == interval.end && $0.limit.currencyCode == store.currencyCode
+            }?.limit.minorUnits
+        } else {
+            cycleLimit = nil
+        }
 
         let inPeriod = store.payments.filter { $0.date >= interval.start && $0.date < interval.end && $0.date <= store.now }
         let spending = inPeriod.filter(\.isSpending)
@@ -52,7 +69,11 @@ struct ChartsModel {
         // to the earlier of period end and today. Never calendar days.
         let today = calendar.startOfDay(for: store.now)
         let lastDay = min(calendar.date(byAdding: .day, value: -1, to: interval.end) ?? interval.end, today)
-        if let first = inPeriod.map(\.date).min() {
+        if customRange != nil {
+            // Explicit dates mean the selected elapsed calendar days, including zero-spend days.
+            // Do not dilute an average with dates that have not happened yet.
+            trackedDays = max(0, (calendar.dateComponents([.day], from: interval.start, to: lastDay).day ?? -1) + 1)
+        } else if let first = inPeriod.map(\.date).min() {
             let start = calendar.startOfDay(for: max(interval.start, first))
             trackedDays = max(1, (calendar.dateComponents([.day], from: start, to: lastDay).day ?? 0) + 1)
         } else {
@@ -62,13 +83,16 @@ struct ChartsModel {
         dailyAverage = trackedDays > 0 ? AllowanceCalculator.divideRounded(everyday.sum, by: trackedDays) : 0
         biggestPayment = spending.max { $0.planAmount.minorUnits < $1.planAmount.minorUnits }
         totalSpent = spending.sum
-        previousTotalSpent = {
-            let previous = ChartsModel.interval(offset: offset - 1, plan: store.plan, calendar: calendar)
+        if customRange != nil {
+            // A custom range has no corresponding prior pay cycle.
+            previousTotalSpent = nil
+            comparisonChange = nil
+        } else {
+            let previous = Self.interval(offset: offset - 1, plan: store.plan, calendar: calendar)
             let total = store.payments.filter { $0.isSpending && $0.date >= previous.start && $0.date < previous.end }.sum
-            return total > 0 ? total : nil
-        }()
-        let previous = ChartsModel.interval(offset: offset - 1, plan: store.plan, calendar: calendar)
-        comparisonChange = Self.fairComparison(payments: store.payments, current: interval, previous: previous, now: store.now, calendar: calendar)
+            previousTotalSpent = total > 0 ? total : nil
+            comparisonChange = Self.fairComparison(payments: store.payments, current: interval, previous: previous, now: store.now, calendar: calendar)
+        }
     }
 
     let totalSpent: Int
@@ -92,6 +116,16 @@ struct ChartsModel {
         guard prior > 0 else { return nil }
         return (Double(currentPayments.filter(\.isSpending).sum) - Double(prior)) / Double(prior)
     }
+
+    /// History's inclusive calendar days become a half-open chart interval.
+    static func interval(for range: HistoryDateRange, calendar: Calendar) -> DateInterval {
+        let start = calendar.startOfDay(for: min(range.start, range.end))
+        let last = calendar.startOfDay(for: max(range.start, range.end))
+        let end = calendar.date(byAdding: .day, value: 1, to: last) ?? last
+        return DateInterval(start: start, end: end)
+    }
+
+    var isCurrentCycle: Bool { customRange == nil && offset == 0 }
 
     /// Calendar rhythm when known; otherwise retain the original fixed-length fallback.
     static func interval(offset: Int, plan: SpendingPlan, calendar: Calendar) -> DateInterval {

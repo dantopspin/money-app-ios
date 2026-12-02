@@ -1,5 +1,9 @@
 import SwiftUI
 
+enum HistoryDestination: Hashable {
+    case charts
+}
+
 /// Every payment, grouped by day with day totals. Native List: inset grouped
 /// spacing, swipe actions, context menus and search all come from the system.
 struct HistoryView: View {
@@ -14,6 +18,8 @@ struct HistoryView: View {
     @State private var isImportPresented = false
     @State private var jumpedDay: Date?
     @State private var dateRange: HistoryDateRange?
+    @Namespace private var chartsZoom
+    @State private var destination: HistoryDestination?
 
     var body: some View {
         let sections = store.daySections(matching: searchText, tokens: tokens, filter: filter, range: dateRange)
@@ -101,6 +107,22 @@ struct HistoryView: View {
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         DateRangeButton(range: $dateRange, today: store.startOfToday)
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            destination = .charts
+                        } label: {
+                            Label { Text("Charts") } icon: { Image.app("chart.bar") }
+                        }
+                        .accessibilityLabel(Text("Charts"))
+                    }
+                    .matchedTransitionSource(id: "history.charts", in: chartsZoom)
+                }
+                .navigationDestination(item: $destination) { destination in
+                    switch destination {
+                    case .charts:
+                        ChartsView(initialCustomRange: dateRange)
+                            .navigationTransition(.zoom(sourceID: "history.charts", in: chartsZoom))
                     }
                 }
                 .sheet(isPresented: $isImportPresented) {

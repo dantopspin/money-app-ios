@@ -28,7 +28,10 @@ struct PeriodSummary: View {
     }
 
     private var periodTitle: String {
-        Self.periodTitle(interval: model.interval, offset: model.offset, calendar: model.calendar)
+        if let range = model.customRange {
+            return range.formatted(calendar: model.calendar, now: model.now, locale: locale)
+        }
+        return Self.periodTitle(interval: model.interval, offset: model.offset, calendar: model.calendar)
     }
 
     static func periodTitle(interval: DateInterval, offset: Int, calendar: Calendar) -> String {
