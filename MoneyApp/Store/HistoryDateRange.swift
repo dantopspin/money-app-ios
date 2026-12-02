@@ -37,7 +37,9 @@ struct HistoryDateRange: Equatable, Hashable, Sendable {
         }
         if let cycle, matches(cycle) { return String(localized: "Apply: This cycle", locale: locale) }
         for preset in Preset.allCases where matches(preset.range(today: today, calendar: calendar)) {
-            let title = String(localized: preset.title, locale: locale)
+            var resource = preset.title
+            resource.locale = locale
+            let title = String(localized: resource)
             return String(localized: "Apply: \(title)", locale: locale)
         }
         let title = range.formatted(calendar: calendar, now: today, locale: locale)
