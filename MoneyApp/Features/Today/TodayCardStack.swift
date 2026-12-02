@@ -33,7 +33,7 @@ struct TodayCardStack: View {
     @State private var assembly = 0
     @Environment(AppRouter.self) private var router
 
-    private var cardHeight: CGFloat { min(scaledCardHeight, 300) }
+    private var cardHeight: CGFloat { dynamicTypeSize.isAccessibilitySize ? max(320, min(scaledCardHeight, 420)) : min(scaledCardHeight, 300) }
     private var peek: CGFloat { dynamicTypeSize.isAccessibilitySize ? max(104, min(scaledPeek * 1.35, 170)) : min(scaledPeek, 96) }
     /// Where the other cards wait while one is raised: under its payments.
     private var tuckedTop: CGFloat { cardHeight + 12 + paymentsHeight + 16 }
@@ -104,11 +104,10 @@ struct TodayCardStack: View {
         return Button {
             raised = raised == card.id ? nil : card.id
         } label: {
-            StackCardFace(card: card, height: cardHeight, peek: peek, isExpanded: raised == card.id, showsFullFace: raised == card.id || (raised == nil && index == cards.count - 1))
+            StackCardFace(card: card, height: raised != nil && raised != card.id ? peek : cardHeight, peek: peek, isExpanded: raised == card.id, showsFullFace: raised == card.id || (raised == nil && index == cards.count - 1))
         }
         .buttonStyle(.pressable)
         .matchedTransitionSource(id: ZoomSource.card(editorID(of: card)), in: zoom)
-        .opacity(reduceMotion && raised != nil && raised != card.id ? 0.85 : 1)
         .scaleEffect(position.scale, anchor: .top)
         .offset(y: position.top)
         .zIndex(position.z)
@@ -139,7 +138,7 @@ struct TodayCardStack: View {
         }
         if card.id == raised { return (0, 1, 100) }
         let behind = cards.prefix(index).filter { $0.id != raised }.count
-        return (tuckedTop + CGFloat(behind) * 10, reduceMotion ? 1 : max(0.76, 0.94 - CGFloat(behind) * 0.025), Double(50 - behind))
+        return (tuckedTop + CGFloat(behind) * (peek + 6), reduceMotion || dynamicTypeSize.isAccessibilitySize ? 1 : 0.97, Double(50 - behind))
     }
 
     /// Extra gap per card while the page is pulled past its top: a fifth of the pull,
@@ -159,9 +158,8 @@ struct TodayCardStack: View {
     }
 
     private var stackHeight: CGFloat {
-        let tucked = CGFloat(max(0, cards.count - 2)) * 10
         if raised == nil { return cards.isEmpty ? 0 : cardHeight + CGFloat(max(0, cards.count - 1)) * peek }
-        return cards.count > 1 ? tuckedTop + cardHeight + tucked : cardHeight + 12 + paymentsHeight
+        return cards.count > 1 ? tuckedTop + peek + CGFloat(max(0, cards.count - 2)) * (peek + 6) : cardHeight + 12 + paymentsHeight
     }
 
     /// Runs once, on the Today that follows onboarding (`AppRouter.isArrivingFromOnboarding`).
@@ -278,23 +276,30 @@ private struct StackCardFace: View {
                 .shadow(color: Palette.obsidian.opacity(colorScheme == .dark ? 0.30 : 0.13), radius: isExpanded ? 9 : 4, y: isExpanded ? 4 : 2)
         }
         .contentShape(.rect(cornerRadius: Metrics.cardRadius))
-        .accessibilityElement(children: .ignore)
     }
 
     private var header: some View {
-        ViewThatFits(in: .horizontal) {
-            if !dynamicTypeSize.isAccessibilitySize {
-                HStack(spacing: 8) {
-                    name
-                    Spacer(minLength: 4)
-                    if !showsFullFace { compactAmount }
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                verticalHeader
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        name
+                        Spacer(minLength: 4)
+                        if !showsFullFace { compactAmount }
+                    }
+                    verticalHeader
                 }
             }
-            VStack(alignment: .leading, spacing: 2) {
-                name
-                if !showsFullFace { compactAmount }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var verticalHeader: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            name
+            if !showsFullFace { compactAmount }
         }
     }
 
