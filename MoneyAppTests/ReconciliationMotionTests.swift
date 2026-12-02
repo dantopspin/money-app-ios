@@ -27,6 +27,27 @@ struct SetAsideStepperTests {
         #expect(steps == (upper + abs(delta) - 1) / abs(delta))
     }
 
+    /// Found in the simulator: a 3 s hold fired the action ten times but moved one
+    /// step, because each repeat added the step to the amount the view last drew.
+    @Test("Repeats before a redraw each add a step, and stop at the bound")
+    func repeatsBuildOnTheSavedAmount() {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let start = calendar.startOfDay(for: now)
+        let end = calendar.date(byAdding: .day, value: 30, to: start) ?? start
+        let plan = SpendingPlan(limit: Money(minorUnits: 10_000, currencyCode: "GBP"), start: start, end: end)
+        let store = MoneyStore(snapshot: MoneySnapshot(cards: [], payments: [], bills: [], plan: plan, checkItems: []), now: now, calendar: calendar)
+
+        for _ in 0..<10 { store.stepSetAside(by: 2_000) }
+        #expect(store.plan.setAside == store.maxSetAside)
+
+        for _ in 0..<3 { store.stepSetAside(by: -2_000) }
+        #expect(store.plan.setAside == store.maxSetAside - 6_000)
+
+        for _ in 0..<10 { store.stepSetAside(by: -2_000) }
+        #expect(store.plan.setAside == nil)
+    }
+
     @Test("Huge amounts and bounds don't overflow")
     func overflow() {
         #expect(PlanSetAsideStepper.stepped(Int.max - 1, by: 500, max: Int.max) == Int.max)

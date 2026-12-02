@@ -7,7 +7,10 @@ struct PlanSetAsideStepper: View {
     let maxSetAside: Int
     let step: Int
     let currencyCode: String
-    let onCommit: @MainActor (Int) -> Void
+    /// Takes the step, + or −, not the new amount: while the button is held, the
+    /// repeats come in before `setAside` here catches up, so the owner adds the step
+    /// to what it has saved.
+    let onStep: @MainActor (Int) -> Void
 
     @Environment(\.locale) private var locale
 
@@ -58,11 +61,11 @@ struct PlanSetAsideStepper: View {
     }
 
     private func less() {
-        onCommit(Self.stepped(setAside, by: -step, max: maxSetAside))
+        onStep(-step)
     }
 
     private func more() {
-        onCommit(Self.stepped(setAside, by: step, max: maxSetAside))
+        onStep(step)
     }
 
     /// One step from `value`, kept within 0...max. Saturating, so a held button on a

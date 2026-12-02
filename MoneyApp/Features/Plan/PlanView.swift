@@ -33,7 +33,7 @@ struct PlanView: View {
                             maxSetAside: store.maxSetAside,
                             step: PlanSplit.step(limit: store.plan.limit.minorUnits, currencyCode: store.currencyCode),
                             currencyCode: store.currencyCode
-                        ) { store.setAside($0) }
+                        ) { store.stepSetAside(by: $0) }
                         PlanDailyRate(
                             daily: previewDaily,
                             days: store.daysUntilPayday,
