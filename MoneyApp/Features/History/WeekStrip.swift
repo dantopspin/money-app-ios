@@ -16,6 +16,7 @@ struct WeekStrip: View {
 
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visibleWeek: Date?
 
     var body: some View {
@@ -26,7 +27,7 @@ struct WeekStrip: View {
                 Text(visibleWeek ?? today, format: .dateTime.month(.wide).year())
                     .font(.caption)
                     .foregroundStyle(Palette.iron)
-                    .contentTransition(.numericText())
+                    .contentTransition(reduceMotion ? .opacity : .numericText())
                     .animation(.appSnappy, value: visibleWeek)
                 Spacer()
             }
@@ -80,7 +81,7 @@ struct WeekStrip: View {
                         if isSelected {
                             Circle()
                                 .fill(Palette.ink)
-                                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                                .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
                         }
                     }
 
@@ -93,6 +94,8 @@ struct WeekStrip: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .accessibilityShowsLargeContentViewer { Text(day, format: .dateTime.weekday(.wide).day().month()) }
         .disabled(isFuture)
         .opacity(isFuture ? 0.35 : 1)
         .animation(.appSnappy, value: isSelected)

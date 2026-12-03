@@ -26,8 +26,9 @@ struct PlanSplitBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// What was put aside when the current drag began; nil when not dragging.
     @State private var dragStart: Int?
-    /// Counts crossings of snapped amount steps.
+    /// Counts meaningful drag milestones, with a monotonic feedback cooldown.
     @State private var selectionTicks = 0
+    @State private var lastTickAt: ContinuousClock.Instant?
     @State private var cancellationTask: Task<Void, Never>?
     @State private var dragGeneration = 0
     /// True only while the finger is down. Resets by itself when the system cancels the
@@ -51,7 +52,7 @@ struct PlanSplitBar: View {
 
             ZStack(alignment: .leading) {
                 HStack(spacing: gap) {
-                    block(title: "Bills", amount: bills, detail: billsDetail, fill: Palette.care.opacity(0.18), text: Palette.careText)
+                    block(title: "Bills", amount: bills, detail: billsDetail, fill: Palette.care.opacity(0.18), text: Palette.ink)
                         .frame(width: geometry.billsWidth)
                         .clipShape(.rect(topLeadingRadius: Metrics.cardRadius, bottomLeadingRadius: Metrics.cardRadius, bottomTrailingRadius: Metrics.chipRadius, topTrailingRadius: Metrics.chipRadius))
                     slot(saved: saved)
@@ -86,7 +87,7 @@ struct PlanSplitBar: View {
             }
         }
         .onDisappear(perform: endDrag)
-        // One selection tick only when the snapped amount changes.
+        // At most one selection tick per meaningful milestone crossing.
         .haptic(.selection, trigger: selectionTicks)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Put aside before payday"))
@@ -122,7 +123,7 @@ struct PlanSplitBar: View {
                     max: maxSetAside,
                     step: step
                 )
-                if next != (live ?? setAside) { selectionTicks += 1 }
+                tickMilestone(from: live ?? setAside, to: next)
                 var transaction = Transaction(animation: nil)
                 transaction.disablesAnimations = true
                 withTransaction(transaction) { live = next }
@@ -153,12 +154,26 @@ struct PlanSplitBar: View {
         cancellationTask = nil
         live = nil
         dragStart = nil
+        lastTickAt = nil
+    }
+
+    private func tickMilestone(from previous: Int, to next: Int) {
+        guard maxSetAside > 0, previous != next else { return }
+        // Use Decimal to avoid overflowing Int when computing percentage buckets.
+        func bucket(_ value: Int) -> Int {
+            NSDecimalNumber(decimal: Decimal(value) * 10 / Decimal(maxSetAside)).intValue
+        }
+        guard next == 0 || next == maxSetAside || bucket(previous) != bucket(next) else { return }
+        let now = ContinuousClock.now
+        if let lastTickAt, lastTickAt.duration(to: now) < .milliseconds(120) { return }
+        lastTickAt = now
+        selectionTicks &+= 1
     }
 
     // MARK: Pieces
 
     /// One coloured block, words at the bottom. When the block is too thin for its
-    /// title, only the amount shows; thinner still, the words scale down.
+    /// title, show the full or compact amount, then an unlabelled segment.
     private func block(title: LocalizedStringResource, amount: Int, detail: Text?, fill: Color, text: Color, horizontalPadding: CGFloat = 12) -> some View {
         fill
             .overlay(alignment: .bottomLeading) {
@@ -174,9 +189,10 @@ struct PlanSplitBar: View {
                         }
                     }
                     amountText(amount)
+                    amountText(amount, compact: true)
+                    Color.clear
                 }
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
                 .foregroundStyle(text)
                 .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, 12)
@@ -187,7 +203,7 @@ struct PlanSplitBar: View {
     /// Put aside: a filled block once there's money in it, an empty dashed slot at £0.
     private func slot(saved: Int) -> some View {
         let shape = RoundedRectangle(cornerRadius: Metrics.chipRadius)
-        return block(title: "Put aside", amount: saved, detail: nil, fill: saved > 0 ? Palette.ok.opacity(0.22) : .clear, text: Palette.ok, horizontalPadding: 4)
+        return block(title: "Put aside", amount: saved, detail: nil, fill: saved > 0 ? Palette.ok.opacity(0.22) : .clear, text: Palette.ink, horizontalPadding: 4)
             .clipShape(shape)
             .overlay {
                 shape
@@ -195,9 +211,9 @@ struct PlanSplitBar: View {
             }
     }
 
-    /// 20 pt: large text, so the green amount passes contrast on the page.
-    private func amountText(_ amount: Int) -> some View {
-        Text(money(amount))
+    /// The same typography for full and localized compact amounts.
+    private func amountText(_ amount: Int, compact: Bool = false) -> some View {
+        Text(compact ? Money(minorUnits: amount, currencyCode: currencyCode).compactFormatted(locale: locale) : money(amount))
             .font(.sectionTitle)
             .monospacedDigit()
             // The bar's own animation moves the blocks; the digits roll with it.

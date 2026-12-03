@@ -141,7 +141,6 @@ struct AddPaymentSheet: View {
         .presentationDetents([.large])
         .presentationBackground(Palette.ground)
         .presentationDragIndicator(.visible)
-        .haptic(.impact(weight: .light, intensity: 0.6), trigger: model.keyTicks)
         .haptic(.error, trigger: model.refusedTicks)
         .task { model.start(in: store) }
         .task(id: transferPair) {

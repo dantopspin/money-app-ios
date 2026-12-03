@@ -39,7 +39,11 @@ struct CategoryBreakdownCard: View {
                         selectedCategory = selectedCategory == slice.category ? nil : slice.category
                     }
                 } label: {
-                    HStack(spacing: 8) {
+                    let layout = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                        : AnyLayout(HStackLayout(spacing: 8))
+                    layout {
+                        HStack(spacing: 8) {
                         RoundedRectangle(cornerRadius: Metrics.swatchRadius)
                             .fill(ChartStyle.fill(for: slice.category, withoutColor: withoutColor, scheme: scheme, custom: store.categoryDetails(slice.category)))
                             .frame(width: 12, height: 12)
@@ -48,14 +52,17 @@ struct CategoryBreakdownCard: View {
                             .accessibilityHidden(true)
                         Text(store.categoryName(slice.category))
                             .font(.rowDetail)
-                        Spacer(minLength: 4)
-                        VStack(alignment: .trailing, spacing: 2) {
+                        }
+                        if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 4) }
+                        VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                             Text(Money(minorUnits: slice.total, currencyCode: currencyCode).formatted(locale: locale))
                                 .font(.rowValue)
+                                .layoutPriority(1)
                             Text(share(slice))
                                 .font(.caption)
                                 .foregroundStyle(Palette.iron)
                         }
+                        .layoutPriority(1)
                     }
                     .foregroundStyle(Palette.ink)
                     .frame(minHeight: Metrics.minTapTarget)

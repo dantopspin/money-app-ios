@@ -78,7 +78,6 @@ struct TodayCardStack: View {
         }
         .onChange(of: raised) { _, target in choreograph(to: target) }
         .onChange(of: reduceMotion) { _, _ in choreograph(to: raised) }
-        .haptic(.selection, trigger: raised)
     }
 
     private var header: some View {
@@ -223,14 +222,14 @@ struct TodayCardStack: View {
         motionGeneration += 1
         let generation = motionGeneration
         let animation: Animation = reduceMotion ? .appSmooth : .appCard
-        withAnimation(.appSnappy, completionCriteria: .removed) {
+        withAnimation(.appSnappy, completionCriteria: .logicallyComplete) {
             panel = nil
         } completion: {
-            guard motionGeneration == generation else { return }
-            withAnimation(reduceMotion ? nil : animation, completionCriteria: .removed) {
+            guard motionGeneration == generation, raised == target else { return }
+            withAnimation(reduceMotion ? nil : animation, completionCriteria: .logicallyComplete) {
                 displayed = target
             } completion: {
-                guard motionGeneration == generation, let target else { return }
+                guard motionGeneration == generation, raised == target, displayed == target, let target else { return }
                 withAnimation(.appSmooth) { panel = target }
             }
         }

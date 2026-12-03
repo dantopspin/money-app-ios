@@ -56,6 +56,7 @@ struct ContrastTests {
 
     @Test("Every text colour clears 4.5:1 on every surface, and 7:1 with Increase Contrast")
     func textMeetsItsFloor() {
+        splitBarCompositeContrast()
         for trait in Self.traits {
             let floor = trait.name.contains("contrast") ? 7.0 : 4.5
             for text in Self.textColors {
@@ -66,6 +67,27 @@ struct ContrastTests {
                         "\(text.name) on \(background.name), \(trait.name): \(Self.rounded(ratio)) is under \(floor)"
                     )
                 }
+            }
+        }
+    }
+
+    // The split bar is drawn directly on Palette.ground, not an opaque card.
+    private func splitBarCompositeContrast() {
+        for trait in Self.traits {
+            let floor = trait.name.contains("contrast") ? 7.0 : 4.5
+            let ground = Self.components(of: Palette.ground, in: trait.value)
+            let ink = Self.components(of: Palette.ink, in: trait.value)
+            for (name, color, opacity) in [("Bills", Palette.care, 0.18), ("Put aside", Palette.ok, 0.22)] {
+                let fill = Self.components(of: color, in: trait.value)
+                let alpha = fill.alpha * opacity
+                let surface = Self.rgbLuminance(
+                    red: fill.red * alpha + ground.red * (1 - alpha),
+                    green: fill.green * alpha + ground.green * (1 - alpha),
+                    blue: fill.blue * alpha + ground.blue * (1 - alpha)
+                )
+                let foreground = Self.rgbLuminance(red: ink.red, green: ink.green, blue: ink.blue)
+                let ratio = (max(surface, foreground) + 0.05) / (min(surface, foreground) + 0.05)
+                #expect(ratio >= floor, "\(name), \(trait.name): \(Self.rounded(ratio)) is under \(floor)")
             }
         }
     }

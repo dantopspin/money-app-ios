@@ -38,7 +38,7 @@ struct CheckListSheet: View {
                             Text("All checked")
                         } icon: {
                             Image.app("checkmark.circle")
-                                .transition(.symbolEffect(.drawOn))
+                                .transition(.symbolEffect(.drawOn)) // design-lint: ignore — system symbol transition respects Reduce Motion.
                         }
                     } description: {
                         Text("New payments the app catches will wait here.")
