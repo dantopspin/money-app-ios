@@ -2,13 +2,27 @@ name: Design lint
 
 on:
   push:
-    branches: [main]
+    branches-ignore: [screenshots]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
 
 jobs:
   design-lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify protected monetization files (PR)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff --exit-code "$BASE...$HEAD" -- \
+            ':(glob)**/TrialStep.swift' ':(glob)**/SubscriptionTerms.swift' \
+            ':(glob)**/ProPlansView.swift' ':(glob)**/PurchaseManager.swift'
       - name: Check the design system
         run: python3 Scripts/design_lint.py
