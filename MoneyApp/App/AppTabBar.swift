@@ -94,6 +94,7 @@ struct AppTabBar: View {
             Image.app("plus")
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(Palette.inkInverse)
+                .accessibilityLabel(isAddMenuOpen ? Text("Close") : Text("Add payment"))
                 .symbolEffect(.bounce, options: .nonRepeating, value: saves)
                 .symbolEffectsRemoved(reduceMotion)
                 .scaleEffect(reduceMotion || entranceSettled ? 1 : 0.88)
