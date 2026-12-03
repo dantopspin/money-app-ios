@@ -72,7 +72,8 @@ struct CalculatorTests {
     @Test("Equals commits a sequential calculation")
     func equalsCommits() {
         var input = typed([.digit(1), .digit(0), .operation(.divide), .digit(3)])
-        #expect(input.press(.equals))
+        let accepted = input.press(.equals)
+        #expect(accepted)
         #expect(input.minorUnits == 333)
         #expect(input.pendingExpression == nil)
         #expect(input.canCommit)
@@ -82,10 +83,13 @@ struct CalculatorTests {
     func invalidExpressions() {
         var input = typed([.digit(9), .operation(.divide)])
         #expect(!input.canCommit)
-        #expect(input.press(.digit(0)))
+        let zeroAccepted = input.press(.digit(0))
+        #expect(zeroAccepted)
         #expect(!input.canCommit)
-        #expect(!input.press(.equals))
-        #expect(!input.press(.operation(.add)))
+        let equalsAccepted = input.press(.equals)
+        #expect(!equalsAccepted)
+        let operatorAccepted = input.press(.operation(.add))
+        #expect(!operatorAccepted)
     }
 
     @Test("Yen can still be multiplied by a decimal: ¥1000 × 1.5 = ¥1500")
