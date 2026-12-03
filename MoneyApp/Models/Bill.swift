@@ -24,6 +24,8 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
     /// When it was paid this period. `nil` means unpaid.
     var paidOn: Date?
     var systemImage: String
+    /// Nil is the legacy built-in Bills category.
+    var category: SpendCategory?
     /// Stable series identity and original calendar anchor; legacy bills seed their own series.
     var seriesID: UUID?
     var scheduleAnchor: Date?
@@ -38,7 +40,8 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
         dueDate: Date,
         repeats: Repeat = .monthly,
         paidOn: Date? = nil,
-        systemImage: String = "doc.text"
+        systemImage: String = "doc.text",
+        category: SpendCategory? = nil
     ) {
         self.id = id
         self.name = name
@@ -47,6 +50,7 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
         self.repeats = repeats
         self.paidOn = paidOn
         self.systemImage = systemImage
+        self.category = category
     }
 
     /// Frozen estimate for the obligation, in the plan currency.

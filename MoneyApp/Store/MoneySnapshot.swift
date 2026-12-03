@@ -11,9 +11,10 @@ struct MoneySnapshot: Codable, Sendable {
     /// is too old to understand and refuse to touch it.
     ///
     /// Bump it when a change can't survive that round trip.
-    static let currentVersion = 6
+    static let currentVersion = 7
 
     var version: Int
+    var customCategories: [CustomCategory]
     var cards: [Card]
     var payments: [Payment]
     var bills: [Bill]
@@ -41,9 +42,11 @@ struct MoneySnapshot: Codable, Sendable {
         things: [OwnedThing] = [],
         archivedCycles: [CycleSummary] = [],
         unseenCycleSummary: CycleSummary? = nil,
-        defaultCardID: Card.ID? = nil
+        defaultCardID: Card.ID? = nil,
+        customCategories: [CustomCategory] = []
     ) {
         self.version = version
+        self.customCategories = customCategories
         self.cards = cards
         self.payments = payments
         self.bills = bills
@@ -78,7 +81,7 @@ struct MoneySnapshot: Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version
+        case version, customCategories
         case cards, payments, bills, plan, checkItems, debts, things
         case archivedCycles, unseenCycleSummary, defaultCardID
     }
@@ -94,6 +97,7 @@ struct MoneySnapshot: Codable, Sendable {
         // Files written before versioning carry no number and are version 0.
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 0
         guard version <= MoneySnapshot.currentVersion else { throw TooNew(version: version) }
+        customCategories = try container.decodeIfPresent([CustomCategory].self, forKey: .customCategories) ?? []
         cards = try container.decode([Card].self, forKey: .cards)
         payments = try container.decode([Payment].self, forKey: .payments)
         bills = try container.decode([Bill].self, forKey: .bills)

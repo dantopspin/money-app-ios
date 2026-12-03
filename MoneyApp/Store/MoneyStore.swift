@@ -5,6 +5,7 @@ import Observation
 @MainActor
 @Observable
 final class MoneyStore {
+    private(set) var customCategories: [CustomCategory] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     var cards: [Card] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     var payments: [Payment] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     var bills: [Bill] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
@@ -89,6 +90,7 @@ final class MoneyStore {
         self.writer = writer
         self.loadFailure = loadFailure
         self.isWriteBlocked = loadFailure != nil
+        customCategories = snapshot.customCategories
         cards = snapshot.cards
         payments = snapshot.payments
         bills = CycleRoller.materialize(snapshot.bills, before: snapshot.plan.end, calendar: calendar)
@@ -222,6 +224,7 @@ final class MoneyStore {
         cards = [card]
         defaultCardID = card.id
         payments = []
+        customCategories = []
         checkItems = []
         debts = []
         things = []
@@ -276,7 +279,8 @@ final class MoneyStore {
             things: things,
             archivedCycles: archivedCycles,
             unseenCycleSummary: unseenCycleSummary,
-            defaultCardID: defaultCardID
+            defaultCardID: defaultCardID,
+            customCategories: customCategories
         )
     }
 
@@ -399,6 +403,7 @@ final class MoneyStore {
 
     private func apply(_ snapshot: MoneySnapshot) {
         clearTransientState()
+        customCategories = snapshot.customCategories
         cards = snapshot.cards
         payments = snapshot.payments
         bills = CycleRoller.materialize(snapshot.bills, before: snapshot.plan.end, calendar: calendar)
@@ -431,5 +436,109 @@ final class MoneyStore {
             guard !Task.isCancelled else { return }
             self?.lastChange = nil
         }
+    }
+}
+
+// MARK: Custom category metadata and atomic reassignment
+
+extension MoneyStore {
+    enum CategoryProblem: Error, Equatable {
+        case writeBlocked, invalidNameOrSymbol, duplicateName, notFound, invalidReplacement, limitOverflow
+    }
+
+    func categoryDetails(_ category: SpendCategory) -> CustomCategory? {
+        guard case .custom(let id) = category else { return nil }
+        return customCategories.first { $0.id == id }
+    }
+
+    func categories(isIncome: Bool) -> [SpendCategory] {
+        (isIncome ? SpendCategory.incoming : SpendCategory.spending)
+            + customCategories.filter { $0.isIncome == isIncome }.map(\.category)
+    }
+
+    func categoryName(_ category: SpendCategory) -> String {
+        categoryDetails(category)?.name ?? String(localized: category.title)
+    }
+
+    func categorySymbol(_ category: SpendCategory) -> String {
+        categoryDetails(category)?.systemImage ?? category.systemImage
+    }
+
+    private func validatedCategory(id: UUID, name: String, symbol: String, tint: CustomCategory.Tint, isIncome: Bool) throws -> CustomCategory {
+        guard !isWriteBlocked else { throw CategoryProblem.writeBlocked }
+        guard let candidate = CustomCategory(id: id, name: name, systemImage: symbol, tint: tint, isIncome: isIncome) else {
+            throw CategoryProblem.invalidNameOrSymbol
+        }
+        func normalized(_ value: String) -> String {
+            value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        }
+        let key = normalized(candidate.name)
+        guard !customCategories.contains(where: { $0.id != id && normalized($0.name) == key }),
+              !SpendCategory.allCases.contains(where: { normalized(String(localized: $0.title)) == key || normalized($0.rawValue) == key }) else {
+            throw CategoryProblem.duplicateName
+        }
+        return candidate
+    }
+
+    @discardableResult
+    func addCategory(name: String, symbol: String, tint: CustomCategory.Tint, isIncome: Bool = false) throws -> CustomCategory {
+        let value = try validatedCategory(id: UUID(), name: name, symbol: symbol, tint: tint, isIncome: isIncome)
+        customCategories.append(value)
+        persist()
+        return value
+    }
+
+    @discardableResult
+    func updateCategory(id: UUID, name: String, symbol: String, tint: CustomCategory.Tint) throws -> CustomCategory {
+        guard let index = customCategories.firstIndex(where: { $0.id == id }) else { throw CategoryProblem.notFound }
+        let value = try validatedCategory(id: id, name: name, symbol: symbol, tint: tint, isIncome: customCategories[index].isIncome)
+        customCategories[index] = value
+        persist()
+        return value
+    }
+
+    /// Validate everything before changing any record; one snapshot contains every reassignment.
+    func deleteCategory(id: UUID, replacement: SpendCategory = .other) throws {
+        guard !isWriteBlocked else { throw CategoryProblem.writeBlocked }
+        guard let old = customCategories.first(where: { $0.id == id }) else { throw CategoryProblem.notFound }
+        let category = old.category
+        guard replacement != category, categories(isIncome: old.isIncome).contains(replacement) else {
+            throw CategoryProblem.invalidReplacement
+        }
+        // Bills and category limits are spending records even if malformed data
+        // previously associated them with an income category.
+        let expenseReplacement = categories(isIncome: false).contains(replacement) ? replacement : .other
+        var nextPlan = plan
+        if let limit = nextPlan.categoryLimits.removeValue(forKey: category) {
+            let (sum, overflow) = (nextPlan.categoryLimits[expenseReplacement] ?? 0).addingReportingOverflow(limit)
+            guard !overflow else { throw CategoryProblem.limitOverflow }
+            nextPlan.categoryLimits[expenseReplacement] = sum
+        }
+        let nextPayments = payments.map { payment -> Payment in
+            guard payment.category == category else { return payment }
+            var value = payment
+            value.category = categories(isIncome: payment.kind == .moneyIn).contains(replacement) ? replacement : .other
+            return value
+        }
+        let nextBills = bills.map { bill -> Bill in
+            guard bill.category == category else { return bill }
+            var value = bill
+            value.category = expenseReplacement
+            value.systemImage = categorySymbol(expenseReplacement)
+            return value
+        }
+        let nextCheckItems = checkItems.map { item -> CheckItem in
+            guard item.suggestedCategory == category else { return item }
+            var value = item
+            value.suggestedCategory = expenseReplacement
+            return value
+        }
+        clearUndo()
+        payments = nextPayments
+        bills = nextBills
+        plan = nextPlan
+        checkItems = nextCheckItems
+        customCategories.removeAll { $0.id == id }
+        persist()
     }
 }
