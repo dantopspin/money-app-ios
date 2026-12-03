@@ -59,6 +59,7 @@ genuinely in progress (listening, syncing, reading a receipt).
 | A card in the stack | Card editor | `ZoomSource.card(uuid)` |
 | Stack's + Card | New card editor | `ZoomSource.card("new")` |
 | History dates button | Date range sheet | existing, local |
+| Plan payday pill | Edit plan sheet | `ZoomSource.payday` (window namespace, local fallback for previews) |
 
 Swiping a sheet down shrinks it back into its source interactively. With no source
 on screen (widget link, notification) the system falls back to the plain sheet.
@@ -169,7 +170,7 @@ VoiceOver: the reveal shows its end state and reads the sum as one sentence.
 
 ## Checking
 
-CI builds, tests and screenshots every push, but it can't judge motion. On a
+Draft CI runs lint; ready-for-review CI builds, tests and captures light/dark screenshots (see `docs/CI.md`), but it can't judge motion. On a
 physical iPhone, check each P0 item with Slow Animations, Reduce Motion, the largest
 text size and VoiceOver, and profile Today while pulling the stack (Instruments →
 SwiftUI: only `TodayCardStack` should update per frame).
