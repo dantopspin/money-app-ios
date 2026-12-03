@@ -60,7 +60,7 @@ struct TodayCardStack: View {
                         .padding(.top, cardHeight + 12)
                         .zIndex(75)
                         .accessibilitySortPriority(75)
-                        .transition(.opacity)
+                        .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
                 }
             }
             // Reserve the final scroll extent immediately; animate only the cards' transforms.
@@ -83,15 +83,20 @@ struct TodayCardStack: View {
 
     private var header: some View {
         HStack {
-            Text(raisedName ?? String(localized: "Cards"))
-                .font(.sectionTitle)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .clipped()
-                .contentTransition(.identity)
-                .animation(nil, value: raisedName)
-                .accessibilityAddTraits(.isHeader)
+            ZStack(alignment: .leading) {
+                Text(raisedName ?? String(localized: "Cards"))
+                    .font(.sectionTitle)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .id(raisedName)
+                    .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .clipped()
+            .animation(.appSmooth, value: raisedName)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(raisedName ?? String(localized: "Cards")))
+            .accessibilityAddTraits(.isHeader)
             Spacer()
             if let raised, raised != .all {
                 Button { onEdit(raised) } label: {

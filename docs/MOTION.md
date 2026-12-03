@@ -78,7 +78,9 @@ on screen (widget link, notification) the system falls back to the plain sheet.
   - completion-driven handoff clears payments before moving the deck and reveals
     them after it settles; stale completions cannot restore the wrong selection.
   - the aggregate foreground stays full-face without an animated mask; header
-    title swaps in one clipped layout slot without text interpolation;
+    title and payment panel use native blur-replace (opacity with Reduce Motion);
+    the title stays inside one clipped layout slot. Today uses a soft bottom
+    scroll-edge effect behind its floating controls;
   - the card editor zooms out of the card it edits.
 - **Performance**: the pull is stored in `StackStretch`, read only by the stack, so a
   pull reruns the stack's body and nothing else on Today.
