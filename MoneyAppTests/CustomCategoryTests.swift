@@ -108,7 +108,7 @@ struct CustomCategoryTests {
         store.payments = [Payment(amount: Money(minorUnits: 1234, currencyCode: "GBP"),
                                   category: category.category, cardID: card.id)]
         store.plan.categoryLimits = [category.category: 2500]
-        let original = store.snapshot()
+        let original = store.snapshot
         let encoded = try JSONEncoder().encode(original)
         let decoded = try JSONDecoder().decode(MoneySnapshot.self, from: encoded)
         #expect(decoded.version == 7)
@@ -122,7 +122,7 @@ struct CustomCategoryTests {
     func legacySnapshotCompatibility() throws {
         let store = makeStore()
         let card = Card(name: "Legacy", currencyCode: "GBP", tint: .violet, openingBalance: 10000)
-        var legacy = store.snapshot()
+        var legacy = store.snapshot
         legacy.version = 6
         legacy.cards = [card]
         legacy.payments = [Payment(amount: Money(minorUnits: 250, currencyCode: "GBP"),
