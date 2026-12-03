@@ -7,6 +7,7 @@ import SwiftUI
 struct PlanView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
+    @Namespace private var paydayZoom
     /// The one sheet Plan shows, if any.
     @State private var sheet: PlanSheet?
     /// The split's value while its handle is being dragged, so the number above follows.
@@ -80,6 +81,9 @@ struct PlanView: View {
                 switch sheet {
                 case .share: SharePlanSheet()
                 case .addBill: AddBillSheet()
+                case .payday:
+                    EditPlanSheet(plan: store.plan)
+                        .navigationTransition(.zoom(sourceID: ZoomSource.payday, in: paydayZoom))
                 }
             }
         }
@@ -111,15 +115,23 @@ struct PlanView: View {
     }
 
     private var paydayPill: some View {
-        Label {
-            Text("Payday \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale)))")
-        } icon: {
-            Image.app("calendar").foregroundStyle(Palette.violetText)
+        Button { sheet = .payday } label: {
+            Label {
+                Text("Payday \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale)))")
+            } icon: {
+                Image.app("calendar").foregroundStyle(Palette.violetText)
+            }
+            .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 36)
+            .background(Palette.paper, in: .capsule)
+            .frame(minHeight: Metrics.minTapTarget)
+            .contentShape(.rect)
         }
-        .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
-        .padding(.horizontal, 12)
-        .frame(minHeight: 36)
-        .background(Palette.paper, in: .capsule)
+        .buttonStyle(.pressable)
+        .accessibilityHint(Text("Edit payday and pay cycle"))
+        .matchedTransitionSource(id: ZoomSource.payday, in: paydayZoom)
     }
 
     private var billsSection: some View {
@@ -301,7 +313,7 @@ private struct PlanDailyRate: View {
 }
 
 private enum PlanSheet: Identifiable {
-    case addBill, share
+    case addBill, share, payday
 
     var id: Self { self }
 }

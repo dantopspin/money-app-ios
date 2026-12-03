@@ -6,6 +6,7 @@ import SwiftUI
 struct Keypad: View {
     let allowsDecimal: Bool
     var showsOperators = true
+    var compact = false
     /// Digit keys' fill: Bone on a white page, Paper on the Add sheet's grey ground.
     var keyFill: Color = Palette.bone
     let onKey: @MainActor (AmountInput.Key) -> Void
@@ -23,7 +24,7 @@ struct Keypad: View {
     ]
 
     var body: some View {
-        Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+        Grid(horizontalSpacing: 8, verticalSpacing: compact ? 6 : 8) {
             ForEach(digitRows.indices, id: \.self) { row in
                 GridRow {
                     ForEach(digitRows[row], id: \.self) { key in
@@ -32,13 +33,14 @@ struct Keypad: View {
                             decimalSeparator: decimalSeparator,
                             isEnabled: key != .decimal || allowsDecimal,
                             style: .digit,
-                            keyFill: keyFill
+                            keyFill: keyFill,
+                            maxKeyHeight: compact ? 54 : 64
                         ) {
                             onKey(key)
                         }
                     }
                     if showsOperators {
-                        KeypadKeyButton(key: operators[row], decimalSeparator: decimalSeparator, isEnabled: true, style: .operation, keyFill: keyFill) {
+                        KeypadKeyButton(key: operators[row], decimalSeparator: decimalSeparator, isEnabled: true, style: .operation, keyFill: keyFill, maxKeyHeight: compact ? 54 : 64) {
                             onKey(operators[row])
                         }
                         .gridColumnAlignment(.trailing)
@@ -62,13 +64,14 @@ private struct KeypadKeyButton: View {
     let style: Style
     /// The digit keys' fill, from `Keypad.keyFill`.
     let keyFill: Color
+    let maxKeyHeight: CGFloat
     let action: @MainActor () -> Void
 
     var body: some View {
         Button(action: action) {
             label
                 .font(style == .digit ? .medeo(28, weight: .medium, relativeTo: .title) : .medeo(24, weight: .medium, relativeTo: .title2))
-                .frame(maxWidth: style == .digit ? .infinity : 64, minHeight: Metrics.minTapTarget, maxHeight: 64)
+                .frame(maxWidth: style == .digit ? .infinity : 64, minHeight: Metrics.minTapTarget, maxHeight: maxKeyHeight)
                 .frame(minWidth: style == .operation ? Metrics.minTapTarget : nil)
                 .background(style == .digit ? keyFill : Palette.lavender, in: .rect(cornerRadius: Metrics.tileRadius))
                 .contentShape(.rect(cornerRadius: Metrics.tileRadius))

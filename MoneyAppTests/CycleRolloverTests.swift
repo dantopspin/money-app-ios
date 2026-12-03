@@ -423,4 +423,15 @@ struct ScheduleManagementTests {
         #expect(store.bills.filter { $0.recurringID == bill.id }.count == 1)
         #expect(CycleRoller.materialize(store.bills, before: store.plan.end, calendar: store.calendar) == store.bills)
     }
+    @Test("Saving an unchanged clamped monthly payday keeps its original anchor")
+    func unchangedPaydayKeepsAnchor() {
+        let store = makeStore(now: date(2027, 2, 1))
+        store.updatePlan(payday: date(2027, 2, 28), rhythm: .monthly)
+        store.plan.monthlyAnchorDay = 31
+        store.updatePlan(payday: store.plan.end, rhythm: .monthly)
+        #expect(store.plan.monthlyAnchorDay == 31)
+        store.now = store.plan.end
+        #expect(store.rollCyclesIfNeeded())
+        #expect(calendar.component(.day, from: store.plan.end) == 31)
+    }
 }

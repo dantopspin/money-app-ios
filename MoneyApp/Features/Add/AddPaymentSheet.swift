@@ -26,7 +26,7 @@ struct AddPaymentSheet: View {
         @Bindable var model = model
 
         NavigationStack {
-            VStack(spacing: 12) {
+            VStack(spacing: 8) {
                 ScrollView {
                     VStack(spacing: 12) {
 
@@ -68,17 +68,17 @@ struct AddPaymentSheet: View {
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .defaultScrollAnchor(.center, for: .alignment)
-                VStack(spacing: 10) {
+                VStack(spacing: 6) {
                     PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil && (model.kind != .move || transferReady), action: save)
                         .containerHorizontalMargins()
 
                     // Three columns, as on the board: no calculator keys here.
                     if !isReceivedAmountFocused && !isNoteFocused {
-                        Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, keyFill: Palette.paper, onKey: model.press)
+                        Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, compact: true, keyFill: Palette.paper, onKey: model.press)
                             .containerHorizontalMargins()
                     }
                 }
-                .padding(.bottom, 8)
+                .padding(.bottom, 4)
             }
             // As on the board: grey ground, with white keys, chips and pills on it.
             .containerBackground(Palette.ground, for: .navigation)

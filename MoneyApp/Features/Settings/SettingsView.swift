@@ -141,6 +141,7 @@ struct SettingsView: View {
 
             Section {
                 ShortcutsLink()
+                    .frame(maxWidth: .infinity)
                 ShareLink(
                     item: PaymentsCSVFile(payments: store.payments, cards: store.cards),
                     preview: SharePreview("Payments.csv", image: Image.app("tablecells"))

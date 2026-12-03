@@ -18,6 +18,7 @@ enum ZoomSource {
     static let checkList = "zoom.checkList"
     static let charts = "zoom.charts"
     static let settings = "zoom.settings"
+    static let payday = "zoom.payday"
 
     /// A card in Today's stack, or the stack's + Card button for a new one.
     /// Takes `CardEditorTarget.id`: the card's UUID string, or "new".

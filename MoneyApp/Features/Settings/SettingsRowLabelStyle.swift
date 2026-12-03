@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Settings rows: the icon on a small tile, then the title, as on the board.
+/// Settings rows: aligned purple icons without a background; explicit status styles may retain a tile.
 struct SettingsRowLabelStyle: LabelStyle {
-    var tile: Color = Palette.bone
-    var tint: Color = Palette.ink
+    var tile: Color = .clear
+    var tint: Color = Palette.violetText
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = 36
 
     func makeBody(configuration: Configuration) -> some View {

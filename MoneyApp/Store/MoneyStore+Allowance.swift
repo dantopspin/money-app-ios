@@ -86,9 +86,12 @@ extension MoneyStore {
     /// cards moving in and out of the daily number.
     func updatePlan(payday: Date, rhythm: PayRhythm) {
         let end = max(calendar.startOfDay(for: payday), calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday)
+        let keepAnchor = rhythm == .monthly && plan.rhythm == .monthly
+            && calendar.isDate(end, inSameDayAs: plan.end)
+        let anchor = keepAnchor ? plan.resolvedMonthlyAnchor(calendar: calendar) : calendar.component(.day, from: end)
         plan.end = end
         plan.rhythm = rhythm
-        plan.monthlyAnchorDay = rhythm == .monthly ? calendar.component(.day, from: end) : nil
+        plan.monthlyAnchorDay = rhythm == .monthly ? anchor : nil
         refreshOpeningCash()
         // A shorter cycle can leave less room than is already put aside.
         let clamped = min(plan.setAside ?? 0, maxSetAside)
