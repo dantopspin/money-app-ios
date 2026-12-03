@@ -29,9 +29,9 @@ struct CategoryBreakdownCard: View {
                     .transition(.opacity)
             } else {
                 LinearCategoryBar(slices: slices, currencyCode: currencyCode, selectedCategory: $selectedCategory)
-                    .frame(height: chartHeight)
                     .transition(.opacity)
             }
+            if mode == .circular {
             ForEach(slices) { slice in
                 Button {
                     withAnimation(reduceMotion ? .appSmooth : .appSnappy) {
@@ -63,6 +63,7 @@ struct CategoryBreakdownCard: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selectedCategory == slice.category ? .isSelected : [])
                 .id(slice.category)
+            }
             }
         }
         .padding(.vertical, 8)
@@ -175,68 +176,84 @@ struct LinearCategoryBar: View {
     let slices: [ChartsModel.Slice]
     let currencyCode: String
     @Binding var selectedCategory: SpendCategory?
+    @Environment(\.locale) private var locale
     @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColor
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @GestureState private var isDragging = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        VStack(spacing: 16) {
-            CategoryReadout(slices: slices, currencyCode: currencyCode, selectedCategory: selectedCategory)
-                .frame(maxWidth: .infinity)
-            GeometryReader { proxy in
-                let widths = widths(for: proxy.size.width)
-                HStack(spacing: 0) {
-                    ForEach(Array(slices.enumerated()), id: \.element.category) { index, slice in
-                        Button {
-                            if !isDragging { choose(slice.category, toggle: false) }
-                        } label: {
-                            Rectangle()
-                                .fill(ChartStyle.fill(for: slice.category, withoutColor: withoutColor, scheme: scheme))
-                                .opacity(selectedCategory == nil || selectedCategory == slice.category ? 1 : 0.28)
-                                .frame(width: widths[index])
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text(slice.category.title))
-                        .accessibilityAddTraits(selectedCategory == slice.category ? .isSelected : [])
+        let total = slices.reduce(0) { $0.addingClamped($1.total) }
+        let selected = slices.first { $0.category == selectedCategory }
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Total")
+                    .font(.caption)
+                    .foregroundStyle(Palette.iron)
+                Text(money(total))
+                    .font(.tileValue)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let selected {
+                    Label { Text("\(String(localized: selected.category.title)) · \(money(selected.total)) · \(share(selected).formatted(.percent.precision(.fractionLength(0...1))))") } icon: {
+                        Image.app(selected.category.systemImage)
                     }
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.iron)
                 }
-                .clipShape(.capsule)
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 4)
-                        .updating($isDragging) { _, state, _ in state = true }
-                        .onChanged { value in
-                            let x = min(max(0, value.location.x), max(0, proxy.size.width - 0.01))
-                            var edge: CGFloat = 0
-                            for (index, width) in widths.enumerated() {
-                                edge += width
-                                if x < edge {
-                                    let category = slices[index].category
-                                    if selectedCategory != category {
-                                        choose(category, toggle: false)
-                                    }
-                                    break
-                                }
+            }
+            ForEach(slices.sorted { $0.total > $1.total }) { slice in
+                Button {
+                    withAnimation(reduceMotion ? nil : .appSnappy) {
+                        selectedCategory = selectedCategory == slice.category ? nil : slice.category
+                    }
+                } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        let layout = dynamicTypeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                            : AnyLayout(HStackLayout(spacing: 8))
+                        layout {
+                            Label { Text(slice.category.title) } icon: {
+                                Image.app(slice.category.systemImage)
+                                    .frame(width: 24)
+                            }
+                            .font(.rowDetail)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            VStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
+                                Text(money(slice.total))
+                                    .font(.rowValue)
+                                Text(share(slice).formatted(.percent.precision(.fractionLength(0...1))))
+                                    .font(.caption)
+                                    .foregroundStyle(Palette.iron)
                             }
                         }
-                )
+                        GeometryReader { proxy in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Palette.bone)
+                                Capsule()
+                                    .fill(ChartStyle.fill(for: slice.category, withoutColor: withoutColor, scheme: scheme))
+                                    .frame(width: proxy.size.width * CGFloat(share(slice)))
+                                    .opacity(selectedCategory == nil || selectedCategory == slice.category ? 1 : 0.28)
+                            }
+                        }
+                        .frame(height: 10)
+                        .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Palette.ink)
+                    .frame(minHeight: Metrics.minTapTarget)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(selectedCategory == slice.category ? .isSelected : [])
             }
-            .frame(height: 28)
         }
-        .frame(maxHeight: .infinity)
     }
 
-    private func widths(for width: CGFloat) -> [CGFloat] {
-        guard !slices.isEmpty else { return [] }
-        let total = slices.reduce(0.0) { $0 + Double($1.total) }
-        let minimum = min(4, width / CGFloat(slices.count))
-        let rest = max(0, width - minimum * CGFloat(slices.count))
-        return slices.map { minimum + rest * CGFloat(total > 0 ? Double($0.total) / total : 0) }
+    private func share(_ slice: ChartsModel.Slice) -> Double {
+        min(1, max(0, ChartsModel.categoryShare(slice, in: slices)))
     }
 
-    private func choose(_ category: SpendCategory, toggle: Bool) {
-        withAnimation(reduceMotion ? .appSmooth : .appSnappy) {
-            selectedCategory = toggle && selectedCategory == category ? nil : category
-        }
+    private func money(_ minorUnits: Int) -> String {
+        Money(minorUnits: minorUnits, currencyCode: currencyCode).formatted(locale: locale)
     }
 }

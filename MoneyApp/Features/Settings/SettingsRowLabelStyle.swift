@@ -4,7 +4,7 @@ import SwiftUI
 struct SettingsRowLabelStyle: LabelStyle {
     var tile: Color = .clear
     var tint: Color = Palette.violetText
-    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 36
+    private let size: CGFloat = 36
 
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 12) {

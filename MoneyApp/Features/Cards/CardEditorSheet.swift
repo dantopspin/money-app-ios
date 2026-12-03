@@ -25,6 +25,7 @@ struct CardEditorSheet: View {
         @Bindable var model = model
 
         NavigationStack {
+            ScrollViewReader { proxy in
             Form {
                 Section {
                     StackCardFace(card: model.preview(balance: store.balance(of: model.makeCard())), height: dynamicTypeSize.isAccessibilitySize ? max(360, previewHeight * 1.30) : min(previewHeight, 300), peek: dynamicTypeSize.isAccessibilitySize ? max(104, min(previewPeek * 1.35, 170)) : min(previewPeek, 96), isExpanded: false, showsFullFace: true)
@@ -45,6 +46,7 @@ struct CardEditorSheet: View {
                     TextField("Money on it now", value: $model.openingBalance, format: .number)
                         .keyboardType(.decimalPad)
                         .focused($isBalanceFocused)
+                        .id("openingBalance")
                     CurrencyPicker(currencyCode: $model.currencyCode)
                         .disabled(hasPayments)
                     TextField("Last 4 digits (optional)", text: $model.lastFour)
@@ -81,6 +83,10 @@ struct CardEditorSheet: View {
                         }
                     }
                 }
+            }
+            .onChange(of: isBalanceFocused) { _, focused in
+                if focused { proxy.scrollTo("openingBalance", anchor: .center) }
+            }
             }
             .navigationTitle(model.isEditing ? "Edit card" : "New card")
             .keyboardDoneButton { isNameFocused = false; isBalanceFocused = false; isLastFourFocused = false }

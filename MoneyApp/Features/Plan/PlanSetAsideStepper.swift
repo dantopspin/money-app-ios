@@ -14,7 +14,6 @@ struct PlanSetAsideStepper: View {
     let onStep: @MainActor (Int) -> Void
 
     @Environment(\.locale) private var locale
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -48,7 +47,7 @@ struct PlanSetAsideStepper: View {
         .padding(.leading, 16)
         .padding(.trailing, 10)
         .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
-        .haptic(.selection, trigger: isDragging ? nil : setAside as Int?)
+        .haptic(.selection, trigger: isDragging ? nil : Optional(setAside))
     }
 
     private func roundButton(_ title: LocalizedStringResource, symbol: String, action: @escaping @MainActor () -> Void) -> some View {
