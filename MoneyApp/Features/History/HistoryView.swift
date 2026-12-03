@@ -98,7 +98,13 @@ struct HistoryView: View {
                     suggestedTokens: .constant(store.suggestedHistoryTokens(excluding: tokens)),
                     prompt: Text("Note, shop, card or amount")
                 ) { token in
-                    Label { Text(token.title) } icon: { Image.app(token.systemImage) }
+                    Label { Text(store.historyTokenTitle(token)) } icon: { Image.app(store.historyTokenSymbol(token)) }
+                }
+                .onChange(of: store.customCategories) {
+                    tokens.removeAll { token in
+                        if case .category(.custom(let id)) = token { return !store.customCategories.contains { $0.id == id } }
+                        return false
+                    }
                 }
                 .navigationTitle("History")
                 // Title and the dates button share one row, as on the board.

@@ -29,6 +29,11 @@ struct PlanBillRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(bill.name)
                     .font(.rowTitle)
+                if let category = bill.category, category != .bills {
+                    Label { Text(store.categoryName(category)) } icon: { Image.app(store.categorySymbol(category)) }
+                        .font(.rowDetail)
+                        .foregroundStyle(Palette.iron)
+                }
                 Text(whenText)
                     .font(.medeo(15, weight: isTomorrow ? .semibold : .regular, relativeTo: .subheadline))
                     .foregroundStyle(isTomorrow ? Palette.careText : Palette.iron)

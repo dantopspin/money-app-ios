@@ -23,7 +23,7 @@ enum CSVImporter {
         case unreadableDates
     }
 
-    static func parse(_ text: String, fractionDigits: Int) throws(ImportError) -> Result {
+    static func parse(_ text: String, fractionDigits: Int, customCategories: [CustomCategory] = []) throws(ImportError) -> Result {
         // UTF-8 spreadsheet exports may start with a byte-order mark.
         let text = text.hasPrefix("\u{FEFF}") ? String(text.dropFirst()) : text
         let delimiter = detectDelimiter(String(text.prefix { !$0.isNewline }))
@@ -68,7 +68,12 @@ enum CSVImporter {
             let note = columns.note.flatMap { record[safe: $0] }?.trimmingCharacters(in: .whitespaces) ?? ""
             let categoryText = columns.category.flatMap { record[safe: $0] }?.lowercased() ?? ""
             let isIn = signed > 0
-            let category: SpendCategory = isIn ? .income : SpokenPaymentParser.guessCategory(for: (categoryText + " " + note).lowercased())
+            let normalized = categoryText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let custom = customCategories.first { $0.isIncome == isIn && $0.name.compare(normalized, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+            let builtIn = (isIn ? SpendCategory.incoming : SpendCategory.spending).first {
+                String(localized: $0.title).caseInsensitiveCompare(normalized) == .orderedSame || $0.rawValue.caseInsensitiveCompare(normalized) == .orderedSame
+            }
+            let category: SpendCategory = custom?.category ?? builtIn ?? (isIn ? .income : SpokenPaymentParser.guessCategory(for: (categoryText + " " + note).lowercased()))
             rows.append(ImportedRow(date: date, minorUnits: abs(signed), isMoneyIn: isIn, note: note, category: category, currencyCode: sourceCurrency))
         }
         return Result(rows: rows, skippedLines: skipped)
@@ -96,7 +101,7 @@ enum CSVImporter {
             credit = find(["credit", "paid in", "money in", "deposit", "приход", "зачисление"])
             amount = find(["amount", "sum", "value", "сумма"])
             note = find(["description", "merchant", "payee", "name", "note", "details", "reference", "memo", "описание", "назначение"])
-            category = find(["category", "категория"])
+            category = find(["category", "what for", "категория"])
             type = find(["type", "тип"])
             currency = header.firstIndex { ["currency", "currency code", "валюта"].contains($0) }
         }

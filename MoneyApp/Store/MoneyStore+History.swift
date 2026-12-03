@@ -43,7 +43,7 @@ extension MoneyStore {
             if let known = categoryTitles[payment.category] {
                 title = known
             } else {
-                title = String(localized: payment.category.title)
+                title = categoryName(payment.category)
                 categoryTitles[payment.category] = title
             }
             // A separator no one can type, so a match can't span two fields.

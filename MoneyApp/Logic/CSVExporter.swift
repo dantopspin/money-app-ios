@@ -3,7 +3,7 @@ import Foundation
 /// Every payment as CSV that opens in Numbers, Excel and Google Sheets, and that
 /// `CSVImporter` reads back. Amounts are plain decimals with a dot; money out is negative.
 enum CSVExporter {
-    static func csv(payments: [Payment], cards: [Card]) -> String {
+    static func csv(payments: [Payment], cards: [Card], customCategories: [CustomCategory] = []) -> String {
         let cardNames = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0.name) })
         var lines = ["Date,Amount,Currency,Type,What for,Card,Description,Destination account,Destination amount,Destination currency"]
         for payment in payments.oldestFirst() {
@@ -13,7 +13,7 @@ enum CSVExporter {
                 sign + plain(payment.amount),
                 payment.amount.currencyCode,
                 typeName(payment.kind),
-                String(localized: payment.category.title),
+                customCategories.first { $0.category == payment.category }?.name ?? String(localized: payment.category.title),
                 cardNames[payment.cardID] ?? "",
                 payment.note,
                 payment.destinationCardID.flatMap { cardNames[$0] } ?? "",

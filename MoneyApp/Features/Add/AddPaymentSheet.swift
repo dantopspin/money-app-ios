@@ -63,9 +63,9 @@ struct AddPaymentSheet: View {
 
                     switch model.kind {
                     case .moneyOut:
-                        CategoryChips(selection: $model.category, suggested: model.suggestedCategory, onSelect: model.selectCategory)
+                        CategoryChips(selection: $model.category, options: store.categories(isIncome: false), suggested: model.suggestedCategory, onSelect: model.selectCategory)
                     case .moneyIn:
-                        CategoryChips(selection: $model.incomeCategory, options: SpendCategory.incoming, suggested: model.suggestedCategory, onSelect: model.selectCategory)
+                        CategoryChips(selection: $model.incomeCategory, options: store.categories(isIncome: true), suggested: model.suggestedCategory, onSelect: model.selectCategory)
                     case .move:
                         destinationPicker
                             .containerHorizontalMargins()

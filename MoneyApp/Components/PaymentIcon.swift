@@ -7,6 +7,7 @@ import SwiftUI
 struct PaymentIcon: View {
     let kind: Payment.Kind
     let category: SpendCategory
+    var custom: CustomCategory? = nil
 
     var body: some View {
         Image.app(symbol)
@@ -18,6 +19,7 @@ struct PaymentIcon: View {
     }
 
     private var symbol: String {
+        if let custom { return custom.systemImage }
         guard category == .other else { return category.systemImage }
         return switch kind {
         case .moneyOut: "arrow.up.right"
@@ -27,7 +29,8 @@ struct PaymentIcon: View {
     }
 
     private var tint: Color {
-        switch kind {
+        if let custom { return custom.tint.color }
+        return switch kind {
         case .moneyOut: Palette.over
         case .moneyIn: Palette.ok
         case .move: Palette.violetText
@@ -35,7 +38,8 @@ struct PaymentIcon: View {
     }
 
     private var fill: Color {
-        switch kind {
+        if custom != nil { return Palette.paper }
+        return switch kind {
         case .moneyOut: Palette.over.opacity(0.13)
         case .moneyIn: Palette.ok.opacity(0.18)
         case .move: Palette.lavender

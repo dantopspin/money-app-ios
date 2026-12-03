@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct CategoryLimitRow: View {
+    @Environment(MoneyStore.self) private var store
     let row: CategoryLimit
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -12,7 +13,7 @@ struct CategoryLimitRow: View {
 
         VStack(alignment: .leading, spacing: 8) {
             layout {
-                Label { Text(row.category.title) } icon: { Image.app(row.category.systemImage).frame(width: 24) }
+                Label { Text(store.categoryName(row.category)) } icon: { Image.app(store.categorySymbol(row.category)).frame(width: 24) }
                     .font(.rowTitle)
                 if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
                 Text("\(money(row.spent)) of \(money(row.limit))")

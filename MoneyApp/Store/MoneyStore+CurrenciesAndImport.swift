@@ -96,7 +96,7 @@ extension MoneyStore {
             payments.append(withPlanAmount(Payment(
                 kind: kind,
                 amount: money,
-                category: kind == .moneyIn ? .income : row.category,
+                category: categories(isIncome: kind == .moneyIn).contains(row.category) ? row.category : (kind == .moneyIn ? .income : .other),
                 cardID: cardID,
                 note: row.note,
                 date: row.date

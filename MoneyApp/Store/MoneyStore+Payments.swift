@@ -200,7 +200,7 @@ extension MoneyStore {
         guard let index = bills.firstIndex(where: { $0.id == bill.id }), !bills[index].isPaid, bills[index].dueDate < plan.end else { return false }
         let current = bills[index]
         guard let cardID = (defaultCard.flatMap { $0.currencyCode == current.amount.currencyCode ? $0 : nil } ?? cards.first(where: { $0.currencyCode == current.amount.currencyCode }))?.id else { post(.paymentNeedsMatchingCard); return false }
-        let payment = Payment(amount: current.amount, category: .bills, cardID: cardID, note: current.name, date: now, billID: current.id)
+        let payment = Payment(amount: current.amount, category: current.category ?? .bills, cardID: cardID, note: current.name, date: now, billID: current.id)
         guard validatedPayment(payment) != nil else { return false }
         bills[index].paidOn = now
         payments.append(withPlanAmount(payment))
@@ -223,7 +223,7 @@ extension MoneyStore {
             let amount = Money(minorUnits: item.minorUnits, currencyCode: code)
             payments.append(withPlanAmount(Payment(kind: item.kind, amount: amount, category: item.category, cardID: cardID, note: item.note, date: now)))
             if let repeats = item.repeats, item.kind == .moneyOut {
-                var bill = Bill(name: item.note, amount: amount, dueDate: nextDueDate(after: now, repeats: repeats), repeats: repeats, systemImage: item.category.systemImage)
+                var bill = Bill(name: item.note, amount: amount, dueDate: nextDueDate(after: now, repeats: repeats), repeats: repeats, systemImage: categorySymbol(item.category), category: item.category)
                 bill.planValuation = toPlanCurrency(amount)
                 bills.append(bill)
             }
@@ -309,7 +309,10 @@ extension MoneyStore {
         }
         var replacement = replacement
         replacement.planValuation = value
-        replacement.systemImage = old.systemImage
+        if replacement.category == nil {
+            replacement.category = old.category
+            replacement.systemImage = old.systemImage
+        }
         // Same schedule: keep its anchor, so rent on the 31st edited in February
         // doesn't become rent on the 28th.
         if let edited, edited.repeats == replacement.repeats,

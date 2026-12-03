@@ -18,10 +18,10 @@ struct PaymentRow: View {
 
         layout {
             HStack(spacing: Metrics.rowSpacing) {
-                PaymentIcon(kind: payment.kind, category: payment.category)
+                PaymentIcon(kind: payment.kind, category: payment.category, custom: store.categoryDetails(payment.category))
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(payment.displayTitle)
+                    Text(store.displayTitle(for: payment))
                         .font(.rowTitle)
                         .foregroundStyle(Palette.ink)
                         .lineLimit(isLarge ? 3 : 1)
@@ -46,9 +46,9 @@ struct PaymentRow: View {
         }
         .frame(minHeight: Metrics.minTapTarget)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(payment.displayTitle), \(spokenAmount)"))
+        .accessibilityLabel(Text("\(store.displayTitle(for: payment)), \(spokenAmount)"))
         // The key form is the overload that takes an optional value; nil rows are left out.
-        .accessibilityCustomContent(AccessibilityCustomContentKey("What for"), Text(payment.category.title), importance: .high)
+        .accessibilityCustomContent(AccessibilityCustomContentKey("What for"), Text(store.categoryName(payment.category)), importance: .high)
         .accessibilityCustomContent(AccessibilityCustomContentKey("Card"), cardName.map { Text($0) })
         .accessibilityCustomContent(AccessibilityCustomContentKey("Time"), Text(payment.date, format: .dateTime.hour().minute()))
         .accessibilityCustomContent(AccessibilityCustomContentKey("Added by"), payment.addedBy.map { Text($0) })
@@ -98,7 +98,7 @@ struct PaymentRow: View {
             let to = payment.destinationCardID.flatMap { store.card(id: $0)?.name } ?? String(localized: "Unknown destination")
             return "\(from) → \(to)"
         }
-        let category = String(localized: payment.category.title)
+        let category = store.categoryName(payment.category)
         // One card means naming it on every row says nothing.
         let source = payment.addedBy ?? (store.cards.count > 1 ? cardName : nil)
         return [category, source].compactMap(\.self).formatted(.list(type: .and, width: .narrow))

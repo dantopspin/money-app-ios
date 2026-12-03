@@ -9,6 +9,7 @@ enum CategoryChartMode: String, CaseIterable, Identifiable {
 }
 
 struct CategoryBreakdownCard: View {
+    @Environment(MoneyStore.self) private var store
     let slices: [ChartsModel.Slice]
     let currencyCode: String
     let mode: CategoryChartMode
@@ -40,12 +41,12 @@ struct CategoryBreakdownCard: View {
                 } label: {
                     HStack(spacing: 8) {
                         RoundedRectangle(cornerRadius: Metrics.swatchRadius)
-                            .fill(ChartStyle.fill(for: slice.category, withoutColor: withoutColor, scheme: scheme))
+                            .fill(ChartStyle.fill(for: slice.category, withoutColor: withoutColor, scheme: scheme, custom: store.categoryDetails(slice.category)))
                             .frame(width: 12, height: 12)
                             .accessibilityHidden(true)
-                        Image.app(slice.category.systemImage)
+                        Image.app(store.categorySymbol(slice.category))
                             .accessibilityHidden(true)
-                        Text(slice.category.title)
+                        Text(store.categoryName(slice.category))
                             .font(.rowDetail)
                         Spacer(minLength: 4)
                         VStack(alignment: .trailing, spacing: 2) {
@@ -77,6 +78,7 @@ struct CategoryBreakdownCard: View {
 }
 
 private struct CategoryReadout: View {
+    @Environment(MoneyStore.self) private var store
     let slices: [ChartsModel.Slice]
     let currencyCode: String
     let selectedCategory: SpendCategory?
@@ -86,11 +88,11 @@ private struct CategoryReadout: View {
         let selected = slices.first { $0.category == selectedCategory }
         let total = slices.reduce(0) { $0.addingClamped($1.total) }
         VStack(spacing: 2) {
-            Image.app(selected?.category.systemImage ?? "chart.pie")
+            Image.app(selected.map { store.categorySymbol($0.category) } ?? "chart.pie")
                 .font(.caption)
                 .opacity(selected == nil ? 0 : 1)
                 .accessibilityHidden(true)
-            Text(selected.map { String(localized: $0.category.title) } ?? String(localized: "Total"))
+            Text(selected.map { store.categoryName($0.category) } ?? String(localized: "Total"))
                 .font(.caption)
                 .lineLimit(1)
                 .foregroundStyle(Palette.iron)
@@ -111,6 +113,7 @@ private struct CategoryReadout: View {
 }
 
 struct CategoryDonut: View {
+    @Environment(MoneyStore.self) private var store
     let slices: [ChartsModel.Slice]
     let currencyCode: String
     @Binding var selectedCategory: SpendCategory?
@@ -134,8 +137,8 @@ struct CategoryDonut: View {
         Chart(slices) { slice in
             SectorMark(angle: .value("Spent", slice.total), innerRadius: .ratio(0.68), angularInset: 2)
                 .cornerRadius(Metrics.chartMarkRadius)
-                .foregroundStyle(ChartStyle.fill(for: slice.category, withoutColor: withoutColor, scheme: colorScheme))
-                .accessibilityLabel(Text(slice.category.title))
+                .foregroundStyle(ChartStyle.fill(for: slice.category, withoutColor: withoutColor, scheme: colorScheme, custom: store.categoryDetails(slice.category)))
+                .accessibilityLabel(Text(store.categoryName(slice.category)))
                 .accessibilityValue(Text(Money(minorUnits: slice.total, currencyCode: currencyCode).formatted(locale: locale)))
                 .opacity(selectedCategory == nil || selectedCategory == slice.category ? 1 : 0.28)
         }
@@ -173,6 +176,7 @@ struct CategoryDonut: View {
 }
 
 struct LinearCategoryBar: View {
+    @Environment(MoneyStore.self) private var store
     let slices: [ChartsModel.Slice]
     let currencyCode: String
     @Binding var selectedCategory: SpendCategory?
@@ -194,8 +198,8 @@ struct LinearCategoryBar: View {
                     .font(.tileValue)
                     .fixedSize(horizontal: false, vertical: true)
                 if let selected {
-                    Label { Text("\(String(localized: selected.category.title)) · \(money(selected.total)) · \(share(selected).formatted(.percent.precision(.fractionLength(0...1))))") } icon: {
-                        Image.app(selected.category.systemImage)
+                    Label { Text("\(store.categoryName(selected.category)) · \(money(selected.total)) · \(share(selected).formatted(.percent.precision(.fractionLength(0...1))))") } icon: {
+                        Image.app(store.categorySymbol(selected.category))
                     }
                     .font(.rowDetail)
                     .foregroundStyle(Palette.iron)
@@ -212,8 +216,8 @@ struct LinearCategoryBar: View {
                             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                             : AnyLayout(HStackLayout(spacing: 8))
                         layout {
-                            Label { Text(slice.category.title) } icon: {
-                                Image.app(slice.category.systemImage)
+                            Label { Text(store.categoryName(slice.category)) } icon: {
+                                Image.app(store.categorySymbol(slice.category))
                                     .frame(width: 24)
                             }
                             .font(.rowDetail)
@@ -230,7 +234,7 @@ struct LinearCategoryBar: View {
                             ZStack(alignment: .leading) {
                                 Capsule().fill(Palette.bone)
                                 Capsule()
-                                    .fill(ChartStyle.fill(for: slice.category, withoutColor: withoutColor, scheme: scheme))
+                                    .fill(ChartStyle.fill(for: slice.category, withoutColor: withoutColor, scheme: scheme, custom: store.categoryDetails(slice.category)))
                                     .frame(width: proxy.size.width * CGFloat(share(slice)))
                                     .opacity(selectedCategory == nil || selectedCategory == slice.category ? 1 : 0.28)
                             }

@@ -14,9 +14,9 @@ struct PaymentEntity: AppEntity, Transferable {
     let amountText: String
     let date: Date
 
-    init(payment: Payment, locale: Locale = .current) {
+    init(payment: Payment, locale: Locale = .current, resolvedTitle: String? = nil) {
         id = payment.id
-        title = payment.displayTitle
+        title = resolvedTitle ?? payment.displayTitle
         let amount = payment.amount.formatted(locale: locale)
         amountText = payment.kind == .moneyIn ? "+\(amount)" : "−\(amount)"
         date = payment.date
