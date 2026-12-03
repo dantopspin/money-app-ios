@@ -44,6 +44,10 @@ Rules that stay: frequency decides motion (typing an amount doesn't animate), tr
 and opacity only, no ease-in, no perpetual animation except while something is
 genuinely in progress (listening, syncing, reading a receipt).
 
+**One tap, one haptic.** A pressable control already ticks on touch-down; do not add a second selection tick for the same tap. Distinct errors, save confirmations and hold-repeat steps may have their own feedback. Drag feedback marks endpoints and meaningful milestones, not every snapped step.
+
+For frequent interaction sequences, prefer `.logicallyComplete` to `.removed` to avoid waiting for the spring's settling tail. Use `.removed` when the visual handoff genuinely requires it. Guard completions against superseded selections and generations.
+
 ## Spatial continuity: zoom sources
 
 `DesignSystem/ZoomTransitions.swift` holds one window namespace (`zoomNamespace`, set in

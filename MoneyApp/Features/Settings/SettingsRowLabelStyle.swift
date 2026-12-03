@@ -30,22 +30,30 @@ struct SettingsValueRow: View {
     let value: String
     /// Set on a row that opens something, so it reads as a way in rather than a label.
     var showsChevron = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout())
+        layout {
             Label { Text(title) } icon: { Image.app(icon) }
                 .labelStyle(.settingsRow)
-            Spacer(minLength: 8)
-            Text(value)
-                .font(.medeo(17, relativeTo: .body))
-                .foregroundStyle(Palette.iron)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            if showsChevron {
+            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
+            HStack {
+                Text(value)
+                    .font(.medeo(17, relativeTo: .body))
+                    .foregroundStyle(Palette.iron)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(0.8)
+                    .layoutPriority(1)
+                if dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                if showsChevron {
                 Image.app("chevron.right")
                     .font(.medeo(13, weight: .semibold, relativeTo: .footnote))
                     .foregroundStyle(Palette.ash)
                     .accessibilityHidden(true)
+                }
             }
         }
         .accessibilityElement(children: .combine)

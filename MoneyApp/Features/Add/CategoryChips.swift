@@ -41,7 +41,6 @@ struct CategoryChips: View {
         .scrollIndicators(.hidden)
         .scrollEdgeFade()
         .containerScrollMargins()
-        .haptic(.selection, trigger: selection)
     }
 
     private func isSuggested(_ category: SpendCategory) -> Bool {

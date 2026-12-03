@@ -25,7 +25,7 @@ struct TodayAmountView: View {
                 .font(.rowTitle)
                 .foregroundStyle(Palette.ink)
                 .id(allowance.isOver)
-                .transition(.blurReplace)
+                .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
 
             Text(isMasked ? "••••••" : amountText)
                 .font(.heroAmount)

@@ -168,7 +168,6 @@ struct HistoryView: View {
         .containerScrollMargins()
         // A horizontal scroll view takes all the height it's offered; the chips need one row.
         .fixedSize(horizontal: false, vertical: true)
-        .haptic(.selection, trigger: filter)
     }
 
     private func subtitle(for sections: [DaySection]) -> String {

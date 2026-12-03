@@ -72,6 +72,11 @@ RULES = [
         "Task.sleep(for:), async/await, onChange with 0 or 2 parameters.",
     ),
     Rule(
+        "transition-needs-reduce-motion",
+        re.compile(r"\.transition\((?!\s*\.opacity\s*\))(?!\s*\.appRise\s*\))(?!.*\breduceMotion\b)"),
+        "Use a Reduce Motion opacity branch or an accessibility-aware transition helper.",
+    ),
+    Rule(
         "no-tap-gesture-buttons",
         re.compile(r"\.onTapGesture\s*\{"),
         "Use a Button so VoiceOver, Voice Control and the press feedback work.",

@@ -84,7 +84,6 @@ struct AppTabBar: View {
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityShowsLargeContentViewer { Text(item.title) }
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
-        .haptic(.selection, trigger: isSelected)
     }
 
     private var plusButton: some View {

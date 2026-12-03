@@ -19,8 +19,9 @@ struct CategoryLimitRow: View {
                 Text("\(money(row.spent)) of \(money(row.limit))")
                     .font(.rowDetail)
                     .foregroundStyle(Palette.iron)
-                    .lineLimit(1)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                     .minimumScaleFactor(0.8)
+                    .layoutPriority(1)
             }
             ProgressView(value: min(1, row.fraction))
                 .tint(tint)

@@ -58,7 +58,7 @@ struct SettingsView: View {
                         .textCase(nil)
                         .accessibilityLabel(Text("New card"))
                     }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 8) {
                         ForEach(store.cards) { card in
                             Button {
                                 sheet = .card(.edit(card))
@@ -148,16 +148,19 @@ struct SettingsView: View {
             RemindersSection()
 
             Section {
-                HStack {
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                    : AnyLayout(HStackLayout())
+                layout {
                     Label { Text("Appearance") } icon: { Image.app("circle.lefthalf.filled") }
-                    Spacer(minLength: 8)
+                    if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
                     Picker("Appearance", selection: $appearance) {
                         ForEach(Appearance.allCases) { option in
                             Text(option.title).tag(option)
                         }
                     }
                     .pickerStyle(.segmented)
-                    .fixedSize()
+                    .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
                     .labelsHidden()
                 }
                 Toggle(isOn: $hapticsEnabled) {

@@ -7,16 +7,17 @@ struct AllowanceCaption: View {
     let daysUntilPayday: Int
     var isMasked = false
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             // Two states blend into one morph (blur crossfade) instead of a hard swap.
             if allowance.isOver, let tomorrow = allowance.tomorrowAmount {
                 stableText(visible: String(localized: "Tomorrow you can spend \(format(tomorrow))."), masked: String(localized: "Tomorrow you can spend ••••••."))
-                    .transition(.blurReplace)
+                    .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
             } else {
                 stableText(visible: String(localized: "\(format(allowance.dailyAmount)) a day until payday · \(format(allowance.spentToday)) spent today"), masked: String(localized: "•••••• a day until payday · •••••• spent today"))
-                    .transition(.blurReplace)
+                    .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
             }
         }
         .animation(.appSmooth, value: allowance.isOver)
