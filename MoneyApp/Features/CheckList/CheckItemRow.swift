@@ -3,6 +3,7 @@ import SwiftUI
 /// Amount, shop, where it came from, suggested what for, and a "Maybe a copy" warning.
 /// Buttons: Keep · Fix it · Not mine. Swipes do the same.
 struct CheckItemRow: View {
+    @Environment(MoneyStore.self) private var store
     let item: CheckItem
     let confirm: @MainActor () -> Void
     let fix: @MainActor () -> Void
@@ -13,7 +14,7 @@ struct CheckItemRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
             HStack(spacing: Metrics.rowSpacing) {
-                CategoryIcon(systemImage: item.suggestedCategory.systemImage)
+                CategoryIcon(systemImage: store.categorySymbol(item.suggestedCategory), tint: store.categoryDetails(item.suggestedCategory)?.tint.color ?? Palette.violetText, fill: store.categoryDetails(item.suggestedCategory) == nil ? Palette.lavender : Palette.paper)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.merchant)

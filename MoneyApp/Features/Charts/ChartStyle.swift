@@ -12,8 +12,9 @@ enum ChartStyle {
         case solid, diagonal, dots, checker, horizontal, crosshatch, vertical
     }
 
-    static func color(for category: SpendCategory) -> Color {
-        switch category {
+    static func color(for category: SpendCategory, custom: CustomCategory? = nil) -> Color {
+        if let custom { return custom.tint.color }
+        return switch category {
         case .groceries: Card.Tint.mint.background
         case .eatingOut: Palette.care
         case .transport: Card.Tint.ocean.background
@@ -24,18 +25,19 @@ enum ChartStyle {
         case .shopping: Palette.violet
         case .income, .refund, .gift: Palette.ok
         case .other: Palette.ash
+        case .custom: Palette.violetText
         }
     }
 
     static func pattern(for category: SpendCategory) -> Pattern {
         let all = SpendCategory.allCases
-        let index = all.firstIndex(of: category) ?? 0
+        let index = all.firstIndex(of: category) ?? category.rawValue.utf8.reduce(0) { ($0 + Int($1)) % Pattern.allCases.count }
         return Pattern.allCases[index % Pattern.allCases.count]
     }
 
     /// The fill for a category, patterned when colour mustn't carry the meaning alone.
-    static func fill(for category: SpendCategory, withoutColor: Bool, scheme: ColorScheme) -> AnyShapeStyle {
-        fill(color: color(for: category), pattern: withoutColor ? pattern(for: category) : .solid, scheme: scheme)
+    static func fill(for category: SpendCategory, withoutColor: Bool, scheme: ColorScheme, custom: CustomCategory? = nil) -> AnyShapeStyle {
+        fill(color: color(for: category, custom: custom), pattern: withoutColor ? pattern(for: category) : .solid, scheme: scheme)
     }
 
     static func fill(color: Color, pattern: Pattern, scheme: ColorScheme) -> AnyShapeStyle {

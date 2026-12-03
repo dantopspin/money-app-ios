@@ -135,6 +135,16 @@ struct SettingsView: View {
             }
             .labelStyle(.settingsRow)
 
+            Section {
+                NavigationLink {
+                    CategoriesSettingsView()
+                } label: {
+                    Label { Text("Categories") } icon: { Image.app("tag") }
+                        .labelStyle(.settingsRow)
+                        .frame(minHeight: Metrics.minTapTarget)
+                }
+            }
+
             RemindersSection()
 
             Section {
@@ -161,7 +171,7 @@ struct SettingsView: View {
 
             Section {
                 ShareLink(
-                    item: PaymentsCSVFile(payments: store.payments, cards: store.cards),
+                    item: PaymentsCSVFile(payments: store.payments, cards: store.cards, customCategories: store.customCategories),
                     preview: SharePreview("Payments.csv", image: Image.app("tablecells"))
                 ) {
                     Label { Text("Export to a spreadsheet") } icon: { Image.app("square.and.arrow.up") }

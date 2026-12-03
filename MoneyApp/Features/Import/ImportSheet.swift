@@ -145,7 +145,7 @@ struct ImportSheet: View {
         guard let fileText, addedCount == nil else { return }
         defer { updatePreview() }
         do {
-            result = try CSVImporter.parse(fileText, fractionDigits: CurrencyInfo.fractionDigits(for: importCurrencyCode))
+            result = try CSVImporter.parse(fileText, fractionDigits: CurrencyInfo.fractionDigits(for: importCurrencyCode), customCategories: store.customCategories)
             errorMessage = nil
         } catch {
             result = nil
@@ -168,15 +168,16 @@ struct ImportSheet: View {
 }
 
 private struct ImportRowView: View {
+    @Environment(MoneyStore.self) private var store
     let row: ImportedRow
     let currencyCode: String
     @Environment(\.locale) private var locale
 
     var body: some View {
         HStack(spacing: Metrics.rowSpacing) {
-            CategoryIcon(systemImage: row.category.systemImage)
+            CategoryIcon(systemImage: store.categorySymbol(row.category))
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.note.isEmpty ? String(localized: row.category.title) : row.note)
+                Text(row.note.isEmpty ? store.categoryName(row.category) : row.note)
                     .font(.rowTitle)
                     .lineLimit(1)
                 Text(row.date, format: .dateTime.day().month().year())

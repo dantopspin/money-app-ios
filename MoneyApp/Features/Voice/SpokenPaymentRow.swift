@@ -2,6 +2,7 @@ import SwiftUI
 
 /// One understood payment. Tap the category to change it; remove if it's wrong.
 struct SpokenPaymentRow: View {
+    @Environment(MoneyStore.self) private var store
     @Binding var item: SpokenPayment
     let currencyCode: String
     let remove: @MainActor () -> Void
@@ -11,17 +12,17 @@ struct SpokenPaymentRow: View {
         HStack(spacing: Metrics.rowSpacing) {
             Menu {
                 Picker("What for", selection: $item.category) {
-                    ForEach(item.kind == .moneyIn ? SpendCategory.incoming : SpendCategory.spending) { category in
-                        Label(category.title, systemImage: category.systemImage).tag(category)
+                    ForEach(store.categories(isIncome: item.kind == .moneyIn)) { category in
+                        Label { Text(store.categoryName(category)) } icon: { Image.app(store.categorySymbol(category)) }.tag(category)
                     }
                 }
             } label: {
-                CategoryIcon(systemImage: item.category.systemImage)
+                CategoryIcon(systemImage: store.categorySymbol(item.category))
             }
-            .accessibilityLabel(Text("What for: \(String(localized: item.category.title))"))
+            .accessibilityLabel(Text("What for: \(store.categoryName(item.category))"))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.note.isEmpty ? String(localized: item.category.title) : item.note)
+                Text(item.note.isEmpty ? store.categoryName(item.category) : item.note)
                     .font(.rowTitle)
                     .lineLimit(1)
                 Text(detail)
@@ -54,7 +55,7 @@ struct SpokenPaymentRow: View {
     }
 
     private var detail: String {
-        let category = String(localized: item.category.title)
+        let category = store.categoryName(item.category)
         guard let repeats = item.repeats else { return category }
         return "\(category) · \(String(localized: repeats.title))"
     }

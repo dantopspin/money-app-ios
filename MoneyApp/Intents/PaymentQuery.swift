@@ -9,7 +9,7 @@ struct PaymentQuery: EntityQuery {
         let wanted = Set(identifiers)
         return MoneyStore.shared.payments
             .filter { wanted.contains($0.id) }
-            .map { PaymentEntity(payment: $0) }
+            .map { PaymentEntity(payment: $0, resolvedTitle: MoneyStore.shared.displayTitle(for: $0)) }
     }
 
     /// The most recent payments, for pickers in Shortcuts.
@@ -19,6 +19,6 @@ struct PaymentQuery: EntityQuery {
         return MoneyStore.shared.payments
             .newestFirst()
             .prefix(10)
-            .map { PaymentEntity(payment: $0) }
+            .map { PaymentEntity(payment: $0, resolvedTitle: MoneyStore.shared.displayTitle(for: $0)) }
     }
 }

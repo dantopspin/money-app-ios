@@ -3,6 +3,7 @@ import SwiftUI
 /// "What for" chips. Horizontal scroll that runs edge to edge. A chip picked
 /// for you from the note carries a small sparkle until you pick another.
 struct CategoryChips: View {
+    @Environment(MoneyStore.self) private var store
     @Binding var selection: SpendCategory
     var options: [SpendCategory] = SpendCategory.spending
     var suggested: SpendCategory?
@@ -16,7 +17,7 @@ struct CategoryChips: View {
                         if let onSelect { onSelect(category) } else { selection = category }
                     } label: {
                         // 36 pt pill (19.5 pt line + 8.25 pt above and below), 44 pt tap area.
-                        PillLabel(category.title, systemImage: category.systemImage, vertical: 8.25)
+                        PillLabel(verbatim: store.categoryName(category), systemImage: store.categorySymbol(category), vertical: 8.25)
                             .overlay(alignment: .topTrailing) {
                                 if isSuggested(category) {
                                     Image.app("sparkle")

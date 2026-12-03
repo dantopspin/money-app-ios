@@ -9,6 +9,7 @@ struct AddBillSheet: View {
     @State private var billCurrency: String
     @State private var dueDate = Date.now
     @State private var repeats: Bill.Repeat = .monthly
+    @State private var category: SpendCategory = .bills
 
     private let editing: Bill?
     @State private var errorShown = false
@@ -22,6 +23,7 @@ struct AddBillSheet: View {
         _billCurrency = State(initialValue: editing?.amount.currencyCode ?? "")
         _dueDate = State(initialValue: max(nextDue ?? editing?.dueDate ?? .now, Calendar.current.startOfDay(for: .now)))
         _repeats = State(initialValue: editing?.repeats ?? .monthly)
+        _category = State(initialValue: editing?.category ?? .bills)
     }
 
     @FocusState private var isNameFocused: Bool
@@ -37,6 +39,13 @@ struct AddBillSheet: View {
                     .keyboardType(.decimalPad)
                     .focused($isAmountFocused)
                 CurrencyPicker(currencyCode: $billCurrency)
+                Picker("What for", selection: $category) {
+                    ForEach(store.categories(isIncome: false)) { value in
+                        Label { Text(store.categoryName(value)) } icon: { Image.app(store.categorySymbol(value)) }
+                            .tag(value)
+                    }
+                }
+                .frame(minHeight: Metrics.minTapTarget)
                 DatePicker("Next due", selection: $dueDate, displayedComponents: .date)
                 Picker("Repeats", selection: $repeats) {
                     Text("Every week").tag(Bill.Repeat.weekly)
@@ -88,7 +97,9 @@ struct AddBillSheet: View {
             name: name.trimmingCharacters(in: .whitespaces),
             amount: money,
             dueDate: dueDate,
-            repeats: repeats
+            repeats: repeats,
+            systemImage: store.categorySymbol(category),
+            category: category
         )
         if let editing {
             guard store.replaceBillSeries(editing, with: bill) else { errorShown = true; return }

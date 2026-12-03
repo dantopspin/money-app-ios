@@ -4,6 +4,7 @@ import SwiftUI
 /// for 7 tracked days and 10 payments, so one payment never reads as "100% weekend".
 /// Amounts shrink to fit; they're never cut off with "…".
 struct InsightGrid: View {
+    @Environment(MoneyStore.self) private var store
     let model: ChartsModel
     let currencyCode: String
     @Environment(\.locale) private var locale
@@ -23,8 +24,8 @@ struct InsightGrid: View {
                 InsightTile(
                     title: "Biggest buy",
                     value: biggest.amount.formatted(locale: locale),
-                    detail: "\(biggest.displayTitle)",
-                    systemImage: biggest.category.systemImage
+                    detail: "\(store.displayTitle(for: biggest))",
+                    systemImage: store.categorySymbol(biggest.category)
                 )
             }
 
