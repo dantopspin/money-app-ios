@@ -1,33 +1,56 @@
 name: Build, test and screenshots
 
-# One macOS job instead of two: the app is built once, then tested, then
-# photographed. DerivedData is cached, so a small change recompiles only what
-# changed. Docs-only pushes skip it.
+# Draft PRs run lightweight checks separately; ready PRs and main always
+# run the full suite and screenshots. Dispatch can request a draft build.
+# Remote DerivedData restoration is opt-in: recent transfers cost 4–8 minutes.
 on:
   push:
     branches: [main]
     paths-ignore: ["**/*.md", "docs/**", "Design/**", "LICENSES/**"]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
+    inputs:
+      validation:
+        description: Validation level (full for final acceptance)
+        type: choice
+        options: [full, tests]
+        default: full
+      remote_cache:
+        description: Restore remote DerivedData (benchmark opt-in)
+        type: boolean
+        default: false
+      screens:
+        description: Optional space-separated screen names for tests mode (e.g. today settings)
+        type: string
+        default: ''
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   app:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: xcode-27
+    permissions:
+      contents: read
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Pick the newest Xcode
         run: |
           BEST=$(for a in /Applications/Xcode_27*.app; do echo "$(defaults read "$a/Contents/Info" CFBundleShortVersionString) $a"; done | sort -V | tail -1 | cut -d' ' -f2-)
-          sudo xcode-select -s "$BEST"; xcodebuild -version
+          test -n "$BEST"
+          sudo xcode-select -s "$BEST"
+          xcodebuild -version
+          echo "DEVELOPER_DIR=$BEST/Contents/Developer" >> "$GITHUB_ENV"
 
       - name: Boot an iPhone
         id: sim
@@ -40,23 +63,27 @@ jobs:
                   if x["name"].startswith("iPhone") and "Pro" in x["name"] and "Max" not in x["name"]:
                       print(x["udid"]); sys.exit()
           ')
-          xcrun simctl boot "$ID"
+          test -n "$ID"
+          if ! xcrun simctl list devices booted -j | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if any(x["udid"] == sys.argv[1] for a in d["devices"].values() for x in a) else 1)' "$ID"; then
+            xcrun simctl boot "$ID"
+          fi
           echo "id=$ID" >> "$GITHUB_OUTPUT"
 
-      # hashFiles() walks the whole workspace before matching, and on this runner it
-      # times out after 120 s (it failed main twice). Hash the one file in the shell.
       - name: Key the build cache
+        if: inputs.remote_cache == true
         id: cachekey
-        run: echo "project=$(shasum -a 256 MoneyApp.xcodeproj/project.pbxproj | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "project=$(shasum -a 256 MoneyApp.xcodeproj/project.pbxproj | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "toolchain=$( { xcodebuild -version; xcrun --sdk iphonesimulator --show-sdk-version; uname -m; } | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
       - name: Restore the build cache
+        if: inputs.remote_cache == true
         uses: actions/cache@v4
         with:
           path: build
-          key: derived-${{ runner.os }}-${{ steps.cachekey.outputs.project }}-${{ github.sha }}
+          key: derived-v2-${{ runner.os }}-${{ steps.cachekey.outputs.toolchain }}-${{ steps.cachekey.outputs.project }}-${{ github.sha }}
           restore-keys: |
-            derived-${{ runner.os }}-${{ steps.cachekey.outputs.project }}-
-            derived-${{ runner.os }}-
+            derived-v2-${{ runner.os }}-${{ steps.cachekey.outputs.toolchain }}-${{ steps.cachekey.outputs.project }}-
 
       - name: Build once (app and tests)
         run: |
@@ -64,56 +91,107 @@ jobs:
             -destination "id=${{ steps.sim.outputs.id }}" -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
             || { grep -E -B6 -A2 "error:" build.log | head -200; exit 1; }
-          grep -E "\.swift:[0-9]+:[0-9]+: warning:" build.log | sort -u | head -50 || true
+          grep -E "\.swift:[0-9]+:[0-9]+: warning:" build.log | sort -u > swift-warnings.log || true
+          cat swift-warnings.log
+          echo "Unique Swift compiler warnings: $(wc -l < swift-warnings.log | tr -d ' ')"
 
       - name: Run the tests
         run: |
+          status=0
           xcodebuild test-without-building -project MoneyApp.xcodeproj -scheme MoneyApp \
-            -destination "id=${{ steps.sim.outputs.id }}" -derivedDataPath build > test.log 2>&1 || true
+            -destination "id=${{ steps.sim.outputs.id }}" -derivedDataPath build > test.log 2>&1 || status=$?
           grep -E "✘|Test run with|\*\* TEST" test.log | sort -u | head -80 || true
           # Benchmarks print their timings; surface them so a change can be
           # judged against the run before it rather than argued about.
           grep -E "BENCH " test.log | sed -E 's/^.*BENCH /BENCH /' | sort -u | head -40 || true
           grep -q "TEST EXECUTE SUCCEEDED\|TEST SUCCEEDED" test.log
+          test "$status" -eq 0
+          grep -E 'Test run with [0-9]+ tests in [0-9]+ suites passed' test.log
 
       - name: Ready the simulator
+        if: inputs.validation != 'tests' || inputs.screens != ''
         run: |
           ID=${{ steps.sim.outputs.id }}
           xcrun simctl bootstatus "$ID" -b
           xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
 
       - name: Photograph each screen
+        if: inputs.validation != 'tests' || inputs.screens != ''
+        env:
+          VALIDATION: ${{ inputs.validation }}
+          REQUESTED_SCREENS: ${{ inputs.screens }}
         run: |
           ID=${{ steps.sim.outputs.id }}
           APP=$(find build/Build/Products -name "MoneyApp.app" -maxdepth 3 | head -1)
+          test -n "$APP"
           xcrun simctl install "$ID" "$APP"
           BUNDLE=$(defaults read "$PWD/$APP/Info" CFBundleIdentifier)
           mkdir -p shots
-          for screen in today history plan add addmenu checklist settings; do
+          # Explicit appearance overrides the app's saved preference. The bounded
+          # settle time remains until a debug screenshot-readiness signal exists.
+          screens="today history plan add addmenu checklist settings"
+          if [ "$VALIDATION" = tests ]; then screens="$REQUESTED_SCREENS"; fi
+          for screen in $screens; do
+            case "$screen" in today|history|plan|add|addmenu|checklist|settings) ;; *) echo "Unknown screen: $screen"; exit 1;; esac
+          done
+          for appearance in light dark; do
+            xcrun simctl ui "$ID" appearance "$appearance"
+            for screen in $screens; do
+              xcrun simctl terminate "$ID" "$BUNDLE" 2>/dev/null || true
+              xcrun simctl launch "$ID" "$BUNDLE" -appearance "$appearance" -hasFinishedOnboarding YES -hasSeenTour YES -screenshotScreen "$screen"
+              sleep 6
+              xcrun simctl io "$ID" screenshot "shots/$screen-$appearance.png"
+            done
+            if [ "$VALIDATION" = tests ]; then continue; fi
+            for step in welcome card payday bills reveal firstPayment reminders trial; do
+              xcrun simctl terminate "$ID" "$BUNDLE" 2>/dev/null || true
+              xcrun simctl launch "$ID" "$BUNDLE" -appearance "$appearance" -hasFinishedOnboarding NO -screenshotOnboardingStep "$step"
+              sleep 5
+              xcrun simctl io "$ID" screenshot "shots/onboarding-$step-$appearance.png"
+            done
             xcrun simctl terminate "$ID" "$BUNDLE" 2>/dev/null || true
-            xcrun simctl launch "$ID" "$BUNDLE" -hasFinishedOnboarding YES -hasSeenTour YES -screenshotScreen "$screen"
-            sleep 6
-            xcrun simctl io "$ID" screenshot "shots/$screen.png"
+            xcrun simctl launch "$ID" "$BUNDLE" -appearance "$appearance" -hasFinishedOnboarding YES -hasSeenTour NO
+            sleep 7
+            xcrun simctl io "$ID" screenshot "shots/tour-$appearance.png"
           done
-          # Onboarding steps, the paywall included.
-          for step in welcome card payday bills reveal firstPayment reminders trial; do
-            xcrun simctl terminate "$ID" "$BUNDLE" || true
-            xcrun simctl launch "$ID" "$BUNDLE" -hasFinishedOnboarding NO -screenshotOnboardingStep "$step"
-            sleep 5
-            xcrun simctl io "$ID" screenshot "shots/onboarding-$step.png"
-          done
-          # The first-run tour on Today.
-          xcrun simctl terminate "$ID" "$BUNDLE" || true
-          xcrun simctl launch "$ID" "$BUNDLE" -hasFinishedOnboarding YES -hasSeenTour NO
-          sleep 7
-          xcrun simctl io "$ID" screenshot shots/tour.png
+          printf '%s\n' "$GITHUB_SHA" > shots/revision.txt
           ls -la shots
 
-      - name: Publish to the screenshots branch
+      - name: Upload screenshots for this revision
+        if: inputs.validation != 'tests' || inputs.screens != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ github.sha }}-${{ github.run_attempt }}
+          path: shots/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build and test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-logs-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            build.log
+            test.log
+            swift-warnings.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Summarize verification
+        if: always()
         run: |
-          cd shots
-          git init -q -b screenshots
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add . && git commit -q -m "Screens for ${GITHUB_SHA::7}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots
+          {
+            echo "### Validation: $GITHUB_SHA"
+            echo "Remote cache requested: ${{ inputs.remote_cache == true }}"
+            if [ -f swift-warnings.log ]; then
+              echo "Unique Swift compiler warnings: $(wc -l < swift-warnings.log | tr -d ' ')"
+            fi
+            if [ -f test.log ]; then
+              grep -E 'Test run with|\*\* TEST' test.log | tail -10 || true
+            fi
+            if [ -d shots ]; then
+              echo "Screenshots: $(find shots -name '*.png' | wc -l | tr -d ' ')"
+            fi
+            echo "See Actions job timings for cache, compilation, tests and screenshots."
+          } >> "$GITHUB_STEP_SUMMARY"
