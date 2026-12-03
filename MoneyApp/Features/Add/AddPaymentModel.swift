@@ -24,12 +24,38 @@ final class AddPaymentModel {
         didSet {
             if cardID != oldValue {
                 if cardID == destinationCardID { destinationCardID = nil }
-                receivedMajor = nil
+                resetTransferQuote()
             }
         }
     }
-    var destinationCardID: Card.ID?
+    var destinationCardID: Card.ID? {
+        didSet { if destinationCardID != oldValue { resetTransferQuote() } }
+    }
     var receivedMajor: Decimal?
+    private(set) var receivedIsManual = false
+    private(set) var transferRate: Decimal?
+    private(set) var transferRateDate: Date?
+
+    func resetTransferQuote() {
+        receivedIsManual = false
+        receivedMajor = nil
+        transferRate = nil
+        transferRateDate = nil
+    }
+
+    func setReceivedManually(_ value: Decimal?) {
+        receivedIsManual = true
+        receivedMajor = value
+    }
+
+    func updateTransferQuote(from source: String, to destination: String, rates: RateTable?) {
+        guard kind == .move, source != destination else { return }
+        transferRate = rates?.rate(from: source, to: destination)
+        transferRateDate = transferRate == nil ? nil : rates?.updatedAt
+        guard !receivedIsManual else { return }
+        let amount = Money(minorUnits: input.minorUnits, currencyCode: source)
+        receivedMajor = input.canCommit ? rates?.convert(amount, to: destination)?.decimalValue : nil
+    }
     var note: String
     var date: Date
     /// Set when editing an existing payment (or fixing a caught one).
@@ -51,6 +77,7 @@ final class AddPaymentModel {
         cardID = payment?.cardID
         destinationCardID = payment?.destinationCardID
         receivedMajor = payment?.destinationAmount?.decimalValue
+        receivedIsManual = payment?.destinationAmount != nil
         note = payment?.note ?? ""
         date = payment?.date ?? .now
         editingID = payment?.id
@@ -77,7 +104,7 @@ final class AddPaymentModel {
 
     var isEditing: Bool { editingID != nil }
 
-    var canSave: Bool { !input.isEmpty && cardID != nil }
+    var canSave: Bool { input.canCommit && cardID != nil }
 
     func press(_ key: AmountInput.Key) {
         if input.press(key) {

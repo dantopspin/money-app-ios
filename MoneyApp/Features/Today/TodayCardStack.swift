@@ -98,7 +98,7 @@ struct TodayCardStack: View {
             .accessibilityLabel(Text(raisedName ?? String(localized: "Cards")))
             .accessibilityAddTraits(.isHeader)
             Spacer()
-            if let raised, raised != .all {
+            if let raised, raised == displayed, raised != .all {
                 Button { onEdit(raised) } label: {
                     Label { Text("Edit") } icon: { Image.app("pencil") }
                         .font(.rowDetail)
@@ -158,7 +158,7 @@ struct TodayCardStack: View {
         .accessibilitySortPriority(raised == card.id ? 100 : (raised == nil ? Double(cards.count - index) : 50 - Double(index)))
         .modifier(StackAssembly(trigger: assembly, index: index, reduceMotion: reduceMotion))
         .contextMenu {
-            if card.id != .all {
+            if card.id != .all, raised == card.id, displayed == card.id {
                 Button { onEdit(card.id) } label: {
                     Label { Text("Edit card") } icon: { Image.app("pencil") }
                 }
@@ -442,6 +442,15 @@ struct StackCardFace: View {
                 }
                 .frame(width: geometry.size.width, height: height, alignment: .topLeading)
                 .modifier(StackForegroundMask(isAggregate: isAggregate, scale: surfaceScale))
+
+                if contrast != .increased, card.tint != .bone {
+                    // Restrict sheen to the edge: the tested text/background pair stays intact.
+                    RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                        .strokeBorder(LinearGradient(colors: [card.tint.foreground.opacity(isExpanded ? 0.16 : 0.08), .clear, .clear], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                        .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
 
                 RoundedRectangle(cornerRadius: Metrics.cardRadius)
                     .strokeBorder(edge, lineWidth: card.tint == .bone ? 1 : 0.5)

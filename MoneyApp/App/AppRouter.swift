@@ -11,6 +11,7 @@ final class AppRouter {
     static let shared = AppRouter()
 
     var selectedTab: AppTab = .today
+    @ObservationIgnored var didSettleAddEntrance = false
     /// Debug screenshots only: opens the + menu on launch.
     var showsAddMenuForScreenshot = false
     /// App opens this run: the cold launch is 1, each return from the background adds one.

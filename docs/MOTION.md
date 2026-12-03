@@ -55,7 +55,7 @@ genuinely in progress (listening, syncing, reading a receipt).
 | Tab bar + | Add, Say it, Snap it sheets | `ZoomSource.add` |
 | Today toolbar tray | Check list sheet | `ZoomSource.checkList` |
 | Today toolbar chart | Charts (push) | `ZoomSource.charts` |
-| Today toolbar profile | Settings (push) | `ZoomSource.settings` |
+| Today toolbar profile | Settings (native push, preserves Back) | System |
 | A card in the stack | Card editor | `ZoomSource.card(uuid)` |
 | Stack's + Card | New card editor | `ZoomSource.card("new")` |
 | History dates button | Date range sheet | existing, local |
@@ -174,3 +174,9 @@ Draft CI runs lint; ready-for-review CI builds, tests and captures light/dark sc
 physical iPhone, check each P0 item with Slow Animations, Reduce Motion, the largest
 text size and VoiceOver, and profile Today while pulling the stack (Instruments →
 SwiftUI: only `TodayCardStack` should update per frame).
+
+### Batch 3 polish
+
+- The + glyph settles from 88% to full size once per router lifetime using `appCard`; the 62 pt hit target stays fixed. Reduce Motion skips the settle. No repeating pulse.
+- Card sheen is a static, low-opacity top-edge stroke; increased contrast and Bone retain their existing border. Peeks show name and balance, and editing is available only on the settled raised face.
+- Settings uses the native push rather than a leading toolbar zoom that can hide Back.

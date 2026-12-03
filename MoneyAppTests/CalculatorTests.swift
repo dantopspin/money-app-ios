@@ -69,6 +69,29 @@ struct CalculatorTests {
         #expect(!accepted)
     }
 
+    @Test("Equals commits a sequential calculation")
+    func equalsCommits() {
+        var input = typed([.digit(1), .digit(0), .operation(.divide), .digit(3)])
+        let accepted = input.press(.equals)
+        #expect(accepted)
+        #expect(input.minorUnits == 333)
+        #expect(input.pendingExpression == nil)
+        #expect(input.canCommit)
+    }
+
+    @Test("Zero divisor and incomplete expressions cannot be saved")
+    func invalidExpressions() {
+        var input = typed([.digit(9), .operation(.divide)])
+        #expect(!input.canCommit)
+        let zeroAccepted = input.press(.digit(0))
+        #expect(zeroAccepted)
+        #expect(!input.canCommit)
+        let equalsAccepted = input.press(.equals)
+        #expect(!equalsAccepted)
+        let operatorAccepted = input.press(.operation(.add))
+        #expect(!operatorAccepted)
+    }
+
     @Test("Yen can still be multiplied by a decimal: ¥1000 × 1.5 = ¥1500")
     func yenMultiply() {
         let input = typed([.digit(1), .digit(0), .digit(0), .digit(0), .operation(.multiply), .digit(1), .decimal, .digit(5)], digits: 0)
