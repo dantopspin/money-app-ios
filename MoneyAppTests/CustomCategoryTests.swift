@@ -58,21 +58,38 @@ struct CustomCategoryTests {
         store.cards = [card]
         store.payments = [Payment(amount: Money(minorUnits: 500, currencyCode: "GBP"),
                                   category: removed.category, cardID: card.id, note: "Pet food")]
-        store.bills = [Bill(name: "Monthly pet plan", amount: Money(minorUnits: 1000, currencyCode: "GBP"),
-                            dueDate: store.now.addingTimeInterval(86400), repeats: .monthly,
-                            category: removed.category)]
+        // Use the normal creation pipeline so recurrence is materialized before deletion.
+        let bill = Bill(name: "Monthly pet plan", amount: Money(minorUnits: 1000, currencyCode: "GBP"),
+                        dueDate: store.now.addingTimeInterval(86400), repeats: .monthly,
+                        systemImage: removed.systemImage, category: removed.category)
+        let added = store.addBill(bill)
+        try #require(added)
         store.plan.categoryLimits = [removed.category: 1200, replacement.category: 300]
         store.checkItems = [CheckItem(amount: Money(minorUnits: 200, currencyCode: "GBP"),
                                       merchant: "Vet", source: .file,
                                       suggestedCategory: removed.category, suggestedCardID: card.id,
                                       date: store.now)]
+        let beforeBills = store.bills
+        try #require(beforeBills.count > 1, "The recurring fixture must include a generated occurrence")
+        #expect(beforeBills.contains { $0.id == bill.id })
+        #expect(beforeBills.allSatisfy { $0.category == removed.category })
+        let expectedBills = beforeBills.map { original -> Bill in
+            var expected = original
+            expected.category = replacement.category
+            expected.systemImage = replacement.systemImage
+            return expected
+        }
         try store.deleteCategory(id: removed.id, replacement: replacement.category)
         #expect(store.categoryDetails(removed.category) == nil)
         #expect(store.payments.count == 1)
         #expect(store.payments[0].category == replacement.category)
-        #expect(store.bills.count == 1)
-        #expect(store.bills[0].category == replacement.category)
-        #expect(store.bills[0].systemImage == "house")
+        #expect(store.bills.count == beforeBills.count)
+        #expect(store.bills.map(\.id) == beforeBills.map(\.id))
+        // Full value equality protects amounts, due dates, series identity, anchors,
+        // recurrence indices, payment status and every other non-category field.
+        #expect(store.bills == expectedBills)
+        #expect(store.bills.allSatisfy { $0.category == replacement.category })
+        #expect(!store.bills.contains { $0.category == removed.category })
         #expect(store.plan.categoryLimits[removed.category] == nil)
         #expect(store.plan.categoryLimits[replacement.category] == 1500)
         #expect(store.checkItems.count == 1)
