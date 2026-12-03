@@ -60,3 +60,12 @@ New or changed drawn icons: edit `Design/Icons/source`, run the draw-icons build
 - Custom glass shapes that sit together go in one `GlassEffectContainer`. They merge into one piece at about twice the gap, so set `spacing` on purpose: equal to the gap keeps them apart, larger lets them join.
 - Glass morphs only flow between shapes within the container's spacing; farther apart they fade in place. To slide a selection between buttons, move one view with `matchedGeometryEffect`.
 - `AddMenu`: one container; the three icons are one piece of glass (`glassEffectUnion`), labels are separate pills.
+
+## Design & Motion Skills
+
+Installed from `emilkowalski/skills` into `.claude/skills/` (`npx skills@latest add emilkowalski/skills`; pinned in `skills-lock.json`).
+
+When applying skills from `.claude/skills/` (`apple-design`, `review-animations`, `remove-animations`, `break-ui`, `learn-taste`):
+
+- Translate all principles strictly into native SwiftUI using existing `Palette`, `Metrics`, and `docs/MOTION.md` tokens—ignore web/CSS/React idioms.
+- Respect `accessibilityReduceMotion`, Dynamic Type (AX5), and `ContrastTests`; never touch protected monetization files (`TrialStep.swift`, `SubscriptionTerms.swift`, `ProPlansView.swift`, `PurchaseManager.swift`).
