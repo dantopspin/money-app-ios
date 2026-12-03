@@ -11,6 +11,11 @@ struct Keypad: View {
     var keyFill: Color = Palette.bone
     let onKey: @MainActor (AmountInput.Key) -> Void
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var maxKeyHeight: CGFloat? {
+        compact && dynamicTypeSize.isAccessibilitySize ? nil : (compact ? 54 : 64)
+    }
 
     private let digitRows: [[AmountInput.Key]] = [
         [.digit(1), .digit(2), .digit(3)],
@@ -34,13 +39,13 @@ struct Keypad: View {
                             isEnabled: key != .decimal || allowsDecimal,
                             style: .digit,
                             keyFill: keyFill,
-                            maxKeyHeight: compact ? 54 : 64
+                            maxKeyHeight: maxKeyHeight
                         ) {
                             onKey(key)
                         }
                     }
                     if showsOperators {
-                        KeypadKeyButton(key: operators[row], decimalSeparator: decimalSeparator, isEnabled: true, style: .operation, keyFill: keyFill, maxKeyHeight: compact ? 54 : 64) {
+                        KeypadKeyButton(key: operators[row], decimalSeparator: decimalSeparator, isEnabled: true, style: .operation, keyFill: keyFill, maxKeyHeight: maxKeyHeight) {
                             onKey(operators[row])
                         }
                         .gridColumnAlignment(.trailing)
@@ -64,7 +69,7 @@ private struct KeypadKeyButton: View {
     let style: Style
     /// The digit keys' fill, from `Keypad.keyFill`.
     let keyFill: Color
-    let maxKeyHeight: CGFloat
+    let maxKeyHeight: CGFloat?
     let action: @MainActor () -> Void
 
     var body: some View {

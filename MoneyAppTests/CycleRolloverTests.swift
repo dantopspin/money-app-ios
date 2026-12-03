@@ -334,6 +334,16 @@ struct CycleRolloverTests {
         #expect(result.plan.end > end)
     }
 
+    @Test("Changing from monthly to fortnightly clears the monthly anchor")
+    func nonMonthlyCadenceClearsAnchor() {
+        let store = makeStore(now: date(2027, 2, 1))
+        store.updatePlan(payday: date(2027, 2, 28), rhythm: .monthly)
+        store.plan.monthlyAnchorDay = 31
+        store.updatePlan(payday: date(2027, 2, 15), rhythm: .everyTwoWeeks)
+        #expect(store.plan.rhythm == .everyTwoWeeks)
+        #expect(store.plan.monthlyAnchorDay == nil)
+    }
+
     @Test("Saving an unchanged clamped monthly payday keeps its original anchor")
     func unchangedPaydayKeepsAnchor() {
         let store = makeStore(now: date(2027, 2, 1))

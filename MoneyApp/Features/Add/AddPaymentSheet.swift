@@ -30,6 +30,14 @@ struct AddPaymentSheet: View {
             VStack(spacing: 8) {
                 ScrollView {
                     VStack(spacing: 12) {
+                        if dynamicTypeSize.isAccessibilitySize {
+                            if original?.kind == .move {
+                                Text("Move money").font(.rowTitle)
+                            } else {
+                                KindSwitch(kind: $model.kind)
+                                    .containerHorizontalMargins()
+                            }
+                        }
 
                 if store.cards.isEmpty {
                     NewCardTile { sheet = .newCard }
@@ -55,9 +63,9 @@ struct AddPaymentSheet: View {
 
                     switch model.kind {
                     case .moneyOut:
-                        CategoryChips(selection: $model.category, suggested: model.suggestedCategory)
+                        CategoryChips(selection: $model.category, suggested: model.suggestedCategory, onSelect: model.selectCategory)
                     case .moneyIn:
-                        CategoryChips(selection: $model.incomeCategory, options: SpendCategory.incoming, suggested: model.suggestedCategory)
+                        CategoryChips(selection: $model.incomeCategory, options: SpendCategory.incoming, suggested: model.suggestedCategory, onSelect: model.selectCategory)
                     case .move:
                         destinationPicker
                             .containerHorizontalMargins()
@@ -86,11 +94,13 @@ struct AddPaymentSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
-                ToolbarItem(placement: .principal) {
-                    if original?.kind == .move {
-                        Text("Move money").font(.rowTitle)
-                    } else {
-                        KindSwitch(kind: $model.kind)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    ToolbarItem(placement: .principal) {
+                        if original?.kind == .move {
+                            Text("Move money").font(.rowTitle)
+                        } else {
+                            KindSwitch(kind: $model.kind)
+                        }
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
@@ -174,7 +184,10 @@ struct AddPaymentSheet: View {
     private var detailsRow: some View {
         @Bindable var model = model
 
-        return HStack(spacing: 8) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             Menu {
                 Button("Today") { model.date = store.now }
                 Button("Yesterday") { model.date = yesterday }
@@ -380,9 +393,13 @@ private enum AddSheet: String, Identifiable {
 /// your own cards (from the … menu) shows as its own third pill until switched back.
 private struct KindSwitch: View {
     @Binding var kind: Payment.Kind
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 0) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 0))
+        layout {
             option(.moneyOut, title: "Expense", selectedText: Palette.ink)
             option(.moneyIn, title: "Income", selectedText: Palette.ok)
             if kind == .move {
@@ -404,7 +421,7 @@ private struct KindSwitch: View {
                 .font(.medeo(17, weight: .semibold, relativeTo: .body))
                 .foregroundStyle(isSelected ? selectedText : Palette.iron)
                 .padding(.horizontal, 22)
-                .frame(minHeight: 38)
+                .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil, minHeight: 38)
                 .background {
                     if isSelected {
                         Capsule()

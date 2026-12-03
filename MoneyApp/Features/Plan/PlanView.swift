@@ -7,7 +7,9 @@ import SwiftUI
 struct PlanView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
-    @Namespace private var paydayZoom
+    @Environment(\.zoomNamespace) private var rootZoom
+    @Namespace private var localZoom
+    private var paydayZoom: Namespace.ID { rootZoom ?? localZoom }
     /// The one sheet Plan shows, if any.
     @State private var sheet: PlanSheet?
     /// The split's value while its handle is being dragged, so the number above follows.
