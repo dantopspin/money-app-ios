@@ -69,16 +69,19 @@ on screen (widget link, notification) the system falls back to the plain sheet.
 ### P0 — done in this change
 
 - **Sheets and pushes from Today and the tab bar** zoom from their control (table above).
-- **+ menu**: the menu is the +'s glass reshaped. No view transition of our own on
-  top of the container morph (Apple's "Applying Liquid Glass to custom views"
-  pattern); `glassEffectID`s give the + and each menu piece an identity; labels
-  `materialize` in place; `appMorph` timing.
+- **+ menu**: the solid violet/ink button is isolated from the menu's own
+  translucent glass container. The menu enters with a short offset and opacity,
+  opacity only with Reduce Motion; the dark close fill cannot become a menu glass source.
 - **Card stack**:
-  - pull past the top to fan the cards apart (a fifth of the pull per card, capped),
-    following the scroll view's rubber band, so release settles with system physics;
-  - a raised card's payments slide out from behind that card (z between the raised
-    card and the tucked ones) instead of rising from the screen edge;
-  - the header's "Cards" / card name interpolates; "+ Card" / "Done" blur-replace;
+  - signed native scroll offset drives bounded, rubber-band fan-out and subtle
+    upward compression during interaction; no compression when idle, no effect
+    while raised or with Reduce Motion. The aggregate gap never compresses.
+  - completion-driven handoff clears payments before moving the deck and reveals
+    them after it settles; stale completions cannot restore the wrong selection.
+  - the aggregate foreground stays full-face without an animated mask; header
+    title and payment panel use native blur-replace (opacity with Reduce Motion);
+    the title stays inside one clipped layout slot. Today uses a soft bottom
+    scroll-edge effect behind its floating controls;
   - the card editor zooms out of the card it edits.
 - **Performance**: the pull is stored in `StackStretch`, read only by the stack, so a
   pull reruns the stack's body and nothing else on Today.
@@ -167,7 +170,7 @@ VoiceOver: the reveal shows its end state and reads the sum as one sentence.
 
 ## Checking
 
-CI builds, tests and screenshots every push, but it can't judge motion. On a
+Draft CI runs lint; ready-for-review CI builds, tests and captures light/dark screenshots (see `docs/CI.md`), but it can't judge motion. On a
 physical iPhone, check each P0 item with Slow Animations, Reduce Motion, the largest
 text size and VoiceOver, and profile Today while pulling the stack (Instruments →
 SwiftUI: only `TodayCardStack` should update per frame).
