@@ -5,7 +5,17 @@ import SwiftUI
 struct NetWorthView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
-    @State private var editingThing: OwnedThingDraft?
+    @State private var editing: Editor?
+
+    private enum Editor: Identifiable {
+        case thing(OwnedThingDraft), card(Card)
+        var id: String {
+            switch self {
+            case .thing(let draft): "thing-\(draft.id)"
+            case .card(let card): "card-\(card.id)"
+            }
+        }
+    }
 
     var body: some View {
         let worth = store.netWorth
@@ -35,14 +45,17 @@ struct NetWorthView: View {
 
             Section("Cards") {
                 ForEach(store.cards) { card in
-                    LabeledContent(card.name, value: store.balance(of: card).formatted(locale: locale))
+                    Button { editing = .card(card) } label: {
+                        LabeledContent(card.name, value: store.balance(of: card).formatted(locale: locale))
+                    }
+                    .tint(Palette.ink)
                 }
             }
 
             Section {
                 ForEach(store.things) { thing in
                     Button {
-                        editingThing = OwnedThingDraft(thing: thing)
+                        editing = .thing(OwnedThingDraft(thing: thing))
                     } label: {
                         LabeledContent(thing.name, value: thing.value.formatted(locale: locale))
                     }
@@ -54,7 +67,7 @@ struct NetWorthView: View {
                 // Drag to put the things you own in your own order; no Edit mode.
                 .reorderable()
                 Button("Add something you own", systemImage: "plus") {
-                    editingThing = OwnedThingDraft(currencyCode: store.currencyCode)
+                    editing = .thing(OwnedThingDraft(currencyCode: store.currencyCode))
                 }
             } header: {
                 Text("Things you own")
@@ -76,8 +89,11 @@ struct NetWorthView: View {
         .softTopEdge()
         .navigationTitle("Your total")
         .toolbarTitleDisplayMode(.inlineLarge)
-        .sheet(item: $editingThing) { draft in
-            OwnedThingEditorSheet(draft: draft)
+        .sheet(item: $editing) { target in
+            switch target {
+            case .thing(let draft): OwnedThingEditorSheet(draft: draft)
+            case .card(let card): CardEditorSheet(card: card, defaultCurrency: store.currencyCode)
+            }
         }
     }
 

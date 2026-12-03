@@ -14,6 +14,7 @@ struct PlanSetAsideStepper: View {
     let onStep: @MainActor (Int) -> Void
 
     @Environment(\.locale) private var locale
+    @State private var stepTicks = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -47,7 +48,7 @@ struct PlanSetAsideStepper: View {
         .padding(.leading, 16)
         .padding(.trailing, 10)
         .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
-        .haptic(.selection, trigger: isDragging ? nil : Optional(setAside))
+        .haptic(.selection, trigger: stepTicks)
     }
 
     private func roundButton(_ title: LocalizedStringResource, symbol: String, action: @escaping @MainActor () -> Void) -> some View {
@@ -68,10 +69,12 @@ struct PlanSetAsideStepper: View {
 
     private func less() {
         onStep(-step)
+        stepTicks += 1
     }
 
     private func more() {
         onStep(step)
+        stepTicks += 1
     }
 
     /// One step from `value`, kept within 0...max. Saturating, so a held button on a

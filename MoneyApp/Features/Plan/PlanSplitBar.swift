@@ -26,7 +26,7 @@ struct PlanSplitBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// What was put aside when the current drag began; nil when not dragging.
     @State private var dragStart: Int?
-    /// Counts arrivals at £0 or the most you can put aside, for a firmer tick there.
+    /// Counts crossings of snapped amount steps.
     @State private var selectionTicks = 0
     @State private var cancellationTask: Task<Void, Never>?
     @State private var dragGeneration = 0
@@ -64,7 +64,7 @@ struct PlanSplitBar: View {
                 // Only the handle takes the drag, so the page still scrolls from the bar.
                 handle
                     .scaleEffect(dragStart != nil && !reduceMotion ? 1.1 : 1)
-                    .gesture(drag(geometry: geometry, saved: saved))
+                    .gesture(drag(geometry: geometry))
                     .position(x: geometry.billsWidth + gap + slotWidth + gap / 2, y: height / 2)
             }
             // Glide on a tap of the stepper or a commit; follow the finger exactly while dragging.
@@ -102,7 +102,7 @@ struct PlanSplitBar: View {
 
     // MARK: Drag
 
-    private func drag(geometry: PlanSplit.Geometry, saved: Int) -> some Gesture {
+    private func drag(geometry: PlanSplit.Geometry) -> some Gesture {
         DragGesture(minimumDistance: 2)
             .updating($isDragging) { _, state, _ in state = true }
             .onChanged { value in
@@ -138,8 +138,13 @@ struct PlanSplitBar: View {
                     step: step
                 )
                 cancellationTask?.cancel()
-                onCommit(final)
-                endDrag()
+                guard dragStart != nil else { return }
+                var transaction = Transaction(animation: nil)
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    onCommit(final)
+                    endDrag()
+                }
             }
     }
 

@@ -5,6 +5,7 @@ struct BillRow: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
     @State private var paidTrigger = 0
+    @State private var editing = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Amounts sit in the same trailing column as payment rows, with Mark paid under
@@ -13,21 +14,32 @@ struct BillRow: View {
         let isLarge = dynamicTypeSize.isAccessibilitySize
 
         HStack(alignment: isLarge ? .top : .center, spacing: Metrics.rowSpacing) {
-            CategoryIcon(systemImage: bill.systemImage)
-
-            VStack(alignment: .leading, spacing: 2) {
+            Button { editing = true } label: {
+                HStack(spacing: Metrics.rowSpacing) {
+                    CategoryIcon(systemImage: bill.systemImage)
+                    VStack(alignment: .leading, spacing: 2) {
                 Text(bill.name)
                     .font(.rowTitle)
                     .lineLimit(isLarge ? 3 : 1)
                 Text(bill.dueDate, format: .relative(presentation: .named))
                     .font(.rowDetail)
                     .foregroundStyle(Palette.iron)
-                if isLarge {
-                    amount
-                        .padding(.top, 4)
-                    if canMarkPaid { markPaidButton }
+                        if isLarge { amount.padding(.top, 4) }
+                    }
+                    Spacer(minLength: 4)
+                    if bill.seriesClosed != true {
+                        Image.app("chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Palette.ash)
+                            .accessibilityHidden(true)
+                    }
                 }
+                .frame(minHeight: Metrics.minTapTarget)
+                .contentShape(.rect)
             }
+            .buttonStyle(.plain)
+            .disabled(bill.seriesClosed == true)
+            if isLarge && canMarkPaid { markPaidButton }
 
             if !isLarge {
                 Spacer(minLength: 8)
@@ -54,6 +66,9 @@ struct BillRow: View {
                 Button("Mark paid", systemImage: "checkmark.circle", action: markPaid)
             }
         }
+        .sheet(isPresented: $editing) {
+            AddBillSheet(editing: bill, nextDue: store.nextEditableDue(for: bill))
+        }
         .haptic(.success, trigger: paidTrigger)
     }
 
@@ -71,6 +86,7 @@ struct BillRow: View {
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .controlSize(.small)
+            .frame(minHeight: Metrics.minTapTarget)
     }
 
     private func markPaid() {
