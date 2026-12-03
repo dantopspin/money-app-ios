@@ -8,6 +8,7 @@ struct AddPaymentSheet: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var model: AddPaymentModel
     /// Say, Snap or New card while its sheet is up. One value, so only one can be open.
     @State private var sheet: AddSheet?
@@ -63,22 +64,19 @@ struct AddPaymentSheet: View {
                     }
 
                     }
+                        if dynamicTypeSize.isAccessibilitySize && !isTextEntryFocused {
+                            paymentControls
+                        }
                     }
                     .padding(.vertical, 8)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .defaultScrollAnchor(.center, for: .alignment)
-                VStack(spacing: 6) {
-                    PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil && (model.kind != .move || transferReady), action: save)
-                        .containerHorizontalMargins()
+                .defaultScrollAnchor(.top, for: .alignment)
 
-                    // Three columns, as on the board: no calculator keys here.
-                    if !isReceivedAmountFocused && !isNoteFocused {
-                        Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, compact: true, keyFill: Palette.paper, onKey: model.press)
-                            .containerHorizontalMargins()
-                    }
+                if !dynamicTypeSize.isAccessibilitySize && !isTextEntryFocused {
+                    paymentControls
+                        .padding(.bottom, 4)
                 }
-                .padding(.bottom, 4)
             }
             // As on the board: grey ground, with white keys, chips and pills on it.
             .containerBackground(Palette.ground, for: .navigation)
@@ -155,6 +153,22 @@ struct AddPaymentSheet: View {
     }
 
     // MARK: Pieces
+
+    private var isTextEntryFocused: Bool {
+        isNoteFocused || isReceivedAmountFocused
+    }
+
+    /// Keep the save action away from the system keyboard's Done control.
+    /// At accessibility sizes the controls scroll with the form instead of
+    /// consuming the space needed for payment details.
+    private var paymentControls: some View {
+        VStack(spacing: 6) {
+            PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil && (model.kind != .move || transferReady), action: save)
+                .containerHorizontalMargins()
+            Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, compact: true, keyFill: Palette.paper, onKey: model.press)
+                .containerHorizontalMargins()
+        }
+    }
 
     /// Time, then note: the two details after the card.
     private var detailsRow: some View {

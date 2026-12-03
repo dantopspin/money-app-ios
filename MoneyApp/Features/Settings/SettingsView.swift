@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @AppStorage("hasSeenTour") private var hasSeenTour = false
@@ -41,14 +42,18 @@ struct SettingsView: View {
                     .reorderable()
                 }
             } header: {
-                HStack {
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    : AnyLayout(HStackLayout())
+                layout {
                     SettingsHeader("Cards")
-                    Spacer()
+                    if !dynamicTypeSize.isAccessibilitySize { Spacer() }
                     // Today's "+ Card" pill. The plain Label picked up the settings rows'
                     // icon-tile style, leaving a black + in a grey box apart from its word.
                     Button { sheet = .card(.new) } label: {
                         Label { Text("Card") } icon: { Image.app("plus") }
                             .labelStyle(.titleAndIcon)
+                            .fixedSize(horizontal: true, vertical: false)
                             .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
                             .foregroundStyle(Palette.violetText)
                             .padding(.horizontal, 14)
@@ -140,8 +145,10 @@ struct SettingsView: View {
             }
 
             Section {
+                // The native link owns its intrinsic control width; preserve its system action.
                 ShortcutsLink()
                     .frame(maxWidth: .infinity)
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 ShareLink(
                     item: PaymentsCSVFile(payments: store.payments, cards: store.cards),
                     preview: SharePreview("Payments.csv", image: Image.app("tablecells"))
