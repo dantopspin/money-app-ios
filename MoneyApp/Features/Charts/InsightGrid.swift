@@ -8,9 +8,10 @@ struct InsightGrid: View {
     let currencyCode: String
     @Environment(\.locale) private var locale
     @Environment(\.calendar) private var calendar
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2), spacing: 10) {
             InsightTile(
                 title: "Daily average",
                 value: money(model.dailyAverage),

@@ -7,19 +7,17 @@ struct PlanSetAsideStepper: View {
     let maxSetAside: Int
     let step: Int
     let currencyCode: String
+    var isDragging = false
     /// Takes the step, + or −, not the new amount: while the button is held, the
     /// repeats come in before `setAside` here catches up, so the owner adds the step
     /// to what it has saved.
     let onStep: @MainActor (Int) -> Void
 
     @Environment(\.locale) private var locale
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var stepTicks = 0
 
     var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-            : AnyLayout(HStackLayout(spacing: 8))
-        layout {
+        VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Put aside")
                     .font(.rowTitle)
@@ -36,11 +34,11 @@ struct PlanSetAsideStepper: View {
                 Text(money(setAside))
                     .font(.sectionTitle)
                     .monospacedDigit()
-                    .rollingNumber(setAside)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .frame(minWidth: 56)
-                    .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil)
+                    .rollingNumber(setAside, animated: !isDragging)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minWidth: 56, maxWidth: .infinity)
+                    .layoutPriority(1)
                     .accessibilityLabel(Text("Put aside \(money(setAside))"))
                 roundButton("Put aside more", symbol: "plus", action: more)
                     .disabled(setAside >= maxSetAside)
@@ -50,7 +48,7 @@ struct PlanSetAsideStepper: View {
         .padding(.leading, 16)
         .padding(.trailing, 10)
         .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
-        .haptic(.selection, trigger: setAside)
+        .haptic(.selection, trigger: stepTicks)
     }
 
     private func roundButton(_ title: LocalizedStringResource, symbol: String, action: @escaping @MainActor () -> Void) -> some View {
@@ -71,10 +69,12 @@ struct PlanSetAsideStepper: View {
 
     private func less() {
         onStep(-step)
+        stepTicks += 1
     }
 
     private func more() {
         onStep(step)
+        stepTicks += 1
     }
 
     /// One step from `value`, kept within 0...max. Saturating, so a held button on a

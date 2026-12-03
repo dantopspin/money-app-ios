@@ -80,7 +80,7 @@ struct PaymentCardFace: View {
 
     @ViewBuilder
     private var footer: some View {
-        HStack(alignment: .firstTextBaseline) {
+        VStack(alignment: .leading, spacing: 4) {
             if isSelected && !input.isEmpty {
                 if isShort {
                     Text("Not enough · \(after.formatted(locale: locale))")
@@ -93,7 +93,6 @@ struct PaymentCardFace: View {
                     Text("After this \(after.formatted(locale: locale))")
                         .font(.rowDetail)
                 }
-                Spacer(minLength: 8)
                 Text(balance.formatted(locale: locale))
                     .font(.rowDetail)
                     .foregroundStyle(card.tint.secondaryForeground)
@@ -110,8 +109,7 @@ struct PaymentCardFace: View {
                     .foregroundStyle(card.tint.secondaryForeground)
             }
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var amountText: String {

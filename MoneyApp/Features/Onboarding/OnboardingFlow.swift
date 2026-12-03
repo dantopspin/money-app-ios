@@ -36,8 +36,9 @@ struct OnboardingFlow: View {
                     }
                 }
             }
-            .safeAreaBar(edge: .bottom) {
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 OnboardingFooter(model: model, finish: onFinish)
+                    .background(model.step.isDark ? Palette.obsidian : Palette.bone)
             }
         }
         .environment(\.colorScheme, model.step.isDark ? .dark : colorScheme)

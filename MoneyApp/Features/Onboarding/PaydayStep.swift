@@ -40,18 +40,9 @@ struct PaydayStep: View {
 
                 calendarArea
 
-                HStack(spacing: 6) {
-                    Image.app("calendar")
-                        .font(.rowValue)
-                        .foregroundStyle(Palette.violetText)
-                        .symbolEffect(.bounce, options: .nonRepeating, value: model.nextPayday)
-                        .symbolEffectsRemoved(reduceMotion)
-                        .accessibilityHidden(true)
-                    Text(model.nextPayday, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
-                        .font(.rowValue)
-                    Text("· ^[\(model.daysToPayday) day](inflect: true) from today")
-                        .font(.rowTitle)
-                        .foregroundStyle(Palette.iron)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { paydaySummary }
+                    VStack(alignment: .leading, spacing: 6) { paydaySummary }
                 }
                 .contentTransition(.numericText())
                 .animation(.appSnappy, value: model.nextPayday)
@@ -69,9 +60,23 @@ struct PaydayStep: View {
                 isCalendarOpen = true
                 return
             }
-            // Opens as the step finishes arriving, so the tile is seen, then becomes the calendar.
             await Animation.appExpand.delay(0.3).run { isCalendarOpen = true }
         }
+    }
+
+    @ViewBuilder
+    private var paydaySummary: some View {
+                    Image.app("calendar")
+                        .font(.rowValue)
+                        .foregroundStyle(Palette.violetText)
+                        .symbolEffect(.bounce, options: .nonRepeating, value: model.nextPayday)
+                        .symbolEffectsRemoved(reduceMotion)
+                        .accessibilityHidden(true)
+                    Text(model.nextPayday, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                        .font(.rowValue)
+                    Text("· ^[\(model.daysToPayday) day](inflect: true) from today")
+                        .font(.rowTitle)
+                        .foregroundStyle(Palette.iron)
     }
 
     /// The calendar tile, then the calendar it opens into. The paper background is the

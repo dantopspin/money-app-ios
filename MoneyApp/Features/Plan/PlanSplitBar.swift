@@ -26,8 +26,7 @@ struct PlanSplitBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// What was put aside when the current drag began; nil when not dragging.
     @State private var dragStart: Int?
-    /// Counts arrivals at £0 or the most you can put aside, for a firmer tick there.
-    @State private var edgeHits = 0
+    /// Counts crossings of snapped amount steps.
     @State private var selectionTicks = 0
     @State private var cancellationTask: Task<Void, Never>?
     @State private var dragGeneration = 0
@@ -65,12 +64,11 @@ struct PlanSplitBar: View {
                 // Only the handle takes the drag, so the page still scrolls from the bar.
                 handle
                     .scaleEffect(dragStart != nil && !reduceMotion ? 1.1 : 1)
-                    .gesture(drag(geometry: geometry, saved: saved))
+                    .gesture(drag(geometry: geometry))
                     .position(x: geometry.billsWidth + gap + slotWidth + gap / 2, y: height / 2)
             }
             // Glide on a tap of the stepper or a commit; follow the finger exactly while dragging.
             .animation(dragStart == nil && !reduceMotion ? .appSnappy : nil, value: saved)
-            .animation(.appPress, value: dragStart != nil)
         }
         .frame(height: height)
         // A cancelled drag: put the handle back where the store has it, save nothing.
@@ -88,9 +86,8 @@ struct PlanSplitBar: View {
             }
         }
         .onDisappear(perform: endDrag)
-        // One tick per tenth of the plan, not per step: a fast drag stays smooth.
+        // One selection tick only when the snapped amount changes.
         .haptic(.selection, trigger: selectionTicks)
-        .haptic(.impact(weight: .medium), trigger: edgeHits)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Put aside before payday"))
         .accessibilityValue(Text("\(money(saved)). \(money(free)) free to spend"))
@@ -105,7 +102,7 @@ struct PlanSplitBar: View {
 
     // MARK: Drag
 
-    private func drag(geometry: PlanSplit.Geometry, saved: Int) -> some Gesture {
+    private func drag(geometry: PlanSplit.Geometry) -> some Gesture {
         DragGesture(minimumDistance: 2)
             .updating($isDragging) { _, state, _ in state = true }
             .onChanged { value in
@@ -113,7 +110,9 @@ struct PlanSplitBar: View {
                 if dragStart == nil {
                     cancellationTask?.cancel()
                     dragGeneration &+= 1
-                    dragStart = start
+                    var transaction = Transaction(animation: nil)
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) { dragStart = start }
                 }
                 let next = PlanSplit.setAside(
                     from: start,
@@ -123,9 +122,10 @@ struct PlanSplitBar: View {
                     max: maxSetAside,
                     step: step
                 )
-                if next != saved, next == 0 || next == maxSetAside { edgeHits += 1 }
-                if dragStart != nil, selectionBucket(next) != selectionBucket(live ?? setAside) { selectionTicks += 1 }
-                live = next
+                if next != (live ?? setAside) { selectionTicks += 1 }
+                var transaction = Transaction(animation: nil)
+                transaction.disablesAnimations = true
+                withTransaction(transaction) { live = next }
             }
             // Commit before clearing the preview, so the saved number replaces it without a snap.
             .onEnded { value in
@@ -138,14 +138,14 @@ struct PlanSplitBar: View {
                     step: step
                 )
                 cancellationTask?.cancel()
-                onCommit(final)
-                endDrag()
+                guard dragStart != nil else { return }
+                var transaction = Transaction(animation: nil)
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    onCommit(final)
+                    endDrag()
+                }
             }
-    }
-
-    private func selectionBucket(_ value: Int) -> Int {
-        guard limit > 0 else { return 0 }
-        return Int(min(10, max(0, Double(value) / Double(limit) * 10)))
     }
 
     private func endDrag() {

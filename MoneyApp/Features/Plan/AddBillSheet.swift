@@ -12,6 +12,7 @@ struct AddBillSheet: View {
 
     private let editing: Bill?
     @State private var errorShown = false
+    @State private var stopConfirmation = false
 
     /// `nextDue` is where the edited schedule picks up: `MoneyStore.nextEditableDue`.
     init(editing: Bill? = nil, nextDue: Date? = nil) {
@@ -43,6 +44,20 @@ struct AddBillSheet: View {
                     Text("Every month").tag(Bill.Repeat.monthly)
                     Text("Every 3 months").tag(Bill.Repeat.everyThreeMonths)
                     Text("Every year").tag(Bill.Repeat.yearly)
+                }
+                if let editing, editing.seriesClosed != true {
+                    Section {
+                        Button("Stop future bills", role: .destructive) { stopConfirmation = true }
+                    } footer: {
+                        Text("Paid and overdue bills will be kept.")
+                    }
+                    .confirmationDialog("Stop future bills?", isPresented: $stopConfirmation, titleVisibility: .visible) {
+                        Button("Stop future bills", role: .destructive) {
+                            if store.stopBillSeries(editing) { dismiss() } else { errorShown = true }
+                        }
+                    } message: {
+                        Text("Future unpaid bills will be removed. Paid and overdue bills will be kept.")
+                    }
                 }
             }
             .onAppear { if billCurrency.isEmpty { billCurrency = store.currencyCode } }

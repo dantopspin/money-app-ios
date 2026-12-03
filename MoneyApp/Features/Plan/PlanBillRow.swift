@@ -6,6 +6,7 @@ struct PlanBillRow: View {
     let bill: Bill
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The edit sheet or the stop question. One value, so only one can be open.
     @State private var presented: Presented?
 
@@ -15,7 +16,11 @@ struct PlanBillRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        Button { if bill.seriesClosed != true { presented = .edit } } label: {
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 12))
+            layout {
             Circle()
                 .fill(bill.isPaid ? Palette.ok : Palette.care)
                 .frame(width: 8, height: 8)
@@ -29,14 +34,23 @@ struct PlanBillRow: View {
                     .foregroundStyle(isTomorrow ? Palette.careText : Palette.iron)
             }
 
-            Spacer(minLength: 8)
+            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
 
             Text(bill.amount.formatted(locale: locale))
                 .font(.rowValue)
                 .monospacedDigit()
                 .strikethrough(bill.isPaid)
                 .foregroundStyle(bill.isPaid ? Palette.iron : Palette.ink)
+            Image.app("chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Palette.ash)
+                .accessibilityHidden(true)
+            }
+            .frame(minHeight: 58)
+            .contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .allowsHitTesting(bill.seriesClosed != true)
         .frame(minHeight: 58)
         .contentShape(.rect)
         // Opaque, so the swipe reveals the action behind the row, not the card.

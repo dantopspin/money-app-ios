@@ -12,9 +12,9 @@ struct CategoryLimitRow: View {
 
         VStack(alignment: .leading, spacing: 8) {
             layout {
-                Label(row.category.title, systemImage: row.category.systemImage)
+                Label { Text(row.category.title) } icon: { Image.app(row.category.systemImage).frame(width: 24) }
                     .font(.rowTitle)
-                Spacer(minLength: 8)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
                 Text("\(money(row.spent)) of \(money(row.limit))")
                     .font(.rowDetail)
                     .foregroundStyle(Palette.iron)

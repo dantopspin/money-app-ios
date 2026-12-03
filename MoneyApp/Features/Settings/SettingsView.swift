@@ -148,7 +148,8 @@ struct SettingsView: View {
                     .labelsHidden()
                 }
                 Toggle(isOn: $hapticsEnabled) {
-                    Label { Text("Haptics") } icon: { Image.app("iphone.radiowaves.left.and.right") }
+                    Label { Text("Haptics") } icon: { Image.app("waveform.path") }
+                        .labelStyle(.settingsRow)
                 }
                 VoiceLanguagePicker()
             } header: {

@@ -13,7 +13,9 @@ struct VoiceLanguagePicker: View {
                 Text(VoiceLanguage.name(for: id, in: locale)).tag(id)
             }
         } label: {
-            Label("Voice language", systemImage: "waveform")
+            Label { Text("Voice language").layoutPriority(1) } icon: { Image.app("waveform") }
+                .labelStyle(.settingsRow)
+                .layoutPriority(1)
         }
         .pickerStyle(.navigationLink)
     }
