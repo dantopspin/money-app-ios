@@ -82,10 +82,13 @@ struct SettingsView: View {
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
 
-                ShortcutsLink()
-                    .shortcutsLinkStyle(.automatic)
-                    .frame(maxWidth: .infinity)
-                    .listRowSeparator(.hidden)
+                NavigationLink {
+                    ShortcutsSetupGuide()
+                } label: {
+                    Label { Text("Shortcuts setup guide") } icon: { Image.app("bolt") }
+                        .labelStyle(.settingsRow)
+                        .frame(minHeight: Metrics.minTapTarget)
+                }
             }
             .listRowBackground(Color.clear)
 

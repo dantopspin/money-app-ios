@@ -9,6 +9,7 @@ struct AppTabBar: View {
     /// Counts new payments saved. The + bounces as the Add sheet lands back in it:
     /// the save went where the sheet came from.
     var saves = 0
+    var entranceSettled = true
     let onPick: @MainActor (CaptureMode) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var glass
@@ -95,6 +96,7 @@ struct AppTabBar: View {
                 .foregroundStyle(Palette.inkInverse)
                 .symbolEffect(.bounce, options: .nonRepeating, value: saves)
                 .symbolEffectsRemoved(reduceMotion)
+                .scaleEffect(reduceMotion || entranceSettled ? 1 : 0.88)
                 .rotationEffect(.degrees(isAddMenuOpen && !reduceMotion ? 45 : 0))
                 .opacity(reduceMotion && isAddMenuOpen ? 0 : 1)
                 .overlay {

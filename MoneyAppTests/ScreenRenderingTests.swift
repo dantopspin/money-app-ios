@@ -128,7 +128,7 @@ struct ScreenRenderingTests {
         try await show(Today(router: router)) { window in
             try await Task.sleep(for: .seconds(1.5))
             router.todayDestination = destination
-            try await Task.sleep(for: .seconds(2))
+            _ = try await until(10) { hasBackButton(in: window) }
             #expect(hasBackButton(in: window), "\(destination) has no way back")
         }
     }

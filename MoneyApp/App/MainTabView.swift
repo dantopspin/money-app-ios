@@ -15,6 +15,7 @@ struct MainTabView: View {
     /// +1 per new payment saved; the + acknowledges each one. Only goes up, so the
     /// Undo window closing later doesn't bounce it again.
     @State private var saveCount = 0
+    @State private var entranceSettled = false
 
     var body: some View {
         @Bindable var router = router
@@ -53,7 +54,7 @@ struct MainTabView: View {
                 }
                 // Settings is a full page: no tab bar under it, as on the board.
                 if !isSettingsShown {
-                    AppTabBar(selection: $router.selectedTab, isAddMenuOpen: $isAddMenuOpen, saves: saveCount) { mode in
+                    AppTabBar(selection: $router.selectedTab, isAddMenuOpen: $isAddMenuOpen, saves: saveCount, entranceSettled: entranceSettled) { mode in
                         switch mode {
                         case .type: router.presentAdd()
                         case .say: router.presentVoice()
@@ -75,6 +76,18 @@ struct MainTabView: View {
         .accessibilityAction(.escape) { isAddMenuOpen = false }
         .onAppear {
             if router.showsAddMenuForScreenshot { isAddMenuOpen = true }
+        }
+        .task {
+            guard !entranceSettled else { return }
+            if router.didSettleAddEntrance || reduceMotion {
+                entranceSettled = true
+                router.didSettleAddEntrance = true
+                return
+            }
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            router.didSettleAddEntrance = true
+            withAnimation(reduceMotion ? nil : .appCard) { entranceSettled = true }
         }
         .onChange(of: isAddMenuOpen) { _, open in
             if open { store.clearUndo() }

@@ -122,8 +122,9 @@ struct TodayView: View {
                     ChartsView()
                         .navigationTransition(.zoom(sourceID: ZoomSource.charts, in: zoom))
                 case .settings:
+                    // A leading toolbar zoom source can suppress the native Back item.
+                    // Use the system push for Settings; Charts retains its trailing zoom.
                     SettingsView()
-                        .navigationTransition(.zoom(sourceID: ZoomSource.settings, in: zoom))
                 }
             }
             .sheet(item: $editingCard) { target in
