@@ -87,7 +87,7 @@ struct PlanBillRow: View {
         case ..<0: return String(localized: "Overdue · \(date)")
         case 0: return String(localized: "Today · \(date)")
         case 1: return String(localized: "Tomorrow · \(date)")
-        default: return String(localized: "\(date) · in ^[\(days) day](inflect: true)")
+        default: return inflected("\(date) · in ^[\(days) day](inflect: true)")
         }
     }
 

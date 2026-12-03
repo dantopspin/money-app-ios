@@ -5,7 +5,14 @@ import Observation
 @MainActor
 @Observable
 final class AddPaymentModel {
-    var kind: Payment.Kind
+    var kind: Payment.Kind {
+        didSet {
+            guard kind != oldValue else { return }
+            hasManualCategory = false
+            suggestedCategory = nil
+        }
+    }
+    private var hasManualCategory = false
     var input: AmountInput
     var category: SpendCategory
     /// What money in was: pay, a refund, a gift. Kept apart so switching back and
@@ -80,12 +87,23 @@ final class AddPaymentModel {
         }
     }
 
+    /// A tap is explicit even when the chip is already selected.
+    func selectCategory(_ selection: SpendCategory) {
+        switch kind {
+        case .moneyOut: category = selection
+        case .moneyIn: incomeCategory = selection
+        case .move: return
+        }
+        hasManualCategory = true
+        suggestedCategory = nil
+    }
+
     /// Picks "what for" from the note when it matches a past payment's note.
     func suggestCategory(from payments: [Payment]) {
         let trimmed = note.trimmingCharacters(in: .whitespaces)
         suggestedCategory = nil
         // A move isn't spent on anything, so it has no category to suggest.
-        guard !trimmed.isEmpty, !isEditing, kind != .move else { return }
+        guard !hasManualCategory, !trimmed.isEmpty, !isEditing, kind != .move else { return }
         guard let match = payments.filter({ $0.kind == kind && $0.note.localizedStandardContains(trimmed) }).newest else { return }
         if match.kind == .moneyIn {
             incomeCategory = match.category

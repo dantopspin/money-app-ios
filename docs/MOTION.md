@@ -59,6 +59,7 @@ genuinely in progress (listening, syncing, reading a receipt).
 | A card in the stack | Card editor | `ZoomSource.card(uuid)` |
 | Stack's + Card | New card editor | `ZoomSource.card("new")` |
 | History dates button | Date range sheet | existing, local |
+| Plan payday pill | Edit plan sheet | `ZoomSource.payday` (window namespace, local fallback for previews) |
 
 Swiping a sheet down shrinks it back into its source interactively. With no source
 on screen (widget link, notification) the system falls back to the plain sheet.

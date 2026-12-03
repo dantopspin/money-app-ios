@@ -6,13 +6,14 @@ struct CategoryChips: View {
     @Binding var selection: SpendCategory
     var options: [SpendCategory] = SpendCategory.spending
     var suggested: SpendCategory?
+    var onSelect: ((SpendCategory) -> Void)? = nil
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(options) { category in
                     Button {
-                        selection = category
+                        if let onSelect { onSelect(category) } else { selection = category }
                     } label: {
                         // 36 pt pill (19.5 pt line + 8.25 pt above and below), 44 pt tap area.
                         PillLabel(category.title, systemImage: category.systemImage, vertical: 8.25)

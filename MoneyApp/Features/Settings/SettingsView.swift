@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @AppStorage("hasSeenTour") private var hasSeenTour = false
@@ -29,37 +30,46 @@ struct SettingsView: View {
             .listRowInsets(EdgeInsets())
 
             Section {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
-                    ForEach(store.cards) { card in
-                        Button {
-                            sheet = .card(.edit(card))
-                        } label: {
-                            SettingsCardTile(card: card, balance: store.balance(of: card))
+            } header: {
+                // Section headers are outside the inset-grouped row's outer corner mask.
+                // Keep the tiles' own continuous corners, and retain grid reordering.
+                VStack(alignment: .leading, spacing: 8) {
+                    let layout = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                        : AnyLayout(HStackLayout())
+                    layout {
+                        SettingsHeader("Cards")
+                        if !dynamicTypeSize.isAccessibilitySize { Spacer() }
+                        // Today's "+ Card" pill. The plain Label picked up the settings rows'
+                        // icon-tile style, leaving a black + in a grey box apart from its word.
+                        Button { sheet = .card(.new) } label: {
+                            Label { Text("Card") } icon: { Image.app("plus") }
+                                .labelStyle(.titleAndIcon)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+                                .foregroundStyle(Palette.violetText)
+                                .padding(.horizontal, 14)
+                                .frame(minHeight: 34)
+                                .background(Palette.lavender, in: .capsule)
+                                .frame(minHeight: Metrics.minTapTarget)
+                                .contentShape(.rect)
                         }
                         .buttonStyle(.pressable)
+                        .textCase(nil)
+                        .accessibilityLabel(Text("New card"))
                     }
-                    .reorderable()
-                }
-            } header: {
-                HStack {
-                    SettingsHeader("Cards")
-                    Spacer()
-                    // Today's "+ Card" pill. The plain Label picked up the settings rows'
-                    // icon-tile style, leaving a black + in a grey box apart from its word.
-                    Button { sheet = .card(.new) } label: {
-                        Label { Text("Card") } icon: { Image.app("plus") }
-                            .labelStyle(.titleAndIcon)
-                            .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
-                            .foregroundStyle(Palette.violetText)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 34)
-                            .background(Palette.lavender, in: .capsule)
-                            .frame(minHeight: Metrics.minTapTarget)
-                            .contentShape(.rect)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                        ForEach(store.cards) { card in
+                            Button {
+                                sheet = .card(.edit(card))
+                            } label: {
+                                SettingsCardTile(card: card, balance: store.balance(of: card))
+                            }
+                            .buttonStyle(.pressable)
+                        }
+                        .reorderable()
                     }
-                    .buttonStyle(.pressable)
                     .textCase(nil)
-                    .accessibilityLabel(Text("New card"))
                 }
             } footer: {
                 Text("Tap a card to rename it, change its colour or currency.")
@@ -69,9 +79,15 @@ struct SettingsView: View {
 
             Section {
                 CatchApplePayCard()
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+
+                ShortcutsLink()
+                    .shortcutsLinkStyle(.automatic)
+                    .frame(maxWidth: .infinity)
+                    .listRowSeparator(.hidden)
             }
             .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
 
             Section {
                 Button {
@@ -140,7 +156,6 @@ struct SettingsView: View {
             }
 
             Section {
-                ShortcutsLink()
                 ShareLink(
                     item: PaymentsCSVFile(payments: store.payments, cards: store.cards),
                     preview: SharePreview("Payments.csv", image: Image.app("tablecells"))
@@ -154,7 +169,7 @@ struct SettingsView: View {
                     Label { Text("Import from a bank or another app") } icon: { Image.app("square.and.arrow.down") }
                 }
             } header: {
-                SettingsHeader("Shortcuts and data")
+                SettingsHeader("Your data")
             } footer: {
                 Text("Export opens in Numbers, Excel or Google Sheets. Import skips payments you already have.")
             }

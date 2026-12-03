@@ -15,7 +15,8 @@ struct TodayView: View {
     @State private var tour = TourModel()
     @State private var isTourShown = false
     @State private var visibleFrame: CGRect = .zero
-    @AppStorage("privacy.maskBalances") private var maskBalances = false
+    // Privacy control is temporarily unavailable; retain the masking components for its return.
+    private let maskBalances = false
     @AppStorage("hasSeenTour") private var hasSeenTour = false
 
     var body: some View {
@@ -129,14 +130,6 @@ struct TodayView: View {
                 .navigationTransition(.zoom(sourceID: ZoomSource.card(target.id), in: zoom))
             }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        withAnimation(.appSmooth) { maskBalances.toggle() }
-                    } label: {
-                        Image.app(maskBalances ? "eye.slash" : "eye")
-                    }
-                    .accessibilityLabel(maskBalances ? Text("Show balances") : Text("Hide balances"))
-                }
                 TodayToolbar(
                     zoom: zoom,
                     checkCount: store.checkItems.count,

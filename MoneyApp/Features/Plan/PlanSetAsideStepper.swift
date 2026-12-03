@@ -13,9 +13,13 @@ struct PlanSetAsideStepper: View {
     let onStep: @MainActor (Int) -> Void
 
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 8) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Put aside")
                     .font(.rowTitle)
@@ -26,16 +30,21 @@ struct PlanSetAsideStepper: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            roundButton("Put aside less", symbol: "minus", action: less)
-                .disabled(setAside <= 0)
-            Text(money(setAside))
-                .font(.sectionTitle)
-                .monospacedDigit()
-                .rollingNumber(setAside)
-                .frame(minWidth: 56)
-                .accessibilityLabel(Text("Put aside \(money(setAside))"))
-            roundButton("Put aside more", symbol: "plus", action: more)
-                .disabled(setAside >= maxSetAside)
+            HStack(spacing: 8) {
+                roundButton("Put aside less", symbol: "minus", action: less)
+                    .disabled(setAside <= 0)
+                Text(money(setAside))
+                    .font(.sectionTitle)
+                    .monospacedDigit()
+                    .rollingNumber(setAside)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(minWidth: 56)
+                    .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil)
+                    .accessibilityLabel(Text("Put aside \(money(setAside))"))
+                roundButton("Put aside more", symbol: "plus", action: more)
+                    .disabled(setAside >= maxSetAside)
+            }
         }
         .padding(.vertical, 10)
         .padding(.leading, 16)

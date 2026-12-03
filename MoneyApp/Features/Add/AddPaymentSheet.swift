@@ -8,6 +8,7 @@ struct AddPaymentSheet: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var model: AddPaymentModel
     /// Say, Snap or New card while its sheet is up. One value, so only one can be open.
     @State private var sheet: AddSheet?
@@ -26,9 +27,17 @@ struct AddPaymentSheet: View {
         @Bindable var model = model
 
         NavigationStack {
-            VStack(spacing: 12) {
+            VStack(spacing: 8) {
                 ScrollView {
                     VStack(spacing: 12) {
+                        if dynamicTypeSize.isAccessibilitySize {
+                            if original?.kind == .move {
+                                Text("Move money").font(.rowTitle)
+                            } else {
+                                KindSwitch(kind: $model.kind)
+                                    .containerHorizontalMargins()
+                            }
+                        }
 
                 if store.cards.isEmpty {
                     NewCardTile { sheet = .newCard }
@@ -54,31 +63,28 @@ struct AddPaymentSheet: View {
 
                     switch model.kind {
                     case .moneyOut:
-                        CategoryChips(selection: $model.category, suggested: model.suggestedCategory)
+                        CategoryChips(selection: $model.category, suggested: model.suggestedCategory, onSelect: model.selectCategory)
                     case .moneyIn:
-                        CategoryChips(selection: $model.incomeCategory, options: SpendCategory.incoming, suggested: model.suggestedCategory)
+                        CategoryChips(selection: $model.incomeCategory, options: SpendCategory.incoming, suggested: model.suggestedCategory, onSelect: model.selectCategory)
                     case .move:
                         destinationPicker
                             .containerHorizontalMargins()
                     }
 
                     }
+                        if dynamicTypeSize.isAccessibilitySize && !isTextEntryFocused {
+                            paymentControls
+                        }
                     }
                     .padding(.vertical, 8)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .defaultScrollAnchor(.center, for: .alignment)
-                VStack(spacing: 10) {
-                    PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil && (model.kind != .move || transferReady), action: save)
-                        .containerHorizontalMargins()
+                .defaultScrollAnchor(.top, for: .alignment)
 
-                    // Three columns, as on the board: no calculator keys here.
-                    if !isReceivedAmountFocused && !isNoteFocused {
-                        Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, keyFill: Palette.paper, onKey: model.press)
-                            .containerHorizontalMargins()
-                    }
+                if !dynamicTypeSize.isAccessibilitySize && !isTextEntryFocused {
+                    paymentControls
+                        .padding(.bottom, 4)
                 }
-                .padding(.bottom, 8)
             }
             // As on the board: grey ground, with white keys, chips and pills on it.
             .containerBackground(Palette.ground, for: .navigation)
@@ -88,11 +94,13 @@ struct AddPaymentSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
-                ToolbarItem(placement: .principal) {
-                    if original?.kind == .move {
-                        Text("Move money").font(.rowTitle)
-                    } else {
-                        KindSwitch(kind: $model.kind)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    ToolbarItem(placement: .principal) {
+                        if original?.kind == .move {
+                            Text("Move money").font(.rowTitle)
+                        } else {
+                            KindSwitch(kind: $model.kind)
+                        }
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
@@ -156,11 +164,30 @@ struct AddPaymentSheet: View {
 
     // MARK: Pieces
 
+    private var isTextEntryFocused: Bool {
+        isNoteFocused || isReceivedAmountFocused
+    }
+
+    /// Keep the save action away from the system keyboard's Done control.
+    /// At accessibility sizes the controls scroll with the form instead of
+    /// consuming the space needed for payment details.
+    private var paymentControls: some View {
+        VStack(spacing: 6) {
+            PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil && (model.kind != .move || transferReady), action: save)
+                .containerHorizontalMargins()
+            Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, compact: true, keyFill: Palette.paper, onKey: model.press)
+                .containerHorizontalMargins()
+        }
+    }
+
     /// Time, then note: the two details after the card.
     private var detailsRow: some View {
         @Bindable var model = model
 
-        return HStack(spacing: 8) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             Menu {
                 Button("Today") { model.date = store.now }
                 Button("Yesterday") { model.date = yesterday }
@@ -366,9 +393,13 @@ private enum AddSheet: String, Identifiable {
 /// your own cards (from the … menu) shows as its own third pill until switched back.
 private struct KindSwitch: View {
     @Binding var kind: Payment.Kind
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 0) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 0))
+        layout {
             option(.moneyOut, title: "Expense", selectedText: Palette.ink)
             option(.moneyIn, title: "Income", selectedText: Palette.ok)
             if kind == .move {
@@ -390,7 +421,7 @@ private struct KindSwitch: View {
                 .font(.medeo(17, weight: .semibold, relativeTo: .body))
                 .foregroundStyle(isSelected ? selectedText : Palette.iron)
                 .padding(.horizontal, 22)
-                .frame(minHeight: 38)
+                .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil, minHeight: 38)
                 .background {
                     if isSelected {
                         Capsule()
