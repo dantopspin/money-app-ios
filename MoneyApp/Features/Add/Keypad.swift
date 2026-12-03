@@ -7,6 +7,7 @@ struct Keypad: View {
     let allowsDecimal: Bool
     var showsOperators = true
     var compact = false
+    var showsEquals = false
     /// Digit keys' fill: Bone on a white page, Paper on the Add sheet's grey ground.
     var keyFill: Color = Palette.bone
     let onKey: @MainActor (AmountInput.Key) -> Void
@@ -50,6 +51,20 @@ struct Keypad: View {
                         }
                         .gridColumnAlignment(.trailing)
                     }
+                }
+            }
+            if showsOperators && showsEquals {
+                GridRow {
+                    Button { onKey(.equals) } label: {
+                        Text("=")
+                            .font(.rowValue)
+                            .foregroundStyle(Palette.violetText)
+                            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                            .background(Palette.lavender, in: .rect(cornerRadius: Metrics.tileRadius))
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(Text("Equals"))
+                    .gridCellColumns(4)
                 }
             }
         }
@@ -99,6 +114,8 @@ private struct KeypadKeyButton: View {
         case .delete:
             Label("Delete", systemImage: "delete.left")
                 .labelStyle(.iconOnly)
+        case .equals:
+            Text("=").accessibilityLabel(Text("Equals"))
         case .operation(let op):
             Text(verbatim: op.symbol)
                 .accessibilityLabel(Text(op.accessibilityName))

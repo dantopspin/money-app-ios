@@ -144,14 +144,23 @@ struct AddPaymentSheet: View {
         .haptic(.impact(weight: .light, intensity: 0.6), trigger: model.keyTicks)
         .haptic(.error, trigger: model.refusedTicks)
         .task { model.start(in: store) }
+        .task(id: transferPair) {
+            guard model.kind == .move, let destination, destination.currencyCode != currencyCode else { return }
+            updateTransferQuote()
+            _ = await store.refreshRates()
+            guard !Task.isCancelled else { return }
+            updateTransferQuote()
+        }
+        .onChange(of: model.input) { updateTransferQuote() }
+        .onChange(of: store.rates) { updateTransferQuote() }
         .onChange(of: model.cardID) {
             isReceivedAmountFocused = false
             model.matchCurrency(currencyCode)
-            model.receivedMajor = nil
+            updateTransferQuote()
         }
         .onChange(of: model.destinationCardID) {
             isReceivedAmountFocused = false
-            model.receivedMajor = nil
+            updateTransferQuote()
         }
         .onChange(of: model.note) {
             model.suggestCategory(from: store.payments)
@@ -175,7 +184,7 @@ struct AddPaymentSheet: View {
         VStack(spacing: 6) {
             PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil && (model.kind != .move || transferReady), action: save)
                 .containerHorizontalMargins()
-            Keypad(allowsDecimal: model.input.fractionDigits > 0, showsOperators: false, compact: true, keyFill: Palette.paper, onKey: model.press)
+            Keypad(allowsDecimal: model.input.fractionDigits > 0 || model.input.pendingOperator == .multiply || model.input.pendingOperator == .divide, showsOperators: true, compact: true, showsEquals: true, keyFill: Palette.paper, onKey: model.press)
                 .containerHorizontalMargins()
         }
     }
@@ -301,13 +310,18 @@ struct AddPaymentSheet: View {
             .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
             .background(Palette.paper, in: .capsule)
             if let destination, destination.currencyCode != currencyCode {
-                TextField("Amount received (\(destination.currencyCode))", value: $model.receivedMajor, format: .number)
+                TextField("Amount received (\(destination.currencyCode))", value: Binding(get: { model.receivedMajor }, set: { model.setReceivedManually($0) }), format: .number)
                     .keyboardType(.decimalPad)
                     .focused($isReceivedAmountFocused)
                     .font(.rowTitle)
                     .padding(.horizontal, PillLabel.textInset(height: Metrics.minTapTarget))
                     .frame(minHeight: Metrics.minTapTarget)
                     .background(Palette.paper, in: .capsule)
+                if let rate = model.transferRate, let date = model.transferRateDate {
+                    Text("1 \(currencyCode) = \(rate.formatted(.number.precision(.fractionLength(0...6)))) \(destination.currencyCode) · \(date.formatted(.dateTime.day().month()))")
+                        .font(.caption)
+                        .foregroundStyle(Palette.iron)
+                }
                 Text("Enter the actual credited amount. Record any separate bank fee as an expense.")
                     .font(.rowDetail)
                     .foregroundStyle(Palette.iron)
@@ -320,6 +334,15 @@ struct AddPaymentSheet: View {
 
     private var destination: Card? {
         eligibleDestinations.first { $0.id == model.destinationCardID }
+    }
+
+    private var transferPair: String {
+        "\(model.kind.rawValue):\(model.cardID?.uuidString ?? ""):\(model.destinationCardID?.uuidString ?? "")"
+    }
+
+    private func updateTransferQuote() {
+        guard let destination, model.kind == .move else { return }
+        model.updateTransferQuote(from: currencyCode, to: destination.currencyCode, rates: store.rates)
     }
 
     private var transferReady: Bool {

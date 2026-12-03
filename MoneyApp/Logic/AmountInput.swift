@@ -22,6 +22,7 @@ struct AmountInput: Equatable, Sendable {
         case decimal
         case delete
         case operation(Operator)
+        case equals
     }
 
     /// The operand being typed now.
@@ -48,6 +49,12 @@ struct AmountInput: Equatable, Sendable {
 
     /// True while a sum like "12 + 4" is being typed.
     var isCalculating: Bool { pendingOperator != nil }
+
+    var hasInvalidExpression: Bool {
+        pendingOperator != nil && (text.isEmpty || (pendingOperator == .divide && operandNumber == 0))
+    }
+
+    var canCommit: Bool { !hasInvalidExpression && minorUnits > 0 }
 
     /// Returns `false` when the key was ignored (so the caller can play an error haptic).
     @discardableResult
@@ -83,6 +90,14 @@ struct AmountInput: Equatable, Sendable {
             text += "\(digit)"
             return true
 
+        case .equals:
+            guard pendingOperator != nil, !hasInvalidExpression else { return false }
+            let result = minorUnits
+            text = Self.plainText(minor: result, fractionDigits: fractionDigits)
+            accumulated = nil
+            pendingOperator = nil
+            return true
+
         case .operation(let op):
             if text.isEmpty {
                 // Change the operator, or start from the current total.
@@ -92,6 +107,7 @@ struct AmountInput: Equatable, Sendable {
                 }
                 return false
             }
+            guard !hasInvalidExpression else { return false }
             accumulated = minorUnits
             text = ""
             pendingOperator = op
