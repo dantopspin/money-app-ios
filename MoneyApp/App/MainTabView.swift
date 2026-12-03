@@ -46,9 +46,9 @@ struct MainTabView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 8) {
-                if store.lastChange != nil {
+                if !isAddMenuOpen, store.lastChange != nil {
                     UndoAccessory().accessoryCapsule()
-                } else if let notice = store.notice {
+                } else if !isAddMenuOpen, let notice = store.notice {
                     NoticeAccessory(notice: notice).accessoryCapsule()
                 }
                 // Settings is a full page: no tab bar under it, as on the board.
@@ -76,6 +76,9 @@ struct MainTabView: View {
         .onAppear {
             if router.showsAddMenuForScreenshot { isAddMenuOpen = true }
         }
+        .onChange(of: isAddMenuOpen) { _, open in
+            if open { store.clearUndo() }
+        }
         .onChange(of: router.sheet) {
             if router.sheet != nil { isAddMenuOpen = false }
         }
@@ -92,7 +95,7 @@ struct MainTabView: View {
 
     /// A save's Undo window just closed on its own: a natural stopping point.
     private func askForReviewIfDone(after old: UndoableChange?, now change: UndoableChange?) {
-        guard case .saved = old, change == nil, store.payments.contains(where: { $0.id == old?.payment.id }) else { return }
+        guard !isAddMenuOpen, case .saved = old, change == nil, store.payments.contains(where: { $0.id == old?.payment.id }) else { return }
         guard ReviewMoments.isGoodMoment(paymentCount: store.payments.count) else { return }
         ReviewMoments.markAsked()
         requestReview()

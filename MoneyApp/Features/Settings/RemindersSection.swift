@@ -14,12 +14,21 @@ struct RemindersSection: View {
     var body: some View {
         Section {
             if isAllowed == false {
-                Button("Turn on notifications", systemImage: "bell.badge") {
+                Button {
                     Task { await turnOn() }
+                } label: {
+                    Label { Text("Turn on notifications") } icon: { Image.app("bell.badge") }
+                        .labelStyle(.settingsRow)
                 }
             }
-            Toggle("Bills due tomorrow", systemImage: "calendar.badge.clock", isOn: $remindBills)
-            Toggle("Morning number", systemImage: "sun.max", isOn: $remindMorning)
+            Toggle(isOn: $remindBills) {
+                Label { Text("Bills due tomorrow") } icon: { Image.app("calendar.badge.clock") }
+                    .labelStyle(.settingsRow)
+            }
+            Toggle(isOn: $remindMorning) {
+                Label { Text("Morning number") } icon: { Image.app("sun.max") }
+                    .labelStyle(.settingsRow)
+            }
         } header: {
             SettingsHeader("Reminders")
         } footer: {

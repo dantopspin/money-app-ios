@@ -2,7 +2,6 @@ import SwiftUI
 
 enum HistoryDestination: Hashable {
     case charts
-    case weekCharts
 }
 
 /// Every payment, grouped by day with day totals. Native List: inset grouped
@@ -54,14 +53,13 @@ struct HistoryView: View {
                                 spentByDay: spentByDay,
                                 earliest: store.payments.map(\.date).min() ?? store.now,
                                 today: store.startOfToday,
-                                selection: jumpedDay,
-                                onCharts: { destination = .weekCharts }
+                                selection: jumpedDay
                             ) { day in
                                 jump(to: day, in: sections, proxy: proxy)
                             }
-                            .matchedTransitionSource(id: "history.weekCharts", in: chartsZoom)
                         }
                     }
+                    .background(Palette.ground)
                 }
                 .softTopEdge()
                 .overlay {
@@ -126,9 +124,6 @@ struct HistoryView: View {
                     case .charts:
                         ChartsView(initialCustomRange: dateRange)
                             .navigationTransition(.zoom(sourceID: "history.charts", in: chartsZoom))
-                    case .weekCharts:
-                        ChartsView(initialCustomRange: dateRange)
-                            .navigationTransition(.zoom(sourceID: "history.weekCharts", in: chartsZoom))
                     }
                 }
                 .sheet(isPresented: $isImportPresented) {

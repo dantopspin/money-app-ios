@@ -19,7 +19,8 @@ struct PlanView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    header
+                    paydayPill
+                        .frame(maxWidth: .infinity, alignment: .trailing)
 
                     VStack(alignment: .leading, spacing: 12) {
                         PlanSplitBar(
@@ -35,12 +36,14 @@ struct PlanView: View {
                             setAside: liveSetAside ?? store.plan.setAside ?? 0,
                             maxSetAside: store.maxSetAside,
                             step: PlanSplit.step(limit: store.plan.limit.minorUnits, currencyCode: store.currencyCode),
-                            currencyCode: store.currencyCode
+                            currencyCode: store.currencyCode,
+                            isDragging: liveSetAside != nil
                         ) { store.stepSetAside(by: $0) }
                         PlanDailyRate(
                             daily: previewDaily,
                             days: store.daysUntilPayday,
-                            currencyCode: store.currencyCode
+                            currencyCode: store.currencyCode,
+                            isDragging: liveSetAside != nil
                         )
                         Text(splitHint)
                             .font(.rowDetail)
@@ -71,8 +74,9 @@ struct PlanView: View {
             .swipeActionsContainer()
             .background(Palette.ground)
             .scrollIndicators(.hidden)
-            .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationTitle("Plan")
+            .toolbarTitleDisplayMode(.inlineLarge)
+            .softTopEdge()
             .navigationDestination(for: PlanDestination.self) { destination in
                 switch destination {
                 case .debts: DebtsView()
@@ -92,29 +96,6 @@ struct PlanView: View {
     }
 
     // MARK: Pieces
-
-    private var header: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center) {
-                planTitle.fixedSize()
-                Spacer()
-                paydayPill.fixedSize()
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                planTitle
-                paydayPill
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.top, 8)
-    }
-
-    private var planTitle: some View {
-        Text("Plan")
-            .font(.displayTitle)
-            .tracking(-0.5)
-            .accessibilityAddTraits(.isHeader)
-    }
 
     private var paydayPill: some View {
         Button { sheet = .payday } label: {
@@ -290,6 +271,7 @@ private struct PlanDailyRate: View {
     let daily: Int
     let days: Int
     let currencyCode: String
+    var isDragging = false
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -297,7 +279,7 @@ private struct PlanDailyRate: View {
             Text(Money(minorUnits: daily, currencyCode: currencyCode).formatted(locale: locale))
                 .font(.tileValue)
                 .monospacedDigit()
-                .rollingNumber(daily)
+                .rollingNumber(daily, animated: !isDragging)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
             Text("every day for the next ^[\(days) day](inflect: true)")

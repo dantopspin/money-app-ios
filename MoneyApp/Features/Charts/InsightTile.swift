@@ -25,7 +25,7 @@ struct InsightTile: View {
         }
         .padding()
         .frame(maxWidth: .infinity, minHeight: 130, alignment: .leading)
-        .background(Palette.bone, in: .rect(cornerRadius: Metrics.cardRadius))
+        .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
         .accessibilityElement(children: .combine)
     }
 }

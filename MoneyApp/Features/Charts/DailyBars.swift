@@ -20,7 +20,8 @@ struct DailyBars: View {
             ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
                 BarMark(
                     x: .value("Day", day.day, unit: .day),
-                    y: .value("Spent", major(hasRisen(index) ? day.total : 0))
+                    y: .value("Spent", major(hasRisen(index) ? day.total : 0)),
+                    width: days.count == 1 ? .fixed(24) : .ratio(0.7)
                 )
                 .foregroundStyle(barFill(isOver: day.total > dailyAllowance))
                 .cornerRadius(Metrics.chartMarkRadius)

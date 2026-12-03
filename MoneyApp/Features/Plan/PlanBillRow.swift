@@ -15,7 +15,8 @@ struct PlanBillRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        Button { presented = .edit } label: {
+            HStack(spacing: 12) {
             Circle()
                 .fill(bill.isPaid ? Palette.ok : Palette.care)
                 .frame(width: 8, height: 8)
@@ -36,7 +37,16 @@ struct PlanBillRow: View {
                 .monospacedDigit()
                 .strikethrough(bill.isPaid)
                 .foregroundStyle(bill.isPaid ? Palette.iron : Palette.ink)
+            Image.app("chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Palette.ash)
+                .accessibilityHidden(true)
+            }
+            .frame(minHeight: 58)
+            .contentShape(.rect)
         }
+        .buttonStyle(.plain)
+        .disabled(bill.seriesClosed == true)
         .frame(minHeight: 58)
         .contentShape(.rect)
         // Opaque, so the swipe reveals the action behind the row, not the card.
