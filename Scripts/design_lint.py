@@ -73,7 +73,7 @@ RULES = [
     ),
     Rule(
         "transition-needs-reduce-motion",
-        re.compile(r"\.transition\((?!\s*\.opacity\s*\))(?!\s*\.appRise\s*\))(?!.*\breduceMotion\b)"),
+        re.compile(r"\.transition\((?!\s*\.opacity\s*\))(?!\s*\.appRise\s*[\(\)])(?!.*\breduceMotion\b)"),
         "Use a Reduce Motion opacity branch or an accessibility-aware transition helper.",
     ),
     Rule(
