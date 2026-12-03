@@ -92,9 +92,12 @@ struct TodayView: View {
             // Pull past the top and the stack fans out, as in Wallet. Only the overscroll
             // is stored, in an object the stack alone reads, so Today's body doesn't rerun.
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                max(0, -(geometry.contentOffset.y + geometry.contentInsets.top))
-            } action: { _, pulled in
-                stretch.pulled = pulled
+                geometry.contentOffset.y + geometry.contentInsets.top
+            } action: { _, offset in
+                stretch.offset = offset
+            }
+            .onScrollPhaseChange { _, phase in
+                stretch.isInteracting = phase == .interacting
             }
             // Pull down: fresh exchange rates and the shared plan. The system
             // refresh control, not a custom one (see README › Not adopted).

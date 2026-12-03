@@ -7,5 +7,6 @@ import CoreGraphics
 @MainActor
 @Observable
 final class StackStretch {
-    var pulled: CGFloat = 0
+    var offset: CGFloat = 0
+    var isInteracting = false
 }

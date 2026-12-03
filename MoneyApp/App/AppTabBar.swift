@@ -36,9 +36,8 @@ struct AppTabBar: View {
                 // The menu hangs above the + as an overlay, so the tab pill keeps its size.
                 plusButton
                     .overlay(alignment: .bottomTrailing) {
-                        // No view transition of our own: inside the container the menu's glass
-                        // morphs out of the + and back into it (Apple's "Applying Liquid Glass to
-                        // custom views" pattern); a scale on top would fight that morph.
+                        // The solid close button is not a glass morph source. The menu
+                        // owns its translucent material independently.
                         if isAddMenuOpen {
                             AddMenuItems(glass: glass) { mode in
                                 isAddMenuOpen = false
@@ -46,6 +45,7 @@ struct AppTabBar: View {
                             }
                             .fixedSize()
                             .padding(.bottom, 62 + 12)
+                            .transition(reduceMotion ? .opacity : .offset(y: 8).combined(with: .opacity))
                         }
                     }
             }
@@ -96,10 +96,17 @@ struct AppTabBar: View {
                 .foregroundStyle(Palette.inkInverse)
                 .symbolEffect(.bounce, options: .nonRepeating, value: saves)
                 .symbolEffectsRemoved(reduceMotion)
-                .rotationEffect(.degrees(isAddMenuOpen ? 45 : 0))
+                .rotationEffect(.degrees(isAddMenuOpen && !reduceMotion ? 45 : 0))
+                .opacity(reduceMotion && isAddMenuOpen ? 0 : 1)
+                .overlay {
+                    if reduceMotion && isAddMenuOpen {
+                        Image.app("xmark")
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(Palette.inkInverse)
+                    }
+                }
                 .frame(width: 62, height: 62)
-                .glassEffect(.regular.tint(isAddMenuOpen ? Palette.ink : Palette.violetText).interactive(), in: .circle)
-                .glassEffectID("plus", in: glass)
+                .background(isAddMenuOpen ? Palette.ink : Palette.violetText, in: .circle)
         }
         .buttonStyle(.pressable)
         // The Add, Say and Snap sheets grow out of the + and shrink back into it.

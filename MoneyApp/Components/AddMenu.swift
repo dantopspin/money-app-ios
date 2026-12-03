@@ -2,10 +2,9 @@ import SwiftUI
 
 /// Type it, Say it and Snap it, growing up out of the + in the tab bar.
 /// The three icons are one piece of glass (`glassEffectUnion`); their labels are
-/// separate pills to the left. Lives inside AppTabBar's glass container.
+/// separate pills to the left. Its glass stays independent of the solid close button.
 struct AddMenuItems: View {
-    /// AppTabBar's glass namespace, shared with the + so the menu's glass has an
-    /// identity to morph from and back into.
+    /// Glass identities are local to the menu surfaces; the close button is not a source.
     let glass: Namespace.ID
     let onPick: @MainActor (CaptureMode) -> Void
 
@@ -15,6 +14,7 @@ struct AddMenuItems: View {
     @AccessibilityFocusState private var focused: CaptureMode?
 
     var body: some View {
+        GlassEffectContainer(spacing: 16) {
         VStack(alignment: .trailing, spacing: 12) {
             ForEach(modes) { mode in
                 Button {
@@ -47,6 +47,7 @@ struct AddMenuItems: View {
                 .buttonStyle(.pressable)
                 .accessibilityFocused($focused, equals: mode)
             }
+        }
         }
         .onAppear { focused = .type }
         .accessibilityElement(children: .contain)
