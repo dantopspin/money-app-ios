@@ -116,8 +116,8 @@ struct CustomCategoryTests {
         #expect(store.plan.categoryLimits[.other] == Int.max)
     }
 
-    @Test("Schema v7 persists UUID-backed custom metadata and all category references")
-    func schemaSevenRoundTrip() throws {
+    @Test("Current schema persists UUID-backed custom metadata and all category references")
+    func currentSchemaRoundTrip() throws {
         let store = makeStore()
         let category = try store.addCategory(name: "Travel", symbol: "airplane", tint: .iron)
         let card = Card(name: "Everyday", currencyCode: "GBP", tint: .violet, openingBalance: 10000)
@@ -128,7 +128,7 @@ struct CustomCategoryTests {
         let original = store.snapshot
         let encoded = try JSONEncoder().encode(original)
         let decoded = try JSONDecoder().decode(MoneySnapshot.self, from: encoded)
-        #expect(decoded.version == 7)
+        #expect(decoded.version == MoneySnapshot.currentVersion)
         #expect(decoded.customCategories == original.customCategories)
         #expect(decoded.payments == original.payments)
         #expect(decoded.plan.categoryLimits == original.plan.categoryLimits)
