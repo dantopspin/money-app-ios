@@ -24,7 +24,7 @@ enum AllowanceCalculator {
     ) -> DailyAllowance {
         let today = calendar.startOfDay(for: now)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today
-        let inPlan = payments.filter { plan.contains($0.date) && $0.isSpending }
+        let inPlan = payments.filter { plan.contains($0.date) && $0.isSpending && $0.date < tomorrow }
 
         let hold = max(0, plan.spendable)
         func units(_ payment: Payment) -> Int {
@@ -73,7 +73,9 @@ enum AllowanceCalculator {
             )
         }
 
-        return DailyAllowance(dailyAmount: daily, spentToday: everydayToday, daysLeft: days, tomorrowAmount: tomorrowAmount, isEstimate: unresolved)
+        // Unknown linked amounts must never release a hold into spendable funds.
+        let safeDaily = unresolved ? min(daily, max(0, everydayToday)) : daily
+        return DailyAllowance(dailyAmount: safeDaily, spentToday: everydayToday, daysLeft: days, tomorrowAmount: unresolved ? tomorrowAmount.map { min(0, $0) } : tomorrowAmount, isEstimate: unresolved)
     }
 
     /// A, rounded half away from zero to the nearest minor unit

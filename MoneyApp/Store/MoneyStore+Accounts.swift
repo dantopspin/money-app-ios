@@ -3,6 +3,13 @@ import Foundation
 extension MoneyStore {
     // MARK: Cards
 
+    /// Until card types exist, a negative tracked account is the payoff candidate.
+    var creditCardPayoffPreset: (source: Card, destination: Card)? {
+        guard let destination = cards.first(where: { !$0.isSpendable && balance(of: $0).isNegative }),
+              let source = cards.first(where: { $0.isSpendable && $0.id != destination.id }) else { return nil }
+        return (source, destination)
+    }
+
     /// Adds a new card or replaces the one with the same id.
     func upsertCard(_ card: Card) {
         if let index = cards.firstIndex(where: { $0.id == card.id }) {

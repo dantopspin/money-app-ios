@@ -63,7 +63,7 @@ struct AddPaymentSheet: View {
                     detailsRow
                         .containerHorizontalMargins()
 
-                    if original == nil, let payoff = payoffCards {
+                    if original == nil, let payoff = store.creditCardPayoffPreset {
                         Button {
                             model.kind = .move
                             model.cardID = payoff.source.id
@@ -309,13 +309,6 @@ struct AddPaymentSheet: View {
     }
 
     // MARK: Numbers
-
-    /// Cards have no credit-card type yet; only negative tracked balances qualify.
-    private var payoffCards: (source: Card, destination: Card)? {
-        guard let destination = store.cards.first(where: { !$0.isSpendable && store.balance(of: $0).isNegative }),
-              let source = store.cards.first(where: { $0.isSpendable && $0.id != destination.id }) else { return nil }
-        return (source, destination)
-    }
 
     private var matchingBills: [Bill] {
         guard original == nil, model.kind == .moneyOut,

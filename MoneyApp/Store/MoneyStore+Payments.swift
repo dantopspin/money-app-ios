@@ -77,6 +77,11 @@ extension MoneyStore {
         return plan.pendingPaydayIncome
     }
 
+    var paydayIncomeCard: Card? {
+        guard let amount = paydayIncomeSuggestion else { return nil }
+        return cards.first { $0.isSpendable && $0.currencyCode == amount.currencyCode }
+    }
+
     func dismissPaydayIncomeSuggestion() {
         guard plan.pendingPaydayIncome != nil, !isWriteBlocked else { return }
         plan.pendingPaydayIncome = nil
@@ -85,7 +90,8 @@ extension MoneyStore {
 
     @discardableResult
     func logPaydayIncome(cardID: Card.ID, amount: Money) -> Bool {
-        guard paydayIncomeSuggestion != nil, amount.minorUnits > 0 else { return false }
+        guard paydayIncomeSuggestion != nil, amount.minorUnits > 0,
+              let card = card(id: cardID), card.isSpendable, card.currencyCode == amount.currencyCode else { return false }
         guard save(Payment(kind: .moneyIn, amount: amount, category: .income, cardID: cardID, note: String(localized: "Payday"), date: now)) else { return false }
         dismissPaydayIncomeSuggestion()
         return true

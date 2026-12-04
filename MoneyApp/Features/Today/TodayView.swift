@@ -21,13 +21,13 @@ struct TodayView: View {
     @AppStorage("hasSeenTour") private var hasSeenTour = false
 
     private func paydayPrompt(_ amount: Money) -> some View {
-        let card = store.cards.first { $0.isSpendable && $0.currencyCode == amount.currencyCode }
+        let card = store.paydayIncomeCard
         return VStack(alignment: .leading, spacing: 8) {
             Text("Did your pay arrive?")
                 .font(.rowValue)
                 .accessibilityAddTraits(.isHeader)
             Text(amount.formatted())
-                .font(.sectionTitle)
+                .font(.questionTitle)
                 .layoutPriority(1)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Based on income recorded in your previous cycle.")
@@ -38,7 +38,7 @@ struct TodayView: View {
                     paydayLogFailed = !store.logPaydayIncome(cardID: card.id, amount: amount)
                 } label: {
                     Text("Log to \(card.name)")
-                        .font(.buttonLabel)
+                        .font(.rowTitle)
                         .foregroundStyle(Palette.violetText)
                         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                         .background(Palette.lavender, in: .capsule)

@@ -157,9 +157,10 @@ extension MoneyStore {
     }
 
     var forecast: PaydayForecast {
+        let rates = self.rates
         let (plan, payments, bills, now, calendar) = (self.plan, self.payments, self.bills, self.now, self.calendar)
         if let cached = forecastCache, cached.revision == revision { return cached.value }
-        let value = PaydayForecast.compute(plan: plan, payments: payments, bills: bills, now: now, calendar: calendar)
+        let value = PaydayForecast.compute(plan: plan, payments: payments, bills: bills, now: now, calendar: calendar, rates: rates)
         forecastCache = (revision, value)
         return value
     }
@@ -192,7 +193,7 @@ extension MoneyStore {
 
     /// The most Plan's split can put aside: what isn't already billed or spent.
     var maxSetAside: Int {
-        let everyday = payments.filter { plan.contains($0.date) && $0.isSpending && $0.isEveryday }.sum
+        let everyday = payments.filter { plan.contains($0.date) && $0.isSpending && $0.isEveryday }.map { $0.allowanceUnits(in: currencyCode, rates: rates, unresolvedHold: max(0, plan.limit.minorUnits)) }.clampedSum
         return max(0, plan.limit.minorUnits.subtractingClamped(billsTotalThisPeriod).subtractingClamped(everyday))
     }
 
