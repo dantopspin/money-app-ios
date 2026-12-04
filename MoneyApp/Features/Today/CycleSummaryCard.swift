@@ -27,6 +27,8 @@ struct CycleSummaryCard: View {
                         .foregroundStyle(Palette.iron)
                         .frame(width: 28, height: 28)
                         .background(Palette.bone, in: .circle)
+                        .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel(Text("Hide"))

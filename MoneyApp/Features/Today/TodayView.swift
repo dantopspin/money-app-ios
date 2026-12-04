@@ -36,9 +36,13 @@ struct TodayView: View {
                 .foregroundStyle(Palette.iron)
             if let card {
                 Button {
+                    guard !maskBalances else {
+                        maskBalances = false
+                        return
+                    }
                     paydayLogFailed = !store.logPaydayIncome(cardID: card.id, amount: amount)
                 } label: {
-                    Text("Log to \(card.name)")
+                    Text(maskBalances ? "Reveal amount" : "Log to \(card.name)")
                         .font(.rowTitle)
                         .foregroundStyle(Palette.violetText)
                         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
