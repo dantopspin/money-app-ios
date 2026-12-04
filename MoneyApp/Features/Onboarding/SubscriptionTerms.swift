@@ -8,12 +8,18 @@ struct SubscriptionTerms: View {
     let onRestore: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    private func billingCaption(_ product: Product) -> LocalizedStringResource {
+        switch product.id {
+        case PurchaseManager.lifetimeID: "One-time purchase · No subscription"
+        case PurchaseManager.monthlyID: "\(product.displayPrice)/month · Auto-renews until canceled"
+        default: "\(product.displayPrice)/year · Auto-renews until canceled"
+        }
+    }
+
     var body: some View {
         VStack(alignment: .center, spacing: compact ? 0 : 4) {
             if let product {
-                Text(product.id == PurchaseManager.lifetimeID
-                     ? "One-time purchase · No subscription"
-                     : "Renews automatically · Cancel anytime")
+                Text(billingCaption(product))
                     .font(.caption)
                     .foregroundStyle(Palette.iron)
                     .multilineTextAlignment(.center)
