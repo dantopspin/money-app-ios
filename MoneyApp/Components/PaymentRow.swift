@@ -6,6 +6,7 @@ import SwiftUI
 /// VoiceOver hears "Coffee, spent £4.50"; the rest is one swipe down (More Content).
 struct PaymentRow: View {
     let payment: Payment
+    var isMasked = false
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -36,7 +37,7 @@ struct PaymentRow: View {
                 Spacer(minLength: 8)
             }
 
-            Text(amountText)
+            Text(isMasked ? "••••••" : amountText)
                 .font(.rowValue)
                 .foregroundStyle(payment.kind == .moneyIn ? Palette.ok : Palette.ink)
                 .lineLimit(1)
@@ -74,10 +75,11 @@ struct PaymentRow: View {
 
     /// Words, not a minus sign: "spent £4.50", "received £1,200".
     private var spokenAmount: String {
+        if isMasked { return String(localized: "Hidden") }
         switch payment.kind {
-        case .moneyIn: String(localized: "received \(formattedAmount)")
-        case .moneyOut: String(localized: "spent \(formattedAmount)")
-        case .move: String(localized: "moved \(formattedAmount)")
+        case .moneyIn: return String(localized: "received \(formattedAmount)")
+        case .moneyOut: return String(localized: "spent \(formattedAmount)")
+        case .move: return String(localized: "moved \(formattedAmount)")
         }
     }
 

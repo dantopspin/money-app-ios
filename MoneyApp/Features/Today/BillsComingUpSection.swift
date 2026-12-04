@@ -2,6 +2,7 @@ import SwiftUI
 
 struct BillsComingUpSection: View {
     let bills: [Bill]
+    var isMasked = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
@@ -9,7 +10,7 @@ struct BillsComingUpSection: View {
 
             GroupedCard {
                 ForEach(bills) { bill in
-                    BillRow(bill: bill)
+                    BillRow(bill: bill, isMasked: isMasked)
                 }
             } empty: {
                 Text("No bills due before payday.")

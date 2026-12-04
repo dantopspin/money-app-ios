@@ -27,7 +27,7 @@ struct ChartsView: View {
 
             if model.categorySlices.isEmpty {
                 ContentUnavailableView(
-                    "Nothing to chart yet",
+                    "No spending data yet",
                     systemImage: "chart.pie",
                     description: Text(model.isCurrentCycle ? "Charts fill in as you add payments." : "No payments in this period.")
                 )
@@ -36,13 +36,13 @@ struct ChartsView: View {
                     CategoryBreakdownCard(slices: model.categorySlices, currencyCode: store.currencyCode, mode: mode, selectedCategory: $selectedCategory)
                 } header: {
                     HStack {
-                        Text("What for")
+                        Text("Spending by category")
                         Spacer()
                         modePicker
                     }
                 }
 
-                Section("Each day") {
+                Section("Daily spending") {
                     DailyBars(
                         days: model.dailyTotals,
                         dailyAllowance: model.isCurrentCycle ? store.allowance.dailyAmount : model.dailyAverage,

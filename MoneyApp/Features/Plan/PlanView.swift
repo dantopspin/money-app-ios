@@ -55,7 +55,7 @@ struct PlanView: View {
 
                     let limits = limitRows
                     if !limits.isEmpty {
-                        sectionTitle("What for limits")
+                        sectionTitle("Category limits")
                         card {
                             ForEach(limits) { row in
                                 CategoryLimitRow(row: row)
