@@ -35,6 +35,9 @@ final class AppRouter {
     /// sheet, so two can never be "open" at once and a new request replaces the old.
     var sheet: AppSheet?
 
+    /// One-shot event emitted only after the root Add sheet has dismissed.
+    var reviewSavedPaymentID: UUID?
+
     /// The button the Add sheet grows out of; nil from a widget, link or shortcut.
     var addSourceID: String? {
         guard case .add(let source) = sheet else { return nil }

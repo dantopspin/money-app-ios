@@ -1,44 +1,34 @@
 import Foundation
 
-/// When to ask for an App Store rating (HIG › Ratings and reviews):
-/// only after real use, at a natural stopping point, never during onboarding,
-/// and rarely. No custom "Do you like the app?" alert first: the system sheet
-/// is the whole ask, and iOS itself caps it at three times a year.
-@MainActor
-enum ReviewMoments {
-    private static let daysKey = "reviewActiveDays"
+/// Native review policy. Reuses the previous persisted review history so an
+/// upgrade cannot ask again prematurely. No UI or StoreKit dependency.
+struct ReviewPromptCoordinator {
+    enum Trigger: Equatable { case paymentSaved, paydayConfirmed }
+
+    let defaults: UserDefaults
     private static let lastAskedKey = "reviewLastAsked"
     private static let lastVersionKey = "reviewLastVersion"
 
-    /// Distinct days the app was opened, so a burst on day one doesn't count as engagement.
-    static func recordActiveDay(_ day: Date, calendar: Calendar = .current) {
-        let defaults = UserDefaults.standard
-        var days = Set(defaults.stringArray(forKey: daysKey) ?? [])
-        days.insert(day.formatted(.iso8601.year().month().day()))
-        // Only the count matters; keep the list short.
-        defaults.set(Array(days.sorted().suffix(60)), forKey: daysKey)
-    }
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
-    /// Asked when a saved payment's Undo window closes: the task is done and
-    /// nothing else is on screen. True at most once per version, 120 days apart.
-    static func isGoodMoment(paymentCount: Int, now: Date = .now) -> Bool {
-        let defaults = UserDefaults.standard
-        guard defaults.bool(forKey: "hasFinishedOnboarding") else { return false }
-        let activeDays = defaults.stringArray(forKey: daysKey)?.count ?? 0
-        guard activeDays >= 5, paymentCount >= 10 else { return false }
-
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        guard defaults.string(forKey: lastVersionKey) != version else { return false }
-        if let last = defaults.object(forKey: lastAskedKey) as? Date,
-           now.timeIntervalSince(last) < 120 * 24 * 60 * 60 {
-            return false
+    func isEligible(trigger: Trigger, paymentDates: [Date], remainingToday: Int,
+                    onboardingComplete: Bool, isPresenting: Bool, version: String,
+                    now: Date, calendar: Calendar) -> Bool {
+        guard onboardingComplete, !isPresenting, remainingToday >= 0,
+              paymentDates.count > 1, !version.isEmpty else { return false }
+        if trigger == .paymentSaved {
+            guard paymentDates.count >= 5,
+                  Set(paymentDates.map { calendar.startOfDay(for: $0) }).count >= 3 else { return false }
         }
+        guard defaults.string(forKey: Self.lastVersionKey) != version else { return false }
+        if let last = defaults.object(forKey: Self.lastAskedKey) as? Date,
+           now.timeIntervalSince(last) < 90 * 24 * 60 * 60 { return false }
         return true
     }
 
-    static func markAsked(now: Date = .now) {
-        let defaults = UserDefaults.standard
-        defaults.set(now, forKey: lastAskedKey)
-        defaults.set(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, forKey: lastVersionKey)
+    /// Record the request, not whether StoreKit chooses to show a rating sheet.
+    func markAsked(version: String, now: Date) {
+        defaults.set(now, forKey: Self.lastAskedKey)
+        defaults.set(version, forKey: Self.lastVersionKey)
     }
 }
