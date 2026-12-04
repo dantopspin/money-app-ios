@@ -1,5 +1,4 @@
 import SwiftUI
-import StoreKit
 
 /// Today, History and Plan, with the design boards' bottom bar (AppTabBar): a glass
 /// pill of tabs and a separate violet + whose menu grows up out of it. TabView keeps
@@ -8,7 +7,6 @@ struct MainTabView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
     @Environment(\.undoManager) private var undoManager
-    @Environment(\.requestReview) private var requestReview
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The + menu. Closed whenever a sheet opens.
     @State private var isAddMenuOpen = false
@@ -95,23 +93,14 @@ struct MainTabView: View {
         .onChange(of: router.sheet) {
             if router.sheet != nil { isAddMenuOpen = false }
         }
-        .onChange(of: store.lastChange) { old, change in
+        .onChange(of: store.lastChange) { _, change in
             if case .saved = change { saveCount += 1 }
             registerShakeToUndo(change)
-            askForReviewIfDone(after: old, now: change)
         }
     }
 
     private var isSettingsShown: Bool {
         router.selectedTab == .today && router.todayDestination == .settings
-    }
-
-    /// A save's Undo window just closed on its own: a natural stopping point.
-    private func askForReviewIfDone(after old: UndoableChange?, now change: UndoableChange?) {
-        guard !isAddMenuOpen, case .saved = old, change == nil, store.payments.contains(where: { $0.id == old?.payment.id }) else { return }
-        guard ReviewMoments.isGoodMoment(paymentCount: store.payments.count) else { return }
-        ReviewMoments.markAsked()
-        requestReview()
     }
 
     /// Shake to undo, with the system's "Undo Delete Coffee" alert.

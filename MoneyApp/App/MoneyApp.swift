@@ -35,7 +35,6 @@ struct MoneyApp: App {
                 store.now = .now
                 store.retryLoad()
                 store.rollCyclesIfNeeded()
-                ReviewMoments.recordActiveDay(.now)
                 Task {
                     await store.refreshRates()
                     await store.syncSharedPlan()

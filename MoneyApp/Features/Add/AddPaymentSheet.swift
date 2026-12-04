@@ -19,9 +19,11 @@ struct AddPaymentSheet: View {
     @FocusState private var isNoteFocused: Bool
     /// The payment being edited, so its old amount isn't counted twice.
     private let original: Payment?
+    private let onNewPaymentSaved: (UUID) -> Void
 
-    init(editing payment: Payment? = nil) {
+    init(editing payment: Payment? = nil, onNewPaymentSaved: @escaping (UUID) -> Void = { _ in }) {
         original = payment
+        self.onNewPaymentSaved = onNewPaymentSaved
         _model = State(initialValue: AddPaymentModel(editing: payment, currencyCode: payment?.amount.currencyCode ?? "GBP"))
     }
 
@@ -440,7 +442,10 @@ struct AddPaymentSheet: View {
             }
             return store.save(payment)
         }
-        if saved { dismiss() } else { problem = store.saveProblem }
+        if saved {
+            if original == nil, payment.kind != .move { onNewPaymentSaved(payment.id) }
+            dismiss()
+        } else { problem = store.saveProblem }
     }
 }
 

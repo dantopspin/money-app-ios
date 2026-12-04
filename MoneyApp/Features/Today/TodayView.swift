@@ -1,10 +1,16 @@
 import SwiftUI
 import TipKit
+import StoreKit
+import UIKit
 
 /// "How much can I spend today?"
 struct TodayView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
+    @Environment(\.requestReview) private var requestReview
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
+    @State private var reviewTask: Task<Void, Never>?
     /// The card raised in the stack, if any.
     @State private var raisedCard: CardFilter?
     @State private var paydayLogFailed = false
@@ -41,6 +47,9 @@ struct TodayView: View {
                         return
                     }
                     paydayLogFailed = !store.logPaydayIncome(cardID: card.id, amount: amount)
+                    if !paydayLogFailed, case .saved(let payment) = store.lastChange {
+                        scheduleReview(trigger: .paydayConfirmed, paymentID: payment.id)
+                    }
                 } label: {
                     Text(maskBalances ? "Reveal amount" : "Log to \(card.name)")
                         .font(.rowTitle)
@@ -212,7 +221,22 @@ struct TodayView: View {
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { visibleFrame = $0 }
         .tourOverlay(tour, isPresented: $isTourShown) { hasSeenTour = true }
         .onChange(of: isTourShown) { _, shown in router.isTouring = shown }
-        .onDisappear { router.isTouring = false }
+        .onDisappear {
+            router.isTouring = false
+            reviewTask?.cancel()
+            router.reviewSavedPaymentID = nil
+        }
+        .onChange(of: router.reviewSavedPaymentID) { _, id in
+            guard let id else { return }
+            router.reviewSavedPaymentID = nil
+            scheduleReview(trigger: .paymentSaved, paymentID: id)
+        }
+        .onChange(of: router.sheet) { _, sheet in
+            if sheet != nil { reviewTask?.cancel() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { reviewTask?.cancel() }
+        }
 
         // Once, after onboarding; again if Settings → Show the tour again resets it.
         // Re-checked after the pause: switching tabs or opening a sheet cancels it.
@@ -237,6 +261,42 @@ struct TodayView: View {
             && router.todayDestination == nil
             && editingCard == nil
             && tour.hasStops
+    }
+
+    /// Only a deliberate, successful new save or payday confirmation can enter here.
+    private func scheduleReview(trigger: ReviewPromptCoordinator.Trigger, paymentID: UUID) {
+        reviewTask?.cancel()
+        guard reviewScreenIsClear else { return }
+        let revision = store.revision
+        reviewTask = Task { @MainActor in
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            guard !Task.isCancelled, reviewScreenIsClear, store.revision == revision,
+                  store.payments.contains(where: { $0.id == paymentID }) else { return }
+            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+            let dates = store.payments.filter { $0.addedBy == nil && $0.kind != .move }.map(\.date)
+            let coordinator = ReviewPromptCoordinator()
+            let now = Date.now
+            guard coordinator.isEligible(trigger: trigger, paymentDates: dates,
+                    remainingToday: store.allowance.remainingToday,
+                    onboardingComplete: hasFinishedOnboarding, isPresenting: false,
+                    version: version, now: now, calendar: store.calendar) else { return }
+            coordinator.markAsked(version: version, now: now)
+            requestReview()
+        }
+    }
+
+    private var reviewScreenIsClear: Bool {
+        guard hasFinishedOnboarding, scenePhase == .active, !store.isWriteBlocked,
+              router.selectedTab == .today, router.todayDestination == nil,
+              router.sheet == nil, editingCard == nil, !isTourShown, !router.isTouring,
+              hasSeenTour, store.sharedWelcome == nil else { return false }
+        // Includes UIKit/system alerts and SwiftUI presentations not owned by Today.
+        let windows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive }
+            .flatMap(\.windows)
+        guard let root = windows.first(where: { $0.isKeyWindow })?.rootViewController else { return false }
+        return root.presentedViewController == nil
     }
 
     private func openCheckList() {

@@ -10,6 +10,7 @@ struct RootView: View {
     @AppStorage("importAfterOnboarding") private var importAfterOnboarding = false
     /// Pairs window-level sheets with the buttons they grow out of (`ZoomSource`).
     @Namespace private var zoom
+    @State private var reviewSavedPaymentID: UUID?
     @State private var confirmReset = false
     @State private var resetError: String?
 
@@ -54,10 +55,14 @@ struct RootView: View {
         .environment(\.zoomNamespace, zoom)
         // Each sheet grows out of the control that asked for it and shrinks back into it
         // on dismiss, including an interactive swipe down. No source on screen: a plain sheet.
-        .sheet(item: store.isWriteBlocked ? .constant(nil) : $router.sheet) { sheet in
+        .sheet(item: store.isWriteBlocked ? .constant(nil) : $router.sheet, onDismiss: {
+            defer { reviewSavedPaymentID = nil }
+            guard router.sheet == nil, hasFinishedOnboarding, !store.isWriteBlocked else { return }
+            router.reviewSavedPaymentID = reviewSavedPaymentID
+        }) { sheet in
             switch sheet {
             case .add:
-                AddPaymentSheet()
+                AddPaymentSheet(onNewPaymentSaved: { reviewSavedPaymentID = $0 })
                     .navigationTransition(.zoom(sourceID: ZoomSource.add, in: zoom))
             case .voice:
                 VoiceEntrySheet { }
