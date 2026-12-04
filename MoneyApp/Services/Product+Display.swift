@@ -8,12 +8,6 @@ extension Product {
         return period.unitText
     }
 
-    /// Free-trial length in days from the introductory offer, if there is a free one.
-    var freeTrialDays: Int? {
-        guard let offer = subscription?.introductoryOffer, offer.paymentMode == .freeTrial else { return nil }
-        return offer.period.dayCount * offer.periodCount
-    }
-
     /// For the yearly plan: what it works out to per month, in the store's currency.
     var monthlyEquivalent: String? {
         guard let period = subscription?.subscriptionPeriod, period.unit == .year else { return nil }

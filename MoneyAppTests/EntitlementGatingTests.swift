@@ -68,4 +68,47 @@ struct EntitlementGatingTests {
         await assertBlocked(upgraded)
         await assertBlocked(unrelated)
     }
+    @Test func lifetimeActive() async throws {
+        let allowed = entitlement(expiration: nil, productID: PurchaseManager.lifetimeID)
+        #expect(allowed)
+        try await CatchApplePayIntent.authorizeCapture(lookup: { allowed })
+        try await ReceiptReader.authorizeScan(lookup: { allowed })
+    }
+
+    @Test func lifetimeRevoked() async {
+        let allowed = entitlement(expiration: nil, revoked: now, productID: PurchaseManager.lifetimeID)
+        #expect(!allowed)
+        await assertBlocked(allowed)
+    }
+
+    @Test func welcomeAnnualActive() {
+        #expect(entitlement(expiration: now.addingTimeInterval(3600), productID: PurchaseManager.welcomeID))
+        #expect(!entitlement(expiration: now, productID: PurchaseManager.welcomeID))
+    }
+
+    @Test func freeCardCreationLimit() {
+        #expect(PurchaseManager.canCreateCard(existingCount: 0, isPro: false))
+        #expect(PurchaseManager.canCreateCard(existingCount: 1, isPro: false))
+        #expect(!PurchaseManager.canCreateCard(existingCount: 2, isPro: false))
+        #expect(!PurchaseManager.canCreateCard(existingCount: 3, isPro: false))
+        #expect(PurchaseManager.canCreateCard(existingCount: 3, isPro: true))
+        let lifetime = entitlement(expiration: nil, productID: PurchaseManager.lifetimeID)
+        #expect(PurchaseManager.canCreateCard(existingCount: 3, isPro: lifetime))
+    }
+    @Test func expiredProKeepsExistingCardsUsable() {
+        let store = MoneyStore.sample()
+        let card = Card(name: "Third", currencyCode: store.currencyCode, tint: .violet, openingBalance: 10000)
+        store.upsertCard(card)
+        let existingCount = store.cards.count
+        #expect(existingCount >= 3)
+        #expect(!PurchaseManager.canCreateCard(existingCount: existingCount, isPro: false))
+        var edited = card
+        edited.name = "Renamed"
+        store.upsertCard(edited)
+        #expect(store.card(id: card.id)?.name == "Renamed")
+        let payment = Payment(amount: Money(minorUnits: 100, currencyCode: card.currencyCode), category: .groceries, cardID: card.id)
+        let saved = store.save(payment)
+        #expect(saved)
+        #expect(store.cards.count == existingCount)
+    }
 }

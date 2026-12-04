@@ -2,7 +2,7 @@ import Foundation
 @preconcurrency import UserNotifications
 
 /// The local reminders onboarding promises: the evening before a bill is due,
-/// the morning number, and two days before a free trial ends.
+/// and the morning number.
 ///
 /// Bills and the morning number are rebuilt from scratch whenever the data
 /// changes or the app opens, so they never go stale. Only the next morning is
@@ -160,25 +160,10 @@ enum Reminders {
         return request(id: morningID, content: content, at: fireDate, calendar: calendar)
     }
 
-    /// The trial timeline promises this. Set when a trial starts, cleared once it's no longer a trial.
-    static func scheduleTrialEnding(on expiration: Date?, productName: String) async {
+    /// Remove notifications scheduled by older versions with introductory trials.
+    static func clearLegacyTrialReminder() {
         center.removePendingNotificationRequests(withIdentifiers: [trialID])
-        guard let expiration, await isAllowed() else { return }
-        guard let request = trialEndingRequest(on: expiration, productName: productName) else { return }
-        try? await center.add(request)
-    }
-
-    /// Two days before by the calendar, so a clock change doesn't move the hour.
-    static func trialEndingRequest(on expiration: Date, productName: String, now: Date = .now, calendar: Calendar = .current) -> UNNotificationRequest? {
-        guard let fireDate = calendar.date(byAdding: .day, value: -2, to: expiration), fireDate > now else { return nil }
-
-        let content = UNMutableNotificationContent()
-        content.title = String(localized: "Your free trial ends in 2 days")
-        content.body = String(localized: "Your first payment for \(productName) is on \(expiration.formatted(date: .abbreviated, time: .omitted)). Cancel any time in Settings.")
-        content.sound = .default
-        content.interruptionLevel = .active
-        content.targetContentIdentifier = "settings"
-        return request(id: trialID, content: content, at: fireDate, calendar: calendar)
+        center.removeDeliveredNotifications(withIdentifiers: [trialID])
     }
 
     private static func request(id: String, content: UNNotificationContent, at date: Date, calendar: Calendar) -> UNNotificationRequest {

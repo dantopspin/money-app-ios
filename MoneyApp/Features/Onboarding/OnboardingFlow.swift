@@ -16,7 +16,7 @@ struct OnboardingFlow: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                OnboardingStepView(model: model)
+                OnboardingStepView(model: model, onFinish: onFinish)
                     .id(model.step)
                     .transition(stepTransition) // design-lint: ignore — stepTransition returns opacity with Reduce Motion.
                     .environment(\.heroNamespace, reduceMotion ? nil : heroes)
@@ -25,7 +25,7 @@ struct OnboardingFlow: View {
             .background(model.step.isDark ? Palette.obsidian : Palette.bone)
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
-                if model.canGoBack {
+                if model.canGoBack && model.step != .trial {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Back", systemImage: "chevron.backward", action: model.back)
                     }
@@ -37,11 +37,13 @@ struct OnboardingFlow: View {
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                OnboardingFooter(model: model, finish: onFinish)
-                    .background(model.step.isDark ? Palette.obsidian : Palette.bone)
+                if model.step != .trial {
+                    OnboardingFooter(model: model, finish: onFinish)
+                        .background(model.step.isDark ? Palette.obsidian : Palette.bone)
+                }
             }
         }
-        .environment(\.colorScheme, model.step.isDark ? .dark : colorScheme)
+        .environment(\.colorScheme, model.step == .welcome ? .dark : colorScheme)
         .animation(reduceMotion ? .appSmooth : .appStep, value: model.step)
         .haptic(.impact(weight: .light), trigger: model.step)
     }

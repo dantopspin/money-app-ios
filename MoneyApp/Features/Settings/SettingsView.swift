@@ -201,6 +201,7 @@ struct SettingsView: View {
             .tint(Palette.ink)
 
             SubscriptionSection()
+                .task { await purchases.refreshEntitlements() }
 
             Section {
                 Button {
