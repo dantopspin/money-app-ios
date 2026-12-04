@@ -56,6 +56,27 @@ extension Card.Tint {
         return LinearGradient(colors: [background, toned], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
+    /// The sheen's crest is the original tint, with the flanks shaded away
+    /// from foreground luminance. Unlike a white overlay on white text, both
+    /// endpoints stay inside the contrast-tested range.
+    func surfaceSheenColor(dark: Bool) -> Color {
+        let darkText = self == .violet || self == .sun
+        let adaptive = self == .bone || self == .lavender
+        let overlay = adaptive ? Palette.inkInverse : (darkText ? Palette.onObsidian : Palette.obsidian)
+        return background.mix(with: overlay, by: dark ? 0.07 : 0.055, in: .device)
+    }
+
+    func surfaceSheen(dark: Bool, increasedContrast: Bool) -> LinearGradient {
+        let shoulder = increasedContrast ? Color.clear : surfaceSheenColor(dark: dark)
+        return LinearGradient(stops: [
+            .init(color: .clear, location: 0),
+            .init(color: shoulder, location: 0.24),
+            .init(color: .clear, location: 0.43),
+            .init(color: shoulder, location: 0.64),
+            .init(color: .clear, location: 1)
+        ], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+
     func surfaceEndColor(increasedContrast: Bool) -> Color {
         let darkText = self == .violet || self == .sun
         let adaptive = self == .bone || self == .lavender
@@ -94,6 +115,7 @@ struct CardElevation: ViewModifier {
 struct CardSurfaceStyle: ViewModifier {
     let tint: Card.Tint
     var radius = Metrics.cardRadius
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     static var highlight: LinearGradient {
@@ -106,6 +128,9 @@ struct CardSurfaceStyle: ViewModifier {
             .background {
                 shape
                     .fill(tint.surfaceGradient(increasedContrast: contrast == .increased))
+                    .overlay {
+                        shape.fill(tint.surfaceSheen(dark: scheme == .dark, increasedContrast: contrast == .increased))
+                    }
                     .modifier(CardElevation(compact: radius == Metrics.tileRadius))
             }
             .overlay {

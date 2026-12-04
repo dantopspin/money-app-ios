@@ -15,6 +15,7 @@ struct WelcomeStep: View {
     @Environment(\.heroNamespace) private var heroes
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -83,6 +84,10 @@ struct WelcomeStep: View {
         RoundedRectangle(cornerRadius: Metrics.cardRadius)
             .fill(tint.surfaceGradient(increasedContrast: contrast == .increased))
             .overlay {
+                RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                    .fill(tint.surfaceSheen(dark: scheme == .dark, increasedContrast: contrast == .increased))
+            }
+            .overlay {
                 RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
                     .strokeBorder(CardSurfaceStyle.highlight, lineWidth: 1)
                     .opacity(contrast == .increased ? 0 : 1)
@@ -112,7 +117,10 @@ struct WelcomeStep: View {
                 .font(.caption)
                 .foregroundStyle(Card.Tint.violet.secondaryForeground)
             // Rolls inside the beat's own animation (no animation modifier of its own here).
-            Text(isCounted ? exampleAmount : Money(minorUnits: 0, currencyCode: model.currencyCode).formatted(locale: locale, showsFraction: false))
+            BalanceTypography.text(Money(minorUnits: isCounted ? exampleMinorUnits : 0, currencyCode: model.currencyCode),
+                                   locale: locale, primary: Card.Tint.violet.foreground,
+                                   secondary: Card.Tint.violet.secondaryForeground,
+                                   increasedContrast: contrast == .increased, showsFraction: false)
                 .font(.screenValue)
                 .tracking(-0.5)
                 .lineLimit(1)

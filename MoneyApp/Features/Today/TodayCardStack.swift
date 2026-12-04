@@ -347,9 +347,14 @@ struct StackCardFace: View {
     var isMasked = false
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private var amount: String { isMasked ? "••••••" : card.balance.formatted(locale: locale) }
+    private var amount: Text {
+        if isMasked { return Text("••••••") }
+        return BalanceTypography.text(card.balance, locale: locale, primary: card.tint.foreground,
+                                      secondary: card.tint.secondaryForeground, increasedContrast: contrast == .increased)
+    }
     private var isAggregate: Bool { card.id == .all }
 
     private var visibleHeight: CGFloat {
@@ -374,6 +379,10 @@ struct StackCardFace: View {
             ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: Metrics.cardRadius)
                     .fill(card.tint.surfaceGradient(increasedContrast: contrast == .increased))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                            .fill(card.tint.surfaceSheen(dark: scheme == .dark, increasedContrast: contrast == .increased))
+                    }
                     .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
                     .modifier(CardElevation(compact: !isExpanded))
 
@@ -385,7 +394,7 @@ struct StackCardFace: View {
 
                     // The font, text layout width and anchor never change on selection.
                     // Only the scale and translation change; there is one rolling Text.
-                    Text(amount)
+                    amount
                         .font(.screenValue)
                         .tracking(-0.5)
                         .lineLimit(1)

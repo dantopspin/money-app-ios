@@ -35,3 +35,19 @@ extension Font {
     /// The big mic and other hero SF Symbols. Scales with Dynamic Type.
     static let heroSymbol = Font.system(.largeTitle, weight: .semibold)
 }
+
+
+/// One Text keeps the amount on a single baseline and preserves numeric transitions.
+/// Financial precision is unchanged. The caller supplies its tested contrast pair.
+enum BalanceTypography {
+    static func text(_ money: Money, locale: Locale, primary: Color, secondary: Color,
+                     increasedContrast: Bool = false, showsFraction: Bool = true) -> Text {
+        var result = AttributedString()
+        for part in money.balanceParts(locale: locale, showsFraction: showsFraction) {
+            var run = AttributedString(part.text)
+            run.foregroundColor = part.subordinate && !increasedContrast ? secondary : primary
+            result.append(run)
+        }
+        return Text(result)
+    }
+}

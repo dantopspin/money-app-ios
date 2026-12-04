@@ -3,6 +3,7 @@ import SwiftUI
 struct CardTile: View {
     let card: CardSummary
     @Environment(\.locale) private var locale
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -20,11 +21,13 @@ struct CardTile: View {
 
             Spacer(minLength: 12)
 
-            Text(card.balance.formatted(locale: locale))
+            BalanceTypography.text(card.balance, locale: locale, primary: card.tint.foreground,
+                                   secondary: card.tint.secondaryForeground, increasedContrast: contrast == .increased)
                 .font(.tileValue)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .rollingNumber(card.balance.minorUnits)
+                .accessibilityLabel(Text(card.balance.formatted(locale: locale)))
 
             Text(card.caption ?? String(localized: "Money you have"))
                 .font(.caption)

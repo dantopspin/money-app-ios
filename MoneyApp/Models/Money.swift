@@ -57,6 +57,32 @@ struct Money: Hashable, Codable, Sendable {
         return Money.fixGlyphs(decimalValue.formatted(style))
     }
 
+    /// Foundation supplies semantic number fields, including locale-specific
+    /// separators, currency affixes, signs, grouping and non-Latin digits.
+    struct BalancePart: Equatable, Sendable {
+        let text: String
+        let subordinate: Bool
+    }
+
+    func balanceParts(locale: Locale = .current, showsFraction: Bool = true) -> [BalancePart] {
+        let style = Decimal.FormatStyle.Currency(code: currencyCode, locale: locale)
+            .precision(.fractionLength(showsFraction ? fractionDigits : 0))
+        let attributed = decimalValue.formatted(style.attributed)
+        let parts = attributed.runs.map { run in
+            BalancePart(
+                text: Self.fixGlyphs(String(attributed[run.range].characters)),
+                subordinate: run.numberPart == .fraction
+                    || run.numberSymbol == .decimalSeparator
+                    || run.numberSymbol == .currency
+            )
+        }
+        // If an OS formatter ever diverges, retain the canonical visible amount.
+        guard parts.map(\.text).joined() == formatted(locale: locale, showsFraction: showsFraction) else {
+            return [BalancePart(text: formatted(locale: locale, showsFraction: showsFraction), subordinate: false)]
+        }
+        return parts
+    }
+
     /// Shortened, never cut off: £250K.
     func compactFormatted(locale: Locale = .current) -> String {
         let style = Decimal.FormatStyle.Currency(code: currencyCode, locale: locale)
