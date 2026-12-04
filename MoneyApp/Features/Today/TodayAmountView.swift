@@ -6,7 +6,7 @@ import SwiftUI
 ///
 /// Once per app open, the amount rolls from the figure you last saw to today's,
 /// so a new day or a payment caught while you were away is visible as a change.
-/// If nothing changed it rolls up from zero. Not on tab switches or closing a
+/// If nothing changed it renders immediately. Not on tab switches or closing a
 /// sheet, and not with Reduce Motion.
 struct TodayAmountView: View {
     let allowance: DailyAllowance
@@ -43,11 +43,14 @@ struct TodayAmountView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(.appSmooth, value: allowance.isOver)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(isMasked ? Text("Today's amount, Hidden") : (allowance.isOver ? Text("Over today by \(realAmountText)") : Text("You can spend \(realAmountText) today")))
+        .accessibilityLabel(isMasked ? Text("Hidden") : (allowance.isOver ? Text("Over today by \(realAmountText)") : Text("You can spend \(realAmountText) today")))
         .onAppear(perform: rollForOpen)
         .onDisappear { rollTask?.cancel(); openingAmount = nil }
         .onChange(of: reduceMotion) { _, reduced in
             if reduced { rollTask?.cancel(); openingAmount = nil }
+        }
+        .onChange(of: isMasked) { _, masked in
+            if masked { rollTask?.cancel(); openingAmount = nil }
         }
         .onChange(of: router.opens) { rollForOpen() }
         .onChange(of: allowance.remainingToday) { _, amount in remember(amount) }
@@ -96,7 +99,7 @@ struct TodayAmountView: View {
         }
         guard !reduceMotion, !isMasked else { return }
 
-        let start = lastSeen.flatMap { $0 == current ? nil : $0 } ?? 0
+        let start = lastSeen ?? 0
         guard start != current else { return }
         // Jump to the starting figure without animating, then roll to today's.
         var jump = Transaction()

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TodayPaymentsSection: View {
     let payments: [Payment]
+    var isMasked = false
     @Environment(MoneyStore.self) private var store
 
     var body: some View {
@@ -11,7 +12,7 @@ struct TodayPaymentsSection: View {
 
             GroupedCard {
                 ForEach(payments) { payment in
-                    PaymentRow(payment: payment)
+                    PaymentRow(payment: payment, isMasked: isMasked)
                         .padding(.horizontal)
                         .padding(.vertical, 10)
                         .background(Palette.paper)

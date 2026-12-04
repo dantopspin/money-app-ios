@@ -4,7 +4,9 @@ import SwiftUI
 struct TipCard: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
+    var dismiss: () -> Void = {}
     var body: some View {
+        HStack(alignment: .top) {
         Label {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Bills come first")
@@ -18,6 +20,14 @@ struct TipCard: View {
                 .foregroundStyle(Palette.violetText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: dismiss) {
+                Image.app("xmark")
+                    .foregroundStyle(Palette.iron)
+                    .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel(Text("Dismiss tip"))
+        }
         .padding()
         .background(Palette.lavender, in: .rect(cornerRadius: Metrics.cardRadius))
     }

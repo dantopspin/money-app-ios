@@ -2,6 +2,7 @@ import SwiftUI
 
 struct BillRow: View {
     let bill: Bill
+    var isMasked = false
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
     @State private var paidTrigger = 0
@@ -75,7 +76,8 @@ struct BillRow: View {
     private var canMarkPaid: Bool { store.canMarkPaid(bill) }
 
     private var amount: some View {
-        Text(bill.amount.formatted(locale: locale))
+        Text(isMasked ? "••••••" : bill.amount.formatted(locale: locale))
+            .accessibilityLabel(isMasked ? Text("Hidden") : Text(bill.amount.formatted(locale: locale)))
             .font(.rowValue)
             .lineLimit(1)
     }

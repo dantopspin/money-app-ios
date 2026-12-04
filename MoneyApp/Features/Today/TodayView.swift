@@ -16,8 +16,8 @@ struct TodayView: View {
     @State private var tour = TourModel()
     @State private var isTourShown = false
     @State private var visibleFrame: CGRect = .zero
-    // Privacy control is temporarily unavailable; retain the masking components for its return.
-    private let maskBalances = false
+    @AppStorage("today.maskBalances") private var maskBalances = false
+    @AppStorage("today.billsTipDismissed") private var billsTipDismissed = false
     @AppStorage("hasSeenTour") private var hasSeenTour = false
 
     private func paydayPrompt(_ amount: Money) -> some View {
@@ -26,7 +26,8 @@ struct TodayView: View {
             Text("Did your pay arrive?")
                 .font(.rowValue)
                 .accessibilityAddTraits(.isHeader)
-            Text(amount.formatted())
+            Text(maskBalances ? "••••••" : amount.formatted())
+                .accessibilityLabel(maskBalances ? Text("Hidden") : Text(amount.formatted()))
                 .font(.questionTitle)
                 .layoutPriority(1)
                 .fixedSize(horizontal: false, vertical: true)
@@ -131,11 +132,13 @@ struct TodayView: View {
                         SetupGuideCard()
                     }
 
-                    BillsComingUpSection(bills: store.upcomingBills)
+                    BillsComingUpSection(bills: store.upcomingBills, isMasked: maskBalances)
 
-                    TodayPaymentsSection(payments: store.todaysPayments(for: .all))
+                    TodayPaymentsSection(payments: store.todaysPayments(for: .all), isMasked: maskBalances)
 
-                    TipCard()
+                    if !billsTipDismissed && store.bills.isEmpty {
+                        TipCard { billsTipDismissed = true }
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .containerHorizontalMargins()
@@ -190,6 +193,8 @@ struct TodayView: View {
                 TodayToolbar(
                     zoom: zoom,
                     checkCount: store.checkItems.count,
+                    isMasked: maskBalances,
+                    toggleMask: { maskBalances.toggle() },
                     openSettings: router.presentSettings,
                     openCharts: { router.todayDestination = .charts },
                     openCheckList: openCheckList

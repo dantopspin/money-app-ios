@@ -7,6 +7,8 @@ struct TodayToolbar: ToolbarContent {
     /// Settings, Charts and the Check list each grow out of their button (`ZoomSource`).
     let zoom: Namespace.ID
     let checkCount: Int
+    var isMasked = false
+    var toggleMask: @MainActor () -> Void = {}
     let openSettings: @MainActor () -> Void
     let openCharts: @MainActor () -> Void
     let openCheckList: @MainActor () -> Void
@@ -23,6 +25,14 @@ struct TodayToolbar: ToolbarContent {
                 // On the button, never on the leading item: the zoom hides its source
                 // while the page is open, and Back takes over that item's place.
                 .matchedTransitionSource(id: ZoomSource.settings, in: zoom)
+        }
+
+        ToolbarItem(placement: .topBarTrailing) {
+            Button(action: toggleMask) {
+                Image.app(isMasked ? "eye.slash" : "eye")
+            }
+            .accessibilityLabel(isMasked ? Text("Show balances") : Text("Hide balances"))
+            .accessibilityValue(isMasked ? Text("Hidden") : Text("Visible"))
         }
 
         ToolbarItem(placement: .topBarTrailing) {

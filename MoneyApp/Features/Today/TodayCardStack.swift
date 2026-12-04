@@ -55,7 +55,7 @@ struct TodayCardStack: View {
                 }
                 if let panel {
                     // Panel appears only after the deck has cleared its destination.
-                    RaisedCardPayments(filter: panel)
+                    RaisedCardPayments(filter: panel, isMasked: isMasked)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { paymentsHeight = $0 }
                         .padding(.top, cardHeight + 12)
                         .zIndex(75)
@@ -515,6 +515,7 @@ private struct StackForegroundMask: ViewModifier {
 /// Under a raised card: its three latest payments.
 private struct RaisedCardPayments: View {
     let filter: CardFilter
+    var isMasked = false
     @Environment(MoneyStore.self) private var store
 
     var body: some View {
@@ -533,7 +534,7 @@ private struct RaisedCardPayments: View {
                     .frame(maxWidth: .infinity, minHeight: 58)
             } else {
                 ForEach(payments) { payment in
-                    PaymentRow(payment: payment)
+                    PaymentRow(payment: payment, isMasked: isMasked)
                         .padding(.horizontal, 16)
                     if payment.id != payments.last?.id {
                         Rectangle().fill(Palette.ink.opacity(0.08)).frame(height: 0.5).padding(.leading, 16)
