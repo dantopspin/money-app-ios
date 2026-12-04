@@ -29,9 +29,15 @@ struct TodayToolbar: ToolbarContent {
 
         ToolbarItem(placement: .topBarTrailing) {
             Button(action: toggleMask) {
-                Image.app(isMasked ? "eye.slash" : "eye")
+                Label {
+                    Text(isMasked ? "Show Today's amounts" : "Hide Today's amounts")
+                } icon: {
+                    Image.app(isMasked ? "eye.slash" : "eye")
+                }
+                .labelStyle(.iconOnly)
             }
-            .accessibilityLabel(isMasked ? Text("Show balances") : Text("Hide balances"))
+            .accessibilityLabel(isMasked ? Text("Show Today's amounts") : Text("Hide Today's amounts"))
+            .accessibilityHint(Text("Only amounts on Today are affected."))
             .accessibilityValue(isMasked ? Text("Hidden") : Text("Visible"))
         }
 
