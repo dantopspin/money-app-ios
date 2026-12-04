@@ -98,8 +98,10 @@ final class PurchaseManager {
         return false
     }
 
-    static func requireActivePro() async throws {
-        guard await hasActiveProEntitlement() else { throw ProAccessError.subscriptionRequired }
+    /// Production callers use the default StoreKit lookup. The injected lookup
+    /// permits deterministic boundary tests without changing global purchase state.
+    static func requireActivePro(lookup: @MainActor () async -> Bool = { await hasActiveProEntitlement() }) async throws {
+        guard await lookup() else { throw ProAccessError.subscriptionRequired }
     }
 
     func refreshEntitlements() async {

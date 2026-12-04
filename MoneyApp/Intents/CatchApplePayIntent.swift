@@ -27,8 +27,13 @@ struct CatchApplePayIntent: AppIntent {
     }
 
     @MainActor
+    static func authorizeCapture(lookup: @MainActor () async -> Bool = { await PurchaseManager.hasActiveProEntitlement() }) async throws {
+        try await PurchaseManager.requireActivePro(lookup: lookup)
+    }
+
+    @MainActor
     func perform() async throws -> some IntentResult {
-        try await PurchaseManager.requireActivePro()
+        try await Self.authorizeCapture()
         let store = MoneyStore.shared
         guard !store.isWriteBlocked else { throw CocoaError(.fileWriteUnknown) }
         store.now = .now

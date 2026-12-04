@@ -3,8 +3,13 @@ import Vision
 
 /// On-device text recognition (Vision) for a receipt photo. Nothing leaves the phone.
 enum ReceiptReader {
+    @MainActor
+    static func authorizeScan(lookup: @MainActor () async -> Bool = { await PurchaseManager.hasActiveProEntitlement() }) async throws {
+        try await PurchaseManager.requireActivePro(lookup: lookup)
+    }
+
     static func read(imageData: Data, fractionDigits: Int) async throws -> ReceiptReading {
-        try await PurchaseManager.requireActivePro()
+        try await authorizeScan()
         var request = RecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
