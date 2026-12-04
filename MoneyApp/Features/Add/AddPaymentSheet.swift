@@ -8,6 +8,7 @@ struct AddPaymentSheet: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(PurchaseManager.self) private var purchases
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var model: AddPaymentModel
     /// Say, Snap or New card while its sheet is up. One value, so only one can be open.
@@ -230,7 +231,7 @@ struct AddPaymentSheet: View {
                     Label { Text(CaptureMode.say.title) } icon: { Image.app(CaptureMode.say.systemImage) }
                 }
                 Button { sheet = .snap } label: {
-                    Label { Text(CaptureMode.snap.title) } icon: { Image.app(CaptureMode.snap.systemImage) }
+                    Label { Text(purchases.isPro ? "Snap it" : "Snap it · Pro") } icon: { Image.app(CaptureMode.snap.systemImage) }
                 }
                 Divider()
             }

@@ -38,15 +38,13 @@ private struct ProMarketing: View {
     @State private var shown = 0
 
     private let points: [(symbol: String, text: LocalizedStringResource)] = [
-        ("circle.dashed", "Your daily number, with bills counted first"),
-        ("person.2", "A shared plan with your partner"),
-        ("creditcard", "Every card and currency in one total"),
-        ("square.grid.2x2", "The Home Screen widget"),
+        ("wave.3.right", "Apple Pay capture through a Shortcuts automation"),
+        ("camera", "Snap receipts and confirm the amount and shop"),
     ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Know what's safe to spend, every day.")
+            Text("Spend less time logging payments.")
                 .font(.questionTitle)
                 .foregroundStyle(Palette.ink)
                 .accessibilityAddTraits(.isHeader)

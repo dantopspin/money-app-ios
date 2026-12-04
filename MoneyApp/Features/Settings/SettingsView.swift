@@ -17,7 +17,8 @@ struct SettingsView: View {
     @State private var sheet: SettingsSheet?
     @State private var isRefreshingRates = false
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .auto
-    @Environment(\.requestReview) private var requestReview
+    @Environment(\.openURL) private var openURL
+    @Environment(PurchaseManager.self) private var purchases
 
     /// Pushed on Today as a full page: the system back button and an inline large
     /// title share one row (the board's "Settings 1"), and the tab bar is hidden.
@@ -78,6 +79,7 @@ struct SettingsView: View {
             .listRowInsets(EdgeInsets())
 
             Section {
+                if purchases.isPro {
                 CatchApplePayCard()
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
@@ -88,6 +90,11 @@ struct SettingsView: View {
                     Label { Text("Shortcuts setup guide") } icon: { Image.app("bolt") }
                         .labelStyle(.settingsRow)
                         .frame(minHeight: Metrics.minTapTarget)
+                }
+                } else {
+                    NavigationLink { ProPlansView() } label: {
+                        Label { Text("Apple Pay capture · Pro") } icon: { Image.app("wave.3.right") }
+                    }
                 }
             }
             .listRowBackground(Color.clear)
@@ -202,8 +209,10 @@ struct SettingsView: View {
                 } label: {
                     Label { Text("Show the app tour again") } icon: { Image.app("sparkles") }
                 }
-                Button { requestReview() } label: {
-                    Label { Text("Rate Money") } icon: { Image.app("star") }
+                if let url = LegalLinks.writeReview {
+                    Button { openURL(url) } label: {
+                        Label { Text("Rate Money") } icon: { Image.app("star") }
+                    }
                 }
                 Link(destination: LegalLinks.privacy) {
                     Label { Text("Privacy") } icon: { Image.app("lock") }
@@ -312,7 +321,7 @@ private extension HoldToConfirm {
         holdLabel: "Hold to delete",
         workingLabel: "Deleting…",
         doneLabel: "Deleted",
-        failureMessage: "Couldn't finish deleting. Stop sharing first if needed, then try again.",
+        failureMessage: "Couldn't finish deleting. Please try again.",
         caution: "This can't be undone."
     ) }
 }

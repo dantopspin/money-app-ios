@@ -8,6 +8,7 @@ struct SubscriptionTerms: View {
     let trialDays: Int?
     @Environment(PurchaseManager.self) private var purchases
     @State private var isRestoring = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -18,7 +19,8 @@ struct SubscriptionTerms: View {
                     .foregroundStyle(Palette.iron)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 16) {
+            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 16))
+            layout {
                 Button("Restore purchases") {
                     Task {
                         isRestoring = true
@@ -27,8 +29,11 @@ struct SubscriptionTerms: View {
                     }
                 }
                 .disabled(isRestoring)
+                .frame(minHeight: Metrics.minTapTarget)
                 Link("Terms", destination: LegalLinks.terms)
+                    .frame(minHeight: Metrics.minTapTarget)
                 Link("Privacy", destination: LegalLinks.privacy)
+                    .frame(minHeight: Metrics.minTapTarget)
             }
             .font(.caption)
             .tint(Palette.violetText)

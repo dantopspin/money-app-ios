@@ -85,7 +85,6 @@ struct PlanView: View {
             }
             .sheet(item: $sheet) { sheet in
                 switch sheet {
-                case .share: SharePlanSheet()
                 case .addBill: AddBillSheet()
                 case .payday:
                     EditPlanSheet(plan: store.plan)
@@ -158,10 +157,6 @@ struct PlanView: View {
 
     private var moreSection: some View {
         card {
-            moreRow(icon: "person.2", tint: Palette.violetText, fill: Palette.lavender, title: "Spend together", value: store.sharing.isActive ? String(localized: "On") : String(localized: "Off")) {
-                sheet = .share
-            }
-            divider
             NavigationLink(value: PlanDestination.debts) {
                 moreRowLabel(icon: "arrow.left.arrow.right", tint: Palette.careText, fill: Palette.care.opacity(0.18), title: "Debts", value: debtSummary)
             }
@@ -172,13 +167,6 @@ struct PlanView: View {
             }
             .buttonStyle(.plain)
         }
-    }
-
-    private func moreRow(icon: String, tint: Color, fill: Color, title: LocalizedStringResource, value: String, action: @escaping @MainActor () -> Void) -> some View {
-        Button(action: action) {
-            moreRowLabel(icon: icon, tint: tint, fill: fill, title: title, value: value)
-        }
-        .buttonStyle(.plain)
     }
 
     private func moreRowLabel(icon: String, tint: Color, fill: Color, title: LocalizedStringResource, value: String) -> some View {
@@ -297,7 +285,7 @@ private struct PlanDailyRate: View {
 }
 
 private enum PlanSheet: Identifiable {
-    case addBill, share, payday
+    case addBill, payday
 
     var id: Self { self }
 }

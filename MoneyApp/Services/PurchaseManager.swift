@@ -81,13 +81,37 @@ final class PurchaseManager {
         try? await restoreWithFeedback()
     }
 
+    /// Shared policy for UI and execution boundaries. Never trusts cached UI state.
+    static func allowsPro(productID: String, expirationDate: Date?, revocationDate: Date?, isUpgraded: Bool, now: Date = .now) -> Bool {
+        productIDs.contains(productID) && revocationDate == nil && !isUpgraded
+            && (expirationDate.map { $0 > now } ?? false)
+    }
+
+    static func hasActiveProEntitlement() async -> Bool {
+        for await result in Transaction.currentEntitlements {
+            guard case .verified(let transaction) = result else { continue }
+            if allowsPro(productID: transaction.productID, expirationDate: transaction.expirationDate,
+                         revocationDate: transaction.revocationDate, isUpgraded: transaction.isUpgraded) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Production callers use the default StoreKit lookup. The injected lookup
+    /// permits deterministic boundary tests without changing global purchase state.
+    static func requireActivePro(lookup: @MainActor () async -> Bool = { await hasActiveProEntitlement() }) async throws {
+        guard await lookup() else { throw ProAccessError.subscriptionRequired }
+    }
+
     func refreshEntitlements() async {
         var hasPro = false
         var trialEnds: Date?
         var trialProductName = ""
         for await result in Transaction.currentEntitlements {
             guard case .verified(let transaction) = result else { continue }
-            if Self.productIDs.contains(transaction.productID), transaction.revocationDate == nil {
+            if Self.allowsPro(productID: transaction.productID, expirationDate: transaction.expirationDate,
+                              revocationDate: transaction.revocationDate, isUpgraded: transaction.isUpgraded) {
                 hasPro = true
                 if transaction.offer?.type == .introductory {
                     trialEnds = transaction.expirationDate
@@ -107,4 +131,11 @@ final class PurchaseManager {
         }
         await refreshEntitlements()
     }
+}
+
+
+enum ProAccessError: LocalizedError {
+    case subscriptionRequired
+
+    var errorDescription: String? { String(localized: "An active Money Pro subscription is required.") }
 }

@@ -6,6 +6,7 @@ import SwiftUI
 struct SnapReceiptSheet: View {
     let onFinish: @MainActor () -> Void
     @Environment(MoneyStore.self) private var store
+    @Environment(PurchaseManager.self) private var purchases
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @State private var photoItem: PhotosPickerItem?
@@ -26,6 +27,11 @@ struct SnapReceiptSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                if !purchases.isPro {
+                    Section {
+                        NavigationLink { ProPlansView() } label: { Text("Unlock Snap with Pro") }
+                    }
+                } else {
                 Section {
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
                         Button { isCameraPresented = true } label: { Label { Text("Take a photo") } icon: { Image.app("camera") } }
@@ -85,6 +91,7 @@ struct SnapReceiptSheet: View {
                         }
                     }
                 }
+                }
             }
             .navigationTitle("Snap it")
             .keyboardDoneButton { isMerchantFocused = false; isTotalFocused = false }
@@ -95,7 +102,7 @@ struct SnapReceiptSheet: View {
                 }
             }
             .safeAreaBar(edge: .bottom) {
-                if reading != nil, !isReading {
+                if purchases.isPro, reading != nil, !isReading {
                     PrimaryActionButton("Save payment", isEnabled: checkedTotal != nil && selectedCard != nil && !store.isWriteBlocked, action: save)
                         .padding(.horizontal)
                         .padding(.bottom, 8)
@@ -107,7 +114,10 @@ struct SnapReceiptSheet: View {
                 }
                 .ignoresSafeArea()
             }
-            .task { if cardID == nil { cardID = store.defaultCard?.id } }
+            .task {
+                await purchases.refreshEntitlements()
+                if cardID == nil { cardID = store.defaultCard?.id }
+            }
             .alert("Couldn't save payment", isPresented: Binding(get: { saveFailure != nil }, set: { if !$0 { saveFailure = nil } })) {
                 Button("OK", role: .cancel) { saveFailure = nil }
             } message: {
@@ -145,6 +155,7 @@ struct SnapReceiptSheet: View {
         let digits = CurrencyInfo.fractionDigits(for: code)
         do {
             let result = try await ReceiptReader.read(imageData: data, fractionDigits: digits)
+            guard await PurchaseManager.hasActiveProEntitlement() else { throw ProAccessError.subscriptionRequired }
             guard result.total != nil || result.merchant != nil else {
                 failed = true
                 return
@@ -156,12 +167,24 @@ struct SnapReceiptSheet: View {
                 category = SpokenPaymentParser.guessCategory(for: merchant.lowercased())
                 if category == .other { category = .groceries }
             }
+        } catch is ProAccessError {
+            await purchases.refreshEntitlements()
+            reading = nil
         } catch {
             failed = true
         }
     }
 
     private func save() {
+        Task { await saveIfEntitled() }
+    }
+
+    private func saveIfEntitled() async {
+        guard await PurchaseManager.hasActiveProEntitlement() else {
+            await purchases.refreshEntitlements()
+            reading = nil
+            return
+        }
         guard let amount = checkedTotal, let cardID = selectedCard?.id else { return }
         let payment = Payment(
             amount: amount,
