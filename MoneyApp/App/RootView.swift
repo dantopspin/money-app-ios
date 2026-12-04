@@ -72,9 +72,6 @@ struct RootView: View {
                     .navigationTransition(.zoom(sourceID: ZoomSource.checkList, in: zoom))
             }
         }
-        .sheet(item: store.isWriteBlocked ? .constant(nil) : $store.sharedWelcome) { welcome in
-            SharedPlanWelcomeSheet(welcome: welcome)
-        }
         .confirmationDialog("Permanently delete your saved data?", isPresented: $confirmReset, titleVisibility: .visible) {
             Button("Delete saved data", role: .destructive) {
                 do { try store.startFresh() } catch { resetError = error.localizedDescription }

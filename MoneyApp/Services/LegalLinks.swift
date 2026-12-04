@@ -1,8 +1,14 @@
 import Foundation
 
 enum LegalLinks {
-    /// Apple's standard licence agreement. Replace if you publish your own terms.
     static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/") ?? URL.homeDirectory
-    /// TODO before App Review: your privacy policy URL (App Store Connect needs it too).
-    static let privacy = URL(string: "https://github.com/dantopspin/money-app-ios/blob/main/PRIVACY.md") ?? URL.homeDirectory
+    // Configure the verified public host and numeric App Store ID before submission.
+    static let productionDomain = "money.example"
+    static let privacy = URL(string: "https://\(productionDomain)/privacy") ?? URL.homeDirectory
+
+    static var writeReview: URL? {
+        guard let id = Bundle.main.object(forInfoDictionaryKey: "AppStoreID") as? String,
+              !id.isEmpty, id.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        return URL(string: "https://apps.apple.com/app/id\(id)?action=write-review")
+    }
 }

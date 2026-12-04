@@ -1,0 +1,19 @@
+# App Review notes — Money 1.0
+
+No login or developer account is required. Create a card, enter the balance and payday, add bills, and see the daily allowance. Choose Keep the free version on the subscription screen; manual logging, cards, budgets and the widget remain available.
+
+## Daily number
+
+The daily allowance is (cycle limit minus set-aside money, prior spending and bills reserved at the start of today) divided by remaining days including today. Today's everyday spending is subtracted from that allowance. A reserved bill paid today is not counted twice. Amounts use minor units with integer rounding. See AllowanceCalculator.swift.
+
+## Pro (StoreKit 2)
+
+Pro unlocks only Apple Pay capture using a user-created personal automation and receipt scanning. Prices and trial eligibility come from StoreKit. To test Apple Pay capture, subscribe, open Settings > Shortcuts setup guide, create a Transaction automation in Shortcuts, select supported cards and add Catch an Apple Pay payment. Map Amount, Merchant and Currency when available. The app does not read Wallet history or install automations itself. Confirm captured payments in Check. Availability depends on supported Wallet transactions and Shortcuts. To test Snap, select Snap in the add menu, choose a receipt photo and verify its recognized amount and merchant before saving. Receipt OCR uses Vision on device.
+
+## Permission and privacy
+
+Continue on the reminders introduction invokes the system notification permission alert if not previously decided. Declining does not block onboarding. No analytics or tracking SDK is included. Privacy manifests are included in both the app and widget. Spend Together is not exposed in 1.0.
+
+## Submission configuration
+
+Before submitting, replace LegalLinks.productionDomain with the verified hosted privacy policy domain; set APP_STORE_ID to the numeric App Store Connect ID in build settings, verify the write-review link, and publish the same privacy URL in App Store Connect. Confirm live subscription pricing and introductory offers in App Store Connect; Products.storekit is for local testing only. Confirm App Privacy disclosures against the release build, including exchange-rate network requests and speech recognition behavior. Verify manifests in an archive.

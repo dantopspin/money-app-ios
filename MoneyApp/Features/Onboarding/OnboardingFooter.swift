@@ -1,7 +1,5 @@
 import StoreKit
 import SwiftUI
-import UIKit
-@preconcurrency import UserNotifications
 
 /// The bottom bar: one main button per screen, plus a quiet secondary link where needed.
 struct OnboardingFooter: View {
@@ -16,10 +14,6 @@ struct OnboardingFooter: View {
         let visit: UUID
     }
     @State private var reminderRequest: ReminderRequest?
-    /// Re-running onboarding, or a "Don't Allow" from before, changes what the button can do.
-    @State private var notifications: UNAuthorizationStatus = .notDetermined
-    @Environment(\.openURL) private var openURL
-    @Environment(\.scenePhase) private var scenePhase
     /// "I already use another app": RootView opens Import once setup is done.
     @AppStorage("importAfterOnboarding") private var importAfterOnboarding = false
 
@@ -50,22 +44,6 @@ struct OnboardingFooter: View {
         .onChange(of: model.visitID) { _, visit in
             if reminderRequest?.visit != visit { reminderRequest = nil }
         }
-        .task(id: model.visitID) {
-            guard model.step == .reminders else { return }
-            let visit = model.visitID
-            let status = await Reminders.authorizationStatus()
-            guard !Task.isCancelled, model.visitID == visit else { return }
-            notifications = status
-        }
-        .onChange(of: scenePhase) { _, phase in
-            guard phase == .active, model.step == .reminders else { return }
-            let visit = model.visitID
-            Task {
-                let status = await Reminders.authorizationStatus()
-                guard model.visitID == visit else { return }
-                notifications = status
-            }
-        }
         .alert("The purchase didn't go through", isPresented: $purchaseFailed) {
             Button("OK", role: .cancel) { }
         } message: {
@@ -92,12 +70,7 @@ struct OnboardingFooter: View {
         case .bills: model.bills.isEmpty ? "No bills before payday" : "Next"
         case .reveal: "Log a payment"
         case .firstPayment: model.hasFirstPayment ? "Nice. Next" : "Next"
-        case .reminders:
-            switch notifications {
-            case .authorized, .provisional, .ephemeral: "Next"
-            case .denied: "Open Settings"
-            default: "Turn on reminders"
-            }
+        case .reminders: "Continue"
         case .trial: trialButtonTitle
         }
     }
@@ -106,7 +79,6 @@ struct OnboardingFooter: View {
         switch model.step {
         case .welcome: "I already use another app"
         case .firstPayment where !model.hasFirstPayment: "Skip for now"
-        case .reminders: "Not now"
         case .trial: "Keep the free version"
         default: nil
         }
@@ -119,10 +91,6 @@ struct OnboardingFooter: View {
             model.next()
         case .reveal:
             model.finishReveal(in: store)
-        case .reminders where notifications == .denied:
-            if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                openURL(url)
-            }
         case .reminders:
             guard reminderRequest?.visit != model.visitID else { return }
             let request = ReminderRequest(visit: model.visitID)
@@ -177,9 +145,6 @@ struct OnboardingFooter: View {
     private func secondaryAction() {
         switch model.step {
         case .trial: finish()
-        case .reminders:
-            reminderRequest = nil
-            model.next()
         case .welcome:
             // Setup still comes first: the number needs a card, payday and bills.
             // Import follows, into the card you just made.

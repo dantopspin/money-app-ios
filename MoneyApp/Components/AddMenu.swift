@@ -5,6 +5,7 @@ import SwiftUI
 /// separate pills to the left. Its glass stays independent of the solid close button.
 struct AddMenuItems: View {
     /// Glass identities are local to the menu surfaces; the close button is not a source.
+    @Environment(PurchaseManager.self) private var purchases
     let glass: Namespace.ID
     let onPick: @MainActor (CaptureMode) -> Void
 
@@ -21,7 +22,7 @@ struct AddMenuItems: View {
                     onPick(mode)
                 } label: {
                     HStack(spacing: 12) {
-                        Text(mode.title)
+                        Text(mode == .snap && !purchases.isPro ? "Snap it · Pro" : mode.title)
                             .font(.rowTitle)
                             .foregroundStyle(Palette.ink)
                             .padding(.horizontal, 16)

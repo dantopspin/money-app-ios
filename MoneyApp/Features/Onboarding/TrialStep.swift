@@ -7,12 +7,11 @@ struct TrialStep: View {
     @Environment(PurchaseManager.self) private var purchases
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shownPoints = 0
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private let points: [(symbol: String, title: LocalizedStringResource, detail: LocalizedStringResource)] = [
-        ("wave.3.right", "Apple Pay logs itself", "Every tap lands in Check. No typing."),
-        ("camera", "Snap receipts", "Amount and shop filled in for you."),
-        ("person.2", "Spend together", "One daily number for two people."),
-        ("creditcard", "All your cards", "Any bank, cash, any currency."),
+        ("wave.3.right", "Apple Pay capture", "Set up a Shortcuts automation to send supported payments to Check."),
+        ("camera", "Snap receipts", "Read the amount and shop on your iPhone, then confirm."),
     ]
 
     var body: some View {
@@ -82,12 +81,12 @@ struct TrialStep: View {
             }
         case .loaded:
             VStack(alignment: .leading, spacing: 14) {
-                HStack(spacing: 10) {
+                let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+                layout {
                     ForEach(purchases.products, id: \.id) { product in
                         planOption(product)
                     }
                 }
-                .haptic(.selection, trigger: model.trialProductID)
                 SubscriptionTerms(product: purchases.product(id: model.trialProductID), trialDays: trialDays)
             }
         }

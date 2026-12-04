@@ -14,8 +14,8 @@
   "products": [],
   "settings": {
     "_failTransactionsEnabled": false,
-    "_locale": "en_GB",
-    "_storefront": "GBR",
+    "_locale": "en_KZ",
+    "_storefront": "KAZ",
     "_storeKitErrors": []
   },
   "subscriptionGroups": [
@@ -27,7 +27,7 @@
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "29.99",
+          "displayPrice": "14990",
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "6750000001",
@@ -39,7 +39,7 @@
           },
           "localizations": [
             {
-              "description": "Every feature, billed once a year.",
+              "description": "Apple Pay capture through Shortcuts and receipt scanning.",
               "displayName": "Yearly",
               "locale": "en_GB"
             }
@@ -54,7 +54,7 @@
         {
           "adHocOffers": [],
           "codeOffers": [],
-          "displayPrice": "4.99",
+          "displayPrice": "1990",
           "familyShareable": false,
           "groupNumber": 2,
           "internalID": "6750000002",
@@ -66,7 +66,7 @@
           },
           "localizations": [
             {
-              "description": "Every feature, billed every month.",
+              "description": "Apple Pay capture through Shortcuts and receipt scanning.",
               "displayName": "Monthly",
               "locale": "en_GB"
             }

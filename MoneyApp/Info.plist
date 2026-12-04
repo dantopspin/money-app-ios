@@ -7,7 +7,11 @@
 		<string>MedeoSans-Variable.ttf</string>
 	</array>
 	<key>CKSharingSupported</key>
-	<true/>
+	<false/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>AppStoreID</key>
+	<string>$(APP_STORE_ID)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

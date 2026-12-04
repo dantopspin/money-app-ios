@@ -6,7 +6,7 @@ import Foundation
 /// Runs silently, so the automation doesn't interrupt the person at the till.
 struct CatchApplePayIntent: AppIntent {
     static let title: LocalizedStringResource = "Catch an Apple Pay payment"
-    static let description = IntentDescription("Puts a card payment in the Check list to confirm later. Use it in a Wallet transaction automation.")
+    static let description = IntentDescription("Money Pro: puts a card payment in the Check list to confirm later. Set up a Wallet transaction automation.")
     static let isDiscoverable = true
 
     @Parameter(title: "Amount")
@@ -28,6 +28,7 @@ struct CatchApplePayIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        try await PurchaseManager.requireActivePro()
         let store = MoneyStore.shared
         guard !store.isWriteBlocked else { throw CocoaError(.fileWriteUnknown) }
         store.now = .now

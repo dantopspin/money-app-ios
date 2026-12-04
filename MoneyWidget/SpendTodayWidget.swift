@@ -29,7 +29,7 @@ struct SpendTodayWidgetView: View {
             case .systemMedium: MediumView(snapshot: snapshot)
             case .accessoryCircular: CircularView(snapshot: snapshot)
             case .accessoryRectangular: RectangularView(snapshot: snapshot)
-            case .accessoryInline: Text(inlineText(snapshot))
+            case .accessoryInline: Text(inlineText(snapshot)).privacySensitive()
             default: SmallView(snapshot: snapshot)
             }
         } else {
@@ -123,6 +123,7 @@ private struct SmallView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             WidgetRing(snapshot: snapshot, lineWidth: 8)
+                .privacySensitive()
                 .frame(width: 44, height: 44)
             Spacer(minLength: 0)
             Text(snapshot.isOver ? "Over today" : "Can spend today")
@@ -131,6 +132,7 @@ private struct SmallView: View {
             Text(snapshot.format(Int(clamping: snapshot.remainingToday.magnitude)))
                 .font(.system(.title, design: .rounded, weight: .semibold))
                 .modifier(WidgetAmount(isOver: snapshot.isOver))
+                .privacySensitive()
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
                 .contentTransition(.numericText(value: Double(snapshot.remainingToday)))
@@ -149,9 +151,11 @@ private struct MediumView: View {
         HStack(spacing: 16) {
             ZStack {
                 WidgetRing(snapshot: snapshot, lineWidth: 10)
+                    .privacySensitive()
                 Text(snapshot.format(Int(clamping: snapshot.remainingToday.magnitude), showsFraction: false))
                     .font(.system(.headline, design: .rounded, weight: .semibold))
                     .modifier(WidgetAmount(isOver: snapshot.isOver))
+                .privacySensitive()
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .padding(.horizontal, 14)
@@ -162,11 +166,13 @@ private struct MediumView: View {
                 Text(snapshot.isOver ? "Over today" : "Can spend today")
                     .font(.subheadline.weight(.semibold))
                 Text("\(snapshot.format(snapshot.dailyAmount)) a day · payday in ^[\(snapshot.daysUntilPayday) day](inflect: true)")
+                    .privacySensitive()
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if let name = snapshot.nextBillName, let amount = snapshot.nextBillAmount, let due = snapshot.nextBillDue {
                     Label {
                         Text("\(name) \(snapshot.format(amount, showsFraction: false)) \(due, format: .relative(presentation: .named))")
+                            .privacySensitive()
                     } icon: {
                         Image(systemName: "doc.text")
                     }
@@ -193,9 +199,11 @@ private struct CircularView: View {
             Text(snapshot.isOver ? "Over" : "Today")
         } currentValueLabel: {
             Text(snapshot.format(snapshot.remainingToday, showsFraction: false))
+                .privacySensitive()
                 .minimumScaleFactor(0.5)
         }
         .gaugeStyle(.accessoryCircularCapacity)
+        .privacySensitive()
         .widgetAccentable()
     }
 }
@@ -209,6 +217,7 @@ private struct RectangularView: View {
                 .font(.caption)
                 .widgetAccentable()
             Text(snapshot.format(Int(clamping: snapshot.remainingToday.magnitude)))
+                .privacySensitive()
                 .font(.system(.title3, design: .rounded, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)

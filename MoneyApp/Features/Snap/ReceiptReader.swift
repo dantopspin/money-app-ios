@@ -4,6 +4,7 @@ import Vision
 /// On-device text recognition (Vision) for a receipt photo. Nothing leaves the phone.
 enum ReceiptReader {
     static func read(imageData: Data, fractionDigits: Int) async throws -> ReceiptReading {
+        try await PurchaseManager.requireActivePro()
         var request = RecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
