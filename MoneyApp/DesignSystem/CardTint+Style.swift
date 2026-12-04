@@ -48,3 +48,43 @@ extension Card.Tint {
         }
     }
 }
+
+extension Card.Tint {
+    /// Tone away from the text luminance. Increased Contrast keeps the tested base.
+    func surfaceGradient(increasedContrast: Bool) -> LinearGradient {
+        let darkText = self == .violet || self == .sun
+        let adaptive = self == .bone || self == .lavender
+        let overlay = adaptive ? Palette.inkInverse : (darkText ? Palette.onObsidian : Palette.obsidian)
+        let toned = background.mix(with: overlay, by: increasedContrast ? 0 : 0.045, in: .device)
+        return LinearGradient(colors: [background, toned], startPoint: .top, endPoint: .bottom)
+    }
+}
+
+/// Shared finish for physical cards. The Today stack uses the same gradient
+/// and highlight on its independently transformed shape.
+struct CardSurfaceStyle: ViewModifier {
+    let tint: Card.Tint
+    var radius = Metrics.cardRadius
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    static var highlight: LinearGradient {
+        LinearGradient(colors: [Color.white.opacity(0.20), .clear, .clear], startPoint: .top, endPoint: .bottom)
+    }
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content
+            .background(tint.surfaceGradient(increasedContrast: contrast == .increased), in: shape)
+            .overlay {
+                shape.strokeBorder(tint.border, lineWidth: 0.5)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .overlay {
+                shape.strokeBorder(Self.highlight, lineWidth: 0.75)
+                    .opacity(contrast == .increased ? 0 : 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+    }
+}

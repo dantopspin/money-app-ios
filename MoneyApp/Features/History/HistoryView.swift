@@ -36,6 +36,8 @@ struct HistoryView: View {
                                     copy: { store.duplicate(payment) },
                                     delete: { delete(payment) }
                                 )
+                                .listRowBackground(Palette.paper)
+                                .listRowInsets(EdgeInsets(top: Metrics.groupedRowVertical, leading: Metrics.groupedHorizontal, bottom: Metrics.groupedRowVertical, trailing: Metrics.groupedHorizontal))
                             }
                         } header: {
                             DayHeader(day: section.day, total: section.totalOut)
@@ -44,6 +46,8 @@ struct HistoryView: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .background(Palette.ground)
                 // A week of days pinned under the title, with the scroll-edge effect.
                 .safeAreaBar(edge: .top) {
                     VStack(spacing: 8) {

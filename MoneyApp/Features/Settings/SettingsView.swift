@@ -93,11 +93,27 @@ struct SettingsView: View {
                 }
                 } else {
                     NavigationLink { ProPlansView() } label: {
-                        Label { Text("Apple Pay capture · Pro") } icon: { Image.app("wave.3.right") }
+                        Label {
+                            let layout = dynamicTypeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                : AnyLayout(HStackLayout(spacing: 6))
+                            layout {
+                                Text("Apple Pay capture")
+                                Text("Pro")
+                                    .font(.caption)
+                                    .foregroundStyle(Palette.violetText)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Palette.lavender, in: .capsule)
+                            }
+                        } icon: { Image.app("wave.3.right") }
+                        .frame(minHeight: Metrics.minTapTarget)
+                        .listRowBackground(Palette.paper)
                     }
                 }
             }
-            .listRowBackground(Color.clear)
+            .listRowBackground(Palette.paper)
+            .listRowInsets(EdgeInsets(top: Metrics.groupedVertical, leading: Metrics.groupedHorizontal, bottom: Metrics.groupedVertical, trailing: Metrics.groupedHorizontal))
 
             Section {
                 Button {

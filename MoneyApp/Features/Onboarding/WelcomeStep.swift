@@ -15,6 +15,7 @@ struct WelcomeStep: View {
     @Environment(\.heroNamespace) private var heroes
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         ScrollView {
@@ -80,7 +81,12 @@ struct WelcomeStep: View {
 
     private func fanCard(_ tint: Card.Tint, title: LocalizedStringKey, order: Int, angle: Double, y: CGFloat, settledY: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: Metrics.cardRadius)
-            .fill(tint.background)
+            .fill(tint.surfaceGradient(increasedContrast: contrast == .increased))
+            .overlay {
+                RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+                    .strokeBorder(CardSurfaceStyle.highlight, lineWidth: 0.75)
+                    .opacity(contrast == .increased ? 0 : 1)
+            }
             .overlay(alignment: .topLeading) {
                 Text(title)
                     .font(.rowTitle)
@@ -89,7 +95,7 @@ struct WelcomeStep: View {
             }
             .frame(maxWidth: 300)
             .frame(height: 186)
-            .shadow(color: Palette.obsidian.opacity(0.2), radius: 12, y: 6)
+            .shadow(color: Palette.obsidian.opacity(0.24), radius: 7, y: 3)
             // Scattered while the number is unknown; squared up, Today-style, once it lands.
             .rotationEffect(.degrees(isShown && !isSettled ? angle : 0))
             .offset(y: isSettled ? settledY : (isShown || reduceMotion ? y : 320))
@@ -100,10 +106,11 @@ struct WelcomeStep: View {
     private var promiseCard: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Today")
-                .font(.rowTitle)
+                .font(.rowValue)
             Spacer(minLength: 0)
             Text("You can spend")
-                .font(.rowDetail)
+                .font(.caption)
+                .foregroundStyle(Card.Tint.violet.secondaryForeground)
             // Rolls inside the beat's own animation (no animation modifier of its own here).
             Text(isCounted ? exampleAmount : Money(minorUnits: 0, currencyCode: model.currencyCode).formatted(locale: locale, showsFraction: false))
                 .font(.screenValue)
@@ -116,8 +123,8 @@ struct WelcomeStep: View {
         .padding(18)
         .frame(maxWidth: 300, alignment: .leading)
         .frame(height: 186, alignment: .leading)
-        .background(Card.Tint.violet.background, in: .rect(cornerRadius: Metrics.cardRadius))
-        .shadow(color: Palette.obsidian.opacity(0.2), radius: 12, y: 6)
+        .modifier(CardSurfaceStyle(tint: .violet))
+        .shadow(color: Palette.obsidian.opacity(0.24), radius: 7, y: 3)
     }
 
     /// A believable daily number in the person's own currency.

@@ -13,8 +13,8 @@ struct TodayPaymentsSection: View {
             GroupedCard {
                 ForEach(payments) { payment in
                     PaymentRow(payment: payment, isMasked: isMasked)
-                        .padding(.horizontal)
-                        .padding(.vertical, 10)
+                        .padding(.horizontal, Metrics.groupedHorizontal)
+                        .padding(.vertical, Metrics.groupedRowVertical)
                         .background(Palette.paper)
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                             Button(role: .destructive) {
@@ -37,7 +37,8 @@ struct TodayPaymentsSection: View {
                 } description: {
                     Text("Tap + to add your first one.")
                 }
-                .padding(.vertical, 8)
+                .padding(.horizontal, Metrics.groupedHorizontal)
+                .padding(.vertical, Metrics.groupedRowVertical)
             }
         }
     }

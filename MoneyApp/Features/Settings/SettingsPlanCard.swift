@@ -40,7 +40,8 @@ struct SettingsPlanCard: View {
                 }
             }
         }
-        .padding(18)
+        .padding(.horizontal, Metrics.groupedHorizontal)
+        .padding(.vertical, Metrics.groupedVertical)
         .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
     }
 

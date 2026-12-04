@@ -7,6 +7,7 @@ struct PlanBillRow: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The edit sheet or the stop question. One value, so only one can be open.
     @State private var presented: Presented?
 
@@ -19,14 +20,14 @@ struct PlanBillRow: View {
         Button { if bill.seriesClosed != true { presented = .edit } } label: {
             let layout = dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                : AnyLayout(HStackLayout(spacing: 12))
+                : AnyLayout(HStackLayout(spacing: Metrics.rowSpacing))
             layout {
             Circle()
                 .fill(bill.isPaid ? Palette.ok : Palette.care)
                 .frame(width: 8, height: 8)
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
                 Text(bill.name)
                     .font(.rowTitle)
                 if let category = bill.category, category != .bills {
@@ -46,19 +47,16 @@ struct PlanBillRow: View {
                 .monospacedDigit()
                 .strikethrough(bill.isPaid)
                 .foregroundStyle(bill.isPaid ? Palette.iron : Palette.ink)
-            Image.app("chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Palette.ash)
-                .accessibilityHidden(true)
             }
-            .frame(minHeight: 58)
+            .frame(minHeight: Metrics.minTapTarget)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .allowsHitTesting(bill.seriesClosed != true)
-        .frame(minHeight: 58)
+        .frame(minHeight: Metrics.minTapTarget)
         .contentShape(.rect)
         // Opaque, so the swipe reveals the action behind the row, not the card.
+        .padding(.vertical, Metrics.groupedRowVertical)
         .background(Palette.paper)
         // Swipe right to mark paid, as on Today (PlanView's scroll view is the container).
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -112,6 +110,6 @@ struct PlanBillRow: View {
 
     private func markPaid() {
         guard !bill.isPaid else { return }
-        _ = withAnimation(.appSmooth) { store.markPaid(bill) }
+        _ = withAnimation(reduceMotion ? nil : .appSmooth) { store.markPaid(bill) }
     }
 }

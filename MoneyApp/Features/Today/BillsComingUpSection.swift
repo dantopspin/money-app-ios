@@ -17,7 +17,8 @@ struct BillsComingUpSection: View {
                     .font(.rowDetail)
                     .foregroundStyle(Palette.iron)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding()
+                    .padding(.horizontal, Metrics.groupedHorizontal)
+                    .padding(.vertical, Metrics.groupedRowVertical)
             }
         }
     }

@@ -25,15 +25,8 @@ struct SettingsCardTile: View {
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
         .foregroundStyle(card.tint.foreground)
-        .background(card.tint.background, in: tileShape)
-        .clipShape(tileShape)
+        .modifier(CardSurfaceStyle(tint: card.tint, radius: Metrics.tileRadius))
         .contentShape(tileShape)
-        .overlay {
-            tileShape
-                .strokeBorder(card.tint.border, lineWidth: 1)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(card.name), balance \(balance.formatted(locale: locale))"))
         .accessibilityHint(Text("Edit card"))
