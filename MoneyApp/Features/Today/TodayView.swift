@@ -7,6 +7,7 @@ struct TodayView: View {
     @Environment(AppRouter.self) private var router
     /// The card raised in the stack, if any.
     @State private var raisedCard: CardFilter?
+    @State private var paydayLogFailed = false
     @State private var editingCard: CardEditorTarget?
     /// How far the page is pulled down past its top; only the card stack reads it.
     @State private var stretch = StackStretch()
@@ -18,6 +19,53 @@ struct TodayView: View {
     // Privacy control is temporarily unavailable; retain the masking components for its return.
     private let maskBalances = false
     @AppStorage("hasSeenTour") private var hasSeenTour = false
+
+    private func paydayPrompt(_ amount: Money) -> some View {
+        let card = store.paydayIncomeCard
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Did your pay arrive?")
+                .font(.rowValue)
+                .accessibilityAddTraits(.isHeader)
+            Text(amount.formatted())
+                .font(.questionTitle)
+                .layoutPriority(1)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Based on income recorded in your previous cycle.")
+                .font(.rowDetail)
+                .foregroundStyle(Palette.iron)
+            if let card {
+                Button {
+                    paydayLogFailed = !store.logPaydayIncome(cardID: card.id, amount: amount)
+                } label: {
+                    Text("Log to \(card.name)")
+                        .font(.rowTitle)
+                        .foregroundStyle(Palette.violetText)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                        .background(Palette.lavender, in: .capsule)
+                }
+                .buttonStyle(.pressable)
+            } else {
+                Text("Add income manually to a card in the right currency.")
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.iron)
+            }
+            if paydayLogFailed {
+                Text("Couldn't log income. Try again.")
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.careText)
+            }
+            Button("Not now") {
+                paydayLogFailed = false
+                store.dismissPaydayIncomeSuggestion()
+            }
+            .font(.rowDetail)
+            .frame(minHeight: Metrics.minTapTarget)
+            .tint(Palette.iron)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
+    }
 
     var body: some View {
         @Bindable var router = router
@@ -34,6 +82,10 @@ struct TodayView: View {
                             AllowanceCaption(allowance: store.allowance, currencyCode: store.currencyCode, daysUntilPayday: store.daysUntilPayday, isMasked: maskBalances)
                         }
                         .tourStop(.todaysMoney)
+                    }
+
+                    if let amount = store.paydayIncomeSuggestion, !isTourShown {
+                        paydayPrompt(amount)
                     }
 
                     TodayCardStack(
@@ -58,7 +110,7 @@ struct TodayView: View {
                     }
 
                     if store.pendingBillCount > 0 {
-                        Label("^[\(store.pendingBillCount) bill](inflect: true) in another currency will count once today's rates load.", systemImage: "arrow.triangle.2.circlepath")
+                        Label("^[\(store.pendingBillCount) bill](inflect: true) in another currency waiting for a confirmed rate.", systemImage: "arrow.triangle.2.circlepath")
                             .font(.rowDetail)
                             .foregroundStyle(Palette.careText)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -67,7 +119,7 @@ struct TodayView: View {
                     }
 
                     if store.pendingConversionCount > 0 {
-                        Label("^[\(store.pendingConversionCount) payment](inflect: true) in another currency will count once today's rates load.", systemImage: "arrow.triangle.2.circlepath")
+                        Label("^[\(store.pendingConversionCount) payment](inflect: true) in another currency waiting for a confirmed rate.", systemImage: "arrow.triangle.2.circlepath")
                             .font(.rowDetail)
                             .foregroundStyle(Palette.careText)
                             .frame(maxWidth: .infinity, alignment: .leading)

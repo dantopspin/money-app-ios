@@ -7,6 +7,9 @@ struct CardEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: CardEditorModel
     @State private var isDeleteConfirmationShown = false
+    @State private var bankBalance: Decimal?
+    @State private var isCorrectingBalance = false
+    @State private var correctionFailed = false
     @FocusState private var isNameFocused: Bool
     private let onSaved: (@MainActor (Card) -> Void)?
 
@@ -28,7 +31,7 @@ struct CardEditorSheet: View {
             ScrollViewReader { proxy in
             Form {
                 Section {
-                    StackCardFace(card: model.preview(balance: store.balance(of: model.makeCard())), height: dynamicTypeSize.isAccessibilitySize ? max(360, previewHeight * 1.30) : min(previewHeight, 300), peek: dynamicTypeSize.isAccessibilitySize ? max(104, min(previewPeek * 1.35, 170)) : min(previewPeek, 96), isExpanded: false, showsFullFace: true)
+                    StackCardFace(card: model.preview(balance: model.editingID.flatMap { store.card(id: $0) }.map { store.balance(of: $0) } ?? store.balance(of: model.makeCard())), height: dynamicTypeSize.isAccessibilitySize ? max(360, previewHeight * 1.30) : min(previewHeight, 300), peek: dynamicTypeSize.isAccessibilitySize ? max(104, min(previewPeek * 1.35, 170)) : min(previewPeek, 96), isExpanded: false, showsFullFace: true)
                         .animation(.appSnappy, value: model.tint)
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
@@ -43,17 +46,19 @@ struct CardEditorSheet: View {
                 }
 
                 Section {
-                    TextField("Money on it now", value: $model.openingBalance, format: .number)
-                        .keyboardType(.decimalPad)
-                        .focused($isBalanceFocused)
-                        .id("openingBalance")
+                    if !model.isEditing {
+                        TextField("Money on it now", value: $model.openingBalance, format: .number)
+                            .keyboardType(.decimalPad)
+                            .focused($isBalanceFocused)
+                            .id("openingBalance")
+                    }
                     CurrencyPicker(currencyCode: $model.currencyCode)
-                        .disabled(hasPayments)
+                        .disabled(hasPayments || hasAdjustments)
                     TextField("Last 4 digits (optional)", text: $model.lastFour)
                         .keyboardType(.numberPad)
                         .focused($isLastFourFocused)
                 } footer: {
-                    if hasPayments {
+                    if hasPayments || hasAdjustments {
                         Text("The currency is locked because this card has payments.")
                     } else {
                         Text("The starting money is never counted as money in.")
@@ -67,6 +72,30 @@ struct CardEditorSheet: View {
                 }
 
                 if model.isEditing {
+                    Section {
+                        Button("Set balance to what my bank says") {
+                            bankBalance = model.editingID.flatMap { store.card(id: $0) }.map { store.balance(of: $0).decimalValue }
+                            isCorrectingBalance = true
+                        }
+                        .frame(minHeight: Metrics.minTapTarget)
+                        if isCorrectingBalance {
+                            TextField("Actual bank balance", value: $bankBalance, format: .number)
+                                .keyboardType(.numbersAndPunctuation)
+                                .focused($isBalanceFocused)
+                                .id("openingBalance")
+                            Button("Save balance correction", action: correctBalance)
+                                .disabled(bankBalance == nil)
+                                .frame(minHeight: Metrics.minTapTarget)
+                            Button("Cancel correction") { isCorrectingBalance = false; correctionFailed = false }
+                                .frame(minHeight: Metrics.minTapTarget)
+                            if correctionFailed {
+                                Text("Couldn't correct the balance. Check the amount and currency rates.")
+                                    .foregroundStyle(Palette.careText)
+                            }
+                        }
+                    } footer: {
+                        Text("Corrects your balance without logging an expense or income. Your earlier payments stay unchanged.")
+                    }
                     Section {
                         Button("Delete card", role: .destructive) {
                             isDeleteConfirmationShown = true
@@ -107,6 +136,24 @@ struct CardEditorSheet: View {
         .presentationDetents([.large])
     }
 
+    private var hasAdjustments: Bool {
+        guard let id = model.editingID, let card = store.card(id: id) else { return false }
+        return !(card.balanceAdjustments ?? []).isEmpty
+    }
+
+    private func correctBalance() {
+        guard let id = model.editingID, let card = store.card(id: id),
+              let bankBalance, let target = Money.checked(major: bankBalance, currencyCode: card.currencyCode) else {
+            correctionFailed = true
+            return
+        }
+        correctionFailed = !store.setBankBalance(cardID: id, balance: target)
+        if !correctionFailed {
+            isCorrectingBalance = false
+            isBalanceFocused = false
+        }
+    }
+
     private var hasPayments: Bool {
         guard let id = model.editingID else { return false }
         return store.payments.contains { $0.touchesCard(id) }
@@ -114,7 +161,11 @@ struct CardEditorSheet: View {
 
     private func save() {
         guard model.canSave, !store.isWriteBlocked else { return }
-        let card = model.makeCard()
+        var card = model.makeCard()
+        if let id = model.editingID, let existing = store.card(id: id) {
+            card.openingBalance = existing.openingBalance
+            card.balanceAdjustments = existing.balanceAdjustments
+        }
         store.upsertCard(card)
         onSaved?(card)
         dismiss()

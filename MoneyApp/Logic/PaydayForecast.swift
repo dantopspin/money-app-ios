@@ -23,22 +23,27 @@ struct PaydayForecast: Equatable, Sendable {
         payments: [Payment],
         bills: [Bill],
         now: Date,
-        calendar: Calendar
+        calendar: Calendar,
+        rates: RateTable? = nil
     ) -> PaydayForecast {
         let today = calendar.startOfDay(for: now)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today
         let spending = payments.filter { plan.contains($0.date) && $0.isSpending && $0.date < tomorrow }
-        let spentSoFar = spending.sum
+        let hold = max(0, plan.spendable)
+        func units(_ payment: Payment) -> Int {
+            payment.allowanceUnits(in: plan.currencyCode, rates: rates, unresolvedHold: hold)
+        }
+        let spentSoFar = spending.map(units).clampedSum
 
         let unpaid = bills
             .filter { !$0.isPaid && $0.dueDate < plan.end }
-            .reduce(0) { $0.addingClamped($1.reservedUnits(in: plan.currencyCode)) }
+            .reduce(0) { $0.addingClamped($1.reservedUnits(in: plan.currencyCode, rates: rates, unresolvedHold: hold)) }
 
         let firstPayment = payments.filter { plan.contains($0.date) }.map(\.date).min()
         let trackingStart = calendar.startOfDay(for: max(plan.start, firstPayment ?? today))
         let trackedDays = max(1, (calendar.dateComponents([.day], from: trackingStart, to: today).day ?? 0) + 1)
 
-        let everyday = spending.filter(\.isEveryday).sum
+        let everyday = spending.filter(\.isEveryday).map(units).clampedSum
         let pace = AllowanceCalculator.divideRounded(everyday, by: trackedDays)
         let daysAfterToday = AllowanceCalculator.daysLeft(from: today, to: plan.end, calendar: calendar) - 1
 

@@ -45,16 +45,23 @@ struct ArchitectureReviewTests {
 
     // MARK: 1. Foreign bills with no valuation
 
-    @Test func unvaluedForeignBillCountsAsNothingAndSaysSo() throws {
+    @Test func unvaluedForeignBillConservativelyReservesFundsAndMarksEstimate() throws {
         let store = makeStore()
         store.rates = nil
         let before = store.allowance.dailyAmount
         let bill = Bill(name: "Cloud", amount: Money(minorUnits: 1_900, currencyCode: "JPY"), dueDate: day(0, in: store))
         store.bills = [bill]
-        #expect(store.allowance.dailyAmount == before)
+        #expect(before > 0)
+        let reserved = store.allowance
+        #expect(reserved.dailyAmount < before)
+        #expect(reserved.remainingToday <= 0)
+        #expect(reserved.isEstimate)
         #expect(store.pendingBillCount == 1)
         store.bills[0].paidOn = store.now
-        #expect(store.allowance.remainingToday == before)
+        let settled = store.allowance
+        #expect(settled.dailyAmount == reserved.dailyAmount)
+        #expect(settled.remainingToday == reserved.remainingToday)
+        #expect(settled.isEstimate)
     }
 
     @Test func freshCachedRatesStillValueOldBills() async throws {

@@ -3,11 +3,21 @@ import Foundation
 extension MoneyStore {
     // MARK: Cards
 
+    /// Until card types exist, a negative tracked account is the payoff candidate.
+    var creditCardPayoffPreset: (source: Card, destination: Card)? {
+        guard let destination = cards.first(where: { !$0.isSpendable && balance(of: $0).isNegative }),
+              let source = cards.first(where: { $0.isSpendable && $0.id != destination.id }) else { return nil }
+        return (source, destination)
+    }
+
     /// Adds a new card or replaces the one with the same id.
     func upsertCard(_ card: Card) {
         if let index = cards.firstIndex(where: { $0.id == card.id }) {
             guard cards[index].currencyCode == card.currencyCode || !payments.contains(where: { $0.touchesCard(card.id) }) else { post(.paymentNeedsMatchingCard); return }
-            cards[index] = card
+            var updated = card
+            updated.balanceAdjustments = cards[index].balanceAdjustments
+            if !(updated.balanceAdjustments ?? []).isEmpty, updated.currencyCode != cards[index].currencyCode { return }
+            cards[index] = updated
         } else {
             cards.append(card)
         }
@@ -37,6 +47,29 @@ extension MoneyStore {
         cards[index].isSpendable = isSpendable
         refreshOpeningCash()
         persist()
+    }
+
+    /// Correct the ledger at the current instant without changing opening balances.
+    @discardableResult
+    func setBankBalance(cardID: Card.ID, balance target: Money) -> Bool {
+        guard !isWriteBlocked, !sharing.isActive, let index = cards.firstIndex(where: { $0.id == cardID }),
+              cards[index].currencyCode == target.currencyCode else { return false }
+        let current = balance(of: cards[index])
+        let (delta, overflow) = target.minorUnits.subtractingReportingOverflow(current.minorUnits)
+        guard !overflow else { return false }
+        guard delta != 0 else { return true }
+        let money = Money(minorUnits: delta, currencyCode: target.currencyCode)
+        let valuation = toPlanCurrency(money)
+        // Do not accept a spendable correction whose budget effect cannot be valued.
+        guard !cards[index].isSpendable || valuation != nil else { return false }
+        var corrections = cards[index].balanceAdjustments ?? []
+        corrections.append(BalanceAdjustment(date: now, delta: money, planDelta: valuation))
+        cards[index].balanceAdjustments = corrections
+        if plan.cycleOpeningCash == nil, cards[index].isSpendable, let valuation {
+            plan.limit = Money(minorUnits: max(0, plan.limit.minorUnits.addingClamped(valuation.minorUnits)), currencyCode: currencyCode)
+        }
+        persist()
+        return true
     }
 
     // MARK: Debts and your total

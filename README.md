@@ -12,7 +12,7 @@ Targets iOS 27 with Swift 6 and Liquid Glass. It has no third-party dependencies
 3. Run it on your iPhone. The simulator won't give you haptics, real scroll physics or glass refraction.
 4. Run the tests with ⌘U.
 
-Purchases work straight away from Xcode. The shared **MoneyApp** scheme uses `Products.storekit`, which contains a yearly and a monthly plan with a 1-week free trial. If Xcode doesn't pick it up, go to Edit Scheme → Run → Options → StoreKit Configuration → `Products.storekit`. The prices in that file (£29.99 a year, £4.99 a month) are for testing only. The real prices come from App Store Connect.
+Purchases work straight away from Xcode. The shared **MoneyApp** scheme uses `Products.storekit`, which contains a yearly and a monthly plan with a 1-week free trial. If Xcode doesn't pick it up, go to Edit Scheme → Run → Options → StoreKit Configuration → `Products.storekit`. The prices in that file (₸14,990 a year, ₸1,990 a month) are for testing only. The real prices come from App Store Connect.
 
 The project uses synchronized folders, so new files in `MoneyApp/`, `MoneyWidget/`, `Shared/` or `MoneyAppTests/` are picked up automatically. `Shared/` builds into both the app and the widget.
 
@@ -91,7 +91,7 @@ Only cards marked *money you live on* count. A credit card or a savings pot stil
 
 Plans saved before this keep the figure that was typed in, and take up the derived one at their first rollover.
 
-A move between cards is recorded against one card, so it lowers that card's balance without raising another's. It is left out of L for now.
+A new move is one atomic record with source and destination cards and both actual amounts. It changes both balances, never spending S or income; crossing the spendable boundary changes L. Legacy one-sided records remain unchanged. Dated bank-balance corrections are separate from payments and affect current-cycle L without rewriting opening balances. Unrated obligations reserve the available budget until cached or fresh rates can value them.
 
 ### Where the money you can spend is counted from
 

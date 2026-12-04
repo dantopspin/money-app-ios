@@ -15,15 +15,21 @@ extension MoneyStore {
         }
         // A linked payment settles a specific obligation. A generic edit
         // must not change its amount, direction or identity behind that bill.
-        if old?.billID != payment.billID { saveProblem = .settlesBill; return false }
+        if let old, old.billID != payment.billID { saveProblem = .settlesBill; return false }
         if let billID = payment.billID {
-            guard let old, payment.kind == .moneyOut else { saveProblem = .settlesBill; return false }
+            guard payment.kind == .moneyOut else { saveProblem = .settlesBill; return false }
+            if old == nil {
+                guard let index = bills.firstIndex(where: { $0.id == billID }), matchingBills(for: payment).contains(where: { $0.id == billID }) else { saveProblem = .settlesBill; return false }
+                bills[index].paidOn = payment.date
+            }
+            if let old {
             // Only the payment that marks the bill paid is tied to it. One from a
             // cycle that closed before occurrences existed edits like any other.
             if let billIndex = bills.firstIndex(where: { $0.id == billID && $0.paidOn == old.date }) {
                 guard payment.amount == old.amount else { saveProblem = .settlesBill; return false }
                 guard payment.date == old.date || payment.date <= now else { saveProblem = .billPaidInFuture; return false }
                 bills[billIndex].paidOn = payment.date
+            }
             }
         }
         if let old = payments.first(where: { $0.id == payment.id }), old.amount.currencyCode == payment.amount.currencyCode, old.planAmount.currencyCode == currencyCode, old.date == payment.date {
@@ -48,6 +54,46 @@ extension MoneyStore {
         }
         saveProblem = nil
         persist()
+        return true
+    }
+
+    /// Exact amount and currency, unpaid occurrence in this cycle (including overdue).
+    func matchingBills(for payment: Payment) -> [Bill] {
+        guard payment.kind == .moneyOut, plan.contains(payment.date), payment.date <= now else { return [] }
+        return bills.filter { !$0.isPaid && $0.dueDate < plan.end && $0.amount == payment.amount }
+            .sorted { $0.dueDate < $1.dueDate }
+    }
+
+    @discardableResult
+    func saveMatchingBill(_ payment: Payment, billID: Bill.ID) -> Bool {
+        guard !payments.contains(where: { $0.id == payment.id }) else { return false }
+        var linked = payment
+        linked.billID = billID
+        return save(linked)
+    }
+
+    var paydayIncomeSuggestion: Money? {
+        guard !payments.contains(where: { plan.contains($0.date) && $0.kind == .moneyIn }) else { return nil }
+        return plan.pendingPaydayIncome
+    }
+
+    var paydayIncomeCard: Card? {
+        guard let amount = paydayIncomeSuggestion else { return nil }
+        return cards.first { $0.isSpendable && $0.currencyCode == amount.currencyCode }
+    }
+
+    func dismissPaydayIncomeSuggestion() {
+        guard plan.pendingPaydayIncome != nil, !isWriteBlocked else { return }
+        plan.pendingPaydayIncome = nil
+        persist()
+    }
+
+    @discardableResult
+    func logPaydayIncome(cardID: Card.ID, amount: Money) -> Bool {
+        guard paydayIncomeSuggestion != nil, amount.minorUnits > 0,
+              let card = card(id: cardID), card.isSpendable, card.currencyCode == amount.currencyCode else { return false }
+        guard save(Payment(kind: .moneyIn, amount: amount, category: .income, cardID: cardID, note: String(localized: "Payday"), date: now)) else { return false }
+        dismissPaydayIncomeSuggestion()
         return true
     }
 

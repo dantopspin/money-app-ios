@@ -66,7 +66,7 @@ struct CurrencyConversionTests {
         #expect(store.allowance.remainingToday == before - 800)
     }
 
-    @Test("Without rates the payment waits instead of counting 1:1")
+    @Test("Without rates the payment conservatively holds available funds")
     func pendingWithoutRates() {
         let store = MoneyStore.sample()
         store.rates = nil
@@ -74,7 +74,8 @@ struct CurrencyConversionTests {
         let before = store.allowance.remainingToday
         store.save(eurPayment(on: euro, in: store))
         #expect(store.pendingConversionCount == 1)
-        #expect(store.allowance.remainingToday == before)
+        #expect(store.allowance.remainingToday < before)
+        #expect(store.allowance.isEstimate)
     }
 
     @Test("Net worth converts other currencies when a rate exists")
