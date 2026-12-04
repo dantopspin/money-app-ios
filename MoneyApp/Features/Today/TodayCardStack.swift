@@ -147,7 +147,7 @@ struct TodayCardStack: View {
                 isMasked: isMasked
             )
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.cardPressable)
         .matchedTransitionSource(id: ZoomSource.card(editorID(of: card)), in: zoom)
         // Scale only the horizontal axis; the visible strip and touch height stay intact.
         .scaleEffect(x: position.scale, y: 1, anchor: .top)
@@ -347,7 +347,6 @@ struct StackCardFace: View {
     var isMasked = false
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var amount: String { isMasked ? "••••••" : card.balance.formatted(locale: locale) }
@@ -375,14 +374,8 @@ struct StackCardFace: View {
             ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: Metrics.cardRadius)
                     .fill(card.tint.surfaceGradient(increasedContrast: contrast == .increased))
-                    .shadow(color: Palette.obsidian.opacity(colorScheme == .dark ? 0.30 : 0.13), radius: 4, y: 2)
                     .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
-
-                RoundedRectangle(cornerRadius: Metrics.cardRadius)
-                    .fill(card.tint.surfaceGradient(increasedContrast: contrast == .increased))
-                    .shadow(color: Palette.obsidian.opacity(colorScheme == .dark ? 0.18 : 0.08), radius: 9, y: 4)
-                    .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
-                    .opacity(isExpanded ? 1 : 0)
+                    .modifier(CardElevation(compact: !isExpanded))
 
                 ZStack(alignment: .topLeading) {
                     name

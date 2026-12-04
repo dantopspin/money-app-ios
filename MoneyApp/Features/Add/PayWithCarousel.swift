@@ -9,6 +9,7 @@ struct PayWithCarousel<Face: View>: View {
 
     /// How much of the neighbouring cards peeks in at each side.
     private let peek: CGFloat = 30
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 12) {
@@ -20,7 +21,7 @@ struct PayWithCarousel<Face: View>: View {
                         } label: {
                             face(card, card.id == selection)
                         }
-                        .buttonStyle(.pressable)
+                        .buttonStyle(.carouselCardPressable)
                         .accessibilityAddTraits(card.id == selection ? .isSelected : [])
                         .containerRelativeFrame(.horizontal) { width, _ in max(0, width - peek * 2) }
                         .id(card.id)
@@ -33,7 +34,7 @@ struct PayWithCarousel<Face: View>: View {
             .contentMargins(.horizontal, peek, for: .scrollContent)
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
-            .animation(.appSmooth, value: selection)
+            .animation(reduceMotion ? nil : .appSmooth, value: selection)
             .haptic(.selection, trigger: selection)
 
             if cards.count > 1 {
@@ -52,7 +53,7 @@ struct PayWithCarousel<Face: View>: View {
                     .frame(width: card.id == selection ? 18 : 6, height: 6)
             }
         }
-        .animation(.appSmooth, value: selection)
+        .animation(reduceMotion ? nil : .appSmooth, value: selection)
         .accessibilityHidden(true)
     }
 }

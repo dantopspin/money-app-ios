@@ -52,11 +52,40 @@ extension Card.Tint {
 extension Card.Tint {
     /// Tone away from the text luminance. Increased Contrast keeps the tested base.
     func surfaceGradient(increasedContrast: Bool) -> LinearGradient {
+        let toned = surfaceEndColor(increasedContrast: increasedContrast)
+        return LinearGradient(colors: [background, toned], startPoint: .top, endPoint: .bottom)
+    }
+
+    func surfaceEndColor(increasedContrast: Bool) -> Color {
         let darkText = self == .violet || self == .sun
         let adaptive = self == .bone || self == .lavender
         let overlay = adaptive ? Palette.inkInverse : (darkText ? Palette.onObsidian : Palette.obsidian)
-        let toned = background.mix(with: overlay, by: increasedContrast ? 0 : 0.045, in: .device)
-        return LinearGradient(colors: [background, toned], startPoint: .top, endPoint: .bottom)
+        return background.mix(with: overlay, by: increasedContrast ? 0 : 0.045, in: .device)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var cardSurfacePressed = false
+}
+
+/// Shared contact and ambient shadow. Only the surface, not the text, casts it.
+struct CardElevation: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.cardSurfacePressed) private var pressed
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var compact = false
+
+    func body(content: Content) -> some View {
+        let dark = scheme == .dark
+        let down = pressed && !reduceMotion
+        let contact: Double = dark ? 0.32 : 0.16
+        let ambient: Double = dark ? 0.22 : 0.09
+        content
+            .animation(reduceMotion ? nil : .appPress) { surface in
+                surface
+                    .shadow(color: Palette.obsidian.opacity(contact), radius: down ? 1 : 3, y: down ? 1 : 2)
+                    .shadow(color: Palette.obsidian.opacity(ambient), radius: down ? 3 : (compact ? 6 : 9), y: down ? 1 : (compact ? 3 : 5))
+            }
     }
 }
 
@@ -68,13 +97,17 @@ struct CardSurfaceStyle: ViewModifier {
     @Environment(\.colorSchemeContrast) private var contrast
 
     static var highlight: LinearGradient {
-        LinearGradient(colors: [Color.white.opacity(0.20), .clear, .clear], startPoint: .top, endPoint: .bottom)
+        LinearGradient(stops: [.init(color: Color.white.opacity(0.20), location: 0), .init(color: .clear, location: 0.38), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
     }
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
-            .background(tint.surfaceGradient(increasedContrast: contrast == .increased), in: shape)
+            .background {
+                shape
+                    .fill(tint.surfaceGradient(increasedContrast: contrast == .increased))
+                    .modifier(CardElevation(compact: radius == Metrics.tileRadius))
+            }
             .overlay {
                 shape.strokeBorder(tint.border, lineWidth: 0.5)
                     .allowsHitTesting(false)
