@@ -17,7 +17,7 @@ enum SpokenPaymentParser {
     // MARK: Splitting
 
     static func chunks(of sentence: String) -> [String] {
-        let separators = #/,\s+|;|\s+and\s+|\s+then\s+|\s+plus\s+|\.\s+|\n/#.ignoresCase()
+        let separators = #/,\s+|;|\s+and\s+|\s+then\s+|\s+plus\s+|\s+и\s+|\s+потом\s+|\.\s+|\n/#.ignoresCase()
         return sentence
             .split(separator: separators)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)) }
@@ -84,13 +84,13 @@ enum SpokenPaymentParser {
 
     // MARK: Word lists (English first; add more languages alongside)
 
-    private static let incomeWords = ["salary", "got paid", "paid me", "income", "refund", "wages", "bonus", "earned", "received", "pay day", "payday"]
+    private static let incomeWords = ["salary", "got paid", "paid me", "income", "refund", "wages", "bonus", "earned", "received", "pay day", "payday", "зарплат", "аванс", "доход", "перевели", "получил"]
 
     private static let repeatRules: [(words: [String], repeats: Bill.Repeat)] = [
         (["every two weeks", "every 2 weeks", "fortnightly", "biweekly"], .everyTwoWeeks),
-        (["every week", "weekly", "a week"], .weekly),
+        (["every week", "weekly", "a week", "каждую неделю", "еженедельно"], .weekly),
         (["every three months", "every 3 months", "quarterly"], .everyThreeMonths),
-        (["every month", "monthly", "a month", "per month"], .monthly),
+        (["every month", "monthly", "a month", "per month", "каждый месяц", "ежемесячно"], .monthly),
         (["every year", "yearly", "a year", "annually", "per year"], .yearly),
     ]
 
@@ -98,24 +98,24 @@ enum SpokenPaymentParser {
     private static let removablePhrases: [String] = [
         "every two weeks", "every 2 weeks", "every three months", "every 3 months",
         "every week", "every month", "every year", "per month", "per year", "a month", "a year", "a week",
-        "got paid", "paid me", "pay day",
+        "got paid", "paid me", "pay day", "каждую неделю", "еженедельно", "каждый месяц", "ежемесячно",
     ]
 
     private static let fillerWords: Set<String> = [
         "for", "on", "at", "the", "a", "an", "i", "spent", "paid", "pay", "bought", "was", "is", "it", "my",
         "pounds", "pound", "quid", "dollars", "dollar", "bucks", "euros", "euro", "pence", "cents", "p",
-        "weekly", "monthly", "yearly", "annually", "quarterly", "fortnightly", "biweekly", "today", "yesterday",
+        "weekly", "monthly", "yearly", "annually", "quarterly", "fortnightly", "biweekly", "today", "yesterday", "тенге", "рублей", "рубля", "рубль", "на", "за", "сегодня", "вчера", "потратил", "купил",
     ]
 
     private static let currencySymbols: Set<String> = ["£", "$", "€", "₸", "₽", "₹", "¥"]
 
     private static let categoryWords: [(SpendCategory, [String])] = [
-        (.eatingOut, ["coffee", "lunch", "dinner", "breakfast", "cafe", "café", "restaurant", "pizza", "burger", "takeaway", "drinks", "beer", "pub", "starbucks", "pret", "mcdonald"]),
-        (.groceries, ["grocer", "food shop", "supermarket", "tesco", "sainsbury", "aldi", "lidl", "asda", "waitrose", "market", "milk", "bread"]),
-        (.transport, ["taxi", "uber", "bolt", "bus", "train", "tube", "metro", "petrol", "fuel", "parking", "ticket", "flight"]),
-        (.bills, ["rent", "phone", "electric", "energy", "gas bill", "water", "internet", "wifi", "insurance", "council"]),
+        (.eatingOut, ["coffee", "lunch", "dinner", "breakfast", "cafe", "café", "restaurant", "pizza", "burger", "takeaway", "drinks", "beer", "pub", "starbucks", "pret", "mcdonald", "кафе", "ресторан", "кофе"]),
+        (.groceries, ["grocer", "food shop", "supermarket", "tesco", "sainsbury", "aldi", "lidl", "asda", "waitrose", "market", "milk", "bread", "продукт", "еда", "еду", "супермаркет"]),
+        (.transport, ["taxi", "uber", "bolt", "bus", "train", "tube", "metro", "petrol", "fuel", "parking", "ticket", "flight", "такси", "транспорт", "метро", "автобус"]),
+        (.bills, ["rent", "phone", "electric", "energy", "gas bill", "water", "internet", "wifi", "insurance", "council", "аренд", "коммунал", "связь", "связи", "подписк"]),
         (.fun, ["netflix", "spotify", "cinema", "movie", "game", "concert", "youtube", "disney", "apple music", "gym"]),
-        (.health, ["pharmacy", "doctor", "dentist", "medicine", "vitamins"]),
+        (.health, ["pharmacy", "doctor", "dentist", "medicine", "vitamins", "здоров", "аптек", "лекарств"]),
         (.shopping, ["clothes", "shoes", "amazon", "book", "gift", "zara", "h&m"]),
         (.home, ["ikea", "furniture", "cleaning", "repair"]),
     ]
