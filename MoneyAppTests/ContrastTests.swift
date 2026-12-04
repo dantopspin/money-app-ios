@@ -151,7 +151,8 @@ struct ContrastTests {
     func cardGradientContrast() {
         for trait in Self.traits where !trait.name.contains("contrast") {
             for tint in Card.Tint.allCases {
-                for color in [tint.background, tint.surfaceEndColor(increasedContrast: false)] {
+                for color in [tint.background, tint.surfaceEndColor(increasedContrast: false),
+                              tint.surfaceSheenColor(dark: trait.name == "dark")] {
                     let back = Self.components(of: color, in: trait.value)
                     for foreground in [tint.foreground, tint.secondaryForeground] {
                         let front = Self.components(of: foreground, in: trait.value)

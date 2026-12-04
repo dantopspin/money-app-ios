@@ -5,6 +5,7 @@ struct SettingsCardTile: View {
     let card: Card
     let balance: Money
     @Environment(\.locale) private var locale
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var tileShape: RoundedRectangle {
         RoundedRectangle(cornerRadius: Metrics.tileRadius, style: .continuous)
@@ -16,7 +17,8 @@ struct SettingsCardTile: View {
                 .font(.caption)
                 .lineLimit(1)
             Spacer(minLength: 0)
-            Text(balance.formatted(locale: locale))
+            BalanceTypography.text(balance, locale: locale, primary: card.tint.foreground,
+                                   secondary: card.tint.secondaryForeground, increasedContrast: contrast == .increased)
                 .font(.rowValue)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)

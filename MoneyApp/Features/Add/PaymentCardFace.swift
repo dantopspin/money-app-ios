@@ -10,6 +10,7 @@ struct PaymentCardFace: View {
     let kind: Payment.Kind
     let isSelected: Bool
     @Environment(\.locale) private var locale
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -30,7 +31,8 @@ struct PaymentCardFace: View {
             if isSelected {
                 amount
             } else {
-                Text(balance.formatted(locale: locale))
+                BalanceTypography.text(balance, locale: locale, primary: card.tint.foreground,
+                                       secondary: card.tint.secondaryForeground, increasedContrast: contrast == .increased)
                     .font(.tileValue)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)

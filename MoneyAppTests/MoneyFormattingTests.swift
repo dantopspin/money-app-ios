@@ -20,6 +20,31 @@ struct MoneyFormattingTests {
         #expect(normalised(money.formatted(locale: Locale(identifier: locale))) == expected)
     }
 
+    @Test("Styled balance preserves exact locale format and currency precision", arguments: [
+        ("USD", "en_US", -129_601),
+        ("EUR", "de_DE", 129_601),
+        ("INR", "en_IN", 123_456_700),
+        ("JPY", "ja_JP", 1_500),
+        ("KWD", "ar_KW", 1_235),
+        ("KZT", "kk_KZ", 129_601),
+    ])
+    func styledBalance(code: String, locale: String, minor: Int) {
+        let money = Money(minorUnits: minor, currencyCode: code)
+        let region = Locale(identifier: locale)
+        let parts = money.balanceParts(locale: region)
+        #expect(parts.map(\.text).joined() == money.formatted(locale: region))
+        #expect(parts.contains { $0.subordinate })
+        #expect(parts.contains { !$0.subordinate && $0.text.contains(where: \.isNumber) })
+    }
+
+    @Test("Decimal separator and fraction are subordinate, sign and grouping stay prominent")
+    func styledBalanceFields() {
+        let money = Money(minorUnits: -129_601, currencyCode: "USD")
+        let parts = money.balanceParts(locale: Locale(identifier: "en_US"))
+        #expect(parts.filter(\.subordinate).map(\.text).joined() == "$.01")
+        #expect(parts.filter { !$0.subordinate }.map(\.text).joined() == "-1,296")
+    }
+
     @Test("Minor units follow each currency's decimals")
     func minorUnits() {
         #expect(CurrencyInfo.fractionDigits(for: "JPY") == 0)

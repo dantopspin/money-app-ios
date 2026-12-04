@@ -13,6 +13,7 @@ struct TodayAmountView: View {
     let currencyCode: String
     var isMasked = false
     @Environment(\.locale) private var locale
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(AppRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The figure shown at the start of an open's roll; nil shows the real amount.
@@ -27,7 +28,7 @@ struct TodayAmountView: View {
                 .id(allowance.isOver)
                 .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
 
-            Text(isMasked ? "••••••" : amountText)
+            amountText
                 .font(.heroAmount)
                 .tracking(-1.0)
                 .foregroundStyle(allowance.isOver ? Palette.over : Palette.ink)
@@ -58,8 +59,13 @@ struct TodayAmountView: View {
 
     private var shownAmount: Int { openingAmount ?? allowance.remainingToday }
 
-    private var amountText: String {
-        Money(minorUnits: abs(shownAmount), currencyCode: currencyCode).formatted(locale: locale)
+    private var amountText: Text {
+        if isMasked { return Text("••••••") }
+        let color = allowance.isOver ? Palette.over : Palette.ink
+        return BalanceTypography.text(Money(minorUnits: abs(shownAmount), currencyCode: currencyCode),
+                                      locale: locale, primary: color,
+                                      secondary: allowance.isOver ? color : Palette.iron,
+                                      increasedContrast: contrast == .increased)
     }
 
     /// VoiceOver always hears today's figure, never the starting point of the roll.
