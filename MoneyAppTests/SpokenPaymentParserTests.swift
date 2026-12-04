@@ -52,4 +52,26 @@ struct SpokenPaymentParserTests {
     func yen() {
         #expect(SpokenPaymentParser.parse("Ramen 1200", fractionDigits: 0).first?.minorUnits == 1_200)
     }
+    @Test(arguments: ["зарплата", "аванс", "доход", "перевели", "получил"])
+    func russianIncome(keyword: String) throws {
+        let item = try #require(SpokenPaymentParser.parse("\(keyword) 300000", fractionDigits: 2).first)
+        #expect(item.kind == .moneyIn)
+        #expect(item.category == .income)
+        #expect(item.minorUnits == 30_000_000)
+    }
+
+    @Test(arguments: ["продукты", "еда", "такси", "транспорт", "кафе", "аренда", "коммуналка", "связь", "здоровье", "подписки"])
+    func russianCategories(keyword: String) throws {
+        let expected: [String: SpendCategory] = ["продукты": .groceries, "еда": .groceries, "такси": .transport, "транспорт": .transport, "кафе": .eatingOut, "аренда": .bills, "коммуналка": .bills, "связь": .bills, "здоровье": .health, "подписки": .bills]
+        let category = try #require(expected[keyword])
+        let item = try #require(SpokenPaymentParser.parse("\(keyword) 1200", fractionDigits: 2).first)
+        #expect(item.kind == .moneyOut)
+        #expect(item.category == category)
+    }
+
+    @Test func russianRepeats() {
+        let items = SpokenPaymentParser.parse("аренда 100000 каждый месяц; связь 3000 ежемесячно; такси 1200 каждую неделю", fractionDigits: 2)
+        #expect(items.map(\.repeats) == [.monthly, .monthly, .weekly])
+        #expect(items.map(\.note) == ["Аренда", "Связь", "Такси"])
+    }
 }
