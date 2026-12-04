@@ -36,6 +36,7 @@ struct MoneyApp: App {
                 store.retryLoad()
                 store.rollCyclesIfNeeded()
                 Task {
+                    await purchases.refreshEntitlements()
                     await store.refreshRates()
                     await store.syncSharedPlan()
                     await Reminders.reschedule(for: store)

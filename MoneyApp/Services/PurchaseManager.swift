@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import StoreKit
 
-/// StoreKit 2 subscriptions. Prices, trial length and eligibility all come from
+/// StoreKit 2 subscriptions and lifetime access. Prices come from
 /// the App Store (or `Products.storekit` when running from Xcode), never hard-coded.
 @MainActor
 @Observable
@@ -10,7 +10,14 @@ final class PurchaseManager {
     /// Must match the product IDs in App Store Connect and `Products.storekit`.
     static let yearlyID = "com.dantopspin.moneyapp.pro.yearly"
     static let monthlyID = "com.dantopspin.moneyapp.pro.monthly"
-    static let productIDs = [yearlyID, monthlyID]
+    static let welcomeID = "pro.annual.welcome"
+    static let lifetimeID = "pro.lifetime"
+    static let productIDs = [yearlyID, monthlyID, welcomeID, lifetimeID]
+
+    /// Creation only: expiry never prevents use or editing of existing cards.
+    static func canCreateCard(existingCount: Int, isPro: Bool) -> Bool {
+        isPro || existingCount < 2
+    }
 
     enum LoadState: Equatable {
         case idle, loading, loaded, failed
@@ -19,8 +26,8 @@ final class PurchaseManager {
     private(set) var products: [Product] = []
     private(set) var loadState: LoadState = .idle
     private(set) var isPro = false
-    /// New subscribers get the free week; people who already had it don't.
-    private(set) var isEligibleForTrial = false
+    private(set) var isLifetime = false
+    private(set) var hasSubscription = false
 
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
 
@@ -48,9 +55,6 @@ final class PurchaseManager {
         do {
             let loaded = try await Product.products(for: Self.productIDs)
             products = Self.productIDs.compactMap { id in loaded.first { $0.id == id } }
-            if let subscription = products.first?.subscription {
-                isEligibleForTrial = await subscription.isEligibleForIntroOffer
-            }
             loadState = products.isEmpty ? .failed : .loaded
         } catch {
             loadState = .failed
@@ -83,8 +87,9 @@ final class PurchaseManager {
 
     /// Shared policy for UI and execution boundaries. Never trusts cached UI state.
     static func allowsPro(productID: String, expirationDate: Date?, revocationDate: Date?, isUpgraded: Bool, now: Date = .now) -> Bool {
-        productIDs.contains(productID) && revocationDate == nil && !isUpgraded
-            && (expirationDate.map { $0 > now } ?? false)
+        guard productIDs.contains(productID), revocationDate == nil, !isUpgraded else { return false }
+        if productID == lifetimeID { return expirationDate == nil }
+        return expirationDate.map { $0 > now } ?? false
     }
 
     static func hasActiveProEntitlement() async -> Bool {
@@ -105,23 +110,20 @@ final class PurchaseManager {
     }
 
     func refreshEntitlements() async {
-        var hasPro = false
-        var trialEnds: Date?
-        var trialProductName = ""
+        var lifetime = false
+        var subscription = false
         for await result in Transaction.currentEntitlements {
             guard case .verified(let transaction) = result else { continue }
             if Self.allowsPro(productID: transaction.productID, expirationDate: transaction.expirationDate,
                               revocationDate: transaction.revocationDate, isUpgraded: transaction.isUpgraded) {
-                hasPro = true
-                if transaction.offer?.type == .introductory {
-                    trialEnds = transaction.expirationDate
-                    trialProductName = product(id: transaction.productID)?.displayName ?? String(localized: "Money Pro")
-                }
+                if transaction.productID == Self.lifetimeID { lifetime = true }
+                else { subscription = true }
             }
         }
-        isPro = hasPro
-        // The trial screen promises a reminder before the first charge.
-        await Reminders.scheduleTrialEnding(on: trialEnds, productName: trialProductName)
+        isLifetime = lifetime
+        hasSubscription = subscription
+        isPro = lifetime || subscription
+        Reminders.clearLegacyTrialReminder()
     }
 
     /// Only verified transactions unlock anything; every transaction is finished.
@@ -137,5 +139,5 @@ final class PurchaseManager {
 enum ProAccessError: LocalizedError {
     case subscriptionRequired
 
-    var errorDescription: String? { String(localized: "An active Money Pro subscription is required.") }
+    var errorDescription: String? { String(localized: "Money Pro is required.") }
 }

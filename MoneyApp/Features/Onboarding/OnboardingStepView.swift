@@ -2,6 +2,7 @@ import SwiftUI
 
 struct OnboardingStepView: View {
     @Bindable var model: OnboardingModel
+    var onFinish: @MainActor () -> Void = {}
 
     var body: some View {
         switch model.step {
@@ -20,7 +21,7 @@ struct OnboardingStepView: View {
         case .reminders:
             RemindersStep()
         case .trial:
-            TrialStep(model: model)
+            TrialStep(model: model, onFinish: onFinish)
         }
     }
 }

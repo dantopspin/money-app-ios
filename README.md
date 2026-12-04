@@ -12,14 +12,14 @@ Targets iOS 27 with Swift 6 and Liquid Glass. It has no third-party dependencies
 3. Run it on your iPhone. The simulator won't give you haptics, real scroll physics or glass refraction.
 4. Run the tests with ⌘U.
 
-Purchases work straight away from Xcode. The shared **MoneyApp** scheme uses `Products.storekit`, which contains a yearly and a monthly plan with a 1-week free trial. If Xcode doesn't pick it up, go to Edit Scheme → Run → Options → StoreKit Configuration → `Products.storekit`. The prices in that file (₸14,990 a year, ₸1,990 a month) are for testing only. The real prices come from App Store Connect.
+Purchases work from Xcode using `Products.storekit`: monthly, annual, annual welcome and non-consumable lifetime, with no introductory trials. Real prices come from App Store Connect.
 
 The project uses synchronized folders, so new files in `MoneyApp/`, `MoneyWidget/`, `Shared/` or `MoneyAppTests/` are picked up automatically. `Shared/` builds into both the app and the widget.
 
 ## Before App Store submission
 
-- Create the two subscriptions in App Store Connect with exactly these IDs: `com.dantopspin.moneyapp.pro.yearly` and `com.dantopspin.moneyapp.pro.monthly`. Put them in one group and give each a 1-week free trial as the introductory offer.
-- Decide what Pro unlocks. Right now nothing is locked: `PurchaseManager.isPro` is ready to use for that.
+- Create monthly `com.dantopspin.moneyapp.pro.monthly`, annual `com.dantopspin.moneyapp.pro.yearly` and `pro.annual.welcome` in one subscription group; create `pro.lifetime` as a non-consumable. No introductory offers.
+- Pro gates Apple Pay Auto-Catch, Receipt Snap and creation of more than two cards; existing cards remain usable.
 - Host a privacy policy and put its URL in `LegalLinks.privacy` and in App Store Connect. `PRIVACY.md` is a starting draft.
 - In the CloudKit Console, deploy the schema to Production after you've tested sharing. The record types are `Plan` and `Payment`.
 
@@ -201,7 +201,7 @@ Line and cap heights are measured from the fonts (Medeo Sans 1.3 and 0.71; SF Pr
 | **Shared plans** | Plan → Spend together → Invite someone. This uses iCloud zone sharing, so there's no server of ours and no sign-up. Everyone sees the same daily number, and each payment shows who added it. The owner's limit and dates apply to everyone. It syncs when the app opens, after every change, and on Sync now. Your cards stay private. |
 | **Exchange rates** | Daily rates for every currency (KZT and UZS included) from open.er-api.com, cached for offline use. A card in another currency is typed in its own currency and fixed in the plan currency at that day's rate. Without rates, the payment waits and Today says so; it's never counted 1:1. |
 | **Widget** | Home Screen (small, medium) and Lock Screen (circular, rectangular, inline). It shows the bill-aware number and switches to tomorrow's number at midnight without opening the app. The medium widget has an "Add payment" button. |
-| **Reminders** | Local notifications, no server. The evening before each unpaid bill, the next morning's number (quiet: no sound), and two days before a free trial ends. Rebuilt whenever the data changes, so they're never stale. Settings → Reminders, which the system's Settings also links to. |
+| **Reminders** | Local notifications, no server. The evening before each unpaid bill, the next morning's number (quiet: no sound). Rebuilt whenever the data changes, so they're never stale. Settings → Reminders, which the system's Settings also links to. |
 | **Quick actions** | Touch and hold the app icon: Add a payment, Say payments, Check list. Hidden until onboarding is done. |
 | **Cards** | Tap a card on Today to open your cards as a Wallet-style stack. Tap one and it rises to the top: the cards above tuck behind it, the cards below drop away, and its payments slide up underneath. Built with `visualEffect` offsets, so nothing re-lays out mid-animation. With Reduce Motion on, the other cards fade instead. Adapted from Balaji Venkatesh's Apple Wallet animation. |
 | **History week strip** | A week of days pinned above History: swipe back through weeks, tap a day to jump to it. Dots mark days with spending; future days are dimmed. Hidden while searching or filtering. Adapted from Balaji Venkatesh's horizontal calendar, without its endless-scroll trick: weeks run from your first payment to this week. |
@@ -210,10 +210,10 @@ Line and cap heights are measured from the fonts (Medeo Sans 1.3 and 0.71; SF Pr
 | **Ratings** | The system review sheet, only when a saved payment's Undo has just closed, after 5 active days and 10 payments, once per version and 120 days apart. Never during onboarding, and no "Enjoying the app?" pre-prompt. |
 | **Date range** | History's calendar button opens a small popover (zooming out of the button, a popover on iPhone too): Last 7 days, This month, Last month, Last 3 months, or any From–To. The title's subtitle then shows the range and what went out in it. |
 | **Notices** | If pull to refresh can't update rates or sync the shared plan, the bottom accessory says so with Try again, and VoiceOver reads it. Background retries stay silent. |
-| **Pro plans** | Settings → See Pro plans uses Apple's `SubscriptionStoreView`: price, length, trial eligibility, renewal terms, Restore, Terms and Privacy, all from StoreKit. |
+| **Pro plans** | Settings → See Pro plans uses a shared three-tier StoreKit paywall with billed prices, renewal terms, Restore, Terms and Privacy. |
 | **Welcome sheets** | `FeatureIntroSheet`: Apple's "Welcome to…" layout (icon, title, three points, privacy note, Continue), revealed in order with a short rise. Shown once after joining a shared plan ("Welcome to Alex's plan"); reuse it for What's new from 1.1. Adapted from Balaji Venkatesh's Apple-style onboarding. |
 | **Undo** | Saves and deletes both show Undo in the tab bar for a few seconds. Shaking the phone also works ("Undo Delete Coffee"). An undone delete marks its bill paid again. |
-| **Purchases** | StoreKit 2. Prices, trial length and eligibility come from the App Store. It handles Restore, Manage subscription, Ask to Buy and renewals, and shows the renewal terms App Review asks for. |
+| **Purchases** | StoreKit 2. Prices and verified entitlements come from the App Store. It handles Restore, Manage subscription, Ask to Buy and renewals, and shows the renewal terms App Review asks for. |
 
 ## Accessibility
 

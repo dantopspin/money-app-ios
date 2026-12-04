@@ -277,22 +277,6 @@ struct ReminderRequestTests {
         (request?.trigger as? UNCalendarNotificationTrigger)?.dateComponents
     }
 
-    @Test("The trial reminder keeps its hour across a clock change", arguments: [(3, 29), (11, 1)])
-    func trialAcrossClockChange(month: Int, day: Int) throws {
-        // London's clocks change on 28 March and 31 October 2027.
-        let expiration = date(month, day, 15)
-        let request = try #require(Reminders.trialEndingRequest(on: expiration, productName: "Pro", now: date(1, 1, 9), calendar: calendar))
-        let expected = try #require(calendar.date(byAdding: .day, value: -2, to: expiration))
-        #expect(components(request)?.hour == 15)
-        #expect(components(request)?.day == calendar.component(.day, from: expected))
-    }
-
-    @Test("No trial reminder once its time has passed")
-    func trialTooLate() {
-        #expect(Reminders.trialEndingRequest(on: date(5, 10, 15), productName: "Pro", now: date(5, 8, 15), calendar: calendar) == nil)
-        #expect(Reminders.trialEndingRequest(on: date(5, 10, 15), productName: "Pro", now: date(5, 8, 14), calendar: calendar) != nil)
-    }
-
     @Test("Unpaid bills are reminded at six the evening before, paid and past ones aren't")
     func billReminders() throws {
         func bill(_ name: String, _ day: Int) -> Bill {

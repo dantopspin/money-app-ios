@@ -5,7 +5,10 @@ import SwiftUI
 struct CardEditorSheet: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(PurchaseManager.self) private var purchases
     @State private var model: CardEditorModel
+    @State private var creationBlocked = false
+    @State private var checkingCreation = false
     @State private var isDeleteConfirmationShown = false
     @State private var bankBalance: Decimal?
     @State private var isCorrectingBalance = false
@@ -28,6 +31,11 @@ struct CardEditorSheet: View {
         @Bindable var model = model
 
         NavigationStack {
+            if !model.isEditing && (creationBlocked || !PurchaseManager.canCreateCard(existingCount: store.cards.count, isPro: purchases.isPro)) {
+                ProPlansView(onClose: {
+                    if purchases.isPro { creationBlocked = false } else { dismiss() }
+                }, cardLimit: true)
+            } else {
             ScrollViewReader { proxy in
             Form {
                 Section {
@@ -125,12 +133,13 @@ struct CardEditorSheet: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(model.isEditing ? "Save" : "Add card", role: .confirm, action: save)
-                        .disabled(!model.canSave)
+                    Button(model.isEditing ? "Save" : "Add card", role: .confirm) { Task { await save() } }
+                        .disabled(!model.canSave || checkingCreation)
                 }
             }
             .task {
                 if !model.isEditing { isNameFocused = true }
+            }
             }
         }
         .presentationDetents([.large])
@@ -159,8 +168,20 @@ struct CardEditorSheet: View {
         return store.payments.contains { $0.touchesCard(id) }
     }
 
-    private func save() {
+    private func save() async {
         guard model.canSave, !store.isWriteBlocked else { return }
+        if !model.isEditing && store.cards.count >= 2 {
+            guard !checkingCreation else { return }
+            checkingCreation = true
+            await purchases.refreshEntitlements()
+            checkingCreation = false
+            guard !Task.isCancelled, model.canSave else { return }
+            guard PurchaseManager.canCreateCard(existingCount: store.cards.count, isPro: purchases.isPro) else {
+                creationBlocked = true
+                return
+            }
+        }
+        guard !store.isWriteBlocked else { return }
         var card = model.makeCard()
         if let id = model.editingID, let existing = store.card(id: id) {
             card.openingBalance = existing.openingBalance
