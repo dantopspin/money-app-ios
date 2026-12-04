@@ -148,9 +148,10 @@ extension MoneyStore {
     var allowance: DailyAllowance {
         // Read every input first, even on a cache hit, so Observation still
         // tracks them and views update when they change.
+        let rates = self.rates
         let (plan, payments, bills, now, calendar) = (self.plan, self.payments, self.bills, self.now, self.calendar)
         if let cached = allowanceCache, cached.revision == revision { return cached.value }
-        let value = AllowanceCalculator.compute(plan: plan, payments: payments, bills: bills, now: now, calendar: calendar)
+        let value = AllowanceCalculator.compute(plan: plan, payments: payments, bills: bills, now: now, calendar: calendar, rates: rates)
         allowanceCache = (revision, value)
         return value
     }
@@ -186,7 +187,7 @@ extension MoneyStore {
 
     /// Bills due this period, in plan-currency minor units.
     var billsTotalThisPeriod: Int {
-        billsThisPeriod.map { $0.reservedUnits(in: currencyCode) }.clampedSum
+        billsThisPeriod.map { $0.reservedUnits(in: currencyCode, rates: rates, unresolvedHold: max(0, plan.spendable)) }.clampedSum
     }
 
     /// The most Plan's split can put aside: what isn't already billed or spent.
@@ -201,7 +202,7 @@ extension MoneyStore {
 
     func balance(of card: Card) -> Money {
         let movement = paymentMovements[card.id] ?? 0
-        return Money(minorUnits: card.openingBalance.addingClamped(movement), currencyCode: card.currencyCode)
+        return Money(minorUnits: card.openingBalance.addingClamped(movement).addingClamped((card.balanceAdjustments ?? []).map { $0.delta.minorUnits }.clampedSum), currencyCode: card.currencyCode)
     }
 
     /// Each card's payments added up, in one pass over all payments rather than one

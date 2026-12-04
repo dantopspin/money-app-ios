@@ -10,6 +10,7 @@ struct DailyAllowance: Equatable, Sendable {
     let daysLeft: Int
     /// When over, the new daily number for tomorrow. `nil` on the last day.
     let tomorrowAmount: Int?
+    var isEstimate: Bool = false
 
     /// What the ring shows. Negative means over.
     var remainingToday: Int { dailyAmount.subtractingClamped(spentToday) }

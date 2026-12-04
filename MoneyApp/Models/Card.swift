@@ -13,6 +13,8 @@ struct Card: Identifiable, Hashable, Codable, Sendable {
     var lastFour: String?
     /// Sets the card's starting point. It is never money in.
     var openingBalance: Int
+    /// Dated corrections, separate from income and spending.
+    var balanceAdjustments: [BalanceAdjustment]?
     /// Whether this card's money is part of the daily number. A credit card or a
     /// savings pot is usually tracked but not lived on.
     var isSpendable: Bool
@@ -36,7 +38,7 @@ struct Card: Identifiable, Hashable, Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, currencyCode, tint, lastFour, openingBalance, isSpendable
+        case id, name, currencyCode, tint, lastFour, openingBalance, isSpendable, balanceAdjustments
     }
 
     /// Cards saved before spendable existed were all lived on, so they stay that way.
@@ -48,6 +50,13 @@ struct Card: Identifiable, Hashable, Codable, Sendable {
         tint = try container.decode(Tint.self, forKey: .tint)
         lastFour = try container.decodeIfPresent(String.self, forKey: .lastFour)
         openingBalance = try container.decode(Int.self, forKey: .openingBalance)
+        balanceAdjustments = try container.decodeIfPresent([BalanceAdjustment].self, forKey: .balanceAdjustments)
         isSpendable = try container.decodeIfPresent(Bool.self, forKey: .isSpendable) ?? true
     }
+}
+
+struct BalanceAdjustment: Hashable, Codable, Sendable {
+    let date: Date
+    let delta: Money
+    let planDelta: Money?
 }

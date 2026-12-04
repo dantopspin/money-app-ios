@@ -57,14 +57,15 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
     /// Original units remain authoritative for settlement.
     var planValuation: Money?
 
-    func reservedUnits(in currency: String) -> Int {
+    func reservedUnits(in currency: String, rates: RateTable? = nil, unresolvedHold: Int = Int.max) -> Int {
         if amount.currencyCode == currency { return amount.minorUnits }
         if let planValuation, planValuation.currencyCode == currency { return planValuation.minorUnits }
-        // No rate yet. Counted as 0, as a payment without a rate is; Today says so.
-        return 0
+        if let converted = rates?.convert(amount, to: currency) { return converted.minorUnits }
+        // No dimensionally valid conversion: reserve the available budget, not a guessed rate.
+        return max(0, unresolvedHold)
     }
 
-    /// In another currency with no value in the plan's: it reserves nothing yet.
+    /// In another currency with no value in the plan's: its valuation is unresolved.
     func isValuationPending(planCurrency: String) -> Bool {
         amount.currencyCode != planCurrency && planValuation?.currencyCode != planCurrency
     }

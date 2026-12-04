@@ -28,6 +28,8 @@ struct SpendingPlan: Hashable, Codable, Sendable {
     /// payment raises the daily number. `nil` in plans saved before the limit was
     /// derived: those keep the figure that was typed in.
     var cycleOpeningCash: Int?
+    /// Persisted prompt state; nil for existing snapshots and after dismissal.
+    var pendingPaydayIncome: Money?
 
     init(
         limit: Money,

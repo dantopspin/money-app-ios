@@ -82,10 +82,15 @@ struct Payment: Identifiable, Hashable, Codable, Sendable {
         }
     }
 
-    /// Another currency with no rate yet: counted as 0 until rates arrive, and the
-    /// Today screen says so rather than guessing.
+    /// Another currency with no frozen rate yet. Allowance calculation holds funds until valued.
     func isConversionPending(planCurrency: String) -> Bool {
         kind != .move && amount.currencyCode != planCurrency && planRate == nil
+    }
+
+    func allowanceUnits(in currency: String, rates: RateTable?, unresolvedHold: Int) -> Int {
+        if amount.currencyCode == currency { return amount.minorUnits }
+        if !isConversionPending(planCurrency: currency), planAmount.currencyCode == currency { return planAmount.minorUnits }
+        return rates?.convert(amount, to: currency)?.minorUnits ?? max(0, unresolvedHold)
     }
 
     /// Counted spending: money out of any kind, bills included.

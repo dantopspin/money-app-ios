@@ -71,6 +71,8 @@ enum CycleRoller {
             plan.limit = Money(minorUnits: opening, currencyCode: closing.currencyCode)
             // Money put aside belongs to the cycle that held it.
             plan.setAside = nil
+            let previousIncome = payments.filter { closing.contains($0.date) && $0.kind == .moneyIn && !$0.isConversionPending(planCurrency: closing.currencyCode) }.sum
+            plan.pendingPaydayIncome = previousIncome > 0 ? Money(minorUnits: previousIncome, currencyCode: closing.currencyCode) : nil
             // Include income in each intermediate cycle before archiving it.
             if let derived = limit(for: plan, payments: payments, cards: cards) { plan.limit = derived }
         }
@@ -155,7 +157,7 @@ enum CycleRoller {
         var total = 0
         for card in cards where card.isSpendable {
             let balance = Money(
-                minorUnits: card.openingBalance.addingClamped(movements[card.id] ?? 0),
+                minorUnits: card.openingBalance.addingClamped(movements[card.id] ?? 0).addingClamped((card.balanceAdjustments ?? []).filter { $0.date < date }.map { $0.delta.minorUnits }.clampedSum),
                 currencyCode: card.currencyCode
             )
             let inPlanCurrency = card.currencyCode == currencyCode ? balance : convert(balance)
@@ -189,6 +191,7 @@ enum CycleRoller {
             guard receivedValue.currencyCode == plan.currencyCode else { return total }
             return sourceSpendable ? total.subtractingClamped(payment.planAmount.minorUnits) : total.addingClamped(receivedValue.minorUnits)
         }
-        return Money(minorUnits: max(0, opening.addingClamped(arrived).addingClamped(adjustment)), currencyCode: plan.currencyCode)
+        let corrections = cards.filter(\.isSpendable).flatMap { $0.balanceAdjustments ?? [] }.filter { plan.contains($0.date) }.compactMap { $0.planDelta }.filter { $0.currencyCode == plan.currencyCode }.map(\.minorUnits).clampedSum
+        return Money(minorUnits: max(0, opening.addingClamped(arrived).addingClamped(adjustment).addingClamped(corrections)), currencyCode: plan.currencyCode)
     }
 }
