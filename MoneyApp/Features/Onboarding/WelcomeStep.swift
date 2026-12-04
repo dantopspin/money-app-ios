@@ -95,7 +95,7 @@ struct WelcomeStep: View {
             }
             .frame(maxWidth: 300)
             .frame(height: 186)
-            .shadow(color: Palette.obsidian.opacity(0.24), radius: 7, y: 3)
+            .modifier(CardElevation())
             // Scattered while the number is unknown; squared up, Today-style, once it lands.
             .rotationEffect(.degrees(isShown && !isSettled ? angle : 0))
             .offset(y: isSettled ? settledY : (isShown || reduceMotion ? y : 320))
@@ -124,7 +124,7 @@ struct WelcomeStep: View {
         .frame(maxWidth: 300, alignment: .leading)
         .frame(height: 186, alignment: .leading)
         .modifier(CardSurfaceStyle(tint: .violet))
-        .shadow(color: Palette.obsidian.opacity(0.24), radius: 7, y: 3)
+
     }
 
     /// A believable daily number in the person's own currency.

@@ -46,6 +46,7 @@ struct PrimaryActionButton: View {
         .tint(Palette.ink)
         .foregroundStyle(Palette.inkInverse)
         .controlSize(.large)
+        .modifier(PrimaryControlElevation())
     }
 }
 
@@ -55,4 +56,15 @@ struct PrimaryActionButton: View {
         PrimaryActionButton("Enter an amount", isEnabled: false) { }
     }
     .padding()
+}
+
+
+/// Keep native glass feedback and presentation semantics intact. A restrained
+/// ambient shadow separates only enabled primary controls from the canvas.
+struct PrimaryControlElevation: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content.shadow(color: Palette.obsidian.opacity(scheme == .dark ? 0.20 : 0.10), radius: 4, y: 2)
+    }
 }

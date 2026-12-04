@@ -15,6 +15,7 @@ enum Metrics {
     static let textLeadingInset = rowIconSize + rowSpacing
     /// Corner radius for content cards and tiles.
     static let cardRadius = 22.0
+    static let cardPressedScale = 0.985
     /// Corner radius for small tiles and keypad keys.
     static let tileRadius = 16.0
     /// Line height for paragraphs (two lines or more). Headlines stay tight at 1.05–1.1.

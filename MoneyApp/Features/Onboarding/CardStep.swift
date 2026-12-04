@@ -98,7 +98,6 @@ struct CardStep: View {
         .padding(20)
         .frame(maxWidth: .infinity, minHeight: 190, alignment: .leading)
         .modifier(CardSurfaceStyle(tint: model.cardTint))
-        .shadow(color: Palette.obsidian.opacity(0.16), radius: 4, y: 2)
         .animation(.appSmooth, value: model.cardTint)
     }
 

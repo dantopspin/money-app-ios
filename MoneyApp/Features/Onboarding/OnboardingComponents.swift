@@ -102,6 +102,7 @@ struct OnboardingButton: View {
         .tint(baseTint)
         .foregroundStyle(Palette.inkInverse)
         .controlSize(.large)
+        .modifier(PrimaryControlElevation())
     }
 
     private var baseTint: Color { isDark ? Palette.ink : Palette.violetText }

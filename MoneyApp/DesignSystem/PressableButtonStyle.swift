@@ -4,6 +4,8 @@ import SwiftUI
 /// With Reduce Motion on, the press dims instead of scaling.
 struct PressableButtonStyle: ButtonStyle {
     var pressedScale = 0.97
+    var tactileCard = false
+    var emitsHaptic = true
     /// Whether a disabled button fades. On by default, because most controls
     /// carry no other sign that they can't be used.
     ///
@@ -18,7 +20,9 @@ struct PressableButtonStyle: ButtonStyle {
             label: configuration.label,
             isPressed: configuration.isPressed,
             pressedScale: pressedScale,
-            dimsWhenDisabled: dimsWhenDisabled
+            dimsWhenDisabled: dimsWhenDisabled,
+            tactileCard: tactileCard,
+            emitsHaptic: emitsHaptic
         )
     }
 }
@@ -28,19 +32,22 @@ private struct PressableLabel<Label: View>: View {
     let isPressed: Bool
     let pressedScale: Double
     let dimsWhenDisabled: Bool
+    let tactileCard: Bool
+    let emitsHaptic: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.hapticsEnabled) private var hapticsEnabled
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        let haptics = hapticsEnabled && isEnabled
+        let haptics = hapticsEnabled && isEnabled && emitsHaptic
         // Scoped: only the press scale and dim animate. Anything else that changes in
         // the label at the same moment (a selection colour, a symbol) keeps its own timing.
         return label
-            .animation(.appPress) { content in
+            .environment(\.cardSurfacePressed, tactileCard && isPressed && !reduceMotion)
+            .animation(reduceMotion ? nil : .appPress) { content in
                 content
                     .scaleEffect(isPressed && !reduceMotion ? pressedScale : 1)
-                    .opacity(isPressed && reduceMotion ? 0.6 : 1)
+                    .opacity(isPressed && reduceMotion && !tactileCard ? 0.6 : 1)
             }
             .opacity(isEnabled || !dimsWhenDisabled ? 1 : 0.45)
             .hoverEffect(.highlight)
@@ -50,6 +57,15 @@ private struct PressableLabel<Label: View>: View {
 
 extension ButtonStyle where Self == PressableButtonStyle {
     static var pressable: PressableButtonStyle { PressableButtonStyle() }
+
+    static var cardPressable: PressableButtonStyle {
+        PressableButtonStyle(pressedScale: Metrics.cardPressedScale, tactileCard: true)
+    }
+
+    // The carousel already ticks on selection, including selection by scrolling.
+    static var carouselCardPressable: PressableButtonStyle {
+        PressableButtonStyle(pressedScale: Metrics.cardPressedScale, tactileCard: true, emitsHaptic: false)
+    }
 
     /// For a control whose own drawing already shows it isn't available.
     static var pressableUndimmed: PressableButtonStyle { PressableButtonStyle(dimsWhenDisabled: false) }

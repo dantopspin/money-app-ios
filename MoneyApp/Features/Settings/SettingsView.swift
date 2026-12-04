@@ -66,7 +66,7 @@ struct SettingsView: View {
                             } label: {
                                 SettingsCardTile(card: card, balance: store.balance(of: card))
                             }
-                            .buttonStyle(.pressable)
+                            .buttonStyle(.cardPressable)
                         }
                         .reorderable()
                     }

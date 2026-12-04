@@ -147,6 +147,25 @@ struct ContrastTests {
         }
     }
 
+    @Test("Card gradient endpoints preserve text contrast")
+    func cardGradientContrast() {
+        for trait in Self.traits where !trait.name.contains("contrast") {
+            for tint in Card.Tint.allCases {
+                for color in [tint.background, tint.surfaceEndColor(increasedContrast: false)] {
+                    let back = Self.components(of: color, in: trait.value)
+                    for foreground in [tint.foreground, tint.secondaryForeground] {
+                        let front = Self.components(of: foreground, in: trait.value)
+                        let first = Self.rgbLuminance(red: front.red * front.alpha + back.red * (1 - front.alpha),
+                            green: front.green * front.alpha + back.green * (1 - front.alpha),
+                            blue: front.blue * front.alpha + back.blue * (1 - front.alpha))
+                        let second = Self.rgbLuminance(red: back.red, green: back.green, blue: back.blue)
+                        #expect((max(first, second) + 0.05) / (min(first, second) + 0.05) >= 4.5)
+                    }
+                }
+            }
+        }
+    }
+
     private static func components(of color: Color, in traits: UITraitCollection) -> (red: Double, green: Double, blue: Double, alpha: Double) {
         let resolved = UIColor(color).resolvedColor(with: traits)
         var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
