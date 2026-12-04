@@ -7,6 +7,12 @@ enum Metrics {
     static let sectionSpacing = 28.0
     /// Gap between rows inside a block.
     static let rowSpacing = 12.0
+    static let groupedHorizontal = 16.0
+    static let groupedVertical = 12.0
+    static let groupedRowVertical = 10.0
+    static let rowTextSpacing = 2.0
+    static let rowIconSize = 36.0
+    static let textLeadingInset = rowIconSize + rowSpacing
     /// Corner radius for content cards and tiles.
     static let cardRadius = 22.0
     /// Corner radius for small tiles and keypad keys.

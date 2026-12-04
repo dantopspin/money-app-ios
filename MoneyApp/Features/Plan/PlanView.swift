@@ -59,7 +59,7 @@ struct PlanView: View {
                         card {
                             ForEach(limits) { row in
                                 CategoryLimitRow(row: row)
-                                    .padding(.vertical, 8)
+                                    .padding(.vertical, Metrics.groupedRowVertical)
                                 if row.id != limits.last?.id { divider }
                             }
                         }
@@ -144,11 +144,11 @@ struct PlanView: View {
                         .font(.rowDetail)
                         .foregroundStyle(Palette.iron)
                         .lineHeight(.multiple(factor: Metrics.readingLineHeight))
-                        .padding(.vertical, 16)
+                        .padding(.vertical, Metrics.groupedRowVertical)
                 } else {
                     ForEach(bills) { bill in
                         PlanBillRow(bill: bill)
-                        if bill.id != bills.last?.id { divider }
+                        if bill.id != bills.last?.id { divider.padding(.leading, 8 + Metrics.rowSpacing) }
                     }
                 }
             }
@@ -202,7 +202,8 @@ struct PlanView: View {
     /// White card, the board's 22 pt corners.
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(spacing: 0) { content() }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Metrics.groupedHorizontal)
+            .padding(.vertical, Metrics.rowTextSpacing)
             .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
     }
 

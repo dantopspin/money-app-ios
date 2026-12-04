@@ -5,6 +5,7 @@ struct BillRow: View {
     var isMasked = false
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var paidTrigger = 0
     @State private var editing = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -14,46 +15,35 @@ struct BillRow: View {
     var body: some View {
         let isLarge = dynamicTypeSize.isAccessibilitySize
 
-        HStack(alignment: isLarge ? .top : .center, spacing: Metrics.rowSpacing) {
+        let layout = isLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.rowTextSpacing))
+            : AnyLayout(HStackLayout(spacing: Metrics.rowSpacing))
+        layout {
             Button { editing = true } label: {
                 HStack(spacing: Metrics.rowSpacing) {
                     CategoryIcon(systemImage: bill.systemImage)
-                    VStack(alignment: .leading, spacing: 2) {
-                Text(bill.name)
-                    .font(.rowTitle)
-                    .lineLimit(isLarge ? 3 : 1)
-                Text(bill.dueDate, format: .relative(presentation: .named))
-                    .font(.rowDetail)
-                    .foregroundStyle(Palette.iron)
-                        if isLarge { amount.padding(.top, 4) }
+                    VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
+                        Text(bill.name)
+                            .font(.rowTitle)
+                            .lineLimit(isLarge ? nil : 1)
+                        Text(bill.dueDate, format: .relative(presentation: .named))
+                            .font(.rowDetail)
+                            .foregroundStyle(Palette.iron)
+                        if isLarge { amount }
                     }
                     Spacer(minLength: 4)
-                    if bill.seriesClosed != true {
-                        Image.app("chevron.right")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Palette.ash)
-                            .accessibilityHidden(true)
-                    }
+                    if !isLarge { amount }
                 }
                 .frame(minHeight: Metrics.minTapTarget)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .disabled(bill.seriesClosed == true)
-            if isLarge && canMarkPaid { markPaidButton }
-
-            if !isLarge {
-                Spacer(minLength: 8)
-
-                VStack(alignment: .trailing, spacing: 6) {
-                    amount
-                    if canMarkPaid { markPaidButton }
-                }
-                .layoutPriority(1)
-            }
+            .accessibilityHint(Text("Edit bill"))
+            if canMarkPaid { markPaidButton }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 12)
+        .padding(.horizontal, Metrics.groupedHorizontal)
+        .padding(.vertical, Metrics.groupedRowVertical)
         .frame(minHeight: Metrics.minTapTarget)
         .background(Palette.paper)
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -92,6 +82,6 @@ struct BillRow: View {
     }
 
     private func markPaid() {
-        if withAnimation(.appSmooth, { store.markPaid(bill) }) { paidTrigger += 1 }
+        if withAnimation(reduceMotion ? nil : .appSmooth, { store.markPaid(bill) }) { paidTrigger += 1 }
     }
 }

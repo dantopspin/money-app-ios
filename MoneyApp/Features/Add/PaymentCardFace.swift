@@ -44,13 +44,7 @@ struct PaymentCardFace: View {
         .padding(.vertical, 18)
         .frame(maxWidth: .infinity, minHeight: 196, alignment: .leading)
         .foregroundStyle(foreground)
-        .background(card.tint.background, in: .rect(cornerRadius: Metrics.cardRadius))
-        .overlay {
-            RoundedRectangle(cornerRadius: Metrics.cardRadius)
-                .strokeBorder(card.tint.border, lineWidth: 1)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+        .modifier(CardSurfaceStyle(tint: card.tint))
         .opacity(isSelected ? 1 : 0.72)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(card.name), balance \(balance.formatted(locale: locale))"))

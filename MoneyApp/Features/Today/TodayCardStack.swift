@@ -374,12 +374,12 @@ struct StackCardFace: View {
             let balanceHeight = max(1, height - nameHeight - footerHeight - 16)
             ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: Metrics.cardRadius)
-                    .fill(card.tint.background)
+                    .fill(card.tint.surfaceGradient(increasedContrast: contrast == .increased))
                     .shadow(color: Palette.obsidian.opacity(colorScheme == .dark ? 0.30 : 0.13), radius: 4, y: 2)
                     .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
 
                 RoundedRectangle(cornerRadius: Metrics.cardRadius)
-                    .fill(card.tint.background)
+                    .fill(card.tint.surfaceGradient(increasedContrast: contrast == .increased))
                     .shadow(color: Palette.obsidian.opacity(colorScheme == .dark ? 0.18 : 0.08), radius: 9, y: 4)
                     .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
                     .opacity(isExpanded ? 1 : 0)
@@ -442,10 +442,10 @@ struct StackCardFace: View {
                 .frame(width: geometry.size.width, height: height, alignment: .topLeading)
                 .modifier(StackForegroundMask(isAggregate: isAggregate, scale: surfaceScale))
 
-                if contrast != .increased, card.tint != .bone {
-                    // Restrict sheen to the edge: the tested text/background pair stays intact.
+                if contrast != .increased {
+                    // A restrained white highlight is separate from the tint's contrast edge.
                     RoundedRectangle(cornerRadius: Metrics.cardRadius)
-                        .strokeBorder(LinearGradient(colors: [card.tint.foreground.opacity(isExpanded ? 0.16 : 0.08), .clear, .clear], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+                        .strokeBorder(CardSurfaceStyle.highlight, lineWidth: 0.75)
                         .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -524,9 +524,7 @@ private struct RaisedCardPayments: View {
             Text("Recent payments")
                 .font(.sectionTitle)
                 .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, 16)
-                .padding(.top, 14)
-                .padding(.bottom, 8)
+                .padding(.bottom, Metrics.rowTextSpacing)
             if payments.isEmpty {
                 Text("No payments on this card yet.")
                     .font(.rowDetail)
@@ -534,14 +532,16 @@ private struct RaisedCardPayments: View {
                     .frame(maxWidth: .infinity, minHeight: 58)
             } else {
                 ForEach(payments) { payment in
-                    PaymentRow(payment: payment, isMasked: isMasked)
-                        .padding(.horizontal, 16)
+                    PaymentRow(payment: payment, isMasked: isMasked, hidesDuplicateSubtitle: true)
+                        .padding(.vertical, Metrics.groupedRowVertical)
                     if payment.id != payments.last?.id {
-                        Rectangle().fill(Palette.ink.opacity(0.08)).frame(height: 0.5).padding(.leading, 16)
+                        Divider().padding(.leading, Metrics.textLeadingInset)
                     }
                 }
             }
         }
+        .padding(.horizontal, Metrics.groupedHorizontal)
+        .padding(.vertical, Metrics.groupedVertical)
         .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
     }
 }

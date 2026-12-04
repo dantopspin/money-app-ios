@@ -3,7 +3,7 @@ import SwiftUI
 extension ContainerValues {
     /// Where a row's divider starts. Rows with an icon start it after the icon,
     /// like inset-grouped lists. Set with `.containerValue(\.dividerInset, 0)`.
-    @Entry var dividerInset: Double = 60
+    @Entry var dividerInset: Double = Metrics.groupedHorizontal + Metrics.textLeadingInset
 }
 
 /// A bone-coloured rounded card that lays out whatever rows it's given, with
@@ -28,6 +28,7 @@ struct GroupedCard<Content: View, Empty: View>: View {
                     }
                 }
             }
+            .padding(.vertical, Metrics.rowTextSpacing)
             .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
         }
     }

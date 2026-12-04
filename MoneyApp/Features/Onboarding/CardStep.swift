@@ -97,13 +97,8 @@ struct CardStep: View {
         .foregroundStyle(model.cardTint.foreground)
         .padding(20)
         .frame(maxWidth: .infinity, minHeight: 190, alignment: .leading)
-        .background(model.cardTint.background, in: .rect(cornerRadius: Metrics.cardRadius))
-        .overlay {
-            RoundedRectangle(cornerRadius: Metrics.cardRadius)
-                .strokeBorder(model.cardTint.border, lineWidth: 1)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+        .modifier(CardSurfaceStyle(tint: model.cardTint))
+        .shadow(color: Palette.obsidian.opacity(0.16), radius: 4, y: 2)
         .animation(.appSmooth, value: model.cardTint)
     }
 
@@ -124,7 +119,7 @@ struct CardStep: View {
         .padding(.horizontal, 20)
         .padding(.top, 7)
         .frame(maxWidth: .infinity, minHeight: 80, alignment: .top)
-        .background(Card.Tint.ink.background, in: .rect(cornerRadius: Metrics.cardRadius))
+        .modifier(CardSurfaceStyle(tint: .ink))
         .offset(y: isStacked ? 0 : peek)
         .opacity(isStacked ? 1 : 0)
         .accessibilityHidden(true)

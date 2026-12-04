@@ -7,6 +7,7 @@ import SwiftUI
 struct PaymentRow: View {
     let payment: Payment
     var isMasked = false
+    var hidesDuplicateSubtitle = false
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -21,15 +22,17 @@ struct PaymentRow: View {
             HStack(spacing: Metrics.rowSpacing) {
                 PaymentIcon(kind: payment.kind, category: payment.category, custom: store.categoryDetails(payment.category))
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
                     Text(store.displayTitle(for: payment))
                         .font(.rowTitle)
                         .foregroundStyle(Palette.ink)
                         .lineLimit(isLarge ? 3 : 1)
-                    Text(subtitle)
-                        .font(.rowDetail)
-                        .foregroundStyle(Palette.iron)
-                        .lineLimit(isLarge ? 3 : 1)
+                    if !hidesDuplicateSubtitle || subtitle != store.displayTitle(for: payment) {
+                        Text(subtitle)
+                            .font(.rowDetail)
+                            .foregroundStyle(Palette.iron)
+                            .lineLimit(isLarge ? 3 : 1)
+                    }
                 }
             }
 
