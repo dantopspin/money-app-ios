@@ -25,6 +25,8 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// app opens and rolls the cycle, so the widget says so instead of showing a
     /// figure that has stopped moving. `nil` in files written before cycles rolled.
     var cycleEnd: Date?
+    /// Optional for older widget snapshots.
+    var isEstimate: Bool? = nil
 
     static let fileName = "widget.json"
 

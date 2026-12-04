@@ -60,6 +60,7 @@ struct SpendTodayWidgetView: View {
 
     private func inlineText(_ snapshot: WidgetSnapshot) -> String {
         let amount = snapshot.format(Int(clamping: snapshot.remainingToday.magnitude))
+        if snapshot.isEstimate == true { return String(localized: "Estimate · \(amount)") }
         return snapshot.isOver ? String(localized: "\(amount) over today") : String(localized: "\(amount) to spend today")
     }
 }
@@ -126,7 +127,7 @@ private struct SmallView: View {
                 .privacySensitive()
                 .frame(width: 44, height: 44)
             Spacer(minLength: 0)
-            Text(snapshot.isOver ? "Over today" : "Can spend today")
+            Text(snapshot.isEstimate == true ? "Estimate" : (snapshot.isOver ? "Over today" : "Can spend today"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text(snapshot.format(Int(clamping: snapshot.remainingToday.magnitude)))
@@ -163,7 +164,7 @@ private struct MediumView: View {
             .frame(width: 110, height: 110)
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(snapshot.isOver ? "Over today" : "Can spend today")
+                Text(snapshot.isEstimate == true ? "Estimate" : (snapshot.isOver ? "Over today" : "Can spend today"))
                     .font(.subheadline.weight(.semibold))
                 Text("\(snapshot.format(snapshot.dailyAmount)) a day · payday in ^[\(snapshot.daysUntilPayday) day](inflect: true)")
                     .privacySensitive()
@@ -196,7 +197,7 @@ private struct CircularView: View {
 
     var body: some View {
         Gauge(value: snapshot.ringProgress) {
-            Text(snapshot.isOver ? "Over" : "Today")
+            Text(snapshot.isEstimate == true ? "Estimate" : (snapshot.isOver ? "Over" : "Today"))
         } currentValueLabel: {
             Text(snapshot.format(snapshot.remainingToday, showsFraction: false))
                 .privacySensitive()
@@ -213,7 +214,7 @@ private struct RectangularView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(snapshot.isOver ? "Over today" : "Can spend today")
+            Text(snapshot.isEstimate == true ? "Estimate" : (snapshot.isOver ? "Over today" : "Can spend today"))
                 .font(.caption)
                 .widgetAccentable()
             Text(snapshot.format(Int(clamping: snapshot.remainingToday.magnitude)))

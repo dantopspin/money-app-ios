@@ -6,7 +6,7 @@ extension MoneyStore {
         let today = allowance
         let tomorrowStart = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday
         let tomorrow: Int? = tomorrowStart < plan.end
-            ? AllowanceCalculator.compute(plan: plan, payments: payments, bills: bills, now: tomorrowStart, calendar: calendar).dailyAmount
+            ? AllowanceCalculator.compute(plan: plan, payments: payments, bills: bills, now: tomorrowStart, calendar: calendar, rates: rates).dailyAmount
             : nil
         let nextBill = upcomingBills.first
         return WidgetSnapshot(
@@ -22,7 +22,8 @@ extension MoneyStore {
                 bill.amount.currencyCode == currencyCode ? bill.amount.minorUnits : bill.planValuation?.minorUnits
             },
             nextBillDue: nextBill?.dueDate,
-            cycleEnd: plan.end
+            cycleEnd: plan.end,
+            isEstimate: today.isEstimate
         )
     }
 

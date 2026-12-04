@@ -14,6 +14,7 @@ struct AddPaymentSheet: View {
     /// Say, Snap or New card while its sheet is up. One value, so only one can be open.
     @State private var sheet: AddSheet?
     @State private var problem: PaymentProblem?
+    @State private var selectedBillID: Bill.ID?
     @FocusState private var isReceivedAmountFocused: Bool
     @FocusState private var isNoteFocused: Bool
     /// The payment being edited, so its old amount isn't counted twice.
@@ -62,6 +63,21 @@ struct AddPaymentSheet: View {
                     detailsRow
                         .containerHorizontalMargins()
 
+                    if original == nil, let payoff = payoffCards {
+                        Button {
+                            model.kind = .move
+                            model.cardID = payoff.source.id
+                            model.matchCurrency(payoff.source.currencyCode)
+                            model.destinationCardID = payoff.destination.id
+                        } label: {
+                            Label("Pay off credit card", systemImage: "creditcard")
+                                .font(.rowTitle)
+                                .foregroundStyle(Palette.violetText)
+                                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
+                        }
+                        .buttonStyle(.pressable)
+                        .containerHorizontalMargins()
+                    }
                     switch model.kind {
                     case .moneyOut:
                         CategoryChips(selection: $model.category, options: store.categories(isIncome: false), suggested: model.suggestedCategory, onSelect: model.selectCategory)
@@ -70,6 +86,9 @@ struct AddPaymentSheet: View {
                     case .move:
                         destinationPicker
                             .containerHorizontalMargins()
+                    }
+                    if !matchingBills.isEmpty {
+                        billMatchPicker.containerHorizontalMargins()
                     }
 
                     }
@@ -151,9 +170,11 @@ struct AddPaymentSheet: View {
             guard !Task.isCancelled else { return }
             updateTransferQuote()
         }
-        .onChange(of: model.input) { updateTransferQuote() }
+        .onChange(of: model.input) { selectedBillID = nil; updateTransferQuote() }
+        .onChange(of: model.date) { selectedBillID = nil }
         .onChange(of: store.rates) { updateTransferQuote() }
         .onChange(of: model.cardID) {
+            selectedBillID = nil
             isReceivedAmountFocused = false
             model.matchCurrency(currencyCode)
             updateTransferQuote()
@@ -166,6 +187,7 @@ struct AddPaymentSheet: View {
             model.suggestCategory(from: store.payments)
         }
         .onChange(of: model.kind) {
+            selectedBillID = nil
             if model.kind != .move { isReceivedAmountFocused = false }
             model.suggestCategory(from: store.payments)
         }
@@ -288,6 +310,46 @@ struct AddPaymentSheet: View {
 
     // MARK: Numbers
 
+    /// Cards have no credit-card type yet; only negative tracked balances qualify.
+    private var payoffCards: (source: Card, destination: Card)? {
+        guard let destination = store.cards.first(where: { !$0.isSpendable && store.balance(of: $0).isNegative }),
+              let source = store.cards.first(where: { $0.isSpendable && $0.id != destination.id }) else { return nil }
+        return (source, destination)
+    }
+
+    private var matchingBills: [Bill] {
+        guard original == nil, model.kind == .moneyOut,
+              let payment = model.makePayment(currencyCode: currencyCode) else { return [] }
+        return store.matchingBills(for: payment)
+    }
+
+    private var billMatchPicker: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(matchingBills) { bill in
+                Button {
+                    selectedBillID = selectedBillID == bill.id ? nil : bill.id
+                } label: {
+                    Label {
+                        Text("Is this your \(bill.name) bill?")
+                            .font(.rowDetail)
+                    } icon: {
+                        Image(systemName: selectedBillID == bill.id ? "checkmark.circle.fill" : "circle")
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Palette.ink)
+                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityAddTraits(selectedBillID == bill.id ? .isSelected : [])
+            }
+            Text("Select the bill to mark it paid when you save.")
+                .font(.caption)
+                .foregroundStyle(Palette.iron)
+        }
+        .padding(12)
+        .background(Palette.paper, in: .rect(cornerRadius: Metrics.tileRadius))
+    }
+
     private var eligibleDestinations: [Card] {
         guard let source = selectedCard else { return [] }
         return store.cards.filter {
@@ -379,7 +441,13 @@ struct AddPaymentSheet: View {
         // shrinks back into the +: the row rises into Today's payments, the number and
         // the card's balance roll, the bar shortens, Undo comes up. Saved first, then
         // dismissed: the money is right even if the animation is interrupted.
-        if withAnimation(.appSmooth, { store.save(payment) }) { dismiss() } else { problem = store.saveProblem }
+        let saved = withAnimation(.appSmooth) {
+            if let selectedBillID, matchingBills.contains(where: { $0.id == selectedBillID }) {
+                return store.saveMatchingBill(payment, billID: selectedBillID)
+            }
+            return store.save(payment)
+        }
+        if saved { dismiss() } else { problem = store.saveProblem }
     }
 }
 
@@ -410,10 +478,10 @@ private enum AddSheet: String, Identifiable {
             AddPaymentSheet()
         }
         .environment(MoneyStore.sample())
+        .environment(PurchaseManager())
 }
 
-/// Expense or Income: the board's pill switch at the top of Add. A move between
-/// your own cards (from the … menu) shows as its own third pill until switched back.
+/// Expense, Income or a two-sided Move between accounts.
 private struct KindSwitch: View {
     @Binding var kind: Payment.Kind
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -425,9 +493,7 @@ private struct KindSwitch: View {
         layout {
             option(.moneyOut, title: "Expense", selectedText: Palette.ink)
             option(.moneyIn, title: "Income", selectedText: Palette.ok)
-            if kind == .move {
-                option(.move, title: "Move", selectedText: Palette.violetText)
-            }
+            option(.move, title: "Move", selectedText: Palette.violetText)
         }
         .padding(3)
         .background(Palette.ink.opacity(0.07), in: .capsule)
@@ -443,7 +509,7 @@ private struct KindSwitch: View {
             Text(title)
                 .font(.medeo(17, weight: .semibold, relativeTo: .body))
                 .foregroundStyle(isSelected ? selectedText : Palette.iron)
-                .padding(.horizontal, 22)
+                .padding(.horizontal, 10)
                 .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil, minHeight: 38)
                 .background {
                     if isSelected {

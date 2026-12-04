@@ -10,6 +10,12 @@ struct AllowanceCaption: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if allowance.isEstimate {
+                Text("Estimate · Funds held until foreign-currency rates are available.")
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.careText)
+            }
         ZStack {
             // Two states blend into one morph (blur crossfade) instead of a hard swap.
             if allowance.isOver, let tomorrow = allowance.tomorrowAmount {
@@ -19,6 +25,7 @@ struct AllowanceCaption: View {
                 stableText(visible: String(localized: "\(format(allowance.dailyAmount)) a day until payday · \(format(allowance.spentToday)) spent today"), masked: String(localized: "•••••• a day until payday · •••••• spent today"))
                     .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
             }
+        }
         }
         .animation(.appSmooth, value: allowance.isOver)
         .font(.rowDetail)
