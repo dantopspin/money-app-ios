@@ -438,7 +438,7 @@ struct StackCardFace: View {
                 if contrast != .increased {
                     // A restrained white highlight is separate from the tint's contrast edge.
                     RoundedRectangle(cornerRadius: Metrics.cardRadius)
-                        .strokeBorder(CardSurfaceStyle.highlight, lineWidth: 0.75)
+                        .strokeBorder(CardSurfaceStyle.highlight, lineWidth: 1)
                         .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)

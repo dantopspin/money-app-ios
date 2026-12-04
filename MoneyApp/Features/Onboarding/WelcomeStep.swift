@@ -84,7 +84,7 @@ struct WelcomeStep: View {
             .fill(tint.surfaceGradient(increasedContrast: contrast == .increased))
             .overlay {
                 RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-                    .strokeBorder(CardSurfaceStyle.highlight, lineWidth: 0.75)
+                    .strokeBorder(CardSurfaceStyle.highlight, lineWidth: 1)
                     .opacity(contrast == .increased ? 0 : 1)
             }
             .overlay(alignment: .topLeading) {
