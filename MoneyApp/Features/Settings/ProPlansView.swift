@@ -28,16 +28,7 @@ struct ProPlansView: View {
     private func selected(offer: Bool) -> Product? { purchases.product(id: offer ? PurchaseManager.welcomeID : selectedID) }
 
     var body: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                ScrollView { content(compact: false) }
-            } else {
-                ViewThatFits(in: .vertical) {
-                    content(compact: false)
-                    content(compact: true)
-                }
-            }
-        }
+        paywallLayout(offer: false)
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.ground)
@@ -60,16 +51,7 @@ struct ProPlansView: View {
         .sheet(isPresented: $welcome, onDismiss: {
             if didClose { finishClose() }
         }) {
-            Group {
-                if dynamicTypeSize.isAccessibilitySize {
-                    ScrollView { content(compact: false, offer: true) }
-                } else {
-                    ViewThatFits(in: .vertical) {
-                        content(compact: false, offer: true)
-                        content(compact: true, offer: true)
-                    }
-                }
-            }
+            paywallLayout(offer: true)
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Palette.ground)
@@ -86,84 +68,142 @@ struct ProPlansView: View {
         }
     }
 
+    @ViewBuilder
+    private func paywallLayout(offer: Bool) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            ScrollView { content(compact: false, offer: offer) }
+        } else {
+            ViewThatFits(in: .vertical) {
+                content(compact: false, offer: offer)
+                content(compact: true, offer: offer)
+            }
+        }
+    }
+
     private func content(compact: Bool, offer: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: compact ? 4 : 10) {
-            HStack {
-                Spacer()
-                Button(action: offer ? close : exit) {
-                    Image.app("xmark")
-                        .foregroundStyle(Palette.ink)
-                        .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
-                        .background(Palette.bone, in: .circle)
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(Text("Close"))
-                .disabled(busy)
-            }
-            Text(offer ? "A welcome price for you" : "Spend less time logging payments.")
-                .font(compact ? .sectionTitle : .questionTitle)
-                .accessibilityAddTraits(.isHeader)
-                .fixedSize(horizontal: false, vertical: true)
-            Text("100% on-device. No bank logins.")
-                .font(.caption)
-                .foregroundStyle(Palette.iron)
-            if cardLimit && !offer {
-                Text("Free includes 2 cards. Get Pro to add more.")
-                    .font(.caption)
-                    .foregroundStyle(Palette.iron)
-            }
-            ForEach(benefits.indices, id: \.self) { index in
-                Label { Text(benefits[index].1) } icon: {
-                    Image.app(benefits[index].0).foregroundStyle(Palette.violetText)
-                }
-                .font(.rowDetail)
-                .opacity(index < shown ? 1 : 0)
-                .offset(y: index < shown || reduceMotion ? 0 : 6)
-            }
-            if offer {
-                if let product = selected(offer: true) { tier(product, compact: compact, selectable: false) }
-                Text("Welcome annual price renews at the displayed yearly rate.").font(.caption).foregroundStyle(Palette.iron)
-            } else {
-                ForEach(tiers, id: \.self) { id in
-                    if let product = purchases.product(id: id) {
-                        tier(product, compact: compact, selectable: true)
-                    }
-                }
-            }
-            if let product = selected(offer: offer) {
-                Button {
-                    Task { await buy(product) }
-                } label: {
-                    Text(product.id == PurchaseManager.lifetimeID ? "Unlock Lifetime · \(product.displayPrice)" : "Get Pro · \(product.displayPrice)")
-                        .font(.buttonLabel)
-                        .foregroundStyle(Palette.inkInverse)
-                        .frame(maxWidth: .infinity, minHeight: compact ? Metrics.minTapTarget : Metrics.primaryButtonHeight)
-                        .background(Palette.ink, in: .capsule)
-                }
-                .buttonStyle(.pressable)
-                .disabled(busy)
-                if offer {
-                    Button("Continue with Free", action: close)
-                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                        .tint(Palette.iron)
-                        .disabled(busy)
-                }
-                SubscriptionTerms(product: product, compact: compact, onRestore: restore)
-            } else {
-                if purchases.loadState == .loading || purchases.loadState == .idle {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                } else {
-                    Text("Couldn't load prices").font(.rowDetail)
-                    Button("Try again") { Task { await purchases.load() } }
-                        .frame(minHeight: Metrics.minTapTarget)
-                }
-                Button("Continue with Free", action: offer ? close : exit)
-                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                SubscriptionTerms(product: nil, compact: compact, onRestore: restore)
-            }
+            topBar(offer: offer)
+            heroHeader(compact: compact, offer: offer)
+            benefitsList
+            planCards(compact: compact, offer: offer)
+            ctaSection(compact: compact, offer: offer)
         }
         .padding(.vertical, compact ? 0 : 4)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func topBar(offer: Bool) -> some View {
+        HStack {
+            Spacer()
+            Button {
+                if offer { close() } else { exit() }
+            } label: {
+                Image.app("xmark")
+                    .foregroundStyle(Palette.ink)
+                    .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                    .background(Palette.bone, in: .circle)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel(Text("Close"))
+            .disabled(busy)
+        }
+    }
+
+    @ViewBuilder
+    private func heroHeader(compact: Bool, offer: Bool) -> some View {
+        let heading: LocalizedStringResource = offer ? "A welcome price for you" : "Spend less time logging payments."
+        Text(heading)
+            .font(compact ? .sectionTitle : .questionTitle)
+            .accessibilityAddTraits(.isHeader)
+            .fixedSize(horizontal: false, vertical: true)
+        Text("100% on-device. No bank logins.")
+            .font(.caption)
+            .foregroundStyle(Palette.iron)
+        if cardLimit && !offer {
+            Text("Free includes 2 cards. Get Pro to add more.")
+                .font(.caption)
+                .foregroundStyle(Palette.iron)
+        }
+    }
+
+    private var benefitsList: some View {
+        ForEach(benefits.indices, id: \.self) { index in
+            Label {
+                Text(benefits[index].1)
+            } icon: {
+                Image.app(benefits[index].0).foregroundStyle(Palette.violetText)
+            }
+            .font(.rowDetail)
+            .opacity(index < shown ? 1 : 0)
+            .offset(y: index < shown || reduceMotion ? 0 : 6)
+        }
+    }
+
+    @ViewBuilder
+    private func planCards(compact: Bool, offer: Bool) -> some View {
+        if offer {
+            if let product = selected(offer: true) {
+                tier(product, compact: compact, selectable: false)
+            }
+            Text("Welcome annual price renews at the displayed yearly rate.")
+                .font(.caption)
+                .foregroundStyle(Palette.iron)
+        } else {
+            ForEach(tiers, id: \.self) { id in
+                if let product = purchases.product(id: id) {
+                    tier(product, compact: compact, selectable: true)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func ctaSection(compact: Bool, offer: Bool) -> some View {
+        if let product = selected(offer: offer) {
+            purchaseButton(product, compact: compact)
+            if offer {
+                Button("Continue with Free") { close() }
+                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                    .tint(Palette.iron)
+                    .disabled(busy)
+            }
+            SubscriptionTerms(product: product, compact: compact, onRestore: restore)
+        } else {
+            unavailablePrices
+            Button("Continue with Free") {
+                if offer { close() } else { exit() }
+            }
+            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+            SubscriptionTerms(product: nil, compact: compact, onRestore: restore)
+        }
+    }
+
+    private func purchaseButton(_ product: Product, compact: Bool) -> some View {
+        let title: LocalizedStringResource = product.id == PurchaseManager.lifetimeID
+            ? "Unlock Lifetime · \(product.displayPrice)"
+            : "Get Pro · \(product.displayPrice)"
+        return Button {
+            Task { await buy(product) }
+        } label: {
+            Text(title)
+                .font(.buttonLabel)
+                .foregroundStyle(Palette.inkInverse)
+                .frame(maxWidth: .infinity, minHeight: compact ? Metrics.minTapTarget : Metrics.primaryButtonHeight)
+                .background(Palette.ink, in: .capsule)
+        }
+        .buttonStyle(.pressable)
+        .disabled(busy)
+    }
+
+    @ViewBuilder
+    private var unavailablePrices: some View {
+        if purchases.loadState == .loading || purchases.loadState == .idle {
+            ProgressView().frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+        } else {
+            Text("Couldn't load prices").font(.rowDetail)
+            Button("Try again") { Task { await purchases.load() } }
+                .frame(minHeight: Metrics.minTapTarget)
+        }
     }
 
     private func tier(_ product: Product, compact: Bool, selectable: Bool) -> some View {
