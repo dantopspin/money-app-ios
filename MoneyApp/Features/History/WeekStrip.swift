@@ -17,6 +17,7 @@ struct WeekStrip: View {
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var visibleWeek: Date?
 
     var body: some View {
@@ -28,11 +29,20 @@ struct WeekStrip: View {
                     .font(.caption)
                     .foregroundStyle(Palette.iron)
                     .contentTransition(reduceMotion ? .opacity : .numericText())
-                    .animation(.appSnappy, value: visibleWeek)
+                    .animation(reduceMotion ? nil : .appSnappy, value: visibleWeek)
                 Spacer()
             }
             .padding(.horizontal)
 
+            if dynamicTypeSize.isAccessibilitySize {
+                DatePicker("Date", selection: Binding(
+                    get: { selection ?? today },
+                    set: { onSelect(calendar.startOfDay(for: $0)) }
+                ), in: min(calendar.startOfDay(for: earliest), today)...today, displayedComponents: .date)
+                .datePickerStyle(.compact)
+                .padding(.horizontal)
+                .frame(minHeight: Metrics.minTapTarget)
+            } else {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(weeks, id: \.self) { start in
@@ -54,6 +64,7 @@ struct WeekStrip: View {
             .defaultScrollAnchor(.trailing)
             // A horizontal scroll view takes all the height it's offered; a week is one row.
             .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.vertical, 8)
     }
@@ -90,15 +101,14 @@ struct WeekStrip: View {
                     .frame(width: 5, height: 5)
                     .opacity(spent == nil ? 0 : 1)
             }
-            .frame(minHeight: Metrics.minTapTarget)
+            .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityShowsLargeContentViewer { Text(day, format: .dateTime.weekday(.wide).day().month()) }
         .disabled(isFuture)
         .opacity(isFuture ? 0.35 : 1)
-        .animation(.appSnappy, value: isSelected)
+        .animation(reduceMotion ? nil : .appSnappy, value: isSelected)
         .accessibilityLabel(accessibilityLabel(for: day, spent: spent, isToday: isToday))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

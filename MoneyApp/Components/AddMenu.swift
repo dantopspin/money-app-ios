@@ -6,6 +6,9 @@ import SwiftUI
 struct AddMenuItems: View {
     /// Glass identities are local to the menu surfaces; the close button is not a source.
     @Environment(PurchaseManager.self) private var purchases
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let glass: Namespace.ID
     let onPick: @MainActor (CaptureMode) -> Void
 
@@ -27,10 +30,8 @@ struct AddMenuItems: View {
                             .foregroundStyle(Palette.ink)
                             .padding(.horizontal, 16)
                             .frame(minHeight: 50)
-                            .glassEffect(.regular.interactive(), in: .capsule)
-                            .glassEffectID("menu.label.\(mode.rawValue)", in: glass)
-                            // Words fade in place; only the icons grow up out of the +.
-                            .glassEffectTransition(.materialize)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .koppiFunctionalSurface(interactive: true)
                         Image.app(mode.systemImage)
                             .font(.title3)
                             .foregroundStyle(mode == .type ? Palette.inkInverse : Palette.ink)
@@ -39,9 +40,7 @@ struct AddMenuItems: View {
                                 if mode == .type { Circle().fill(Palette.violetText) }
                             }
                             .padding(.horizontal, 6)
-                            .glassEffect(.regular.interactive(), in: .capsule)
-                            .glassEffectUnion(id: "icons", namespace: glass)
-                            .glassEffectID("menu.icon.\(mode.rawValue)", in: glass)
+                            .modifier(AddMenuIconSurface(glass: glass, mode: mode, staticSurface: reduceMotion || reduceTransparency || dynamicTypeSize.isAccessibilitySize))
                             .accessibilityHidden(true)
                     }
                 }
@@ -53,5 +52,22 @@ struct AddMenuItems: View {
         .onAppear { focused = .type }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Add a payment"))
+    }
+}
+
+private struct AddMenuIconSurface: ViewModifier {
+    let glass: Namespace.ID
+    let mode: CaptureMode
+    let staticSurface: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if staticSurface {
+            content.koppiFunctionalSurface(interactive: true)
+        } else {
+            content.glassEffect(.regular.interactive(), in: .capsule)
+                .glassEffectUnion(id: "icons", namespace: glass)
+                .glassEffectID("menu.icon.\(mode.rawValue)", in: glass)
+        }
     }
 }

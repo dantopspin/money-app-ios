@@ -45,3 +45,28 @@ private struct HorizontalBarsOnly: ViewModifier {
         }
     }
 }
+
+/// A functional floating surface, never a content-card material.
+/// Respect Reduce Transparency explicitly while keeping the same silhouette.
+private struct KoppiFunctionalSurface: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    var interactive: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if reduceTransparency {
+            content.background(Palette.paper, in: .capsule)
+                .overlay { Capsule().strokeBorder(Palette.ash, lineWidth: 1).allowsHitTesting(false) }
+        } else if interactive {
+            content.glassEffect(.regular.interactive(), in: .capsule)
+        } else {
+            content.glassEffect(.regular, in: .capsule)
+        }
+    }
+}
+
+extension View {
+    func koppiFunctionalSurface(interactive: Bool = false) -> some View {
+        modifier(KoppiFunctionalSurface(interactive: interactive))
+    }
+}

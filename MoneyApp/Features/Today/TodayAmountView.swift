@@ -35,14 +35,14 @@ struct TodayAmountView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
                 .contentTransition(isMasked || reduceMotion ? .opacity : .numericText(value: Double(shownAmount)))
-                .animation(.appSmooth, value: isMasked)
+                .animation(reduceMotion ? nil : .appSmooth, value: isMasked)
 
             TodayBar(progress: allowance.ringProgress, tint: allowance.isOver ? Palette.over : Palette.violet)
-                .animation(.appSmooth, value: allowance.ringProgress)
+                .animation(reduceMotion ? nil : .appSmooth, value: allowance.ringProgress)
                 .padding(.top, 6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(.appSmooth, value: allowance.isOver)
+        .animation(reduceMotion ? nil : .appSmooth, value: allowance.isOver)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isMasked ? Text("Hidden") : (allowance.isOver ? Text("Over today by \(realAmountText)") : Text("You can spend \(realAmountText) today")))
         .onAppear(perform: rollForOpen)

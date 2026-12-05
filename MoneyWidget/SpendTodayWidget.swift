@@ -23,7 +23,7 @@ struct SpendTodayWidgetView: View {
 
     var body: some View {
         if entry.isCycleOver {
-            unavailable(symbol: "arrow.clockwise.circle", short: "New cycle · Open Money", detail: "Payday's been. Open the app for your new number.")
+            unavailable(symbol: "arrow.clockwise.circle", short: "New cycle · Open Koppi", detail: "Payday's been. Open the app for your new number.")
         } else if let snapshot = entry.snapshot {
             switch family {
             case .systemMedium: MediumView(snapshot: snapshot)
@@ -33,7 +33,7 @@ struct SpendTodayWidgetView: View {
             default: SmallView(snapshot: snapshot)
             }
         } else {
-            unavailable(symbol: "circle.dashed", short: "Set up Money", detail: "Open the app to set up your plan")
+            unavailable(symbol: "circle.dashed", short: "Set up Koppi", detail: "Open the app to set up your plan")
         }
     }
 

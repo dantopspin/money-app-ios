@@ -49,6 +49,7 @@ struct OnboardingChip: View {
 
 /// Four dots in the nav bar for the setup steps; the current one stretches.
 struct SetupDots: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let index: Int
     let count: Int
 
@@ -60,7 +61,7 @@ struct SetupDots: View {
                     .frame(width: dot == index ? 22 : 8, height: 8)
             }
         }
-        .animation(.appSmooth, value: index)
+        .animation(reduceMotion ? nil : .appSmooth, value: index)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Step \(index + 1) of \(count)"))
     }
@@ -68,6 +69,7 @@ struct SetupDots: View {
 
 /// The main button at the bottom of every step. Violet on light steps, white on dark ones.
 struct OnboardingButton: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: LocalizedStringResource
     let isDark: Bool
     /// Not yet available keeps the button's own colour at a lower weight, rather
@@ -89,7 +91,7 @@ struct OnboardingButton: View {
                 .disabled(true)
             }
         }
-        .animation(.appSnappy, value: isEnabled)
+        .animation(reduceMotion ? nil : .appSnappy, value: isEnabled)
     }
 
     private var available: some View {

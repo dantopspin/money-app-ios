@@ -41,7 +41,7 @@ struct CatchApplePayCard: View {
 }
 
 
-/// A native, scrollable guide; no permissions or automation are created in Money.
+/// A native, scrollable guide; no permissions or automation are created in Koppi.
 struct ShortcutsSetupGuide: View {
     @Environment(\.openURL) private var openURL
 
@@ -51,7 +51,7 @@ struct ShortcutsSetupGuide: View {
                 Text("Log after Apple Pay")
                     .font(.sectionTitle)
                     .accessibilityAddTraits(.isHeader)
-                Text("Set up a personal automation to send a payment to Money's Check list.")
+                Text("Set up a personal automation to send a payment to Koppi's Check list.")
                     .font(.rowDetail)
                 Button {
                     if let url = URL(string: "shortcuts://") { openURL(url) }
@@ -72,14 +72,14 @@ struct ShortcutsSetupGuide: View {
                 SettingsHeader("Create an automation")
             }
             Section {
-                step("4", "Add the Money action “Catch an Apple Pay payment”.")
+                step("4", "Add the Koppi action “Catch an Apple Pay payment”.")
                 step("5", "Set Amount and Merchant to the corresponding transaction details. Set Currency if available.")
                 step("6", "Save the automation.")
             } header: {
                 SettingsHeader("Fill in the action")
             }
             Section {
-                Text("After your next supported Apple Pay purchase, open Money's Check list and confirm the payment. If nothing appears, review the automation's selected cards and action inputs.")
+                Text("After your next supported Apple Pay purchase, open Koppi's Check list and confirm the payment. If nothing appears, review the automation's selected cards and action inputs.")
                     .font(.rowDetail)
             } header: {
                 SettingsHeader("Verify it")
@@ -88,7 +88,7 @@ struct ShortcutsSetupGuide: View {
                 ShortcutsLink()
                     .shortcutsLinkStyle(.automatic)
                     .frame(minHeight: Metrics.minTapTarget)
-                Text("You can also use Money shortcuts with Siri, or assign a shortcut to the Action button or Back Tap in iPhone Settings.")
+                Text("You can also use Koppi shortcuts with Siri, or assign a shortcut to the Action button or Back Tap in iPhone Settings.")
                     .font(.rowDetail)
             } header: {
                 SettingsHeader("Other ways to log")
