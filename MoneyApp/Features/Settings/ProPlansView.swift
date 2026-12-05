@@ -73,23 +73,21 @@ struct ProPlansView: View {
 
     // MARK: Arrival
 
-    /// Steps on each spring's completion, never on sleeps that drift. Cancelled
-    /// with the view, it stops changing state; Reduce Motion lands on the end state.
+    /// Overlapping entrance beats keep the feature tiles readable sooner.
+    /// Reduce Motion lands immediately on the end state.
     private func arrive() async {
         let amount = store.allowance.remainingToday
         guard !reduceMotion else {
             fanned = true; shownAmount = amount; caught = true; shownTiles = tileCount
             return
         }
-        await Animation.appExpand.run { fanned = true }
-        if Task.isCancelled { return }
-        await Animation.appHero.run { shownAmount = amount }
-        if Task.isCancelled { return }
-        withAnimation(.appCard) { caught = true }
-        for index in 0..<tileCount {
-            await Animation.appSmooth.run { shownTiles = index + 1 }
-            if Task.isCancelled { return }
-        }
+        guard !Task.isCancelled else { return }
+        withAnimation(.appCard) { fanned = true }
+        // Schedule overlapping beats in one pass; feature visibility never waits
+        // for a spring completion or its fallback timeout.
+        withAnimation(.appSmooth.delay(0.15)) { shownAmount = amount }
+        withAnimation(.appSmooth.delay(0.25)) { caught = true }
+        withAnimation(.appSnappy) { shownTiles = tileCount }
     }
 
     // MARK: Layout
@@ -351,6 +349,7 @@ struct ProPlansView: View {
         .background(Palette.paper, in: .rect(cornerRadius: Metrics.tileRadius))
         .opacity(index < shownTiles ? 1 : 0)
         .offset(y: index < shownTiles || reduceMotion ? 0 : 8)
+        .animation(reduceMotion ? nil : .appSnappy.delay(0.25 + Double(index) * 0.08), value: shownTiles)
         .accessibilityElement(children: .combine)
     }
 
