@@ -25,20 +25,39 @@ struct SubscriptionTerms: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: 0))
-                : AnyLayout(HStackLayout(spacing: 12))
-            layout {
-                Button("Restore Purchases", action: onRestore)
-                    .frame(minHeight: Metrics.minTapTarget)
-                Link("Terms", destination: LegalLinks.terms)
-                    .frame(minHeight: Metrics.minTapTarget)
-                Link("Privacy", destination: LegalLinks.privacy)
-                    .frame(minHeight: Metrics.minTapTarget)
+            // One row when the words fit; otherwise stacked, so a long translation
+            // ("Конфиденциальность") never breaks in the middle of a word.
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(spacing: 0) { restoreLink; legalLinks }
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) { restoreLink; legalLinks }
+                        // Two rows before three, so the page keeps its height.
+                        VStack(spacing: 0) {
+                            restoreLink
+                            HStack(spacing: 12) { legalLinks }
+                        }
+                        VStack(spacing: 0) { restoreLink; legalLinks }
+                    }
+                }
             }
             .font(.caption)
             .tint(Palette.violetText)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private var restoreLink: some View {
+        Button("Restore Purchases", action: onRestore)
+            .frame(minHeight: Metrics.minTapTarget)
+    }
+
+    @ViewBuilder
+    private var legalLinks: some View {
+        Link("Terms", destination: LegalLinks.terms)
+            .frame(minHeight: Metrics.minTapTarget)
+        Link("Privacy", destination: LegalLinks.privacy)
+            .frame(minHeight: Metrics.minTapTarget)
     }
 }
