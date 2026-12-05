@@ -6,7 +6,6 @@ struct RemindersStep: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @State private var shown = 0
-    @State private var hapticTick = 0
 
     var body: some View {
         ScrollView {
@@ -28,7 +27,6 @@ struct RemindersStep: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .softTopEdge()
-        .haptic(.impact(flexibility: .soft, intensity: 0.5), trigger: hapticTick)
         .task(id: reduceMotion) { await play() }
     }
 
@@ -81,7 +79,6 @@ struct RemindersStep: View {
             guard !Task.isCancelled else { return }
             if reduceMotion { shown = 2; return }
             withAnimation(.appCard) { shown = stage }
-            if stage == 1 || store.bills.first != nil { hapticTick += 1 }
         }
     }
 }

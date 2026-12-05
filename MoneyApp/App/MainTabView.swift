@@ -64,13 +64,13 @@ struct MainTabView: View {
                     .opacity(router.isTouring ? 0.3 : 1)
                     .allowsHitTesting(!router.isTouring)
                     .accessibilityHidden(router.isTouring)
-                    .animation(.appSmooth, value: router.isTouring)
+                    .animation(reduceMotion ? nil : .appSmooth, value: router.isTouring)
                 }
             }
-            .animation(.appSmooth, value: isSettingsShown)
-            .animation(.appSmooth, value: store.lastChange != nil || store.notice != nil)
+            .animation(reduceMotion ? nil : .appSmooth, value: isSettingsShown)
+            .animation(reduceMotion ? nil : .appSmooth, value: store.lastChange != nil || store.notice != nil)
         }
-        .animation(.appSnappy, value: isAddMenuOpen)
+        .animation(reduceMotion ? nil : .appSnappy, value: isAddMenuOpen)
         .accessibilityAction(.escape) { isAddMenuOpen = false }
         .onAppear {
             if router.showsAddMenuForScreenshot { isAddMenuOpen = true }
@@ -120,7 +120,7 @@ private extension View {
     func accessoryCapsule() -> some View {
         padding(.horizontal, 16)
             .frame(minHeight: 48)
-            .glassEffect(.regular, in: .capsule)
+            .koppiFunctionalSurface()
             .containerHorizontalMargins()
             .transition(.appRise(distance: 24))
     }

@@ -383,7 +383,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MoneyApp/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Money;
+				INFOPLIST_KEY_CFBundleDisplayName = Koppi;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Snap a receipt to add it as a payment. Photos are read on your iPhone.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Say what you spent, like \"coffee 4.50, taxi 12\".";
@@ -414,7 +414,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MoneyApp/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Money;
+				INFOPLIST_KEY_CFBundleDisplayName = Koppi;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Snap a receipt to add it as a payment. Photos are read on your iPhone.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Say what you spent, like \"coffee 4.50, taxi 12\".";
@@ -478,7 +478,7 @@
 				DEVELOPMENT_TEAM = 4FUGKH9SC7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MoneyWidget/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Money;
+				INFOPLIST_KEY_CFBundleDisplayName = Koppi;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
 				MARKETING_VERSION = 1.0;
@@ -500,7 +500,7 @@
 				DEVELOPMENT_TEAM = 4FUGKH9SC7;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MoneyWidget/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Money;
+				INFOPLIST_KEY_CFBundleDisplayName = Koppi;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
 				MARKETING_VERSION = 1.0;

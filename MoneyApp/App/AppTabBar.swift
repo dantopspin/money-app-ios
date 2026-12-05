@@ -12,6 +12,8 @@ struct AppTabBar: View {
     var entranceSettled = true
     let onPick: @MainActor (CaptureMode) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Namespace private var glass
     @Environment(\.zoomNamespace) private var zoomNamespace
 
@@ -23,8 +25,11 @@ struct AppTabBar: View {
 
     var body: some View {
         GlassEffectContainer(spacing: 16) {
-            HStack(alignment: .bottom, spacing: 14) {
-                HStack(spacing: 2) {
+            let stacked = dynamicTypeSize.isAccessibilitySize || horizontalSizeClass == .regular
+            let layout = stacked ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 14))
+            layout {
+                let tabLayout = stacked ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
+                tabLayout {
                     ForEach(tabs, id: \.tab) { item in
                         tabButton(item)
                     }
@@ -32,7 +37,7 @@ struct AppTabBar: View {
                 .padding(4)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: 62)
-                .glassEffect(.regular, in: .capsule)
+                .koppiFunctionalSurface()
 
                 // The menu hangs above the + as an overlay, so the tab pill keeps its size.
                 plusButton
@@ -44,7 +49,7 @@ struct AppTabBar: View {
                                 isAddMenuOpen = false
                                 onPick(mode)
                             }
-                            .fixedSize()
+                            .fixedSize(horizontal: false, vertical: true)
                             .padding(.bottom, 62 + 12)
                             .transition(reduceMotion ? .opacity : .offset(y: 8).combined(with: .opacity))
                         }
@@ -52,8 +57,8 @@ struct AppTabBar: View {
             }
         }
         .containerHorizontalMargins()
-        .animation(.appMorph, value: isAddMenuOpen)
-        .animation(.appSnappy, value: selection)
+        .animation(reduceMotion ? nil : .appMorph, value: isAddMenuOpen)
+        .animation(reduceMotion ? nil : .appSnappy, value: selection)
     }
 
     private func tabButton(_ item: (tab: AppTab, title: LocalizedStringResource, icon: String)) -> some View {
@@ -62,26 +67,30 @@ struct AppTabBar: View {
             selection = item.tab
             isAddMenuOpen = false
         } label: {
-            VStack(spacing: 2) {
+            let labelLayout = dynamicTypeSize.isAccessibilitySize || horizontalSizeClass == .regular ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 2))
+            labelLayout {
                 Image.app(item.icon)
                     .font(.title3)
+                    .accessibilityHidden(true)
                 Text(item.title)
                     .font(.medeo(12, weight: isSelected ? .semibold : .medium, relativeTo: .caption))
             }
             .foregroundStyle(isSelected ? Palette.violetText : Palette.iron)
             .padding(.vertical, 4)
-            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+            .frame(minWidth: Metrics.minTapTarget, maxWidth: .infinity, minHeight: Metrics.minTapTarget)
             .background {
                 if isSelected {
-                    Capsule()
-                        .fill(Palette.paper.opacity(0.85))
-                        .matchedGeometryEffect(id: "selected", in: glass)
+                    if reduceMotion {
+                        Capsule().fill(Palette.paper)
+                    } else {
+                        Capsule().fill(Palette.paper.opacity(0.85))
+                            .matchedGeometryEffect(id: "selected", in: glass)
+                    }
                 }
             }
             .contentShape(.capsule)
         }
         .buttonStyle(.pressable)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityShowsLargeContentViewer { Text(item.title) }
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
     }
@@ -99,11 +108,13 @@ struct AppTabBar: View {
                 .scaleEffect(reduceMotion || entranceSettled ? 1 : 0.88)
                 .rotationEffect(.degrees(isAddMenuOpen && !reduceMotion ? 45 : 0))
                 .opacity(reduceMotion && isAddMenuOpen ? 0 : 1)
+                .accessibilityHidden(true)
                 .overlay {
                     if reduceMotion && isAddMenuOpen {
                         Image.app("xmark")
                             .font(.title2.weight(.semibold))
                             .foregroundStyle(Palette.inkInverse)
+                            .accessibilityHidden(true)
                     }
                 }
                 .frame(width: 62, height: 62)

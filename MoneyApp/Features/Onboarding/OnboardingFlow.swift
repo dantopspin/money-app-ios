@@ -45,7 +45,7 @@ struct OnboardingFlow: View {
         }
         .environment(\.colorScheme, model.step == .welcome ? .dark : colorScheme)
         .animation(reduceMotion ? .appSmooth : .appStep, value: model.step)
-        .haptic(.impact(weight: .light), trigger: model.step)
+        // Step changes are acknowledged by the initiating control; avoid a second haptic.
     }
 
     /// A 28 pt drift says which way you went; the heroes carry the real movement.
