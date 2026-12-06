@@ -89,7 +89,7 @@ struct StackCardShapeTests {
     @Test("More than four strips share four strips' height, never below the floor")
     func stripsTighten() {
         #expect(CardStackLayout.stripPeek(base: 56, count: 4, tightens: true, floor: 36) == 56)
-        #expect(CardStackLayout.stripPeek(base: 56, count: 5, tightens: true, floor: 36) == 56 * 4 / 5)
+        #expect(CardStackLayout.stripPeek(base: 56, count: 5, tightens: true, floor: 36) == CGFloat(56 * 4) / 5)
         #expect(CardStackLayout.stripPeek(base: 56, count: 12, tightens: true, floor: 36) == 36)
         #expect(CardStackLayout.stripPeek(base: 56, count: 12, tightens: false, floor: 36) == 56)
     }
