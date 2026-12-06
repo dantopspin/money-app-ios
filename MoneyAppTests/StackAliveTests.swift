@@ -66,3 +66,17 @@ struct StackAliveTests {
         #expect(abs(timeline.value(time: timeline.duration)) < 0.05)
     }
 }
+
+/// A strip in the stack is the card drawn tall and squeezed. Its corners must come
+/// out as every other card's: 22 pt, continuous.
+@MainActor
+struct StackCardShapeTests {
+    @Test("Squeezed to a strip, a card keeps the standard corners", arguments: [1.0, 0.6, 0.35, 0.25])
+    func foldedCornersMatchCards(scale: Double) {
+        let shape = StackCardFace.foldedShape(scale: scale)
+        #expect(shape.style == .continuous)
+        #expect(abs(shape.cornerSize.width - Metrics.cardRadius) < 0.001)
+        #expect(abs(shape.cornerSize.height * scale - Metrics.cardRadius) < 0.001)
+    }
+}
+
