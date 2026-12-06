@@ -78,5 +78,16 @@ struct StackCardShapeTests {
         #expect(abs(shape.cornerSize.width - Metrics.cardRadius) < 0.001)
         #expect(abs(shape.cornerSize.height * scale - Metrics.cardRadius) < 0.001)
     }
+
+    @Test("Words on every strip line up with Today's card, however narrow the strip is drawn", arguments: [1.0, 0.988, 0.976, 0.964])
+    func wordsShareTodaysEdges(widthScale: Double) {
+        let width = 366.0
+        let inset = StackCardFace.sideInset(cardWidth: width, widthScale: widthScale)
+        // Where the stack draws the strip's inset, after scaling about its centre.
+        let leading = width / 2 + (inset - width / 2) * widthScale
+        let trailing = width / 2 + (width - inset - width / 2) * widthScale
+        #expect(abs(leading - Metrics.cardContentInset) < 0.001)
+        #expect(abs(trailing - (width - Metrics.cardContentInset)) < 0.001)
+    }
 }
 

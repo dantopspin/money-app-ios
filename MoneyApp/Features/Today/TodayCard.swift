@@ -47,7 +47,7 @@ struct TodayCard: View {
                 .padding(.top, 8)
         }
         .foregroundStyle(Palette.onTodayCard)
-        .padding(.horizontal, 22)
+        .padding(.horizontal, Metrics.cardContentInset)
         .padding(.vertical, 20)
         .frame(maxWidth: .infinity, minHeight: 220, alignment: .topLeading)
         .background { TodayCardSurface() }
