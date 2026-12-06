@@ -26,8 +26,14 @@ struct TodayCardStack<Hero: View>: View {
     let onNewCard: @MainActor () -> Void
     let onEdit: @MainActor (CardFilter) -> Void
     private let hero: Hero?
+    /// A payment that just landed: its card dips and shows the amount, the hero gives.
+    private let impact: StackImpact?
     /// The hero's own height, measured: it grows with Dynamic Type and its words.
     @State private var heroHeight: CGFloat = 220
+    /// Each card's own count of hits, so only the card paid from dips (a shared
+    /// trigger would replay on every card whenever the hit moved between them).
+    @State private var hits: [CardFilter: Int] = [:]
+    @State private var heroHits = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -57,10 +63,11 @@ struct TodayCardStack<Hero: View>: View {
         raised: Binding<CardFilter?>,
         onNewCard: @escaping @MainActor () -> Void,
         onEdit: @escaping @MainActor (CardFilter) -> Void,
+        impact: StackImpact? = nil,
         @ViewBuilder hero: () -> Hero
     ) {
         self.init(cards: cards, flows: flows, isMasked: isMasked, stretch: stretch, zoom: zoom,
-                  raised: raised, onNewCard: onNewCard, onEdit: onEdit, heroView: hero())
+                  raised: raised, onNewCard: onNewCard, onEdit: onEdit, impact: impact, heroView: hero())
     }
 
     fileprivate init(
@@ -72,6 +79,7 @@ struct TodayCardStack<Hero: View>: View {
         raised: Binding<CardFilter?>,
         onNewCard: @escaping @MainActor () -> Void,
         onEdit: @escaping @MainActor (CardFilter) -> Void,
+        impact: StackImpact?,
         heroView: Hero?
     ) {
         self.cards = cards
@@ -82,6 +90,7 @@ struct TodayCardStack<Hero: View>: View {
         _raised = raised
         self.onNewCard = onNewCard
         self.onEdit = onEdit
+        self.impact = impact
         hero = heroView
     }
 
@@ -136,6 +145,11 @@ struct TodayCardStack<Hero: View>: View {
         }
         .animation(reduceMotion ? nil : .appSmooth, value: raised == nil)
         .onChange(of: raised) { _, target in choreograph(to: target) }
+        .onChange(of: impact?.id) { _, id in
+            guard id != nil, let impact else { return }
+            hits[.card(impact.cardID), default: 0] += 1
+            heroHits += 1
+        }
         .onChange(of: reduceMotion) { _, _ in choreograph(to: raised) }
     }
 
@@ -211,6 +225,18 @@ struct TodayCardStack<Hero: View>: View {
         .matchedTransitionSource(id: ZoomSource.card(editorID(of: card)), in: zoom)
         // Scale only the horizontal axis; the visible strip and touch height stay intact.
         .scaleEffect(x: position.scale, y: 1, anchor: .top)
+        // Leans with the phone; deeper cards lean less.
+        .modifier(CardTilt(depth: raised == card.id ? 0 : max(0, pileCount - 1 - index)))
+        // A payment from this card: it dips under the hit and springs back.
+        .modifier(StackHit(trigger: hits[card.id, default: 0], kind: .dip, reduceMotion: reduceMotion))
+        .overlay(alignment: .topTrailing) {
+            if let tag = impactTag(for: card) {
+                ImpactTag(text: tag)
+                    .offset(x: -16, y: -11)
+                    .transition(.appRise)
+            }
+        }
+        .animation(reduceMotion ? nil : .appSmooth, value: impactTag(for: card))
         .offset(y: position.top)
         .animation(reduceMotion ? nil : .appCard, value: displayed)
         .zIndex(position.z)
@@ -244,6 +270,9 @@ struct TodayCardStack<Hero: View>: View {
             // measurement, so a hero that filled what it was offered would grow forever.
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
+            .modifier(CardTilt(depth: 0))
+            // Gives a little as a payment lands, then springs back.
+            .modifier(StackHit(trigger: heroHits, kind: .give, reduceMotion: reduceMotion))
             .scaleEffect(isAway && !reduceMotion ? 0.97 : 1, anchor: .top)
             .opacity(isAway ? 0 : 1)
             .offset(y: heroTop)
@@ -253,6 +282,13 @@ struct TodayCardStack<Hero: View>: View {
             .accessibilityHidden(isAway)
             .accessibilitySortPriority(Double(cards.count) + 1)
             .modifier(StackAssembly(trigger: assembly, index: cards.count, reduceMotion: reduceMotion))
+    }
+
+    /// "−£4.50" over the card a payment just came from, while its Undo is offered.
+    /// Not on a raised deck, and never with amounts hidden.
+    private func impactTag(for card: CardSummary) -> String? {
+        guard let impact, !isMasked, displayed == nil, card.id == .card(impact.cardID) else { return nil }
+        return impact.label
     }
 
     private var heroTop: CGFloat {
@@ -477,11 +513,13 @@ struct StackCardFace: View {
                 RoundedRectangle(cornerRadius: Metrics.cardRadius)
                     .fill(card.tint.surfaceGradient(increasedContrast: contrast == .increased))
                     .overlay {
-                        RoundedRectangle(cornerRadius: Metrics.cardRadius)
-                            .fill(card.tint.surfaceSheen(dark: scheme == .dark, increasedContrast: contrast == .increased))
+                        // The tint's own sheen, sliding with the phone's tilt.
+                        MovingSheen(shoulder: contrast == .increased ? .clear : card.tint.surfaceSheenColor(dark: scheme == .dark),
+                                    style: .circular)
                     }
                     .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
                     .modifier(CardElevation(compact: !isExpanded))
+                    .modifier(TiltShadow())
 
                 ZStack(alignment: .topLeading) {
                     name
@@ -499,6 +537,7 @@ struct StackCardFace: View {
                         .layoutPriority(1)
                         .contentTransition(isMasked || reduceMotion || isAggregate ? .identity : .numericText(value: Double(card.balance.minorUnits)))
                         .animation(.appSmooth, value: isMasked)
+                        .animation(reduceMotion ? nil : .appSmooth, value: card.balance.minorUnits)
                         .frame(width: width, height: showsFullFace ? balanceHeight : peek, alignment: .leading)
                         .scaleEffect(showsFullFace ? 1 : compactScale, anchor: .leading)
                         .offset(
@@ -671,6 +710,53 @@ extension TodayCardStack where Hero == EmptyView {
         onEdit: @escaping @MainActor (CardFilter) -> Void
     ) {
         self.init(cards: cards, flows: flows, isMasked: isMasked, stretch: stretch, zoom: zoom,
-                  raised: raised, onNewCard: onNewCard, onEdit: onEdit, heroView: nil)
+                  raised: raised, onNewCard: onNewCard, onEdit: onEdit, impact: nil, heroView: nil)
+    }
+}
+
+/// A payment that just landed on Today: which card paid, and the amount as shown.
+struct StackImpact: Equatable {
+    let id: UUID
+    let cardID: Card.ID
+    let label: String
+}
+
+/// The hit a payment makes: the card paid from dips 3 pt, Today's card gives to 97.5%,
+/// then each springs back with a trace of bounce. Nothing moves with Reduce Motion;
+/// the numbers still change, and the Undo accessory says what happened.
+struct StackHit: ViewModifier {
+    enum Kind { case dip, give }
+    let trigger: Int
+    let kind: Kind
+    let reduceMotion: Bool
+
+    func body(content: Content) -> some View {
+        content.keyframeAnimator(initialValue: 0.0, trigger: trigger) { view, amount in
+            view
+                .offset(y: kind == .dip ? amount * 3 : 0)
+                .scaleEffect(kind == .give ? 1 - amount * 0.025 : 1)
+        } keyframes: { _ in
+            KeyframeTrack {
+                SpringKeyframe(reduceMotion ? 0 : 1, duration: 0.08, spring: Spring(duration: 0.08, bounce: 0))
+                SpringKeyframe(0, duration: 0.4, spring: Spring(duration: 0.4, bounce: 0.3))
+            }
+        }
+    }
+}
+
+/// The amount that just left a card, sitting on its top edge.
+struct ImpactTag: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(Palette.over)
+            .lineLimit(1)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Palette.paper, in: .capsule)
+            .shadow(color: Palette.obsidian.opacity(0.14), radius: 6, y: 2)
+            .accessibilityHidden(true)
     }
 }

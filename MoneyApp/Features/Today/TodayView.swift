@@ -26,6 +26,10 @@ struct TodayView: View {
     @AppStorage("today.maskBalances") private var maskBalances = false
     @AppStorage("today.billsTipDismissed") private var billsTipDismissed = false
     @AppStorage("hasSeenTour") private var hasSeenTour = false
+    @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The phone's tilt for the stack's cards. Runs only while Today is what you see.
+    @State private var tilt = DeviceTilt()
 
     private func paydayPrompt(_ amount: Money) -> some View {
         let card = store.paydayIncomeCard
@@ -104,7 +108,8 @@ struct TodayView: View {
                             zoom: zoom,
                             raised: $raisedCard,
                             onNewCard: { sheet = .card(.new) },
-                            onEdit: editCard
+                            onEdit: editCard,
+                            impact: impact
                         ) {
                             TodayCard(
                                 allowance: store.allowance,
@@ -236,10 +241,14 @@ struct TodayView: View {
             if let raised = raisedCard, !ids.contains(raised) { raisedCard = nil }
         }
         .environment(\.tour, tour)
+        .environment(\.deviceTilt, tilt)
+        .onAppear { tilt.setRunning(tiltShouldRun) }
+        .onChange(of: tiltShouldRun) { _, run in tilt.setRunning(run) }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { visibleFrame = $0 }
         .tourOverlay(tour, isPresented: $isTourShown) { hasSeenTour = true }
         .onChange(of: isTourShown) { _, shown in router.isTouring = shown }
         .onDisappear {
+            tilt.setRunning(false)
             router.isTouring = false
             reviewTask?.cancel()
             router.reviewSavedPaymentID = nil
@@ -266,6 +275,30 @@ struct TodayView: View {
             guard canOfferTour, tour.begin(visibleIn: visibleFrame) else { return }
             isTourShown = true
         }
+    }
+
+    /// Tilt only while Today is what's on screen: active, its tab, nothing pushed,
+    /// no sheet over it, and not with Reduce Motion (Low Power Mode is checked by
+    /// `DeviceTilt` itself).
+    private var tiltShouldRun: Bool {
+        scenePhase == .active
+            && !reduceMotion
+            && router.selectedTab == .today
+            && router.todayDestination == nil
+            && router.sheet == nil
+            && sheet == nil
+    }
+
+    /// A payment that just landed on today, while its Undo is offered: the stack
+    /// dips the card it came from and shows the amount on it.
+    private var impact: StackImpact? {
+        let payment: Payment
+        switch store.lastChange {
+        case .saved(let saved)?, .quickLogged(let saved)?: payment = saved
+        case .deleted?, nil: return nil
+        }
+        guard payment.kind == .moneyOut, store.calendar.isDate(payment.date, inSameDayAs: store.now) else { return nil }
+        return StackImpact(id: payment.id, cardID: payment.cardID, label: "−" + payment.amount.formatted(locale: locale))
     }
 
     /// Only on Today, with nothing else on screen: a full-screen cover can't

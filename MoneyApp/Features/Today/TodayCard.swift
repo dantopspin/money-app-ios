@@ -194,19 +194,15 @@ struct TodayCardSurface: View {
         return shape
             .fill(LinearGradient(colors: [Palette.todayCard, toned], startPoint: .topLeading, endPoint: .bottomTrailing))
             .overlay {
-                shape.fill(LinearGradient(stops: [
-                    .init(color: .clear, location: 0),
-                    .init(color: shoulder, location: 0.24),
-                    .init(color: .clear, location: 0.43),
-                    .init(color: shoulder, location: 0.64),
-                    .init(color: .clear, location: 1)
-                ], startPoint: .topLeading, endPoint: .bottomTrailing))
+                // The sheen's two shoulders, sliding with the phone's tilt.
+                MovingSheen(shoulder: shoulder)
             }
             .overlay {
                 shape.strokeBorder(CardSurfaceStyle.highlight, lineWidth: 1)
                     .opacity(increased ? 0 : 1)
             }
             .modifier(CardElevation())
+            .modifier(TiltShadow())
             .shadow(color: Palette.todayCard.opacity(scheme == .dark ? Metrics.todayCardGlowDark : Metrics.todayCardGlowLight), radius: 22, y: 12)
     }
 }
