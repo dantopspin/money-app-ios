@@ -14,11 +14,8 @@ struct MainTabView: View {
     /// Undo window closing later doesn't bounce it again.
     @State private var saveCount = 0
     @State private var entranceSettled = false
-    /// The floating bar's height, measured. TabView hosts each tab on its own, so
-    /// the `safeAreaInset` below never reaches the tabs' scroll views (and the system
-    /// bar they'd otherwise make room for is hidden): each tab gets this much clear
-    /// inset of its own (`TabBarClearance`), so its last row scrolls up above the bar.
-    @State private var barHeight: CGFloat = 0
+    /// The floating bar's measured height; seed the standard compact size.
+    @State private var barHeight: CGFloat = 54
 
     var body: some View {
         @Bindable var router = router
@@ -26,32 +23,33 @@ struct MainTabView: View {
         TabView(selection: $router.selectedTab) {
             Tab(value: AppTab.today) {
                 TodayView().toolbarVisibility(.hidden, for: .tabBar)
-                    .modifier(TabBarClearance(height: clearance))
                     .accessibilityHidden(isAddMenuOpen)
             }
             Tab(value: AppTab.history) {
                 HistoryView().toolbarVisibility(.hidden, for: .tabBar)
-                    .modifier(TabBarClearance(height: clearance))
                     .accessibilityHidden(isAddMenuOpen)
             }
             Tab(value: AppTab.plan) {
                 PlanView().toolbarVisibility(.hidden, for: .tabBar)
-                    .modifier(TabBarClearance(height: clearance))
                     .accessibilityHidden(isAddMenuOpen)
             }
         }
-        // Dims the screen while the + menu is open; a tap anywhere closes it.
+        .environment(\.tabBarClearance, clearance)
+        // Dimmer is below the floating controls and owns only its own animation.
         .overlay {
-            if isAddMenuOpen {
-                Button { isAddMenuOpen = false } label: {
-                    Palette.ink.opacity(0.22).ignoresSafeArea()
+            ZStack {
+                if isAddMenuOpen {
+                    Button { isAddMenuOpen = false } label: {
+                        Palette.ink.opacity(0.22).ignoresSafeArea()
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Close"))
+                    .transition(.opacity)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Close"))
-                .transition(.opacity)
             }
+            .animation(reduceMotion ? nil : .appSnappy, value: isAddMenuOpen)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
                 if !isAddMenuOpen, store.lastChange != nil {
                     UndoAccessory().accessoryCapsule()
@@ -81,7 +79,6 @@ struct MainTabView: View {
             .animation(reduceMotion ? nil : .appSmooth, value: isSettingsShown)
             .animation(reduceMotion ? nil : .appSmooth, value: store.lastChange != nil || store.notice != nil)
         }
-        .animation(reduceMotion ? nil : .appSnappy, value: isAddMenuOpen)
         .accessibilityAction(.escape) { isAddMenuOpen = false }
         .onAppear {
             if router.showsAddMenuForScreenshot { isAddMenuOpen = true }
@@ -112,7 +109,7 @@ struct MainTabView: View {
 
     /// No bar under Settings, so nothing to clear.
     private var clearance: CGFloat {
-        isSettingsShown ? 0 : barHeight
+        isSettingsShown ? 0 : barHeight + 12
     }
 
     private var isSettingsShown: Bool {
@@ -142,18 +139,7 @@ private extension View {
     }
 }
 
-/// Room at the bottom of a tab for the floating bar: a clear inset, so content still
-/// scrolls on behind the glass mid-scroll, but the last row comes to rest above it.
-/// Lists and scroll views take it as their content inset; nothing pads twice.
-struct TabBarClearance: ViewModifier {
-    let height: CGFloat
-
-    func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear
-                .frame(height: height)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-    }
+/// Native scroll content margins read inside each tab's NavigationStack.
+extension EnvironmentValues {
+    @Entry var tabBarClearance: CGFloat = 0
 }

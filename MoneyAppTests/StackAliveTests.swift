@@ -102,3 +102,25 @@ struct StackCardShapeTests {
     }
 }
 
+
+@MainActor
+struct StackDeckLayoutTests {
+    @Test("The tucked deck starts after the actual payment panel, including AX heights", arguments: [82.0, 112.0, 190.0, 285.0, 680.0])
+    func measuredPanel(panelHeight: Double) {
+        let panel = CGFloat(panelHeight)
+        let origin = StackDeckLayout.tuckedOrigin(cardHeight: 196, panelHeight: panel)
+        #expect(origin == 196 + 12 + panel + 16)
+        #expect(StackDeckLayout.expandedHeight(cardHeight: 196, panelHeight: panel, tailHeight: 68) == origin + 68)
+        #expect(StackDeckLayout.expandedHeight(cardHeight: 196, panelHeight: panel, tailHeight: 0) == origin - 16)
+    }
+
+    @Test("Stopping tilt clears a pressed deck even when the sensor was never running")
+    func stoppingClearsPress() {
+        let tilt = DeviceTilt()
+        tilt.press(at: CGPoint(x: 300, y: 100), in: CGSize(width: 300, height: 400))
+        #expect(tilt.isLive)
+        tilt.setRunning(false)
+        #expect(!tilt.isLive)
+        #expect(tilt.leanX == 0 && tilt.leanY == 0)
+    }
+}

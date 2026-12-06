@@ -56,6 +56,7 @@ final class DeviceTilt {
     /// Starts or stops the updates; calling it again with the same value does nothing.
     func setRunning(_ running: Bool) {
         let allowed = running && manager.isDeviceMotionAvailable && !ProcessInfo.processInfo.isLowPowerModeEnabled
+        if !running { release() }
         guard allowed != isRunning else { return }
         isRunning = allowed
         if allowed {
@@ -74,6 +75,7 @@ final class DeviceTilt {
     }
 
     private func take(_ gravity: SIMD2<Double>) {
+        guard isRunning else { return }
         let step = Self.step(gravity: gravity, rest: rest, smoothed: smoothed)
         rest = step.rest
         smoothed = step.smoothed
@@ -152,13 +154,14 @@ struct MovingSheen: View {
 /// A soft shadow that falls away from the light as the phone tilts, added to the
 /// card's own elevation. On the surface shape only, so it costs one shape's shadow.
 struct TiltShadow: ViewModifier {
+    var isEnabled = true
     @Environment(\.deviceTilt) private var tilt
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         let x = reduceMotion ? 0 : (tilt?.leanX ?? 0)
         let y = reduceMotion ? 0 : (tilt?.leanY ?? 0)
-        let isLive = tilt?.isLive == true && !reduceMotion
+        let isLive = isEnabled && tilt?.isLive == true && !reduceMotion
         content
             .shadow(color: Palette.obsidian.opacity(isLive ? 0.10 : 0), radius: 12, x: -x * 8, y: 4 - y * 4)
     }
