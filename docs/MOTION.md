@@ -166,12 +166,13 @@ VoiceOver: the reveal shows its end state and reads the sum as one sentence.
 Today's cards behave like objects on a table, without any motion of their own while
 the phone and the money stay still.
 
-- **Touch** (`TouchLean`, `DeviceTilt.press`): a finger on the pile leans it toward
-  the touch, like pressing a real card; the sheen and shadow follow the finger. It
-  eases in with `appPress`, follows the finger directly, and goes back with `appCard`
-  on lift. The recogniser cancels nothing and gives up after 10 pt, so buttons and
-  scrolling work as before and a scroll never leans the cards. The press's own
-  scale and shadow (`cardPressable`) and its one haptic are unchanged.
+- **Touch** (`TouchLean`, `DeviceTilt.press`): hold on the pile for 0.25 s to pick it
+  up (one light haptic), then move: it leans toward the finger and the sheen and
+  shadow follow, eased with `appPress`; letting go springs back with `appCard`. A
+  tap still opens a card and a swipe still scrolls (moving 10 pt before the lift
+  gives up). Once lifted, the page doesn't scroll and the card under the finger
+  isn't tapped on release. Behind Today's card the strips have no long-press menu
+  for this reason. Off with Reduce Motion.
 - **Tilt** (`DeviceTilt`, `CardTilt`, `MovingSheen`, `TiltShadow`): gravity from Core
   Motion at 30 Hz, no permission. The rest position follows the hand slowly (0.5% a
   sample, about 7 s), so any grip is level but a tilt is felt; ±0.25 g is a full tilt,
