@@ -32,17 +32,14 @@ final class DeviceTilt {
     /// How strongly a press leans the pile; less than a full tilt, like a fingertip.
     static let pressStrength = 0.8
 
-    /// A finger at `location` in a pile of `size`. The first contact eases in
-    /// (`appPress`), so the card settles under the finger instead of snapping.
+    /// A finger at `location` in a pile of `size`, eased in with `appPress`.
     func press(at location: CGPoint, in size: CGSize) {
         guard size.width > 0, size.height > 0 else { return }
         let point = SIMD2(Double(location.x / size.width) * 2 - 1, Double(location.y / size.height) * 2 - 1)
         let target = SIMD2(min(1, max(-1, point.x)), min(1, max(-1, point.y))) * Self.pressStrength
-        if press == .zero {
-            withAnimation(.appPress) { press = target }
-        } else {
-            press = target
-        }
+        // Eased toward the finger every time, not tied to it: the card follows with a
+        // little give, and each update retargets the spring from where it is.
+        withAnimation(.appPress) { press = target }
     }
 
     /// The finger lifted or the touch became a scroll. Callers animate it back

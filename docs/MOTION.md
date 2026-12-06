@@ -184,11 +184,22 @@ the phone and the money stay still.
   panel that isn't there); Today's card fades out in `appSnappy` while it slides in
   behind the last tucked card, so it never shows through. Putting back keeps the
   three beats: panel out (`appSnappy`), deck (`appCard`), nothing to bring in.
+- **Strips' depth**: deeper cards are narrower, but only their shape narrows
+  (surface, sheen, mask and strokes); their words keep their size and sit
+  `Metrics.cardContentInset` from the edges of the card in front.
+- **Assembly**: the stagger gathers pace (60, 50, 40, 35, then 30 ms) instead of
+  ticking in even steps.
+- **Putting a card back**: the payments panel leaves in `appPress`, quicker than it
+  arrives (`appSmooth`), so the deck starts moving sooner.
+- **The + menu** keeps `appMorph` (0.32 s): it's one piece of glass changing shape,
+  the documented exception to "under 300 ms", like a sheet.
 - **A payment lands** (`StackImpact`, `StackHit`, `ImpactTag`): the card it came
   from dips 3 pt and springs back, Today's card gives to 97.5%, the numbers roll
   (`.numericText` on Today's amount and the card balance), and "−£4.50" sits on the
-  card's top edge while Undo is offered. One haptic: the press that caused it. With
-  Reduce Motion nothing moves; the numbers still change and Undo still speaks.
+  card's top edge while Undo is offered. The hit is a spring on a stored value
+  (`appPress` in, `appCard` back), so a quick run of payments picks up mid-motion
+  instead of restarting. One haptic: the press that caused it. With Reduce Motion
+  nothing moves; the numbers still change and Undo still speaks.
 
 ## Accessibility
 

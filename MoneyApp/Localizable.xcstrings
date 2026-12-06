@@ -7173,6 +7173,28 @@
           }
         }
       }
+    },
+    "Logged %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logged %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записано: %@"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жазылды: %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

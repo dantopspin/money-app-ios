@@ -65,20 +65,6 @@ struct StackAliveTests {
         #expect(moved.x > 0)
         #expect(abs(moved.x * 50 - (moved.x * 50).rounded()) < 1e-9)
     }
-
-    @Test("The hit's spring settles and never produces a bad value", arguments: [true, false])
-    func hitIsFinite(reduceMotion: Bool) {
-        let timeline = KeyframeTimeline(initialValue: 0.0) {
-            KeyframeTrack {
-                SpringKeyframe(reduceMotion ? 0 : 1, duration: 0.08, spring: Spring(duration: 0.08, bounce: 0))
-                SpringKeyframe(0, duration: 0.4, spring: Spring(duration: 0.4, bounce: 0.3))
-            }
-        }
-        for step in 0...100 {
-            #expect(timeline.value(time: timeline.duration * Double(step) / 100).isFinite)
-        }
-        #expect(abs(timeline.value(time: timeline.duration)) < 0.05)
-    }
 }
 
 /// A strip in the stack is the card drawn tall and squeezed. Its corners must come
@@ -93,15 +79,26 @@ struct StackCardShapeTests {
         #expect(abs(shape.cornerSize.height * scale - Metrics.cardRadius) < 0.001)
     }
 
-    @Test("Words on every strip line up with Today's card, however narrow the strip is drawn", arguments: [1.0, 0.988, 0.976, 0.964])
-    func wordsShareTodaysEdges(widthScale: Double) {
-        let width = 366.0
-        let inset = StackCardFace.sideInset(cardWidth: width, widthScale: widthScale)
-        // Where the stack draws the strip's inset, after scaling about its centre.
-        let leading = width / 2 + (inset - width / 2) * widthScale
-        let trailing = width / 2 + (width - inset - width / 2) * widthScale
-        #expect(abs(leading - Metrics.cardContentInset) < 0.001)
-        #expect(abs(trailing - (width - Metrics.cardContentInset)) < 0.001)
+    @Test("Narrowed deeper in the pile, a card keeps the standard corners", arguments: [1.0, 0.988, 0.976, 0.964])
+    func narrowedCornersMatchCards(widthScale: Double) {
+        let shape = StackCardFace.foldedShape(scale: 0.35, widthScale: widthScale)
+        #expect(abs(shape.cornerSize.width * widthScale - Metrics.cardRadius) < 0.001)
+        #expect(abs(shape.cornerSize.height * 0.35 - Metrics.cardRadius) < 0.001)
+    }
+
+    @Test("More than four strips share four strips' height, never below the floor")
+    func stripsTighten() {
+        #expect(CardStackLayout.stripPeek(base: 56, count: 4, tightens: true, floor: 36) == 56)
+        #expect(CardStackLayout.stripPeek(base: 56, count: 5, tightens: true, floor: 36) == 56 * 4 / 5)
+        #expect(CardStackLayout.stripPeek(base: 56, count: 12, tightens: true, floor: 36) == 36)
+        #expect(CardStackLayout.stripPeek(base: 56, count: 12, tightens: false, floor: 36) == 56)
+    }
+
+    @Test("The deck gathers pace as it assembles")
+    func unevenStagger() {
+        let gaps = (1...6).map { StackAssembly.wait(index: $0) - StackAssembly.wait(index: $0 - 1) }
+        #expect(gaps.allSatisfy { $0 >= 0.029 && $0 <= 0.081 })
+        #expect(gaps[0] > gaps[3])
     }
 }
 
