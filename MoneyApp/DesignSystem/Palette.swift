@@ -38,4 +38,12 @@ enum Palette {
     static let careText = Color("CareText")
     /// Money in and confirmations. Status colour only.
     static let ok = Color("OK")
+    /// Today's front card. A deeper violet than `violetText`, and it stays deep in
+    /// Dark Mode, so white words clear 4.5:1 (7:1 with Increase Contrast) in every mode.
+    static let todayCard = Color("TodayCard")
+    /// Words on `todayCard`: white in both modes.
+    static let onTodayCard = Color(white: 1)
+    /// Secondary words on `todayCard` (the currency symbol, captions). 4.8:1 at worst;
+    /// Increase Contrast uses `onTodayCard` instead.
+    static let onTodayCardSecondary = Color(white: 1, opacity: 0.85)
 }

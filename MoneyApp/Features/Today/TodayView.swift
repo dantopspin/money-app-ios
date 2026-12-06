@@ -14,7 +14,8 @@ struct TodayView: View {
     /// The card raised in the stack, if any.
     @State private var raisedCard: CardFilter?
     @State private var paydayLogFailed = false
-    @State private var editingCard: CardEditorTarget?
+    /// Today's one sheet: a card's editor, or Add filled in from Log again.
+    @State private var sheet: TodaySheet?
     /// How far the page is pulled down past its top; only the card stack reads it.
     @State private var stretch = StackStretch()
     @Environment(\.zoomNamespace) private var rootZoom
@@ -87,34 +88,44 @@ struct TodayView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Metrics.sectionSpacing) {
-                    VStack(alignment: .leading, spacing: 10) {
+                    // The date sits close to the card it dates.
+                    VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
                         Text(dateLine)
                             .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
                             .foregroundStyle(Palette.iron)
-                        VStack(alignment: .leading, spacing: 10) {
-                            TodayAmountView(allowance: store.allowance, currencyCode: store.currencyCode, isMasked: maskBalances)
-                            AllowanceCaption(allowance: store.allowance, currencyCode: store.currencyCode, daysUntilPayday: store.daysUntilPayday, isMasked: maskBalances)
+
+                        // Today's card in front, the cards you have behind it (see
+                        // `MoneyStore.todayStackSummaries` for when "To spend" joins them).
+                        TodayCardStack(
+                            cards: store.todayStackSummaries,
+                            flows: store.cardCycleFlows,
+                            isMasked: maskBalances,
+                            stretch: stretch,
+                            zoom: zoom,
+                            raised: $raisedCard,
+                            onNewCard: { sheet = .card(.new) },
+                            onEdit: editCard
+                        ) {
+                            TodayCard(
+                                allowance: store.allowance,
+                                currencyCode: store.currencyCode,
+                                daysUntilPayday: store.daysUntilPayday,
+                                isMasked: maskBalances
+                            )
+                            .tourStop(.todaysMoney)
                         }
-                        .tourStop(.todaysMoney)
+                        .tourStop(.cards)
                     }
+                    // Spread cards may overhang the next section while pulled; keep them on top.
+                    .zIndex(1)
 
                     if let amount = store.paydayIncomeSuggestion, !isTourShown {
                         paydayPrompt(amount)
                     }
 
-                    TodayCardStack(
-                        cards: store.cardSummaries,
-                        flows: store.cardCycleFlows,
-                        isMasked: maskBalances,
-                        stretch: stretch,
-                        zoom: zoom,
-                        raised: $raisedCard,
-                        onNewCard: { editingCard = .new },
-                        onEdit: editCard
-                    )
-                    // Spread cards may overhang the next section while pulled; keep them on top.
-                    .zIndex(1)
-                    .tourStop(.cards)
+                    QuickLogSection(isMasked: maskBalances) { template in
+                        sheet = .quickLog(template)
+                    }
 
                     if let summary = store.unseenCycleSummary {
                         CycleSummaryCard(summary: summary, isMasked: maskBalances) {
@@ -145,7 +156,7 @@ struct TodayView: View {
                         SetupGuideCard()
                     }
 
-                    BillsComingUpSection(bills: store.upcomingBills, isMasked: maskBalances)
+                    BillsDueSection(bills: store.billsDueBeforePayday, isMasked: maskBalances)
 
                     TodayPaymentsSection(payments: store.todaysPayments(for: .all), isMasked: maskBalances)
 
@@ -195,12 +206,17 @@ struct TodayView: View {
                     SettingsView()
                 }
             }
-            .sheet(item: $editingCard) { target in
-                CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode) { card in
-                    withAnimation(.appCard) { raisedCard = .card(card.id) }
+            .sheet(item: $sheet) { sheet in
+                switch sheet {
+                case .card(let target):
+                    CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode) { card in
+                        withAnimation(.appCard) { raisedCard = .card(card.id) }
+                    }
+                    // The editor grows out of the card it edits (or the + Card button).
+                    .navigationTransition(.zoom(sourceID: ZoomSource.card(target.id), in: zoom))
+                case .quickLog(let template):
+                    AddPaymentSheet(template: template)
                 }
-                // The editor grows out of the card it edits (or the + Card button).
-                .navigationTransition(.zoom(sourceID: ZoomSource.card(target.id), in: zoom))
             }
             .toolbar {
                 TodayToolbar(
@@ -214,8 +230,10 @@ struct TodayView: View {
                 )
             }
         }
-        .onChange(of: store.cards.map(\.id)) { _, ids in
-            if case .card(let id) = raisedCard, !ids.contains(id) { raisedCard = nil }
+        .onChange(of: store.todayStackSummaries.map(\.id)) { _, ids in
+            // A raised card that left the stack (deleted, or "To spend" once only one
+            // card you live on is left) can't stay raised.
+            if let raised = raisedCard, !ids.contains(raised) { raisedCard = nil }
         }
         .environment(\.tour, tour)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { visibleFrame = $0 }
@@ -259,7 +277,7 @@ struct TodayView: View {
             && router.selectedTab == .today
             && raisedCard == nil
             && router.todayDestination == nil
-            && editingCard == nil
+            && sheet == nil
             && tour.hasStops
     }
 
@@ -288,7 +306,7 @@ struct TodayView: View {
     private var reviewScreenIsClear: Bool {
         guard hasFinishedOnboarding, scenePhase == .active, !store.isWriteBlocked,
               router.selectedTab == .today, router.todayDestination == nil,
-              router.sheet == nil, editingCard == nil, !isTourShown, !router.isTouring,
+              router.sheet == nil, sheet == nil, !isTourShown, !router.isTouring,
               hasSeenTour, store.sharedWelcome == nil else { return false }
         // Includes UIKit/system alerts and SwiftUI presentations not owned by Today.
         let windows = UIApplication.shared.connectedScenes
@@ -311,17 +329,12 @@ struct TodayView: View {
 
     private func editCard(_ filter: CardFilter) {
         guard case .card(let id) = filter, let card = store.card(id: id) else { return }
-        editingCard = .edit(card)
+        sheet = .card(.edit(card))
     }
 
-    /// "Monday, 30 November · 13 days to payday": the date and the one fact the number depends on.
+    /// "Monday, 30 November". Days to payday moved onto Today's card.
     private var dateLine: String {
-        let date = store.now.formatted(.dateTime.weekday(.wide).day().month(.wide))
-        switch store.daysUntilPayday {
-        case ...0: return String(localized: "\(date) · Payday today")
-        case 1: return String(localized: "\(date) · Payday tomorrow")
-        default: return String(localized: "\(date) · \(store.daysUntilPayday) days to payday")
-        }
+        store.now.formatted(.dateTime.weekday(.wide).day().month(.wide))
     }
 
     /// Pull to refresh: say so if it didn't work, with Try again.
@@ -342,3 +355,18 @@ struct TodayView: View {
         .environment(AppRouter())
 }
 
+
+/// Today's one sheet at a time.
+enum TodaySheet: Identifiable {
+    /// A card's editor, or a new card's.
+    case card(CardEditorTarget)
+    /// Add, filled in from a Log again pill (its long-press → Edit amount).
+    case quickLog(Payment)
+
+    var id: String {
+        switch self {
+        case .card(let target): "card.\(target.id)"
+        case .quickLog(let template): "quickLog.\(template.id)"
+        }
+    }
+}

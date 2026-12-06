@@ -4,8 +4,10 @@ extension MoneyStore {
     // MARK: Payments
 
     /// Inserts a new payment or replaces the one with the same id.
+    /// `isQuickLog`: a one-tap log from Today, offered back as "Logged …" for
+    /// `Metrics.quickLogUndoWindow` instead of the usual "Saved …".
     @discardableResult
-    func save(_ payment: Payment) -> Bool {
+    func save(_ payment: Payment, isQuickLog: Bool = false) -> Bool {
         saveProblem = isWriteBlocked ? .unavailable : .cardOrCurrency
         guard var payment = validatedPayment(payment) else { return false }
         let old = payments.first(where: { $0.id == payment.id })
@@ -50,7 +52,11 @@ extension MoneyStore {
             payments[index] = payment
         } else {
             payments.append(payment)
-            offerUndo(.saved(payment))
+            if isQuickLog {
+                offerUndo(.quickLogged(payment), window: Metrics.quickLogUndoWindow)
+            } else {
+                offerUndo(.saved(payment))
+            }
         }
         saveProblem = nil
         persist()
@@ -204,7 +210,7 @@ extension MoneyStore {
         guard let change = lastChange else { return }
         clearUndo()
         switch change {
-        case .saved(let payment):
+        case .saved(let payment), .quickLogged(let payment):
             delete(payment, offersUndo: false)
         case .deleted(let payment, let billPaidOn, let place):
             let legacyMove = payment.kind == .move && payment.destinationCardID == nil && payment.destinationAmount == nil

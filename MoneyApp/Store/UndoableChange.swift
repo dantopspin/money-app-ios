@@ -3,6 +3,11 @@ import Foundation
 /// The one change Undo can reverse: a payment just saved, or one just deleted.
 enum UndoableChange: Equatable, Sendable {
     case saved(Payment)
+    /// A payment logged in one tap from Today's Log again row. Undone exactly like
+    /// `saved`; it differs in what the accessory says ("Logged Coffee £4.50"), how
+    /// long it stays (`Metrics.quickLogUndoWindow`) and that the tab bar doesn't tick
+    /// a second time: the pill's own press already gave the tap its one haptic.
+    case quickLogged(Payment)
     /// Keeps the linked bill's paid date so Undo can mark it paid again, and where
     /// the payment sat, so it goes back among payments of the same time in its place.
     case deleted(Payment, billPaidOn: Date?, place: Place)
@@ -34,14 +39,14 @@ enum UndoableChange: Equatable, Sendable {
 
     var payment: Payment {
         switch self {
-        case .saved(let payment), .deleted(let payment, _, _): payment
+        case .saved(let payment), .quickLogged(let payment), .deleted(let payment, _, _): payment
         }
     }
 
     /// Named in the system's Undo alert: "Undo Delete Coffee".
     var actionName: String {
         switch self {
-        case .saved(let payment): String(localized: "Add \(payment.displayTitle)")
+        case .saved(let payment), .quickLogged(let payment): String(localized: "Add \(payment.displayTitle)")
         case .deleted(let payment, _, _): String(localized: "Delete \(payment.displayTitle)")
         }
     }

@@ -34,4 +34,10 @@ enum Metrics {
     static let minTapTarget = 44.0
     /// How long the Undo accessory stays after a save.
     static let undoWindow = Duration.seconds(5)
+    /// Undo after a one-tap Log again: shorter, because the tap itself was quick.
+    static let quickLogUndoWindow = Duration.seconds(4)
+    /// The violet glow under Today's card. Much fainter in Dark Mode, where the
+    /// same glow on a near-black page reads as neon.
+    static let todayCardGlowLight = 0.32
+    static let todayCardGlowDark = 0.12
 }

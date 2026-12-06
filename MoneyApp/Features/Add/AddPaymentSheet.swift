@@ -27,6 +27,13 @@ struct AddPaymentSheet: View {
         _model = State(initialValue: AddPaymentModel(editing: payment, currencyCode: payment?.amount.currencyCode ?? "GBP"))
     }
 
+    /// A new payment filled in from `template` (Today's Log again → Edit amount).
+    init(template: Payment, onNewPaymentSaved: @escaping (UUID) -> Void = { _ in }) {
+        original = nil
+        self.onNewPaymentSaved = onNewPaymentSaved
+        _model = State(initialValue: AddPaymentModel(template: template))
+    }
+
     var body: some View {
         @Bindable var model = model
 
