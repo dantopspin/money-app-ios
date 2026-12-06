@@ -36,6 +36,8 @@ struct TodayCardStack<Hero: View>: View {
     @State private var heroHits = 0
     /// The pile's size, for where a finger is on it.
     @State private var pileSize: CGSize = .zero
+    /// +1 each time the pile is picked up, for its haptic.
+    @State private var lifts = 0
     @Environment(\.deviceTilt) private var tilt
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
@@ -140,17 +142,21 @@ struct TodayCardStack<Hero: View>: View {
             // VoiceOver reads by height in the pile: the raised card, its payments, then
             // the tucked ones (`accessibilitySortPriority` = z), not left-to-right order.
             .accessibilityElement(children: .contain)
-            // A finger on the pile leans it toward the touch, like pressing on a real
-            // card: the sheen and shadow follow. It lets go as you scroll or lift.
+            // Hold on the pile to pick it up, then move: it leans toward the finger,
+            // and the sheen and shadow follow. Taps and swipes work as before.
             .onGeometryChange(for: CGSize.self) { $0.size } action: { pileSize = $0 }
-            .gesture(TouchLean { location in
-                guard let tilt, !reduceMotion else { return }
+            .gesture(TouchLean(isEnabled: tilt != nil && !reduceMotion) {
+                lifts += 1
+            } onChange: { location in
+                guard let tilt else { return }
                 if let location {
                     tilt.press(at: location, in: pileSize)
                 } else {
                     withAnimation(.appCard) { tilt.release() }
                 }
             })
+            // One light tick as the stack lifts: tilting has started.
+            .haptic(.impact(weight: .light), trigger: lifts)
         }
         .onAppear {
             displayed = raised
@@ -257,16 +263,13 @@ struct TodayCardStack<Hero: View>: View {
         .zIndex(position.z)
         .accessibilitySortPriority(raised == card.id ? 100 : (raised == nil ? Double(cards.count - index) : 50 - Double(index)))
         .modifier(StackAssembly(trigger: assembly, index: index, reduceMotion: reduceMotion))
+        // Behind Today's card, holding the pile tilts it (TouchLean), so cards there
+        // have no long-press menu: a raised card's header has Edit, and new cards
+        // are added in Settings or from Add.
         .contextMenu {
-            if card.id != .all, raised == card.id, displayed == card.id {
+            if !hasHero, card.id != .all, raised == card.id, displayed == card.id {
                 Button { onEdit(card.id) } label: {
                     Label { Text("Edit card") } icon: { Image.app("pencil") }
-                }
-            }
-            // With a hero there's no header at rest, so New card lives here.
-            if hasHero, raised == nil {
-                Button { onNewCard() } label: {
-                    Label { Text("New card") } icon: { Image.app("plus") }
                 }
             }
         }

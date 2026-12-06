@@ -167,27 +167,43 @@ struct TiltShadow: ViewModifier {
     }
 }
 
-/// Reports a finger on the view, and nil when it lifts or the touch turns into a
-/// scroll. A UIKit press recogniser with no delay that never wins over anything:
-/// it recognises alongside the cards' buttons and the page's scroll, cancels no
-/// touches, and gives up after 10 pt of movement, so scrolling doesn't lean cards.
+/// Hold a finger on the view to pick it up, then move to tilt. Reports where the
+/// finger is from the moment it lifts, and nil when it lets go.
+///
+/// The hold (`liftDelay`) is what tells a tilt from everything else on the stack:
+/// a tap still opens a card, and a swipe that starts within the hold still scrolls
+/// (moving more than 10 pt before it lifts gives up). Once lifted it owns the touch:
+/// the page doesn't scroll under the finger, and the card under it isn't tapped on
+/// release (touches are cancelled). `onLift` fires once per lift, for its haptic.
 struct TouchLean: UIGestureRecognizerRepresentable {
+    /// About a quarter of a second, like picking up an app icon to move it.
+    static let liftDelay = 0.25
+    var isEnabled = true
+    let onLift: @MainActor () -> Void
     let onChange: @MainActor (CGPoint?) -> Void
 
     func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
         let recognizer = UILongPressGestureRecognizer()
-        recognizer.minimumPressDuration = 0
+        recognizer.minimumPressDuration = Self.liftDelay
         recognizer.allowableMovement = 10
-        recognizer.cancelsTouchesInView = false
+        recognizer.cancelsTouchesInView = true
         recognizer.delaysTouchesBegan = false
         recognizer.delaysTouchesEnded = false
         recognizer.delegate = context.coordinator
+        recognizer.isEnabled = isEnabled
         return recognizer
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        recognizer.isEnabled = isEnabled
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
         switch recognizer.state {
-        case .began, .changed:
+        case .began:
+            onLift()
+            onChange(context.converter.localLocation)
+        case .changed:
             onChange(context.converter.localLocation)
         default:
             onChange(nil)
@@ -199,10 +215,11 @@ struct TouchLean: UIGestureRecognizerRepresentable {
     }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        /// Alongside everything while waiting (taps, the press scale, the scroll).
+        /// Once lifted, not alongside a pan: the page holds still while you tilt.
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                                shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-            true
+            !(gestureRecognizer.state == .began || gestureRecognizer.state == .changed) || !(other is UIPanGestureRecognizer)
         }
     }
 }
-
