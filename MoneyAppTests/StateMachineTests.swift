@@ -51,3 +51,30 @@ struct StateMachineTests {
         #expect(TourEligibility.resolve(seen: false, presenting: true, screenClear: false, hasStops: true) == .presenting)
     }
 }
+
+extension StateMachineTests {
+    @Test func receiptRejectsSupersededResults() {
+        let token = UUID()
+        var state = ReceiptScanState.reading(token)
+        state.finish(token: UUID(), result: .failed)
+        #expect(state == .reading(token))
+        state.finish(token: token, result: .failed)
+        #expect(state == .failed)
+        state.finish(token: token, result: .idle)
+        #expect(state == .failed)
+    }
+
+    @Test func syncCoalescesRequests() {
+        var state = SharedSyncPhase.idle
+        #expect(state.begin())
+        #expect(!state.begin())
+        #expect(!state.begin())
+        #expect(state == .queued)
+        #expect(state.end(succeeded: true))
+        #expect(state == .idle)
+        #expect(state.begin())
+        #expect(!state.begin())
+        #expect(!state.end(succeeded: false))
+        #expect(state == .idle)
+    }
+}

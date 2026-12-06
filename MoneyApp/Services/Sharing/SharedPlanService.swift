@@ -72,7 +72,8 @@ final class SharedPlanService {
     private var currentUserRecordName: String?
     private(set) var state: State?
     private(set) var share: CKShare?
-    private(set) var isSyncing = false
+    private var syncPhase = SharedSyncPhase.idle
+    var isSyncing: Bool { syncPhase != .idle }
     private(set) var lastSynced: Date?
     var lastError: String?
 
@@ -389,24 +390,16 @@ final class SharedPlanService {
         lastSynced = .now
     }
 
-    @ObservationIgnored private var needsAnotherPass = false
-
     /// Prevents overlapping syncs. A request during a sync is remembered and run after it.
     func beginSync() -> Bool {
-        guard !isSyncing else {
-            needsAnotherPass = true
-            return false
-        }
-        isSyncing = true
-        return true
+        syncPhase.begin()
     }
 
     /// Returns true when changes arrived during the sync and another pass is needed.
     func endSync(error: (any Error)?) -> Bool {
-        isSyncing = false
+        let again = syncPhase.end(succeeded: error == nil)
         lastError = error?.localizedDescription
-        defer { needsAnotherPass = false }
-        return error == nil && needsAnotherPass
+        return again
     }
 
     func report(_ error: any Error) {
