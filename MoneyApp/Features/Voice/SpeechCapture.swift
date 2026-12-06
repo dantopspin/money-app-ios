@@ -136,12 +136,9 @@ final class SpeechCapture {
     private func observeAudioChanges(id: UUID) {
         let center = NotificationCenter.default
         let session = AVAudioSession.sharedInstance()
-        audioObservers = [AVAudioSession.interruptionNotification, AVAudioSession.routeChangeNotification].map { name in
+        audioObservers = [AVAudioSession.didBecomeInactiveNotification, AVAudioSession.routeChangeNotification].map { name in
             center.addObserver(forName: name, object: session, queue: nil) { [weak self] notification in
-                if name == AVAudioSession.interruptionNotification {
-                    guard let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                          type == AVAudioSession.InterruptionType.began.rawValue else { return }
-                } else {
+                if name == AVAudioSession.routeChangeNotification {
                     guard let reason = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
                           reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue || reason == AVAudioSession.RouteChangeReason.newDeviceAvailable.rawValue else { return }
                 }
