@@ -8,7 +8,6 @@ extension MoneyStore {
     struct IndexedPayment {
         let payment: Payment
         let key: String
-        let day: Date
     }
 
     struct DaySectionsKey: Equatable {
@@ -29,7 +28,7 @@ extension MoneyStore {
     /// thousand payments that was 224 ms a keystroke, against an 8 ms frame.
     private var indexedPayments: [IndexedPayment] {
         // Read the inputs before the cache hit, so Observation still tracks them.
-        let (payments, cards, calendar) = (self.payments, self.cards, self.calendar)
+        let (payments, cards) = (self.payments, self.cards)
         _ = customCategories
         if let cached = searchIndexCache, cached.revision == revision { return cached.value }
 
@@ -59,7 +58,7 @@ extension MoneyStore {
                 // keystroke on the scan the index replaced.
                 payment.destinationCardID.flatMap { cardNames[$0] } ?? "",
             ]
-            value.append(IndexedPayment(payment: payment, key: Self.folded(parts.joined(separator: "\u{1F}")), day: calendar.startOfDay(for: payment.date)))
+            value.append(IndexedPayment(payment: payment, key: Self.folded(parts.joined(separator: "\u{1F}"))))
         }
         searchIndexCache = (revision, value)
         return value
@@ -80,27 +79,64 @@ extension MoneyStore {
         // The body runs this again on every pass, with the same arguments.
         if let cached = daySectionsCache, cached.key == key { return cached.value }
 
+        // Compile the token sets and calendar bounds once, not once per payment.
+        var categories: Set<SpendCategory> = []
+        var cardIDs: Set<Card.ID> = []
+        for token in tokens {
+            switch token {
+            case .category(let category): categories.insert(category)
+            case .card(let id, _): cardIDs.insert(id)
+            }
+        }
+        let calendar = self.calendar
+        let bounds = range.map {
+            calendar.startOfDay(for: min($0.start, $0.end))...calendar.startOfDay(for: max($0.start, $0.end))
+        }
+        let unrestricted = filter == .all && tokens.isEmpty
+        let currency = currencyCode
+
         func passesFilters(_ payment: Payment) -> Bool {
-            guard filter.includes(payment), HistoryToken.matches(payment, all: tokens) else { return false }
-            return range?.contains(payment.date, calendar: calendar) ?? true
+            unrestricted || (filter.includes(payment)
+                && (categories.isEmpty || categories.contains(payment.category))
+                && (cardIDs.isEmpty || cardIDs.contains(payment.cardID)
+                    || (payment.kind == .move && payment.destinationCardID.map { cardIDs.contains($0) } == true)))
         }
 
+        // Keep store order within each bucket. Calendar day intervals handle DST
+        // and non-Gregorian calendars; sequential dates reuse the last interval.
         var grouped: [Date: [Payment]] = [:]
-        if query.isEmpty {
-            // No search index work on the ordinary History screen.
-            for payment in payments where passesFilters(payment) {
-                grouped[calendar.startOfDay(for: payment.date), default: []].append(payment)
+        var lastDay: DateInterval?
+        func append(_ payment: Payment) {
+            let day: Date
+            if let lastDay, payment.date >= lastDay.start, payment.date < lastDay.end {
+                day = lastDay.start
+            } else if let interval = calendar.dateInterval(of: .day, for: payment.date) {
+                lastDay = interval
+                day = interval.start
+            } else {
+                day = calendar.startOfDay(for: payment.date)
+                lastDay = nil
             }
+            guard bounds?.contains(day) ?? true else { return }
+            grouped[day, default: []].append(payment)
+        }
+        if query.isEmpty {
+            for payment in payments where passesFilters(payment) { append(payment) }
         } else {
             let folded = Self.folded(query)
             for item in indexedPayments where item.key.contains(folded) && passesFilters(item.payment) {
-                grouped[item.day, default: []].append(item.payment)
+                append(item.payment)
             }
         }
+
         let sections = grouped.keys.sorted(by: >).map { day in
-            let items = (grouped[day] ?? []).newestFirst()
+            let bucket = grouped[day] ?? []
+            // Most buckets are already chronological. Reverse that order to
+            // preserve newest-first and reverse store order for equal dates.
+            let ascending = zip(bucket, bucket.dropFirst()).allSatisfy { $0.0.date <= $0.1.date }
+            let items = ascending ? Array(bucket.reversed()) : bucket.newestFirst()
             let out = items.filter(\.isSpending).sum
-            return DaySection(day: day, payments: items, totalOut: Money(minorUnits: out, currencyCode: currencyCode))
+            return DaySection(day: day, payments: items, totalOut: Money(minorUnits: out, currencyCode: currency))
         }
         daySectionsCache = (key, sections)
         return sections
