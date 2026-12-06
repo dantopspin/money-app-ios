@@ -119,12 +119,12 @@ struct AppTabBar: View {
                 .frame(width: 54, height: 54)
                 .background(isAddMenuOpen ? Palette.ink : Palette.violetText, in: .circle)
         }
+        .accessibilityLabel(isAddMenuOpen ? Text("Close") : Text("Add payment"))
         .buttonStyle(.pressable)
         // The Add, Say and Snap sheets grow out of the + and shrink back into it.
         .matchedTransitionSource(id: ZoomSource.add, in: zoomNamespace ?? glass)
         // A light tap with the bounce: saved. Light, because saving happens many times a day.
         .haptic(.impact(weight: .light), trigger: saves)
-        .accessibilityLabel(isAddMenuOpen ? Text("Close") : Text("Add payment"))
         .accessibilityInputLabels([Text("Add payment"), Text("Add"), Text("Plus")])
     }
 }
