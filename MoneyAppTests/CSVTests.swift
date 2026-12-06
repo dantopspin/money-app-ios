@@ -144,6 +144,23 @@ struct CSVImporterTests {
     }
 }
 
+@MainActor
+struct CSVImportOccurrencesTests {
+    @Test("Statement occurrences are matched one for one")
+    func occurrences() throws {
+        let store = MoneyStore.sample()
+        let card = try #require(store.defaultCard)
+        let row = ImportedRow(date: store.now, minorUnits: 123, isMoneyIn: false, note: "Occurrence fixture", category: .other)
+        store.payments = []
+        #expect(store.newImportRows([row, row], currencyCode: card.currencyCode, cardID: card.id).count == 2)
+        #expect(store.importPayments([row], into: card.id) == 1)
+        #expect(store.newImportRows([row, row], currencyCode: card.currencyCode, cardID: card.id).count == 1)
+        #expect(store.importPayments([row, row], into: card.id) == 1)
+        #expect(store.importPayments([row, row], into: card.id) == 0)
+        #expect(store.importPayments([row, row, row], into: card.id) == 1)
+    }
+}
+
 struct CSVExporterTests {
     @Test("Spreadsheet-safe text is reversible only for marked Koppi exports")
     func safeText() throws {

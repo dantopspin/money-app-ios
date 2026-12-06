@@ -90,10 +90,11 @@ extension MoneyStore {
         // A file that names its own currency is read in that currency, so a row
         // in another one can't go on this card without mixing two currencies
         // into one balance. `importable(_:onto:)` is what the sheet counts.
-        for row in rows where importable(row, onto: code) && !isLikelyCopy(row, currencyCode: code, cardID: cardID) {
+        var additions: [Payment] = []
+        for row in newImportRows(rows, currencyCode: code, cardID: cardID) {
             let money = Money(minorUnits: row.minorUnits, currencyCode: code)
             let kind: Payment.Kind = row.isMoneyIn ? .moneyIn : .moneyOut
-            payments.append(withPlanAmount(Payment(
+            additions.append(withPlanAmount(Payment(
                 kind: kind,
                 amount: money,
                 category: categories(isIncome: kind == .moneyIn).contains(row.category) ? row.category : (kind == .moneyIn ? .income : .other),
@@ -103,8 +104,38 @@ extension MoneyStore {
             )))
             added += 1
         }
+        guard !additions.isEmpty else { return 0 }
+        payments.append(contentsOf: additions)
         persist()
         return added
+    }
+
+    /// Consume one existing occurrence per matching statement row. Repeated
+    /// identical purchases in the same file remain distinct.
+    func newImportRows(_ rows: [ImportedRow], currencyCode code: String, cardID: Card.ID?) -> [ImportedRow] {
+        struct Signature: Hashable {
+            let day: Date
+            let minorUnits: Int
+            let isMoneyIn: Bool
+            let note: String
+        }
+        func key(date: Date, minorUnits: Int, isMoneyIn: Bool, note: String) -> Signature {
+            Signature(day: calendar.startOfDay(for: date), minorUnits: minorUnits, isMoneyIn: isMoneyIn,
+                      note: note.folding(options: .caseInsensitive, locale: .current))
+        }
+        var counts: [Signature: Int] = [:]
+        for payment in payments where (cardID == nil || payment.cardID == cardID) && payment.amount.currencyCode == code && payment.kind != .move {
+            counts[key(date: payment.date, minorUnits: payment.amount.minorUnits, isMoneyIn: payment.kind == .moneyIn, note: payment.note), default: 0] += 1
+        }
+        return rows.filter { row in
+            guard importable(row, onto: code), row.minorUnits > 0 else { return false }
+            let signature = key(date: row.date, minorUnits: row.minorUnits, isMoneyIn: row.isMoneyIn, note: row.note)
+            if let count = counts[signature], count > 0 {
+                counts[signature] = count - 1
+                return false
+            }
+            return true
+        }
     }
 
     /// Whether a row belongs on a card in `code`. A row with no currency of its
