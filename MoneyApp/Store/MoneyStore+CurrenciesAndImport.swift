@@ -105,9 +105,13 @@ extension MoneyStore {
             added += 1
         }
         guard !additions.isEmpty else { return 0 }
-        payments.append(contentsOf: additions)
-        persist()
-        return added
+        do {
+            try commitImportedPayments(additions)
+            return added
+        } catch {
+            saveError = error.localizedDescription
+            return 0
+        }
     }
 
     /// Consume one existing occurrence per matching statement row. Repeated

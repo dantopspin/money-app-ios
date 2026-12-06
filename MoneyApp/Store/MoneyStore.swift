@@ -383,6 +383,25 @@ final class MoneyStore {
         }
     }
 
+    /// Import one batch or restore the prior in-memory state if the disk refuses it.
+    func commitImportedPayments(_ additions: [Payment]) throws {
+        guard !isWriteBlocked else { throw CocoaError(.fileWriteUnknown) }
+        let prior = snapshot
+        payments.append(contentsOf: additions)
+        guard writer != nil else { persist(); return }
+        do {
+            try commitDurably()
+        } catch {
+            // Do not roll back unrelated changes from other tasks: this entire
+            // checkpoint is synchronous on the store actor.
+            payments = prior.payments
+            bills = prior.bills
+            plan = prior.plan
+            persist()
+            throw error
+        }
+    }
+
     private func commitDurably() throws {
         guard !isWriteBlocked, let writer else { throw CocoaError(.fileWriteUnknown) }
         let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)

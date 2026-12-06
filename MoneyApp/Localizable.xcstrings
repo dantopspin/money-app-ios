@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Camera access is off": {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Camera access is off"
+        }
+      },
+      "ru": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Доступ к камере отключён"
+        }
+      },
+      "kk": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Камераға қол жеткізу өшірулі"
+        }
+      }
+    }
+  },
     "Today": {
       "localizations": {
         "en": {

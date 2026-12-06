@@ -184,7 +184,12 @@ struct ImportSheet: View {
         guard let cardID, !store.isWriteBlocked else { return }
         updatePreview()
         withAnimation(.appSmooth) {
-            addedCount = store.importPayments(result?.rows ?? [], into: cardID)
+            let count = store.importPayments(result?.rows ?? [], into: cardID)
+            if count == 0, store.saveError != nil {
+                result = nil
+                errorMessage = "Payments not saved"
+                updatePreview()
+            } else { addedCount = count }
         }
     }
 }
