@@ -5,7 +5,7 @@ import Foundation
 enum CSVExporter {
     static func csv(payments: [Payment], cards: [Card], customCategories: [CustomCategory] = []) -> String {
         let cardNames = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0.name) })
-        var lines = ["Date,Amount,Currency,Type,What for,Card,Description,Destination account,Destination amount,Destination currency"]
+        var lines = ["Date,Amount,Currency,Type,What for,Card,Description,Destination account,Destination amount,Destination currency,Koppi CSV v1"]
         for payment in payments.oldestFirst() {
             let sign = payment.kind == .moneyOut ? "-" : ""
             let fields = [
@@ -20,15 +20,18 @@ enum CSVExporter {
                 payment.destinationAmount.map { plain($0) } ?? "",
                 payment.destinationAmount?.currencyCode ?? "",
             ]
-            lines.append(fields.map(escape).joined(separator: ","))
+            let textColumns: Set<Int> = [4, 5, 6, 7]
+            lines.append((fields.enumerated().map { index, field in
+                escape(textColumns.contains(index) ? protectText(field) : field)
+            } + [""]).joined(separator: ","))
         }
-        return lines.joined(separator: "\n") + "\n"
+        return "\u{FEFF}" + lines.joined(separator: "\r\n") + "\r\n"
     }
 
     static func plain(_ money: Money) -> String {
         let digits = money.fractionDigits
-        let magnitude = abs(money.minorUnits)
-        var scale = 1
+        let magnitude = money.minorUnits.magnitude
+        var scale: UInt = 1
         for _ in 0..<digits { scale *= 10 }
         guard digits > 0 else { return "\(magnitude)" }
         var fraction = "\(magnitude % scale)"
@@ -36,8 +39,23 @@ enum CSVExporter {
         return "\(magnitude / scale).\(fraction)"
     }
 
+    // Escape original apostrophes too, so only our own marked exports can be reversed.
+    static func protectText(_ field: String) -> String {
+        let first = field.drop(while: { $0 == " " }).first
+        if field.hasPrefix("\u{27}") || first.map({ "=+-@\t\r\n".contains($0) }) == true {
+            return "\u{27}" + field
+        }
+        return field
+    }
+
+    static func unprotectText(_ field: String) -> String {
+        guard field.hasPrefix("\u{27}") else { return field }
+        let original = String(field.dropFirst())
+        return protectText(original) == field ? original : field
+    }
+
     static func escape(_ field: String) -> String {
-        guard field.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" }) else { return field }
+        guard field.contains(where: { $0 == "," || $0 == "\"" || $0.isNewline }) else { return field }
         return "\"" + field.replacing("\"", with: "\"\"") + "\""
     }
 

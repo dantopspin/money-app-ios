@@ -1,3 +1,4 @@
+import Foundation
 import CoreTransferable
 import UniformTypeIdentifiers
 
@@ -9,7 +10,7 @@ struct PaymentsCSVFile: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .commaSeparatedText) { file in
-            let url = URL.temporaryDirectory.appending(path: "Payments.csv")
+            let url = URL.temporaryDirectory.appending(path: "Payments-\(UUID().uuidString).csv")
             try CSVExporter.csv(payments: file.payments, cards: file.cards, customCategories: file.customCategories).write(to: url, atomically: true, encoding: .utf8)
             return SentTransferredFile(url)
         }
