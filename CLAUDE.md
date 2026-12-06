@@ -30,6 +30,8 @@ The app's state machines, so you can find them:
 
 - `AppRouter.sheet: AppSheet?`: the window-level sheet (Add, Voice, Snap, Import, Check list).
 - `AppRouter.todayDestination: TodayDestination?`: what Today has pushed (Charts, or Settings as a full page). Settings hides the tab bar; `presentSettings()` closes any sheet and switches to Today first.
+- `TodayView.sheet: TodaySheet?`: Today's one sheet, a card's editor or Add filled in from a Log again pill.
+- Today's stack (`TodayCardStack` with a `hero`): the Today card in front, every card a strip behind it. "To spend" is in the pile only with 2+ cards you live on (`MoneyStore.todayStackSummaries`). The header shows only while a card is raised.
 - `MainTabView.isAddMenuOpen`: the + menu. The + tab never becomes `selectedTab`; picking it toggles the menu. Any sheet opening closes it.
 - `AppRouter.opens`: 1 at launch, +1 per return from the background. Today's number rolls once per open (`rolledForOpen`), from the last figure seen.
 - `OnboardingModel.step: OnboardingStep`: welcome → card → payday → bills → reveal → first payment → reminders → trial. `next()`/`back()` ignore a second tap within 350 ms. The plan is saved (`commit`) when leaving reveal.

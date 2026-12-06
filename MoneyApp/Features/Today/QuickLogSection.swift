@@ -1,0 +1,181 @@
+import SwiftUI
+
+/// Today's "Log again": the payments you make most often, each one tap from saved.
+///
+/// The header names the card the pills save to. With one card you live on it is
+/// plain text; with more it is a small menu (the card's colour, its name, a chevron)
+/// listing those cards with their balances, and the choice is remembered.
+///
+/// A tap logs at once: the pill's press is the one haptic, and Undo ("Logged Coffee
+/// £4.50") stays above the tab bar for 4 s. The row scrolls sideways; a drag that
+/// starts on a pill scrolls and doesn't log, because pills are Buttons. Long-press a
+/// pill to log it to another card just this once, or to change the amount first.
+struct QuickLogSection: View {
+    var isMasked = false
+    /// Opens the Add sheet filled in with this payment, as a new one.
+    let onEditAmount: @MainActor (Payment) -> Void
+    @Environment(MoneyStore.self) private var store
+    @Environment(\.locale) private var locale
+    @AppStorage("today.quickLogCardID") private var storedCardID = ""
+    /// The category badge grows with the pill's words.
+    @ScaledMetric(relativeTo: .body) private var badgeSize: CGFloat = 32
+
+    var body: some View {
+        if let target = store.quickLogTarget(storedID: storedCardID) {
+            let items = store.quickLogItems(currencyCode: target.currencyCode)
+            if !items.isEmpty {
+                VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
+                    header(target: target)
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 8) {
+                            ForEach(items) { item in
+                                pill(item, target: target)
+                            }
+                        }
+                    }
+                    .scrollIndicators(.hidden)
+                    // Pills slide out to the screen's edge instead of stopping at the margin.
+                    .scrollClipDisabled()
+                }
+            }
+        }
+    }
+
+    // MARK: Header
+
+    /// Title and card on one line when they fit; the card goes under the title on a
+    /// narrow screen, in a longer language or at large text sizes.
+    private func header(target: Card) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                title
+                Spacer(minLength: 8)
+                cardControl(target: target)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                title
+                cardControl(target: target)
+            }
+        }
+    }
+
+    private var title: some View {
+        Text("Log again")
+            .font(.sectionTitle)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder
+    private func cardControl(target: Card) -> some View {
+        let cards = store.quickLogCards
+        if cards.count < 2 {
+            Text(target.name)
+                .font(.rowDetail)
+                .foregroundStyle(Palette.iron)
+                .lineLimit(1)
+                .accessibilityLabel(Text("Saved to \(target.name)"))
+        } else {
+            Menu {
+                Picker(selection: selection(default: target.id)) {
+                    ForEach(cards) { card in
+                        Label {
+                            Text(card.name)
+                            Text(balance(of: card))
+                        } icon: {
+                            Image.app("circle.fill")
+                                .foregroundStyle(card.tint.background)
+                        }
+                        .tag(card.id)
+                    }
+                } label: {
+                    Text("Log again to")
+                }
+                .pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(target.tint.background)
+                        .frame(width: 10, height: 10)
+                        .overlay { Circle().strokeBorder(target.tint.border, lineWidth: 0.5) }
+                        .accessibilityHidden(true)
+                    Text(target.name)
+                        .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(1)
+                    Image.app("chevron.down")
+                        .font(.caption)
+                        .foregroundStyle(Palette.iron)
+                        .accessibilityHidden(true)
+                }
+                .padding(.horizontal, 10)
+                .frame(minHeight: Metrics.minTapTarget)
+                .contentShape(.capsule)
+            }
+            .accessibilityLabel(Text("Log again to \(target.name)"))
+            .accessibilityHint(Text("Changes the card Log again saves to"))
+        }
+    }
+
+    private func selection(default id: Card.ID) -> Binding<Card.ID> {
+        Binding {
+            UUID(uuidString: storedCardID) ?? id
+        } set: { newValue in
+            storedCardID = newValue.uuidString
+        }
+    }
+
+    // MARK: Pills
+
+    private func pill(_ item: QuickLogItem, target: Card) -> some View {
+        let payment = item.template
+        let title = store.displayTitle(for: payment)
+        let amount = payment.amount.formatted(locale: locale)
+        let alternatives = store.quickLogAlternatives(for: item, excluding: target.id)
+        return Button {
+            store.quickLog(payment, to: target.id)
+        } label: {
+            HStack(spacing: 8) {
+                Image.app(store.categorySymbol(payment.category))
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.violetText)
+                    .frame(width: badgeSize, height: badgeSize)
+                    .background(Palette.lavender, in: .circle)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.rowTitle)
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                Text(isMasked ? "••••••" : amount)
+                    .font(.rowValue)
+                    .foregroundStyle(Palette.iron)
+                    .lineLimit(1)
+            }
+            .padding(.leading, 6)
+            .padding(.trailing, 14)
+            .frame(minHeight: Metrics.minTapTarget)
+            .background(Palette.paper, in: .capsule)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.pressable)
+        .contextMenu {
+            ForEach(alternatives) { card in
+                Button { store.quickLog(payment, to: card.id) } label: {
+                    Label { Text("Log to \(card.name)") } icon: { Image.app("creditcard") }
+                }
+            }
+            Button {
+                var draft = payment
+                draft.cardID = target.id
+                onEditAmount(draft)
+            } label: {
+                Label { Text("Edit amount") } icon: { Image.app("pencil") }
+            }
+        }
+        .accessibilityLabel(Text(isMasked ? String(localized: "Log \(title) again") : String(localized: "Log \(title), \(amount), to \(target.name) again")))
+        .accessibilityHint(Text("Saves it now. Touch and hold for more."))
+    }
+
+    private func balance(of card: Card) -> String {
+        isMasked ? "••••••" : store.balance(of: card).formatted(locale: locale)
+    }
+}

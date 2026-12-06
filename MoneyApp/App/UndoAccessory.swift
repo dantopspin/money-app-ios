@@ -39,6 +39,7 @@ struct UndoAccessory: View {
         let amount = change.payment.amount.formatted(locale: locale)
         return switch change {
         case .saved: String(localized: "Saved \(amount)")
+        case .quickLogged(let payment): String(localized: "Logged \(store.displayTitle(for: payment)) \(amount)")
         case .deleted: String(localized: "Deleted \(amount)")
         }
     }

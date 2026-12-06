@@ -428,11 +428,11 @@ final class MoneyStore {
         clearNotice()
     }
 
-    func offerUndo(_ change: UndoableChange) {
+    func offerUndo(_ change: UndoableChange, window: Duration = Metrics.undoWindow) {
         lastChange = change
         undoTask?.cancel()
         undoTask = Task { [weak self] in
-            try? await Task.sleep(for: Metrics.undoWindow)
+            try? await Task.sleep(for: window)
             guard !Task.isCancelled else { return }
             self?.lastChange = nil
         }

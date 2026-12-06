@@ -12,6 +12,9 @@ struct TodayAmountView: View {
     let allowance: DailyAllowance
     let currencyCode: String
     var isMasked = false
+    /// On Today's front card: the amount alone, in the card's white, without the
+    /// heading and bar (the card draws its own). The opening roll is the same.
+    var onCard = false
     @Environment(\.locale) private var locale
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(AppRouter.self) private var router
@@ -22,24 +25,28 @@ struct TodayAmountView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(allowance.isOver ? "You're over today" : "You can spend today")
-                .font(.rowTitle)
-                .foregroundStyle(Palette.ink)
-                .id(allowance.isOver)
-                .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
+            if !onCard {
+                Text(allowance.isOver ? "You're over today" : "You can spend today")
+                    .font(.rowTitle)
+                    .foregroundStyle(Palette.ink)
+                    .id(allowance.isOver)
+                    .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
+            }
 
             amountText
-                .font(.heroAmount)
+                .font(onCard ? .entryAmount : .heroAmount)
                 .tracking(-1.0)
-                .foregroundStyle(allowance.isOver ? Palette.over : Palette.ink)
+                .foregroundStyle(primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
                 .contentTransition(isMasked || reduceMotion ? .opacity : .numericText(value: Double(shownAmount)))
                 .animation(reduceMotion ? nil : .appSmooth, value: isMasked)
 
-            TodayBar(progress: allowance.ringProgress, tint: allowance.isOver ? Palette.over : Palette.violet)
-                .animation(reduceMotion ? nil : .appSmooth, value: allowance.ringProgress)
-                .padding(.top, 6)
+            if !onCard {
+                TodayBar(progress: allowance.ringProgress, tint: allowance.isOver ? Palette.over : Palette.violet)
+                    .animation(reduceMotion ? nil : .appSmooth, value: allowance.ringProgress)
+                    .padding(.top, 6)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .animation(reduceMotion ? nil : .appSmooth, value: allowance.isOver)
@@ -59,13 +66,34 @@ struct TodayAmountView: View {
 
     private var shownAmount: Int { openingAmount ?? allowance.remainingToday }
 
+    /// On the card the words stay white when over: red on violet can't be read.
+    /// The heading and the minus sign say it instead.
+    private var primary: Color {
+        if onCard { return Palette.onTodayCard }
+        return allowance.isOver ? Palette.over : Palette.ink
+    }
+
+    private var secondary: Color {
+        if onCard { return Palette.onTodayCardSecondary }
+        return allowance.isOver ? Palette.over : Palette.iron
+    }
+
     private var amountText: Text {
         if isMasked { return Text("••••••") }
-        let color = allowance.isOver ? Palette.over : Palette.ink
-        return BalanceTypography.text(Money(minorUnits: abs(shownAmount), currencyCode: currencyCode),
-                                      locale: locale, primary: color,
-                                      secondary: allowance.isOver ? color : Palette.iron,
-                                      increasedContrast: contrast == .increased)
+        let money = Money(minorUnits: abs(shownAmount), currencyCode: currencyCode)
+        guard onCard, allowance.isOver else {
+            return BalanceTypography.text(money, locale: locale, primary: primary, secondary: secondary,
+                                          increasedContrast: contrast == .increased)
+        }
+        // Over on the card: white can't say it with colour, so a minus sign does.
+        var signed = AttributedString("−")
+        signed.foregroundColor = primary
+        for part in money.balanceParts(locale: locale, showsFraction: true) {
+            var run = AttributedString(part.text)
+            run.foregroundColor = part.subordinate && contrast != .increased ? secondary : primary
+            signed.append(run)
+        }
+        return Text(signed)
     }
 
     /// VoiceOver always hears today's figure, never the starting point of the roll.

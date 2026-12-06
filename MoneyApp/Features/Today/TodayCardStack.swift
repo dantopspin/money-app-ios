@@ -10,7 +10,13 @@ import SwiftUI
 /// rubber band, so it settles with the system physics when you let go). A raised
 /// card's payments slide out from behind it, not in from the edge of the screen.
 /// Editing a card zooms its editor out of that card.
-struct TodayCardStack: View {
+///
+/// With a front card (`hero`, Today's card): every card is a strip behind it, the
+/// aggregate first, and the hero sits in front at full height. The header only
+/// appears while a card is raised (its name, Edit, Done); the hero steps away
+/// meanwhile and comes back with the deck. Without one, the original layout:
+/// the aggregate's full face on top, the cards' strips under it.
+struct TodayCardStack<Hero: View>: View {
     let cards: [CardSummary]
     var flows: [UUID: CardCycleFlow] = [:]
     var isMasked = false
@@ -19,6 +25,9 @@ struct TodayCardStack: View {
     @Binding var raised: CardFilter?
     let onNewCard: @MainActor () -> Void
     let onEdit: @MainActor (CardFilter) -> Void
+    private let hero: Hero?
+    /// The hero's own height, measured: it grows with Dynamic Type and its words.
+    @State private var heroHeight: CGFloat = 220
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -39,6 +48,49 @@ struct TodayCardStack: View {
     @State private var assembly = 0
     @Environment(AppRouter.self) private var router
 
+    init(
+        cards: [CardSummary],
+        flows: [UUID: CardCycleFlow] = [:],
+        isMasked: Bool = false,
+        stretch: StackStretch,
+        zoom: Namespace.ID,
+        raised: Binding<CardFilter?>,
+        onNewCard: @escaping @MainActor () -> Void,
+        onEdit: @escaping @MainActor (CardFilter) -> Void,
+        @ViewBuilder hero: () -> Hero
+    ) {
+        self.init(cards: cards, flows: flows, isMasked: isMasked, stretch: stretch, zoom: zoom,
+                  raised: raised, onNewCard: onNewCard, onEdit: onEdit, heroView: hero())
+    }
+
+    fileprivate init(
+        cards: [CardSummary],
+        flows: [UUID: CardCycleFlow],
+        isMasked: Bool,
+        stretch: StackStretch,
+        zoom: Namespace.ID,
+        raised: Binding<CardFilter?>,
+        onNewCard: @escaping @MainActor () -> Void,
+        onEdit: @escaping @MainActor (CardFilter) -> Void,
+        heroView: Hero?
+    ) {
+        self.cards = cards
+        self.flows = flows
+        self.isMasked = isMasked
+        self.stretch = stretch
+        self.zoom = zoom
+        _raised = raised
+        self.onNewCard = onNewCard
+        self.onEdit = onEdit
+        hero = heroView
+    }
+
+    private var hasHero: Bool { hero != nil }
+    /// Only the original layout gives the aggregate an always-full face.
+    private var aggregateHasFace: Bool { hasAggregate && !hasHero }
+    /// Everything in the pile, the hero included: depth, scale and fan-out count it.
+    private var pileCount: Int { cards.count + (hasHero ? 1 : 0) }
+
     private var cardHeight: CGFloat { dynamicTypeSize.isAccessibilitySize ? max(360, scaledCardHeight * 1.30) : min(scaledCardHeight, 300) }
     private var peek: CGFloat { dynamicTypeSize.isAccessibilitySize ? max(104, min(scaledPeek * 1.35, 170)) : min(scaledPeek, 96) }
     /// Where the other cards wait while one is raised: under its payments.
@@ -48,10 +100,16 @@ struct TodayCardStack: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            header
+            if !hasHero || raised != nil {
+                header
+                    .transition(.appRise)
+            }
             ZStack(alignment: .top) {
                 ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                     cardButton(card, index: index)
+                }
+                if let hero {
+                    heroLayer(hero)
                 }
                 if let panel {
                     // Panel appears only after the deck has cleared its destination.
@@ -76,6 +134,7 @@ struct TodayCardStack: View {
             panel = raised
             assembleIfArriving()
         }
+        .animation(reduceMotion ? nil : .appSmooth, value: raised == nil)
         .onChange(of: raised) { _, target in choreograph(to: target) }
         .onChange(of: reduceMotion) { _, _ in choreograph(to: raised) }
     }
@@ -142,9 +201,10 @@ struct TodayCardStack: View {
                 height: cardHeight,
                 peek: peek,
                 isExpanded: displayed == card.id,
-                showsFullFace: displayed == card.id || card.id == .all,
+                showsFullFace: displayed == card.id || (card.id == .all && aggregateHasFace),
                 flow: cycleFlow(for: card),
-                isMasked: isMasked
+                isMasked: isMasked,
+                aggregateKeepsFace: aggregateHasFace
             )
         }
         .buttonStyle(.cardPressable)
@@ -162,11 +222,42 @@ struct TodayCardStack: View {
                     Label { Text("Edit card") } icon: { Image.app("pencil") }
                 }
             }
+            // With a hero there's no header at rest, so New card lives here.
+            if hasHero, raised == nil {
+                Button { onNewCard() } label: {
+                    Label { Text("New card") } icon: { Image.app("plus") }
+                }
+            }
         }
         .accessibilityLabel(Text(card.name))
         .accessibilityValue(Text(accessibilityValue(for: card)))
         .accessibilityHint(raised == card.id ? Text("Puts the card back") : Text("Shows its payments"))
         .accessibilityAddTraits(raised == card.id ? .isSelected : [])
+    }
+
+    /// In front at rest, read first by VoiceOver. While a card is raised it steps
+    /// back and fades under the tucked cards, and returns with the deck.
+    private func heroLayer(_ hero: Hero) -> some View {
+        let isAway = displayed != nil
+        return hero
+            // Its own height, never the deck's: the deck's height is built from this
+            // measurement, so a hero that filled what it was offered would grow forever.
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
+            .scaleEffect(isAway && !reduceMotion ? 0.97 : 1, anchor: .top)
+            .opacity(isAway ? 0 : 1)
+            .offset(y: heroTop)
+            .animation(reduceMotion ? .appSmooth : .appCard, value: displayed)
+            .zIndex(isAway ? 0 : Double(cards.count) + 1)
+            .allowsHitTesting(!isAway)
+            .accessibilityHidden(isAway)
+            .accessibilitySortPriority(Double(cards.count) + 1)
+            .modifier(StackAssembly(trigger: assembly, index: cards.count, reduceMotion: reduceMotion))
+    }
+
+    private var heroTop: CGFloat {
+        guard displayed != nil else { return CGFloat(cards.count) * (peek + spread) }
+        return tuckedTop + CGFloat(max(0, cards.count - 1)) * peek
     }
 
     private func cycleFlow(for card: CardSummary) -> CardCycleFlow? {
@@ -185,8 +276,8 @@ struct TodayCardStack: View {
     /// others tucked under the payments, each a little smaller.
     private func placement(of card: CardSummary, index: Int) -> (top: CGFloat, scale: CGFloat, z: Double) {
         guard let raised = displayed else {
-            let scale = CardStackLayout.restScale(index: index, count: cards.count, isAggregate: card.id == .all, flat: reduceMotion || dynamicTypeSize.isAccessibilitySize)
-            let top = CardStackLayout.restTop(index: index, hasAggregate: hasAggregate, height: cardHeight, peek: peek, spread: spread)
+            let scale = CardStackLayout.restScale(index: index, count: pileCount, isAggregate: card.id == .all && aggregateHasFace, flat: reduceMotion || dynamicTypeSize.isAccessibilitySize)
+            let top = CardStackLayout.restTop(index: index, hasAggregate: aggregateHasFace, height: cardHeight, peek: peek, spread: spread)
             return (top, scale, Double(index))
         }
         if card.id == raised { return (0, 1, 100) }
@@ -200,7 +291,7 @@ struct TodayCardStack: View {
     /// or while a card is raised.
     private var spread: CGFloat {
         guard !reduceMotion, displayed == nil, raised == nil else { return 0 }
-        return CardStackLayout.accordion(offset: stretch.offset, interacting: stretch.isInteracting, peek: peek, count: cards.count)
+        return CardStackLayout.accordion(offset: stretch.offset, interacting: stretch.isInteracting, peek: peek, count: pileCount)
     }
 
     /// Matches `CardEditorTarget.id`, so the editor zooms out of this card.
@@ -212,8 +303,11 @@ struct TodayCardStack: View {
     }
 
     private var stackHeight: CGFloat {
-        if displayed == nil { return CardStackLayout.restHeight(count: cards.count, hasAggregate: hasAggregate, height: cardHeight, peek: peek) }
-        let tail = (hasAggregate && displayed != .all ? cardHeight : compactHeight) + CGFloat(max(0, cards.count - 2)) * peek
+        if displayed == nil {
+            if hasHero { return CGFloat(cards.count) * peek + heroHeight }
+            return CardStackLayout.restHeight(count: cards.count, hasAggregate: hasAggregate, height: cardHeight, peek: peek)
+        }
+        let tail = (aggregateHasFace && displayed != .all ? cardHeight : compactHeight) + CGFloat(max(0, cards.count - 2)) * peek
         return cards.count > 1 ? tuckedTop + tail : cardHeight + 12 + paymentsHeight
     }
 
@@ -345,6 +439,9 @@ struct StackCardFace: View {
     let showsFullFace: Bool
     var flow: CardCycleFlow? = nil
     var isMasked = false
+    /// The original layout's aggregate never folds to a strip, so it skips the mask.
+    /// Behind Today's card it is a strip like the others and needs it.
+    var aggregateKeepsFace = true
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var scheme
@@ -442,7 +539,7 @@ struct StackCardFace: View {
                     .accessibilityHidden(!showsFullFace)
                 }
                 .frame(width: geometry.size.width, height: height, alignment: .topLeading)
-                .modifier(StackForegroundMask(isAggregate: isAggregate, scale: surfaceScale))
+                .modifier(StackForegroundMask(isAggregate: isAggregate && aggregateKeepsFace, scale: surfaceScale))
 
                 if contrast != .increased {
                     // A restrained white highlight is separate from the tint's contrast edge.
@@ -558,5 +655,22 @@ extension CardCycleFlow {
         }
         let incoming = Money(minorUnits: income, currencyCode: currencyCode).formatted(locale: locale, showsFraction: false)
         return String(localized: "This cycle · +\(incoming) in · −\(outgoing) out")
+    }
+}
+
+extension TodayCardStack where Hero == EmptyView {
+    /// The original stack, without a front card.
+    init(
+        cards: [CardSummary],
+        flows: [UUID: CardCycleFlow] = [:],
+        isMasked: Bool = false,
+        stretch: StackStretch,
+        zoom: Namespace.ID,
+        raised: Binding<CardFilter?>,
+        onNewCard: @escaping @MainActor () -> Void,
+        onEdit: @escaping @MainActor (CardFilter) -> Void
+    ) {
+        self.init(cards: cards, flows: flows, isMasked: isMasked, stretch: stretch, zoom: zoom,
+                  raised: raised, onNewCard: onNewCard, onEdit: onEdit, heroView: nil)
     }
 }

@@ -85,6 +85,18 @@ final class AddPaymentModel {
         original = payment
     }
 
+    /// A new payment that starts as a copy of `template`: Today's Log again → Edit amount.
+    /// Its amount, category, card and note are filled in; it is dated when the sheet
+    /// starts and saved as a new payment, never over the one it was copied from.
+    convenience init(template: Payment) {
+        self.init(editing: nil, currencyCode: template.amount.currencyCode)
+        input = AmountInput(money: template.amount)
+        category = template.category
+        hasManualCategory = true
+        cardID = template.cardID
+        note = template.note
+    }
+
     /// When the sheet appears. The store isn't known any earlier: a new payment takes
     /// its clock, its card, and that currency's decimals. One being edited keeps its own.
     func start(in store: MoneyStore) {

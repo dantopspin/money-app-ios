@@ -1,0 +1,205 @@
+import SwiftUI
+
+/// Today's front card in the stack: what you can spend today, on a deep violet card
+/// with the same finish as the cards behind it (gradient, sheen, highlight, elevation).
+///
+/// "Today" and the days to payday, the amount (it rolls once per open, as before),
+/// what it means, a bar of today's money left, then spent and the daily amount.
+/// White words on `Palette.todayCard`, which stays deep in Dark Mode; the violet
+/// glow under it is far fainter there (`Metrics.todayCardGlowDark`).
+struct TodayCard: View {
+    let allowance: DailyAllowance
+    let currencyCode: String
+    let daysUntilPayday: Int
+    var isMasked = false
+    @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+
+            TodayAmountView(allowance: allowance, currencyCode: currencyCode, isMasked: isMasked, onCard: true)
+                .padding(.top, 14)
+                .accessibilityHidden(true)
+
+            Text(caption)
+                .font(.rowDetail)
+                .foregroundStyle(secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 4)
+                .id(allowance.isOver)
+                .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
+
+            if allowance.isEstimate {
+                Text("Estimate · Funds held until foreign-currency rates are available.")
+                    .font(.caption)
+                    .foregroundStyle(secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 4)
+            }
+
+            Spacer(minLength: 18)
+
+            bar
+            footer
+                .padding(.top, 8)
+        }
+        .foregroundStyle(Palette.onTodayCard)
+        .padding(.horizontal, 22)
+        .padding(.vertical, 20)
+        .frame(maxWidth: .infinity, minHeight: 220, alignment: .topLeading)
+        .background { surface }
+        .animation(reduceMotion ? nil : .appSmooth, value: allowance.isOver)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(spokenSummary))
+    }
+
+    // MARK: Parts
+
+    private var header: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                title
+                Spacer(minLength: 8)
+                daysPill
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                title
+                daysPill
+            }
+        }
+    }
+
+    private var title: some View {
+        Text(allowance.isOver ? "You're over today" : "Today")
+            .font(.rowValue)
+            .lineLimit(2)
+    }
+
+    private var daysPill: some View {
+        Text(daysText)
+            .font(.caption)
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Palette.onTodayCard.opacity(0.16), in: .capsule)
+    }
+
+    private var bar: some View {
+        Capsule()
+            .fill(Palette.onTodayCard.opacity(0.22))
+            .frame(height: 6)
+            .overlay(alignment: .leading) {
+                GeometryReader { proxy in
+                    Capsule()
+                        .fill(Palette.onTodayCard)
+                        .frame(width: proxy.size.width * allowance.ringProgress)
+                }
+            }
+            .clipShape(.capsule)
+            .animation(reduceMotion ? nil : .appSmooth, value: allowance.ringProgress)
+            .accessibilityHidden(true)
+    }
+
+    private var footer: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                spentText
+                Spacer(minLength: 8)
+                dailyText
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                spentText
+                dailyText
+            }
+        }
+        .font(.rowDetail)
+        .foregroundStyle(secondary)
+    }
+
+    private var spentText: some View {
+        Text(isMasked ? String(localized: "•••••• spent") : String(localized: "\(format(allowance.spentToday)) spent"))
+            .lineLimit(1)
+    }
+
+    private var dailyText: some View {
+        Text(isMasked ? String(localized: "•••••• a day") : String(localized: "\(format(allowance.dailyAmount)) a day"))
+            .lineLimit(1)
+    }
+
+    /// The tint's finish, built on `todayCard` instead of a card tint: a gradient
+    /// toned toward obsidian (darker only, so white words keep their contrast), the
+    /// sheen's two shoulders, the white highlight and the shared elevation.
+    private var surface: some View {
+        let shape = RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+        let increased = contrast == .increased
+        let toned = Palette.todayCard.mix(with: Palette.obsidian, by: increased ? 0 : 0.085, in: .device)
+        let shoulder = increased ? Color.clear : Palette.todayCard.mix(with: Palette.obsidian, by: scheme == .dark ? 0.07 : 0.055, in: .device)
+        return shape
+            .fill(LinearGradient(colors: [Palette.todayCard, toned], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .overlay {
+                shape.fill(LinearGradient(stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: shoulder, location: 0.24),
+                    .init(color: .clear, location: 0.43),
+                    .init(color: shoulder, location: 0.64),
+                    .init(color: .clear, location: 1)
+                ], startPoint: .topLeading, endPoint: .bottomTrailing))
+            }
+            .overlay {
+                shape.strokeBorder(CardSurfaceStyle.highlight, lineWidth: 1)
+                    .opacity(increased ? 0 : 1)
+            }
+            .modifier(CardElevation())
+            .shadow(color: Palette.todayCard.opacity(scheme == .dark ? Metrics.todayCardGlowDark : Metrics.todayCardGlowLight), radius: 22, y: 12)
+    }
+
+    // MARK: Words
+
+    /// Increase Contrast: every word in full white.
+    private var secondary: Color {
+        contrast == .increased ? Palette.onTodayCard : Palette.onTodayCardSecondary
+    }
+
+    private var daysText: String {
+        switch daysUntilPayday {
+        case ...0: String(localized: "Payday today")
+        case 1: String(localized: "Payday tomorrow")
+        default: String(localized: "\(daysUntilPayday) days to payday")
+        }
+    }
+
+    private var caption: String {
+        guard allowance.isOver else { return String(localized: "left to spend today") }
+        guard let tomorrow = allowance.tomorrowAmount else { return String(localized: "Payday is next. Nothing more to share out today.") }
+        if isMasked { return String(localized: "Tomorrow you can spend ••••••.") }
+        return String(localized: "Tomorrow you can spend \(format(tomorrow)).")
+    }
+
+    private var spokenSummary: String {
+        guard !isMasked else { return String(localized: "Today, hidden") }
+        let left = format(abs(allowance.remainingToday))
+        let opening = allowance.isOver
+            ? String(localized: "Over today by \(left)")
+            : String(localized: "You can spend \(left) today")
+        let details = String(localized: "\(format(allowance.spentToday)) spent, \(format(allowance.dailyAmount)) a day")
+        let tail = allowance.isOver ? caption : daysText
+        return "\(opening). \(details). \(tail)"
+    }
+
+    private func format(_ minorUnits: Int) -> String {
+        Money(minorUnits: minorUnits, currencyCode: currencyCode).formatted(locale: locale)
+    }
+}
+
+#Preview {
+    VStack(spacing: 24) {
+        TodayCard(allowance: DailyAllowance(dailyAmount: 63_737, spentToday: 450, daysLeft: 27, tomorrowAmount: nil), currencyCode: "USD", daysUntilPayday: 27)
+        TodayCard(allowance: DailyAllowance(dailyAmount: 5_385, spentToday: 7_225, daysLeft: 13, tomorrowAmount: 4_985), currencyCode: "GBP", daysUntilPayday: 13)
+    }
+    .padding()
+    .environment(AppRouter())
+}
