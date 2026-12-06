@@ -16,6 +16,7 @@ struct OwnedThingEditorSheet: View {
         NavigationStack {
             Form {
                 TextField("Name, like Savings pot or Car", text: $draft.name)
+                    .limitLength($draft.name, to: TextLimit.name)
                     .focused($isNameFocused)
                     .textInputAutocapitalization(.sentences)
                 TextField("What it's worth", value: $draft.value, format: .number)

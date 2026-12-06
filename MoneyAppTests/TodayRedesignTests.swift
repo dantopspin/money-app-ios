@@ -204,4 +204,47 @@ struct TodayRedesignTests {
         let back = luminance(Double(red), Double(green), Double(blue))
         return (max(front, back) + 0.05) / (min(front, back) + 0.05)
     }
+
+    // MARK: Audit fixes
+
+    @Test("A pill keeps its identity after it's logged, and its place while Today is up")
+    func pillsHoldStill() {
+        let card = Card(name: "Everyday", currencyCode: "GBP", tint: .berry, openingBalance: 100_000)
+        let coffee = spend("Coffee", 450, card: card, daysAgo: 1)
+        let lunch = spend("Lunch", 1_200, card: card, daysAgo: 2)
+        let before = QuickLogRanking.items(from: [coffee, coffee, lunch].enumerated().map { i, p in
+            Payment(amount: p.amount, category: p.category, cardID: p.cardID, note: p.note, date: p.date.addingTimeInterval(Double(-i)))
+        }, currencyCode: "GBP", now: now, calendar: calendar)
+        let pinned = before.map(\.id)
+        // Lunch logged three more times now outranks Coffee…
+        let after = QuickLogRanking.items(from: [coffee, coffee, lunch, lunch, lunch, lunch], currencyCode: "GBP", now: now, calendar: calendar)
+        #expect(after.first?.template.note == "Lunch")
+        // …but on screen the order holds, and identities match across the log.
+        #expect(QuickLogSection.ordered(after, by: pinned).map(\.id) == pinned)
+        #expect(Set(after.map(\.id)) == Set(pinned))
+    }
+
+    @Test("A bill paid on Today keeps its place until Today next appears")
+    func paidBillsHoldTheirPlace() {
+        let day: (Int) -> Date = { self.calendar.date(byAdding: .day, value: $0, to: self.now) ?? self.now }
+        var rent = Bill(name: "Rent", amount: money(200_000), dueDate: day(1))
+        let utilities = Bill(name: "Utilities", amount: money(120_000), dueDate: day(5))
+        let pinned = [rent.id, utilities.id]
+        rent.paidOn = now
+        let shown = BillsDueSection.shown(pinned: pinned, due: [utilities], all: [rent, utilities])
+        #expect(shown.map(\.name) == ["Rent", "Utilities"])
+        #expect(shown.first?.isPaid == true)
+        let phone = Bill(name: "Phone", amount: money(2_400), dueDate: day(8))
+        #expect(BillsDueSection.shown(pinned: pinned, due: [utilities, phone], all: [rent, utilities, phone]).map(\.name) == ["Rent", "Utilities", "Phone"])
+    }
+
+    @Test("Names and notes stop at their limits without splitting a character")
+    func textLimits() {
+        let long = String(repeating: "Ä", count: 50) + "👩‍👩‍👧"
+        #expect(TextLimit.clamped(long, to: TextLimit.name).count == TextLimit.name)
+        #expect(TextLimit.clamped("Rent", to: TextLimit.name) == "Rent")
+        let emoji = String(repeating: "👩‍👩‍👧", count: 130)
+        #expect(TextLimit.clamped(emoji, to: TextLimit.note) == String(repeating: "👩‍👩‍👧", count: TextLimit.note))
+    }
 }
+

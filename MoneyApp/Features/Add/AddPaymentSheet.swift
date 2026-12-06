@@ -244,6 +244,7 @@ struct AddPaymentSheet: View {
                     .foregroundStyle(Palette.iron)
                     .accessibilityHidden(true)
                 TextField("Add a note", text: $model.note)
+                    .limitLength($model.note, to: TextLimit.note)
                     .focused($isNoteFocused)
                     .font(.rowDetail)
                     .submitLabel(.done)

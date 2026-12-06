@@ -17,12 +17,19 @@ struct QuickLogSection: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
     @AppStorage("today.quickLogCardID") private var storedCardID = ""
+    /// The pills' order when Today appeared. Logging one makes it more frequent and
+    /// could move it ahead of the one beside it, so a quick second tap would land on
+    /// a different payment; the order is held until Today next appears.
+    @State private var pinned: [String] = []
     /// The category badge grows with the pill's words.
     @ScaledMetric(relativeTo: .body) private var badgeSize: CGFloat = 32
+    /// A long note is cut short at this width so a pill never outgrows the screen;
+    /// the amount beside it is never cut.
+    @ScaledMetric(relativeTo: .body) private var titleMaxWidth: CGFloat = 150
 
     var body: some View {
         if let target = store.quickLogTarget(storedID: storedCardID) {
-            let items = store.quickLogItems(currencyCode: target.currencyCode)
+            let items = QuickLogSection.ordered(store.quickLogItems(currencyCode: target.currencyCode), by: pinned)
             if !items.isEmpty {
                 VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
                     header(target: target)
@@ -37,8 +44,27 @@ struct QuickLogSection: View {
                     // Pills slide out to the screen's edge instead of stopping at the margin.
                     .scrollClipDisabled()
                 }
+                .onAppear { pin() }
+                .onChange(of: storedCardID) { pin() }
             }
         }
+    }
+
+    private func pin() {
+        guard let target = store.quickLogTarget(storedID: storedCardID) else { pinned = []; return }
+        pinned = store.quickLogItems(currencyCode: target.currencyCode).map(\.id)
+    }
+
+    /// `items` in the pinned order; anything new goes after, in ranking order.
+    static func ordered(_ items: [QuickLogItem], by pinned: [String]) -> [QuickLogItem] {
+        guard !pinned.isEmpty else { return items }
+        return items.enumerated()
+            .sorted { a, b in
+                let first = pinned.firstIndex(of: a.element.id) ?? pinned.count + a.offset
+                let second = pinned.firstIndex(of: b.element.id) ?? pinned.count + b.offset
+                return first < second
+            }
+            .map(\.element)
     }
 
     // MARK: Header
@@ -145,10 +171,14 @@ struct QuickLogSection: View {
                     .font(.rowTitle)
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: titleMaxWidth, alignment: .leading)
+                    .fixedSize(horizontal: true, vertical: false)
                 Text(isMasked ? "••••••" : amount)
                     .font(.rowValue)
                     .foregroundStyle(Palette.iron)
                     .lineLimit(1)
+                    .fixedSize()
             }
             .padding(.leading, 6)
             .padding(.trailing, 14)
@@ -158,6 +188,10 @@ struct QuickLogSection: View {
         }
         .buttonStyle(.pressable)
         .contextMenu {
+            // The card a tap uses, named here too, then the others for just this once.
+            Button { store.quickLog(payment, to: target.id) } label: {
+                Label { Text("Log to \(target.name)") } icon: { Image.app("checkmark") }
+            }
             ForEach(alternatives) { card in
                 Button { store.quickLog(payment, to: card.id) } label: {
                     Label { Text("Log to \(card.name)") } icon: { Image.app("creditcard") }

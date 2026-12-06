@@ -29,7 +29,12 @@ struct TodayCardStack<Hero: View>: View {
     /// A payment that just landed: its card dips and shows the amount, the hero gives.
     private let impact: StackImpact?
     /// The hero's own height, measured: it grows with Dynamic Type and its words.
-    @State private var heroHeight: CGFloat = 220
+    /// Nil until measured; the first layout uses `heroSeed` instead of a fixed guess.
+    @State private var measuredHeroHeight: CGFloat?
+    /// Today's card at the current text size, before it's measured: close enough that
+    /// the first measurement doesn't move what's below the stack.
+    @ScaledMetric(relativeTo: .body) private var heroSeed: CGFloat = 226
+    private var heroHeight: CGFloat { measuredHeroHeight ?? heroSeed }
     /// Each card's own count of hits, so only the card paid from dips (a shared
     /// trigger would replay on every card whenever the hit moved between them).
     @State private var hits: [CardFilter: Int] = [:]
@@ -106,7 +111,14 @@ struct TodayCardStack<Hero: View>: View {
     private var pileCount: Int { cards.count + (hasHero ? 1 : 0) }
 
     private var cardHeight: CGFloat { dynamicTypeSize.isAccessibilitySize ? max(360, scaledCardHeight * 1.30) : min(scaledCardHeight, 300) }
-    private var peek: CGFloat { dynamicTypeSize.isAccessibilitySize ? max(104, min(scaledPeek * 1.35, 170)) : min(scaledPeek, 96) }
+    private var basePeek: CGFloat { dynamicTypeSize.isAccessibilitySize ? max(104, min(scaledPeek * 1.35, 170)) : min(scaledPeek, 96) }
+    /// Behind Today's card, more than four strips share four strips' height, so a
+    /// long list of cards doesn't push today's number and bills off the first screen.
+    /// Each still shows its name and stays one tap away; pulling the page fans them.
+    private var peek: CGFloat {
+        CardStackLayout.stripPeek(base: basePeek, count: cards.count, tightens: hasHero,
+                                  floor: dynamicTypeSize.isAccessibilitySize ? basePeek * 0.7 : 36)
+    }
     /// Where the other cards wait while one is raised: under its payments.
     private var tuckedTop: CGFloat { cardHeight + 12 + paymentsHeight + 16 }
     private var hasAggregate: Bool { cards.first?.id == .all }
@@ -244,8 +256,6 @@ struct TodayCardStack<Hero: View>: View {
         }
         .buttonStyle(.cardPressable)
         .matchedTransitionSource(id: ZoomSource.card(editorID(of: card)), in: zoom)
-        // Scale only the horizontal axis; the visible strip and touch height stay intact.
-        .scaleEffect(x: position.scale, y: 1, anchor: .top)
         // Leans with the phone; deeper cards lean less.
         .modifier(CardTilt(depth: raised == card.id ? 0 : max(0, pileCount - 1 - index)))
         // A payment from this card: it dips under the hit and springs back.
@@ -287,15 +297,16 @@ struct TodayCardStack<Hero: View>: View {
             // Its own height, never the deck's: the deck's height is built from this
             // measurement, so a hero that filled what it was offered would grow forever.
             .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredHeroHeight = $0 }
             .modifier(CardTilt(depth: 0))
             // Gives a little as a payment lands, then springs back.
             .modifier(StackHit(trigger: heroHits, kind: .give, reduceMotion: reduceMotion))
             .scaleEffect(isAway && !reduceMotion ? 0.97 : 1, anchor: .top)
             // Gone quickly, so it never lingers as a see-through card under the tucked ones.
-            .animation(reduceMotion ? nil : .appSnappy) { $0.opacity(isAway ? 0 : 1) }
+            .animation(.appSnappy) { $0.opacity(isAway ? 0 : 1) }
             .offset(y: heroTop)
-            .animation(reduceMotion ? .appSmooth : .appCard, value: displayed)
+            // Reduce Motion: it fades (above) but doesn't slide.
+            .animation(reduceMotion ? nil : .appCard, value: displayed)
             .zIndex(isAway ? 0 : Double(cards.count) + 1)
             .allowsHitTesting(!isAway)
             .accessibilityHidden(isAway)
@@ -387,7 +398,9 @@ struct TodayCardStack<Hero: View>: View {
             moveDeck()
             return
         }
-        withAnimation(.appSnappy, completionCriteria: .logicallyComplete) {
+        // Leaving is quicker than arriving (appPress vs appSmooth), so putting a card
+        // back starts moving the deck sooner.
+        withAnimation(.appPress, completionCriteria: .logicallyComplete) {
             panel = nil
         } completion: {
             guard motionGeneration == generation, raised == target else { return }
@@ -422,6 +435,13 @@ enum CardStackLayout {
         guard interacting else { return 0 }
         let cap = min(5, peek * 0.10, 18 / depth)
         return -cap * offset / (100 + offset)
+    }
+
+    /// How much of each strip shows: the full `base` up to four strips, then four
+    /// strips' worth shared between them, never less than `floor`.
+    static func stripPeek(base: CGFloat, count: Int, tightens: Bool, floor: CGFloat) -> CGFloat {
+        guard tightens, count > 4 else { return base }
+        return max(floor, base * 4 / CGFloat(count))
     }
 
     static func compactHeight(height: CGFloat, peek: CGFloat) -> CGFloat {
@@ -476,7 +496,11 @@ struct StackAssembly: ViewModifier {
     /// Each card's turn. Never 0, not even the first card's: a keyframe that takes no
     /// time gives an offset that isn't a number, and the card loses its whole layout.
     static func wait(index: Int) -> TimeInterval {
-        max(1.0 / 120, Double(index) * 0.06)
+        // 60, 50, 40, 35 ms between cards, then 30: the deck gathers pace as it fills,
+        // rather than ticking in even steps.
+        let gaps: [TimeInterval] = [0.06, 0.05, 0.04, 0.035]
+        let total = (0..<max(0, index)).reduce(0.0) { sum, step in sum + (step < gaps.count ? gaps[step] : 0.03) }
+        return max(1.0 / 120, total)
     }
 
     @KeyframesBuilder<Values>
@@ -509,8 +533,8 @@ struct StackCardFace: View {
     /// Behind Today's card it is a strip like the others and needs it.
     var aggregateKeepsFace = true
     /// How much narrower the stack draws this card about its centre (deeper cards
-    /// are a little narrower). The words are inset to make up for it, so they line
-    /// up with Today's card in front.
+    /// are a little narrower). Only the card's shape narrows; its words keep their
+    /// size and sit `Metrics.cardContentInset` from the edges of the card in front.
     var widthScale: CGFloat = 1
     /// The amount's own width, measured: a strip's amount ends on the shared edge.
     @State private var amountWidth: CGFloat = 0
@@ -537,21 +561,16 @@ struct StackCardFace: View {
     /// are the app's standard card corners (`Metrics.cardRadius`, continuous, as in
     /// `CardSurfaceStyle`), not flattened ovals.
     private var foldedShape: RoundedRectangle {
-        StackCardFace.foldedShape(scale: surfaceScale)
+        StackCardFace.foldedShape(scale: surfaceScale, widthScale: widthScale)
     }
 
-    /// The side inset, in this card's own coordinates, that puts its words
-    /// `Metrics.cardContentInset` in from the edges of a full-width card after the
-    /// stack draws this one `widthScale` narrower about its centre.
-    static func sideInset(cardWidth: CGFloat, widthScale: CGFloat) -> CGFloat {
-        let edge = Metrics.cardContentInset
-        guard widthScale > 0, widthScale < 1 else { return edge }
-        return max(0, cardWidth / 2 - (cardWidth / 2 - edge) / widthScale)
-    }
-
-    static func foldedShape(scale: CGFloat) -> RoundedRectangle {
+    /// The card's shape, drawn at full size and squeezed to `scale` of its height and
+    /// `widthScale` of its width. Its corners are pre-stretched by both, so after the
+    /// squeeze they are the standard card corners (`Metrics.cardRadius`, continuous).
+    static func foldedShape(scale: CGFloat, widthScale: CGFloat = 1) -> RoundedRectangle {
         RoundedRectangle(
-            cornerSize: CGSize(width: Metrics.cardRadius, height: Metrics.cardRadius / max(scale, 0.01)),
+            cornerSize: CGSize(width: Metrics.cardRadius / max(widthScale, 0.01),
+                               height: Metrics.cardRadius / max(scale, 0.01)),
             style: .continuous
         )
     }
@@ -566,8 +585,10 @@ struct StackCardFace: View {
             // Every card's words sit `Metrics.cardContentInset` in from the edges of the
             // card in front, whatever this card's width scale: names line up with
             // "Today", amounts end where Today's days-to-payday pill ends.
-            let inset = StackCardFace.sideInset(cardWidth: geometry.size.width, widthScale: widthScale)
+            let inset = Metrics.cardContentInset
             let width = max(1, geometry.size.width - inset * 2)
+            // The narrowed card's sides, for the strokes drawn at their real size.
+            let narrowing = geometry.size.width * (1 - widthScale) / 2
             let vertical = dynamicTypeSize.isAccessibilitySize
             let compactScale: CGFloat = vertical ? 0.60 : 0.48
             let nameHeight = vertical ? peek * 0.55 : peek
@@ -579,9 +600,9 @@ struct StackCardFace: View {
                     .overlay {
                         // The tint's own sheen, sliding with the phone's tilt.
                         MovingSheen(shoulder: contrast == .increased ? .clear : card.tint.surfaceSheenColor(dark: scheme == .dark),
-                                    cornerSize: CGSize(width: Metrics.cardRadius, height: Metrics.cardRadius / max(surfaceScale, 0.01)))
+                                    cornerSize: foldedShape.cornerSize)
                     }
-                    .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
+                    .scaleEffect(x: widthScale, y: surfaceScale, anchor: .top)
                     .modifier(CardElevation(compact: !isExpanded))
                     .modifier(TiltShadow())
 
@@ -613,6 +634,9 @@ struct StackCardFace: View {
                         .animation(reduceMotion ? nil : .appSmooth, value: card.balance.minorUnits)
                         .frame(width: width, height: showsFullFace ? balanceHeight : peek, alignment: .leading)
                         .scaleEffect(showsFullFace ? 1 : compactScale, anchor: .leading)
+                        // A strip's amount is placed by its measured width; not drawn for the
+                        // one layout pass before that, so it never flashes at the far edge.
+                        .opacity(amountWidth == 0 && !showsFullFace && !vertical ? 0 : 1)
                         .offset(
                             // In a strip the amount ends on the trailing edge (anchor and
                             // alignment stay leading, so raising a card only scales and
@@ -654,7 +678,7 @@ struct StackCardFace: View {
                     .accessibilityHidden(!showsFullFace)
                 }
                 .frame(width: geometry.size.width, height: height, alignment: .topLeading)
-                .modifier(StackForegroundMask(isAggregate: isAggregate && aggregateKeepsFace, scale: surfaceScale))
+                .modifier(StackForegroundMask(isAggregate: isAggregate && aggregateKeepsFace, scale: surfaceScale, widthScale: widthScale))
 
                 // The edges are drawn at the strip's real height, not squeezed: a
                 // squeezed stroke thins its top edge (the bevel's highlight) to a third.
@@ -663,6 +687,7 @@ struct StackCardFace: View {
                     RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
                         .strokeBorder(CardSurfaceStyle.highlight, lineWidth: 1)
                         .frame(height: visibleHeight)
+                        .padding(.horizontal, narrowing)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
@@ -670,12 +695,14 @@ struct StackCardFace: View {
                 RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
                     .strokeBorder(edge, lineWidth: card.tint == .bone ? 1 : 0.5)
                     .frame(height: visibleHeight)
+                    .padding(.horizontal, narrowing)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
             .frame(width: geometry.size.width, height: height, alignment: .topLeading)
             .animation(.appSmooth, value: isMasked)
             .animation(reduceMotion ? nil : .appCard, value: showsFullFace)
+            .animation(reduceMotion ? nil : .appCard, value: widthScale)
             .animation(reduceMotion ? .appSmooth : .appCard, value: isExpanded)
         }
         .frame(height: height)
@@ -695,10 +722,11 @@ struct StackCardFace: View {
                     .font(.rowDetail)
                     .accessibilityHidden(true)
             }
+            // Cut short rather than shrunk, so every strip's name is the same size.
             Text(card.name)
                 .font(.rowTitle)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .truncationMode(.tail)
         }
         .foregroundStyle(card.tint.foreground)
     }
@@ -715,14 +743,15 @@ struct StackCardFace: View {
 private struct StackForegroundMask: ViewModifier {
     let isAggregate: Bool
     let scale: CGFloat
+    var widthScale: CGFloat = 1
 
     func body(content: Content) -> some View {
         if isAggregate {
             content
         } else {
             content.mask(alignment: .top) {
-                StackCardFace.foldedShape(scale: scale)
-                    .scaleEffect(x: 1, y: scale, anchor: .top)
+                StackCardFace.foldedShape(scale: scale, widthScale: widthScale)
+                    .scaleEffect(x: widthScale, y: scale, anchor: .top)
             }
         }
     }
@@ -800,25 +829,29 @@ struct StackImpact: Equatable {
 }
 
 /// The hit a payment makes: the card paid from dips 3 pt, Today's card gives to 97.5%,
-/// then each springs back with a trace of bounce. Nothing moves with Reduce Motion;
-/// the numbers still change, and the Undo accessory says what happened.
+/// then each springs back. Springs on a stored value (`appPress` in, `appCard` back),
+/// so a quick run of payments picks up from wherever the card is instead of
+/// restarting. Nothing moves with Reduce Motion; the numbers still change, and the
+/// Undo accessory says what happened.
 struct StackHit: ViewModifier {
     enum Kind { case dip, give }
     let trigger: Int
     let kind: Kind
     let reduceMotion: Bool
+    @State private var amount = 0.0
 
     func body(content: Content) -> some View {
-        content.keyframeAnimator(initialValue: 0.0, trigger: trigger) { view, amount in
-            view
-                .offset(y: kind == .dip ? amount * 3 : 0)
-                .scaleEffect(kind == .give ? 1 - amount * 0.025 : 1)
-        } keyframes: { _ in
-            KeyframeTrack {
-                SpringKeyframe(reduceMotion ? 0 : 1, duration: 0.08, spring: Spring(duration: 0.08, bounce: 0))
-                SpringKeyframe(0, duration: 0.4, spring: Spring(duration: 0.4, bounce: 0.3))
+        content
+            .offset(y: kind == .dip ? amount * 3 : 0)
+            .scaleEffect(kind == .give ? 1 - amount * 0.025 : 1)
+            .onChange(of: trigger) {
+                guard !reduceMotion else { return }
+                withAnimation(.appPress) {
+                    amount = 1
+                } completion: {
+                    withAnimation(.appCard) { amount = 0 }
+                }
             }
-        }
     }
 }
 
@@ -829,7 +862,8 @@ struct ImpactTag: View {
     var body: some View {
         Text(text)
             .font(.caption)
-            .foregroundStyle(Palette.over)
+            // Ink, not red: spending isn't an error. Red stays for "over".
+            .foregroundStyle(Palette.ink)
             .lineLimit(1)
             .padding(.horizontal, 8)
             .padding(.vertical, 4)

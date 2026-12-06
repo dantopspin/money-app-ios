@@ -47,6 +47,7 @@ struct CardEditorSheet: View {
 
                 Section {
                     TextField("Name, like Everyday or Cash", text: $model.name)
+                        .limitLength($model.name, to: TextLimit.name)
                         .focused($isNameFocused)
                         .textInputAutocapitalization(.words)
                         .submitLabel(.done)
@@ -56,7 +57,8 @@ struct CardEditorSheet: View {
                 Section {
                     if !model.isEditing {
                         TextField("Money on it now", value: $model.openingBalance, format: .number)
-                            .keyboardType(.decimalPad)
+                            // With a minus key: a credit card starts owing (−1 240).
+                            .keyboardType(.numbersAndPunctuation)
                             .focused($isBalanceFocused)
                             .id("openingBalance")
                     }
