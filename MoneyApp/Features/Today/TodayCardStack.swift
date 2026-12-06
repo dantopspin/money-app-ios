@@ -758,7 +758,7 @@ private struct RaisedCardPayments: View {
     @Environment(MoneyStore.self) private var store
 
     var body: some View {
-        let payments = Array(store.payments.filter { filter.includes($0) }.newestFirst().prefix(3))
+        let payments = store.recentPayments(for: filter)
         VStack(alignment: .leading, spacing: 0) {
             Text("Recent payments")
                 .font(.sectionTitle)

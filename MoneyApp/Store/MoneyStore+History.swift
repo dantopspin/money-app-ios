@@ -8,6 +8,7 @@ extension MoneyStore {
     struct IndexedPayment {
         let payment: Payment
         let key: String
+        let day: Date
     }
 
     struct DaySectionsKey: Equatable {
@@ -28,7 +29,8 @@ extension MoneyStore {
     /// thousand payments that was 224 ms a keystroke, against an 8 ms frame.
     private var indexedPayments: [IndexedPayment] {
         // Read the inputs before the cache hit, so Observation still tracks them.
-        let (payments, cards) = (self.payments, self.cards)
+        let (payments, cards, calendar) = (self.payments, self.cards, self.calendar)
+        _ = customCategories
         if let cached = searchIndexCache, cached.revision == revision { return cached.value }
 
         var cardNames: [Card.ID: String] = [:]
@@ -57,7 +59,7 @@ extension MoneyStore {
                 // keystroke on the scan the index replaced.
                 payment.destinationCardID.flatMap { cardNames[$0] } ?? "",
             ]
-            value.append(IndexedPayment(payment: payment, key: Self.folded(parts.joined(separator: "\u{1F}"))))
+            value.append(IndexedPayment(payment: payment, key: Self.folded(parts.joined(separator: "\u{1F}")), day: calendar.startOfDay(for: payment.date)))
         }
         searchIndexCache = (revision, value)
         return value
@@ -73,6 +75,7 @@ extension MoneyStore {
     func daySections(matching search: String, tokens: [HistoryToken] = [], filter: HistoryFilter, range: HistoryDateRange? = nil) -> [DaySection] {
         let query = search.trimmingCharacters(in: .whitespaces)
         let payments = self.payments
+        _ = (cards, customCategories, calendar, plan)
         let key = DaySectionsKey(revision: revision, query: query, tokens: tokens, filter: filter, range: range)
         // The body runs this again on every pass, with the same arguments.
         if let cached = daySectionsCache, cached.key == key { return cached.value }
@@ -82,20 +85,18 @@ extension MoneyStore {
             return range?.contains(payment.date, calendar: calendar) ?? true
         }
 
-        let matching: [Payment]
+        var grouped: [Date: [Payment]] = [:]
         if query.isEmpty {
-            // Nothing is being searched, so the search index isn't needed. Building
-            // it here charged every saved payment for a search nobody ran: it took
-            // the first draw after a change from 42 ms to 142 ms.
-            matching = payments.filter(passesFilters)
+            // No search index work on the ordinary History screen.
+            for payment in payments where passesFilters(payment) {
+                grouped[calendar.startOfDay(for: payment.date), default: []].append(payment)
+            }
         } else {
             let folded = Self.folded(query)
-            matching = indexedPayments.compactMap { item in
-                guard passesFilters(item.payment) else { return nil }
-                return item.key.contains(folded) ? item.payment : nil
+            for item in indexedPayments where item.key.contains(folded) && passesFilters(item.payment) {
+                grouped[item.day, default: []].append(item.payment)
             }
         }
-        let grouped = Dictionary(grouping: matching) { calendar.startOfDay(for: $0.date) }
         let sections = grouped.keys.sorted(by: >).map { day in
             let items = (grouped[day] ?? []).newestFirst()
             let out = items.filter(\.isSpending).sum
