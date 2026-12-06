@@ -6,7 +6,7 @@ import Foundation
 /// Runs silently, so the automation doesn't interrupt the person at the till.
 struct CatchApplePayIntent: AppIntent {
     static let title: LocalizedStringResource = "Catch an Apple Pay payment"
-    static let description = IntentDescription("Money Pro: puts a card payment in the Check list to confirm later. Set up a Wallet transaction automation.")
+    static let description = IntentDescription("Koppi Pro: puts a card payment in the Check list to confirm later. Set up a Wallet transaction automation.")
     static let isDiscoverable = true
 
     @Parameter(title: "Amount")
@@ -43,7 +43,10 @@ struct CatchApplePayIntent: AppIntent {
         // straight into a money amount.
         let decimal = Decimal(string: String(amount)) ?? Decimal(amount)
         let typed = currencyCode?.trimmingCharacters(in: .whitespaces).uppercased()
-        let code = (typed?.count == 3 ? typed : nil)
+        if let typed, !typed.isEmpty, !Locale.commonISOCurrencyCodes.contains(typed) {
+            throw CocoaError(.validationMissingMandatoryProperty)
+        }
+        let code = (typed?.isEmpty == false ? typed : nil)
             ?? store.defaultCard?.currencyCode
             ?? store.currencyCode
         guard let money = Money.checked(major: decimal, currencyCode: code), money.minorUnits > 0,

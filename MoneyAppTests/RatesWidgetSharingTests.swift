@@ -93,6 +93,15 @@ struct CurrencyConversionTests {
 }
 
 struct WidgetSnapshotTests {
+    @Test("Unconfigured widget never exposes an allowance")
+    func unconfigured() {
+        var snapshot = WidgetSnapshot.placeholder
+        snapshot.hasPlan = false
+        let presentation = WidgetSnapshot.presentation(snapshot, at: .now, calendar: .current)
+        #expect(presentation.snapshot == nil)
+        #expect(!presentation.isCycleOver)
+    }
+
     @Test("At midnight the widget switches to tomorrow's number on its own")
     func rollsOver() throws {
         let calendar = Calendar(identifier: .gregorian)

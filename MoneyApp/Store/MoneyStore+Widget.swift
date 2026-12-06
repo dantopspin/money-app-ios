@@ -23,14 +23,16 @@ extension MoneyStore {
             },
             nextBillDue: nextBill?.dueDate,
             cycleEnd: plan.end,
-            isEstimate: today.isEstimate
+            isEstimate: today.isEstimate,
+            hasPlan: !cards.isEmpty
         )
     }
 
     /// Writes the widget's numbers and asks WidgetKit to redraw, only when they changed.
     func publishWidgetSnapshot() {
         guard !isWriteBlocked else { return }
-        let snapshot = widgetSnapshot
+        var snapshot = widgetSnapshot
+        if !UserDefaults.standard.bool(forKey: "hasFinishedOnboarding") { snapshot.hasPlan = false }
         guard snapshot != (lastWidgetSnapshot ?? WidgetSnapshot.load()) else { return }
         do {
             try snapshot.save()

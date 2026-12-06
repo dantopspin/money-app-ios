@@ -318,3 +318,20 @@ struct ReminderRequestTests {
         #expect(ids.contains("morning") == morning)
     }
 }
+
+@MainActor
+struct ApplePayCaptureDedupTests {
+    @Test("Immediate repeated Apple Pay capture is idempotent")
+    func repeatCapture() throws {
+        let store = MoneyStore.sample()
+        let card = try #require(store.defaultCard)
+        store.checkItems = []
+        let amount = Money(minorUnits: 450, currencyCode: card.currencyCode)
+        #expect(store.catchPayment(amount: amount, merchant: "Coffee"))
+        #expect(store.catchPayment(amount: amount, merchant: " coffee "))
+        #expect(store.checkItems.count == 1)
+        store.now = store.now.addingTimeInterval(6)
+        #expect(store.catchPayment(amount: amount, merchant: "Coffee"))
+        #expect(store.checkItems.count == 2)
+    }
+}

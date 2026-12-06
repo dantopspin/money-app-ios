@@ -30,7 +30,7 @@ struct LogPaymentIntent: AppIntent {
             return .result(dialog: "I didn't catch an amount. Try \"coffee 4.50\".")
         }
         guard store.saveSpoken(items, cardID: cardID) else {
-            return .result(dialog: "I couldn't save those payments. Open Money to check your cards and amounts.")
+            return .result(dialog: "I couldn't save those payments. Open Koppi to check your cards and amounts.")
         }
         try await store.commitInBackground(scheduleSharing: true)
         let left = Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode)
