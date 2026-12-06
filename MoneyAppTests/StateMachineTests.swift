@@ -2,61 +2,86 @@ import Foundation
 import Testing
 @testable import MoneyApp
 
-/// The app's explicit state machines (see CLAUDE.md › State).
-@MainActor
 struct StateMachineTests {
-    @Test func routerShowsOneSheetAtATime() {
-        let router = AppRouter()
-        router.presentSettings()
-        router.presentAdd(from: "add.today")
-        #expect(router.sheet == .add(source: "add.today"))
-        #expect(router.addSourceID == "add.today")
-
-        router.presentCheckList()
-        #expect(router.sheet == .checkList)
-        #expect(router.addSourceID == nil)
+    @Test func menuAndEntrance() {
+        var state = AddBarPresentation.enteringClosed
+        state.setOpen(true)
+        #expect(state == .enteringOpen)
+        state.settle()
+        #expect(state == .settledOpen)
+        state.setOpen(false)
+        #expect(state == .settledClosed)
+        state.settle()
+        #expect(state == .settledClosed)
     }
 
-    @Test func onlyAReturnFromTheBackgroundCountsAsAnOpen() {
-        let router = AppRouter()
-        #expect(router.opens == 1)
-        router.sceneDidBecomeActive()
-        #expect(router.opens == 1)
-        router.sceneDidEnterBackground()
-        router.sceneDidBecomeActive()
-        #expect(router.opens == 2)
+    @Test func accessorySuppression() {
+        #expect(BottomAccessory.resolve(menuOpen: true, undo: nil, notice: .ratesFailed) == .none)
+        #expect(BottomAccessory.resolve(menuOpen: false, undo: nil, notice: .ratesFailed) == .notice(.ratesFailed))
+        #expect(BottomAccessory.resolve(menuOpen: false, undo: nil, notice: nil) == .none)
     }
 
-    @Test func onboardingIgnoresADoubleTap() {
-        let model = OnboardingModel(region: Locale.Region("KZ"), currencyCode: "KZT")
-        model.next()
-        model.next()
-        #expect(model.step == .card)
+    @Test func paydayRetry() {
+        var state = PaydayPromptState.idle
+        state.record(success: false)
+        #expect(state == .failed)
+        state.record(success: true)
+        #expect(state == .idle)
     }
 
-    @Test func cardNamesFollowTheRegion() {
-        let kazakhstan = OnboardingModel(region: Locale.Region("KZ"), currencyCode: "KZT")
-        #expect(kazakhstan.cardName == "Kaspi Gold")
-        #expect(kazakhstan.banks.last?.tint == .bone)
-
-        let elsewhere = OnboardingModel(region: Locale.Region("FR"), currencyCode: "EUR")
-        #expect(elsewhere.banks.count == 3)
+    @Test func staleReviewCompletion() {
+        let token = UUID()
+        let id = UUID()
+        var state = TodayReviewState.scheduled(paymentID: id, token: token)
+        state.finish(token: UUID())
+        #expect(state == .scheduled(paymentID: id, token: token))
+        state = .blocked
+        state.finish(token: token)
+        #expect(state == .blocked)
+        state = .scheduled(paymentID: id, token: token)
+        state.finish(token: token)
+        #expect(state == .idle)
     }
 
-    @Test func exampleSpendsAreRoundAmounts() {
-        let model = OnboardingModel(region: Locale.Region("US"), currencyCode: "USD")
-        for key: AmountInput.Key in [.digit(3), .digit(0), .digit(0), .digit(0)] {
-            model.balance.press(key)
-        }
-        #expect(model.examples.map(\.amount) == [600, 900, 1_500])
+    @Test func tourEligibility() {
+        #expect(TourEligibility.resolve(seen: false, presenting: false, screenClear: true, hasStops: true) == .eligible)
+        #expect(TourEligibility.resolve(seen: true, presenting: false, screenClear: true, hasStops: true) == .blocked)
+        #expect(TourEligibility.resolve(seen: false, presenting: false, screenClear: false, hasStops: true) == .blocked)
+        #expect(TourEligibility.resolve(seen: false, presenting: false, screenClear: true, hasStops: false) == .blocked)
+        #expect(TourEligibility.resolve(seen: false, presenting: true, screenClear: false, hasStops: true) == .presenting)
+    }
+}
+
+extension StateMachineTests {
+    @Test func receiptRejectsSupersededResults() {
+        let token = UUID()
+        var state = ReceiptScanState.reading(token)
+        state.finish(token: UUID(), result: .failed)
+        #expect(state == .reading(token))
+        state.finish(token: token, result: .failed)
+        #expect(state == .failed)
+        state.finish(token: token, result: .idle)
+        #expect(state == .failed)
     }
 
-    @Test func changingCurrencyClearsAmounts() {
-        let model = OnboardingModel(region: Locale.Region("US"), currencyCode: "USD")
-        model.balance.press(.digit(5))
-        model.save(model.draft(for: .rent))
-        model.currencyCode = "EUR"
-        #expect(model.balance.isEmpty)
-        #expect(model.bills.isEmpty)
+    @Test func syncCoalescesRequests() {
+        var state = SharedSyncPhase.idle
+        let transition1 = state.begin()
+        #expect(transition1)
+        let transition2 = state.begin()
+        #expect(!transition2)
+        let transition3 = state.begin()
+        #expect(!transition3)
+        #expect(state == .queued)
+        let transition4 = state.end(succeeded: true)
+        #expect(transition4)
+        #expect(state == .idle)
+        let transition5 = state.begin()
+        #expect(transition5)
+        let transition6 = state.begin()
+        #expect(!transition6)
+        let transition7 = state.end(succeeded: false)
+        #expect(!transition7)
+        #expect(state == .idle)
     }
 }

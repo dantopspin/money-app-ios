@@ -18,7 +18,7 @@ struct ChartsView: View {
     }
 
     var body: some View {
-        let model = ChartsModel(store: store, offset: offset, customRange: customRange)
+        let model = store.chartsModel(offset: offset, customRange: customRange)
 
         List {
             Section {

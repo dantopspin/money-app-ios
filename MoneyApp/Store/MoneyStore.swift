@@ -60,6 +60,10 @@ final class MoneyStore {
     /// `allowance`, `forecast` and balances many times per change (every key press
     /// in Add); with this they're worked out once per change instead.
     @ObservationIgnored var revision = 0
+    @ObservationIgnored var chartsCache: (revision: Int, offset: Int, range: HistoryDateRange?, value: ChartsModel)?
+    @ObservationIgnored var todaySummariesCache: (revision: Int, locale: Locale, value: [CardSummary], ids: [CardFilter])?
+    @ObservationIgnored var quickLogCache: (revision: Int, values: [String: [Int: [QuickLogItem]]])?
+    @ObservationIgnored var recentPaymentsCache: (revision: Int, values: [CardFilter: [Payment]])?
     @ObservationIgnored var allowanceCache: (revision: Int, value: DailyAllowance)?
     @ObservationIgnored var forecastCache: (revision: Int, value: PaydayForecast)?
     @ObservationIgnored var cardCycleFlowsCache: (revision: Int, value: [UUID: CardCycleFlow])?

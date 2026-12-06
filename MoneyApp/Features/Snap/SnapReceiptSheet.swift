@@ -13,16 +13,17 @@ struct SnapReceiptSheet: View {
     @Environment(\.locale) private var locale
     @State private var photoItem: PhotosPickerItem?
     @State private var isCameraPresented = false
-    @State private var isReading = false
+    @State private var scanState = ReceiptScanState.idle
+    private var isReading: Bool { scanState.isReading }
+    private var reading: ReceiptReading? { scanState.reading }
+    private var failed: Bool { scanState == .failed }
     @State private var scanTask: Task<Void, Never>?
     @State private var scanGeneration = UUID()
     @State private var cameraDenied = false
     @Environment(\.openURL) private var openURL
-    @State private var reading: ReceiptReading?
     @State private var merchant = ""
     @State private var total: Decimal?
     @State private var category: SpendCategory = .groceries
-    @State private var failed = false
     @State private var savedTicks = 0
     @State private var cardID: Card.ID?
     @State private var saveFailure: String?
@@ -179,15 +180,13 @@ struct SnapReceiptSheet: View {
         scanGeneration = UUID()
         scanTask?.cancel()
         scanTask = nil
-        isReading = false
+        if scanState.isReading { scanState = .idle }
     }
 
     private func beginScan(_ load: @escaping @MainActor () async throws -> Data?) {
         cancelScan()
         let token = scanGeneration
-        isReading = true
-        failed = false
-        reading = nil
+        scanState = .reading(token)
         scanTask = Task {
             do {
                 guard let data = try await load() else { throw CocoaError(.fileReadCorruptFile) }
@@ -195,14 +194,12 @@ struct SnapReceiptSheet: View {
                 await read(data, token: token)
             } catch {
                 guard !Task.isCancelled, scanGeneration == token else { return }
-                failed = true
-                isReading = false
+                scanState.finish(token: token, result: .failed)
             }
         }
     }
 
     private func read(_ data: Data, token: UUID) async {
-        defer { if scanGeneration == token { isReading = false } }
         let code = currencyCode
         let digits = CurrencyInfo.fractionDigits(for: code)
         do {
@@ -210,11 +207,11 @@ struct SnapReceiptSheet: View {
             guard await PurchaseManager.hasActiveProEntitlement() else { throw ProAccessError.subscriptionRequired }
             guard !Task.isCancelled, scanGeneration == token else { return }
             guard result.total != nil || result.merchant != nil else {
-                failed = true
+                scanState.finish(token: token, result: .failed)
                 return
             }
             withAnimation(.appSmooth) {
-                reading = result
+                scanState.finish(token: token, result: .ready(result))
                 merchant = result.merchant ?? ""
                 total = result.total.map { Money(minorUnits: $0, currencyCode: code).decimalValue }
                 category = SpokenPaymentParser.guessCategory(for: merchant.lowercased())
@@ -224,10 +221,10 @@ struct SnapReceiptSheet: View {
             guard !Task.isCancelled, scanGeneration == token else { return }
             await purchases.refreshEntitlements()
             guard !Task.isCancelled, scanGeneration == token else { return }
-            reading = nil
+            scanState.finish(token: token, result: .idle)
         } catch {
             guard !Task.isCancelled, scanGeneration == token else { return }
-            failed = true
+            scanState.finish(token: token, result: .failed)
         }
     }
 
@@ -238,7 +235,7 @@ struct SnapReceiptSheet: View {
     private func saveIfEntitled() async {
         guard await PurchaseManager.hasActiveProEntitlement() else {
             await purchases.refreshEntitlements()
-            reading = nil
+            scanState = .idle
             return
         }
         guard let amount = checkedTotal, let cardID = selectedCard?.id else { return }

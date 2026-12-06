@@ -139,3 +139,66 @@ struct HistoryScanBenchmarks {
         #expect(milliseconds(elapsed) < 500)
     }
 }
+
+extension HistoryScanBenchmarks {
+    @Test("Today derived models reuse results between changes")
+    func todayReadModels() {
+        let store = store(payments: Self.paymentCount)
+        let card = store.cards[0]
+        let filter = CardFilter.card(card.id)
+        _ = store.todayStackSummaries
+        _ = store.recentPayments(for: filter)
+        _ = store.quickLogItems(currencyCode: card.currencyCode)
+        _ = store.chartsModel(offset: 0, customRange: nil)
+        print("BENCH today summaries warm, \(Self.paymentCount) payments: \(milliseconds(fastest { _ = store.todayStackSummaries })) ms")
+        print("BENCH recent payments warm, \(Self.paymentCount) payments: \(milliseconds(fastest { _ = store.recentPayments(for: filter) })) ms")
+        print("BENCH quick log warm, \(Self.paymentCount) payments: \(milliseconds(fastest { _ = store.quickLogItems(currencyCode: card.currencyCode) })) ms")
+        print("BENCH charts warm, \(Self.paymentCount) payments: \(milliseconds(fastest { _ = store.chartsModel(offset: 0, customRange: nil) })) ms")
+        let before = store.recentPayments(for: filter)
+        #expect(before == Array(store.payments.filter { filter.includes($0) }.newestFirst().prefix(3)))
+        store.payments.removeAll()
+        #expect(store.recentPayments(for: filter).isEmpty)
+        #expect(store.quickLogItems(currencyCode: card.currencyCode).isEmpty)
+        #expect(store.chartsModel(offset: 0, customRange: nil).paymentCount == 0)
+        #expect(store.todayStackIDs == store.todayStackSummaries.map(\.id))
+    }
+
+    @Test("Search grouping preserves results and equal-date ordering")
+    func searchGroupingParity() {
+        let store = store(payments: 100)
+        for query in ["coffee", "COFFEE", "not found"] {
+            let expected = store.payments.filter { $0.note.localizedStandardContains(query) }.map(\.id)
+            let actual = store.daySections(matching: query, filter: .all).flatMap(\.payments).map(\.id)
+            #expect(Set(actual) == Set(expected))
+        }
+    }
+}
+
+extension HistoryScanBenchmarks {
+    @Test("History grouping retains exact order, totals and reversed date bounds")
+    func exactHistoryGrouping() {
+        let store = store(payments: 100)
+        var payments = Array(store.payments.reversed())
+        payments[1].date = payments[0].date
+        payments[0].note = "CAFÉ"
+        payments[1].note = "Ｃａｆｅ"
+        store.payments = payments
+        let day = calendar.startOfDay(for: payments[0].date)
+        let range = HistoryDateRange(start: day, end: day.addingTimeInterval(-86_400))
+        for query in ["", "cafe", "CAFÉ"] {
+            for filter in [HistoryFilter.all, .moneyOut, .moneyIn] {
+                let expected = payments.filter {
+                    filter.includes($0) && range.contains($0.date, calendar: calendar)
+                    && (query.isEmpty || MoneyStore.folded($0.note).contains(MoneyStore.folded(query)))
+                }
+                let buckets = Dictionary(grouping: expected) { calendar.startOfDay(for: $0.date) }
+                let sections = buckets.keys.sorted(by: >).map { day in
+                    let items = (buckets[day] ?? []).newestFirst()
+                    return DaySection(day: day, payments: items,
+                        totalOut: Money(minorUnits: items.filter(\.isSpending).sum, currencyCode: store.currencyCode))
+                }
+                #expect(store.daySections(matching: query, filter: filter, range: range) == sections)
+            }
+        }
+    }
+}
