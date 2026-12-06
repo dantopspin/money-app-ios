@@ -34,6 +34,9 @@ struct TodayCardStack<Hero: View>: View {
     /// trigger would replay on every card whenever the hit moved between them).
     @State private var hits: [CardFilter: Int] = [:]
     @State private var heroHits = 0
+    /// The pile's size, for where a finger is on it.
+    @State private var pileSize: CGSize = .zero
+    @Environment(\.deviceTilt) private var tilt
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -137,6 +140,17 @@ struct TodayCardStack<Hero: View>: View {
             // VoiceOver reads by height in the pile: the raised card, its payments, then
             // the tucked ones (`accessibilitySortPriority` = z), not left-to-right order.
             .accessibilityElement(children: .contain)
+            // A finger on the pile leans it toward the touch, like pressing on a real
+            // card: the sheen and shadow follow. It lets go as you scroll or lift.
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { pileSize = $0 }
+            .gesture(TouchLean { location in
+                guard let tilt, !reduceMotion else { return }
+                if let location {
+                    tilt.press(at: location, in: pileSize)
+                } else {
+                    withAnimation(.appCard) { tilt.release() }
+                }
+            })
         }
         .onAppear {
             displayed = raised
@@ -275,7 +289,8 @@ struct TodayCardStack<Hero: View>: View {
             // Gives a little as a payment lands, then springs back.
             .modifier(StackHit(trigger: heroHits, kind: .give, reduceMotion: reduceMotion))
             .scaleEffect(isAway && !reduceMotion ? 0.97 : 1, anchor: .top)
-            .opacity(isAway ? 0 : 1)
+            // Gone quickly, so it never lingers as a see-through card under the tucked ones.
+            .animation(reduceMotion ? nil : .appSnappy) { $0.opacity(isAway ? 0 : 1) }
             .offset(y: heroTop)
             .animation(reduceMotion ? .appSmooth : .appCard, value: displayed)
             .zIndex(isAway ? 0 : Double(cards.count) + 1)
@@ -292,9 +307,11 @@ struct TodayCardStack<Hero: View>: View {
         return impact.label
     }
 
+    /// At rest, in front of the strips. While a card is raised it slides in behind
+    /// the last tucked card, so it disappears under it rather than beside it.
     private var heroTop: CGFloat {
         guard displayed != nil else { return CGFloat(cards.count) * (peek + spread) }
-        return tuckedTop + CGFloat(max(0, cards.count - 1)) * peek
+        return tuckedTop + CGFloat(max(0, cards.count - 2)) * peek
     }
 
     private func cycleFlow(for card: CardSummary) -> CardCycleFlow? {
@@ -353,16 +370,25 @@ struct TodayCardStack<Hero: View>: View {
         motionGeneration += 1
         let generation = motionGeneration
         let animation: Animation = reduceMotion ? .appSmooth : .appCard
-        withAnimation(.appSnappy, completionCriteria: .logicallyComplete) {
-            panel = nil
-        } completion: {
-            guard motionGeneration == generation, raised == target else { return }
+        let moveDeck = {
             withAnimation(reduceMotion ? nil : animation, completionCriteria: .logicallyComplete) {
                 displayed = target
             } completion: {
                 guard motionGeneration == generation, raised == target, displayed == target, let target else { return }
                 withAnimation(.appSmooth) { panel = target }
             }
+        }
+        // Nothing to clear first (raising from rest): the deck moves on the tap,
+        // instead of waiting out a fade of a panel that isn't there.
+        guard panel != nil else {
+            moveDeck()
+            return
+        }
+        withAnimation(.appSnappy, completionCriteria: .logicallyComplete) {
+            panel = nil
+        } completion: {
+            guard motionGeneration == generation, raised == target else { return }
+            moveDeck()
         }
     }
 

@@ -38,8 +38,22 @@ struct StackAliveTests {
     @Test("Held still in a new position, the cards settle back to level")
     func recentres() {
         let held = SIMD2(0.0, -0.7)
-        let shown = run([held] + Array(repeating: SIMD2(0.25, -0.5), count: 600)).shown
+        let shown = run([held] + Array(repeating: SIMD2(0.25, -0.5), count: 1_200)).shown
         #expect(abs(shown.x) < 0.05 && abs(shown.y) < 0.05)
+    }
+
+    @Test("A finger leans the pile toward it, and letting go puts it back")
+    func pressLeans() {
+        let tilt = DeviceTilt()
+        #expect(!tilt.isLive)
+        tilt.press(at: CGPoint(x: 300, y: 100), in: CGSize(width: 300, height: 400))
+        #expect(abs(tilt.leanX - DeviceTilt.pressStrength) < 0.001)
+        #expect(abs(tilt.leanY + DeviceTilt.pressStrength / 2) < 0.001)
+        #expect(tilt.isLive)
+        tilt.press(at: CGPoint(x: 900, y: -900), in: CGSize(width: 300, height: 400))
+        #expect(tilt.leanX <= 1 && tilt.leanY >= -1)
+        tilt.release()
+        #expect(tilt.leanX == 0 && tilt.leanY == 0 && !tilt.isLive)
     }
 
     @Test("Shown values are rounded, so a tremor doesn't redraw")

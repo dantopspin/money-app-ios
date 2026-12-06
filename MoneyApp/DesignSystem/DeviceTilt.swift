@@ -1,9 +1,11 @@
 import CoreMotion
 import Observation
 import SwiftUI
+import UIKit
 
-/// How far the phone is tilted from the way it's being held, −1…1 on each axis.
-/// Cards lean with it, their sheen slides and their shadow falls away (`CardTilt`,
+/// How far the phone is tilted from the way it's being held, −1…1 on each axis,
+/// plus where a finger is pressing on the pile (`press`). Cards lean with the sum
+/// (`leanX`, `leanY`), their sheen slides and their shadow falls away (`CardTilt`,
 /// `MovingSheen`, `TiltShadow`), so the stack reads as objects under one light.
 ///
 /// Gravity, not attitude: no permission prompt, no compass, and it doesn't drift.
@@ -18,11 +20,41 @@ final class DeviceTilt {
     private(set) var x: Double = 0
     /// Top edge toward you is positive.
     private(set) var y: Double = 0
+    /// A finger on the pile, −1…1 from its centre; zero when nothing touches it.
+    private(set) var press = SIMD2<Double>(0, 0)
+
+    /// What the cards follow: the phone's tilt and a finger's press together.
+    var leanX: Double { min(1, max(-1, x + press.x)) }
+    var leanY: Double { min(1, max(-1, y + press.y)) }
+    /// Something is leaning the cards: the sensor is on or a finger is down.
+    var isLive: Bool { isRunning || press != .zero }
+
+    /// How strongly a press leans the pile; less than a full tilt, like a fingertip.
+    static let pressStrength = 0.8
+
+    /// A finger at `location` in a pile of `size`. The first contact eases in
+    /// (`appPress`), so the card settles under the finger instead of snapping.
+    func press(at location: CGPoint, in size: CGSize) {
+        guard size.width > 0, size.height > 0 else { return }
+        let point = SIMD2(Double(location.x / size.width) * 2 - 1, Double(location.y / size.height) * 2 - 1)
+        let target = SIMD2(min(1, max(-1, point.x)), min(1, max(-1, point.y))) * Self.pressStrength
+        if press == .zero {
+            withAnimation(.appPress) { press = target }
+        } else {
+            press = target
+        }
+    }
+
+    /// The finger lifted or the touch became a scroll. Callers animate it back
+    /// with `appCard`, the stack's own follow-through.
+    func release() {
+        press = .zero
+    }
 
     @ObservationIgnored private let manager = CMMotionManager()
     @ObservationIgnored private var rest: SIMD2<Double>?
     @ObservationIgnored private var smoothed = SIMD2<Double>(0, 0)
-    @ObservationIgnored private(set) var isRunning = false
+    private(set) var isRunning = false
 
     /// Starts or stops the updates; calling it again with the same value does nothing.
     func setRunning(_ running: Bool) {
@@ -53,13 +85,14 @@ final class DeviceTilt {
     }
 
     /// One update, pure so it can be tested: the rest position drifts toward the
-    /// hand, the offset from it is scaled so ±0.35 g is a full tilt and clamped,
-    /// then low-passed. `shown` is rounded to 1/50 so tiny tremors don't redraw.
+    /// hand (about 7 s to settle on a new grip), the offset from it is scaled so
+    /// ±0.25 g is a full tilt and clamped, then low-passed. `shown` is rounded to
+    /// 1/50 so tiny tremors don't redraw.
     static func step(gravity: SIMD2<Double>, rest: SIMD2<Double>?, smoothed: SIMD2<Double>)
         -> (rest: SIMD2<Double>, smoothed: SIMD2<Double>, shown: SIMD2<Double>) {
         let start = rest ?? gravity
-        let newRest = start + (gravity - start) * 0.015
-        let offset = (gravity - newRest) / 0.35
+        let newRest = start + (gravity - start) * 0.005
+        let offset = (gravity - newRest) / 0.25
         let target = SIMD2(min(1, max(-1, offset.x)), min(1, max(-1, offset.y)))
         let newSmoothed = smoothed + (target - smoothed) * 0.25
         let shown = SIMD2((newSmoothed.x * 50).rounded() / 50, (newSmoothed.y * 50).rounded() / 50)
@@ -81,8 +114,8 @@ struct CardTilt: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let x = reduceMotion ? 0 : (tilt?.x ?? 0)
-        let y = reduceMotion ? 0 : (tilt?.y ?? 0)
+        let x = reduceMotion ? 0 : (tilt?.leanX ?? 0)
+        let y = reduceMotion ? 0 : (tilt?.leanY ?? 0)
         let k = max(0.3, 1 - Double(depth) * 0.18)
         content
             .rotation3DEffect(.degrees(y * 5 * k), axis: (x: 1, y: 0, z: 0), perspective: 0.35)
@@ -103,8 +136,8 @@ struct MovingSheen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let x = reduceMotion ? 0 : (tilt?.x ?? 0)
-        let y = reduceMotion ? 0 : (tilt?.y ?? 0)
+        let x = reduceMotion ? 0 : (tilt?.leanX ?? 0)
+        let y = reduceMotion ? 0 : (tilt?.leanY ?? 0)
         RoundedRectangle(cornerSize: cornerSize, style: .continuous)
             .fill(LinearGradient(stops: [
                 .init(color: .clear, location: 0),
@@ -126,10 +159,50 @@ struct TiltShadow: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let x = reduceMotion ? 0 : (tilt?.x ?? 0)
-        let y = reduceMotion ? 0 : (tilt?.y ?? 0)
-        let isLive = tilt?.isRunning == true && !reduceMotion
+        let x = reduceMotion ? 0 : (tilt?.leanX ?? 0)
+        let y = reduceMotion ? 0 : (tilt?.leanY ?? 0)
+        let isLive = tilt?.isLive == true && !reduceMotion
         content
             .shadow(color: Palette.obsidian.opacity(isLive ? 0.10 : 0), radius: 12, x: -x * 8, y: 4 - y * 4)
     }
 }
+
+/// Reports a finger on the view, and nil when it lifts or the touch turns into a
+/// scroll. A UIKit press recogniser with no delay that never wins over anything:
+/// it recognises alongside the cards' buttons and the page's scroll, cancels no
+/// touches, and gives up after 10 pt of movement, so scrolling doesn't lean cards.
+struct TouchLean: UIGestureRecognizerRepresentable {
+    let onChange: @MainActor (CGPoint?) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let recognizer = UILongPressGestureRecognizer()
+        recognizer.minimumPressDuration = 0
+        recognizer.allowableMovement = 10
+        recognizer.cancelsTouchesInView = false
+        recognizer.delaysTouchesBegan = false
+        recognizer.delaysTouchesEnded = false
+        recognizer.delegate = context.coordinator
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began, .changed:
+            onChange(context.converter.localLocation)
+        default:
+            onChange(nil)
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator()
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            true
+        }
+    }
+}
+
