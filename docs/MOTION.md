@@ -161,6 +161,25 @@ VoiceOver: the reveal shows its end state and reads the sum as one sentence.
 - View invalidation while dragging: the Plan hero reads `live` (it must); the stack pull
   writes only `StackStretch`. No wider redraws found.
 
+## The card stack under one light (done)
+
+Today's cards behave like objects on a table, without any motion of their own while
+the phone and the money stay still.
+
+- **Tilt** (`DeviceTilt`, `CardTilt`, `MovingSheen`, `TiltShadow`): gravity from Core
+  Motion at 30 Hz, no permission. The rest position follows the hand (1.5% a sample),
+  so any grip is level; ±0.35 g is a full tilt, low-passed and rounded to 1/50 so a
+  still phone redraws nothing. Cards lean up to 5° / 7°, less the deeper they sit;
+  the tint's own sheen slides along the card (same stops and colours, so contrast is
+  unchanged); a soft shadow falls away from the light. Render-only: layout, hit
+  areas and VoiceOver frames don't move. Runs only while Today is what's on screen
+  and the app is active; off with Reduce Motion and Low Power Mode.
+- **A payment lands** (`StackImpact`, `StackHit`, `ImpactTag`): the card it came
+  from dips 3 pt and springs back, Today's card gives to 97.5%, the numbers roll
+  (`.numericText` on Today's amount and the card balance), and "−£4.50" sits on the
+  card's top edge while Undo is offered. One haptic: the press that caused it. With
+  Reduce Motion nothing moves; the numbers still change and Undo still speaks.
+
 ## Accessibility
 
 - Reduce Motion: zooms cross-fade (system); the stack doesn't fan; the payments

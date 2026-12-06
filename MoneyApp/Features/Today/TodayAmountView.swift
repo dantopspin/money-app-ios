@@ -41,6 +41,8 @@ struct TodayAmountView: View {
                 .minimumScaleFactor(0.4)
                 .contentTransition(isMasked || reduceMotion ? .opacity : .numericText(value: Double(shownAmount)))
                 .animation(reduceMotion ? nil : .appSmooth, value: isMasked)
+                // A payment landing rolls the digits down instead of swapping them.
+                .animation(reduceMotion ? nil : .appSmooth, value: shownAmount)
 
             if !onCard {
                 TodayBar(progress: allowance.ringProgress, tint: allowance.isOver ? Palette.over : Palette.violet)
