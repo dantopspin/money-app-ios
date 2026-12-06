@@ -4,7 +4,9 @@ import SwiftUI
 /// cards land scattered, the top one counts up to a daily number, and as it lands the
 /// loose cards square up into a tidy stack behind it. Many balances → one number.
 /// Each beat starts when the last one finishes (`Animation.run`), never on a timer.
-/// The top card is the hero that becomes your card on the next step.
+/// The top card is Today's own card (`TodayCardSurface`, the same words and layout),
+/// so the first screen shows the app as it is. It is the hero that becomes your card
+/// on the next step.
 struct WelcomeStep: View {
     let model: OnboardingModel
     @State private var isShown = false
@@ -23,7 +25,7 @@ struct WelcomeStep: View {
             VStack(alignment: .leading, spacing: 36) {
                 cardFan
                     .frame(maxWidth: .infinity)
-                    .frame(height: 300)
+                    .frame(height: 320)
                     .padding(.top, 24)
 
                 VStack(alignment: .leading, spacing: 12) {
@@ -34,7 +36,7 @@ struct WelcomeStep: View {
                         .foregroundStyle(Palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Bills come off before they happen. You get one number every morning, and it's safe to spend.")
+                    Text("One safe number every morning. Bills are set aside before they're due.")
                         .font(.rowTitle)
                         .lineHeight(.multiple(factor: Metrics.readingLineHeight))
                         .foregroundStyle(Palette.iron)
@@ -67,12 +69,13 @@ struct WelcomeStep: View {
     private var cardFan: some View {
         ZStack {
             // Settled, each back card shows a 48 pt strip: enough for its name, as on Today.
-            fanCard(.sun, title: "Cash", order: 0, angle: -7, y: -44, settledY: -60)
-            fanCard(.mint, title: "Savings", order: 1, angle: 5, y: -12, settledY: -12)
+            // Settled, the strips sit 54 pt apart above Today's card, as on Today.
+            fanCard(.sun, title: "Cash", order: 0, angle: -7, y: -44, settledY: -71)
+            fanCard(.mint, title: "Savings", order: 1, angle: 5, y: -12, settledY: -17)
             promiseCard
                 .hero(heroes?.hero(OnboardingHero.money))
                 .rotationEffect(.degrees(isShown && !isSettled ? -2 : 0))
-                .offset(y: isShown || reduceMotion ? 36 : 320)
+                .offset(y: isShown || reduceMotion ? 51 : 320)
                 .opacity(isShown ? 1 : 0)
                 .animation(reduceMotion ? .appSmooth : .appCard.delay(0.18), value: isShown)
         }
@@ -98,7 +101,7 @@ struct WelcomeStep: View {
                     .foregroundStyle(tint.foreground)
                     .padding(18)
             }
-            .frame(maxWidth: 300)
+            .frame(maxWidth: 340)
             .frame(height: 186)
             .modifier(CardElevation())
             // Scattered while the number is unknown; squared up, Today-style, once it lands.
@@ -108,31 +111,75 @@ struct WelcomeStep: View {
             .animation(reduceMotion ? .appSmooth : .appCard.delay(Double(order) * 0.09), value: isShown)
     }
 
+    /// Today's card as it will look, with a believable example: the number counts
+    /// up, the bar fills with it, and the footer shows the daily amount.
     private var promiseCard: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Today")
-                .font(.rowValue)
-            Spacer(minLength: 0)
-            Text("You can spend")
-                .font(.caption)
-                .foregroundStyle(Card.Tint.violet.secondaryForeground)
+        let increased = contrast == .increased
+        let secondary = increased ? Palette.onTodayCard : Palette.onTodayCardSecondary
+        let shown = isCounted ? exampleMinorUnits : 0
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text("Today")
+                    .font(.rowValue)
+                Spacer(minLength: 8)
+                Text("\(Self.exampleDays) days to payday")
+                    .font(.caption)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Palette.onTodayCard.opacity(0.16), in: .capsule)
+            }
             // Rolls inside the beat's own animation (no animation modifier of its own here).
-            BalanceTypography.text(Money(minorUnits: isCounted ? exampleMinorUnits : 0, currencyCode: model.currencyCode),
-                                   locale: locale, primary: Card.Tint.violet.foreground,
-                                   secondary: Card.Tint.violet.secondaryForeground,
-                                   increasedContrast: contrast == .increased, showsFraction: false)
+            BalanceTypography.text(Money(minorUnits: shown, currencyCode: model.currencyCode),
+                                   locale: locale, primary: Palette.onTodayCard, secondary: secondary,
+                                   increasedContrast: increased)
                 .font(.screenValue)
                 .tracking(-0.5)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(isCounted ? exampleMinorUnits : 0)))
+                .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(shown)))
+                .padding(.top, 12)
+            Text("left to spend today")
+                .font(.rowDetail)
+                .foregroundStyle(secondary)
+                .padding(.top, 2)
+            Spacer(minLength: 12)
+            Capsule()
+                .fill(Palette.onTodayCard.opacity(0.22))
+                .frame(height: 6)
+                .overlay(alignment: .leading) {
+                    Capsule()
+                        .fill(Palette.onTodayCard)
+                        .frame(maxWidth: isCounted ? .infinity : 0)
+                }
+                .clipShape(.capsule)
+            HStack(spacing: 8) {
+                Text("\(format(0)) spent")
+                Spacer(minLength: 8)
+                Text("\(format(exampleMinorUnits)) a day")
+            }
+            .font(.rowDetail)
+            .foregroundStyle(secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .padding(.top, 8)
         }
-        .foregroundStyle(Card.Tint.violet.foreground)
-        .padding(18)
-        .frame(maxWidth: 300, alignment: .leading)
-        .frame(height: 186, alignment: .leading)
-        .modifier(CardSurfaceStyle(tint: .violet))
+        .foregroundStyle(Palette.onTodayCard)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 18)
+        .frame(maxWidth: 340, alignment: .leading)
+        // Grows with large text rather than clipping it; 212 pt at default sizes.
+        .frame(minHeight: 212, alignment: .top)
+        .fixedSize(horizontal: false, vertical: true)
+        .background { TodayCardSurface() }
+    }
 
+    /// The example's days to payday, as in the worked example the rest of the app uses.
+    private static let exampleDays = 13
+
+    private func format(_ minorUnits: Int) -> String {
+        Money(minorUnits: minorUnits, currencyCode: model.currencyCode).formatted(locale: locale)
     }
 
     /// A believable daily number in the person's own currency.
@@ -150,6 +197,6 @@ struct WelcomeStep: View {
     }
 
     private var exampleAmount: String {
-        Money(minorUnits: exampleMinorUnits, currencyCode: model.currencyCode).formatted(locale: locale, showsFraction: false)
+        Money(minorUnits: exampleMinorUnits, currencyCode: model.currencyCode).formatted(locale: locale)
     }
 }

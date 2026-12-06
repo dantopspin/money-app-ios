@@ -13,7 +13,6 @@ struct TodayCard: View {
     let daysUntilPayday: Int
     var isMasked = false
     @Environment(\.locale) private var locale
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -51,7 +50,7 @@ struct TodayCard: View {
         .padding(.horizontal, 22)
         .padding(.vertical, 20)
         .frame(maxWidth: .infinity, minHeight: 220, alignment: .topLeading)
-        .background { surface }
+        .background { TodayCardSurface() }
         .animation(reduceMotion ? nil : .appSmooth, value: allowance.isOver)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(spokenSummary))
@@ -130,33 +129,6 @@ struct TodayCard: View {
             .lineLimit(1)
     }
 
-    /// The tint's finish, built on `todayCard` instead of a card tint: a gradient
-    /// toned toward obsidian (darker only, so white words keep their contrast), the
-    /// sheen's two shoulders, the white highlight and the shared elevation.
-    private var surface: some View {
-        let shape = RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-        let increased = contrast == .increased
-        let toned = Palette.todayCard.mix(with: Palette.obsidian, by: increased ? 0 : 0.085, in: .device)
-        let shoulder = increased ? Color.clear : Palette.todayCard.mix(with: Palette.obsidian, by: scheme == .dark ? 0.07 : 0.055, in: .device)
-        return shape
-            .fill(LinearGradient(colors: [Palette.todayCard, toned], startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay {
-                shape.fill(LinearGradient(stops: [
-                    .init(color: .clear, location: 0),
-                    .init(color: shoulder, location: 0.24),
-                    .init(color: .clear, location: 0.43),
-                    .init(color: shoulder, location: 0.64),
-                    .init(color: .clear, location: 1)
-                ], startPoint: .topLeading, endPoint: .bottomTrailing))
-            }
-            .overlay {
-                shape.strokeBorder(CardSurfaceStyle.highlight, lineWidth: 1)
-                    .opacity(increased ? 0 : 1)
-            }
-            .modifier(CardElevation())
-            .shadow(color: Palette.todayCard.opacity(scheme == .dark ? Metrics.todayCardGlowDark : Metrics.todayCardGlowLight), radius: 22, y: 12)
-    }
-
     // MARK: Words
 
     /// Increase Contrast: every word in full white.
@@ -202,4 +174,39 @@ struct TodayCard: View {
     }
     .padding()
     .environment(AppRouter())
+}
+
+/// The Today card's finish, shared by Today and onboarding's Welcome promise card:
+/// the card tints' gradient, sheen and highlight, built on `Palette.todayCard`,
+/// with the shared elevation and the violet glow (fainter in Dark Mode).
+struct TodayCardSurface: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    /// The tint's finish, built on `todayCard` instead of a card tint: a gradient
+    /// toned toward obsidian (darker only, so white words keep their contrast), the
+    /// sheen's two shoulders, the white highlight and the shared elevation.
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+        let increased = contrast == .increased
+        let toned = Palette.todayCard.mix(with: Palette.obsidian, by: increased ? 0 : 0.085, in: .device)
+        let shoulder = increased ? Color.clear : Palette.todayCard.mix(with: Palette.obsidian, by: scheme == .dark ? 0.07 : 0.055, in: .device)
+        return shape
+            .fill(LinearGradient(colors: [Palette.todayCard, toned], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .overlay {
+                shape.fill(LinearGradient(stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: shoulder, location: 0.24),
+                    .init(color: .clear, location: 0.43),
+                    .init(color: shoulder, location: 0.64),
+                    .init(color: .clear, location: 1)
+                ], startPoint: .topLeading, endPoint: .bottomTrailing))
+            }
+            .overlay {
+                shape.strokeBorder(CardSurfaceStyle.highlight, lineWidth: 1)
+                    .opacity(increased ? 0 : 1)
+            }
+            .modifier(CardElevation())
+            .shadow(color: Palette.todayCard.opacity(scheme == .dark ? Metrics.todayCardGlowDark : Metrics.todayCardGlowLight), radius: 22, y: 12)
+    }
 }
