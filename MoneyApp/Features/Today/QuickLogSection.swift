@@ -19,6 +19,9 @@ struct QuickLogSection: View {
     @AppStorage("today.quickLogCardID") private var storedCardID = ""
     /// The category badge grows with the pill's words.
     @ScaledMetric(relativeTo: .body) private var badgeSize: CGFloat = 32
+    /// A long note is cut short at this width so a pill never outgrows the screen;
+    /// the amount beside it is never cut.
+    @ScaledMetric(relativeTo: .body) private var titleMaxWidth: CGFloat = 150
 
     var body: some View {
         if let target = store.quickLogTarget(storedID: storedCardID) {
@@ -145,10 +148,14 @@ struct QuickLogSection: View {
                     .font(.rowTitle)
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: titleMaxWidth, alignment: .leading)
+                    .fixedSize(horizontal: true, vertical: false)
                 Text(isMasked ? "••••••" : amount)
                     .font(.rowValue)
                     .foregroundStyle(Palette.iron)
                     .lineLimit(1)
+                    .fixedSize()
             }
             .padding(.leading, 6)
             .padding(.trailing, 14)
@@ -158,6 +165,10 @@ struct QuickLogSection: View {
         }
         .buttonStyle(.pressable)
         .contextMenu {
+            // The card a tap uses, named here too, then the others for just this once.
+            Button { store.quickLog(payment, to: target.id) } label: {
+                Label { Text("Log to \(target.name)") } icon: { Image.app("checkmark") }
+            }
             ForEach(alternatives) { card in
                 Button { store.quickLog(payment, to: card.id) } label: {
                     Label { Text("Log to \(card.name)") } icon: { Image.app("creditcard") }

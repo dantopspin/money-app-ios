@@ -104,7 +104,14 @@ struct TodayCardStack<Hero: View>: View {
     private var pileCount: Int { cards.count + (hasHero ? 1 : 0) }
 
     private var cardHeight: CGFloat { dynamicTypeSize.isAccessibilitySize ? max(360, scaledCardHeight * 1.30) : min(scaledCardHeight, 300) }
-    private var peek: CGFloat { dynamicTypeSize.isAccessibilitySize ? max(104, min(scaledPeek * 1.35, 170)) : min(scaledPeek, 96) }
+    private var basePeek: CGFloat { dynamicTypeSize.isAccessibilitySize ? max(104, min(scaledPeek * 1.35, 170)) : min(scaledPeek, 96) }
+    /// Behind Today's card, more than four strips share four strips' height, so a
+    /// long list of cards doesn't push today's number and bills off the first screen.
+    /// Each still shows its name and stays one tap away; pulling the page fans them.
+    private var peek: CGFloat {
+        CardStackLayout.stripPeek(base: basePeek, count: cards.count, tightens: hasHero,
+                                  floor: dynamicTypeSize.isAccessibilitySize ? basePeek * 0.7 : 36)
+    }
     /// Where the other cards wait while one is raised: under its payments.
     private var tuckedTop: CGFloat { cardHeight + 12 + paymentsHeight + 16 }
     private var hasAggregate: Bool { cards.first?.id == .all }
@@ -421,6 +428,13 @@ enum CardStackLayout {
         return -cap * offset / (100 + offset)
     }
 
+    /// How much of each strip shows: the full `base` up to four strips, then four
+    /// strips' worth shared between them, never less than `floor`.
+    static func stripPeek(base: CGFloat, count: Int, tightens: Bool, floor: CGFloat) -> CGFloat {
+        guard tightens, count > 4 else { return base }
+        return max(floor, base * 4 / CGFloat(count))
+    }
+
     static func compactHeight(height: CGFloat, peek: CGFloat) -> CGFloat {
         min(height, peek + 12)
     }
@@ -692,10 +706,11 @@ struct StackCardFace: View {
                     .font(.rowDetail)
                     .accessibilityHidden(true)
             }
+            // Cut short rather than shrunk, so every strip's name is the same size.
             Text(card.name)
                 .font(.rowTitle)
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .truncationMode(.tail)
         }
         .foregroundStyle(card.tint.foreground)
     }

@@ -33,6 +33,7 @@ struct AddBillSheet: View {
         NavigationStack {
             Form {
                 TextField("Name, like Rent", text: $name)
+                    .limitLength($name, to: TextLimit.name)
                     .focused($isNameFocused)
                     .textInputAutocapitalization(.words)
                 TextField("Amount", value: $amount, format: .number)

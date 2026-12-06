@@ -29,12 +29,14 @@ struct DebtEditorSheet: View {
 
                 Section {
                     TextField("Name", text: $draft.person)
+                        .limitLength($draft.person, to: TextLimit.name)
                         .textContentType(.name)
                         .focused($isPersonFocused)
                     TextField("Amount", value: $draft.amount, format: .number)
                         .keyboardType(.decimalPad)
                         .focused($isAmountFocused)
                     TextField("What for (optional)", text: $draft.note)
+                        .limitLength($draft.note, to: TextLimit.note)
                         .focused($isNoteFocused)
                 }
 

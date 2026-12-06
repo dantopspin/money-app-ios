@@ -148,6 +148,7 @@ private struct CategoryEditor: View {
             Form {
                 Section {
                     TextField("Category name", text: $name)
+                        .limitLength($name, to: TextLimit.name)
                         .font(.medeo(17, relativeTo: .body))
                         .textInputAutocapitalization(.words)
                         .frame(minHeight: Metrics.minTapTarget)

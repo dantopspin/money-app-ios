@@ -9,9 +9,20 @@ struct UndoAccessory: View {
     var body: some View {
         HStack {
             Label {
-                Text(message)
-                    .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
-                    .lineLimit(1)
+                // What happened may be cut short; the amount never is.
+                HStack(spacing: 4) {
+                    Text(lead)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    if let amountText {
+                        Text(amountText)
+                            .fixedSize()
+                            .layoutPriority(1)
+                    }
+                }
+                .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(message))
             } icon: {
                 Image.app(isDelete ? "trash.circle.fill" : "checkmark.circle.fill")
                     .foregroundStyle(isDelete ? Palette.over : Palette.ok)
@@ -32,6 +43,21 @@ struct UndoAccessory: View {
 
     private var isDelete: Bool {
         if case .deleted = store.lastChange { true } else { false }
+    }
+
+    /// The words before the amount on screen: "Logged Coffee". Saved and Deleted keep
+    /// their one-piece wording, which is short enough never to be cut.
+    private var lead: String {
+        guard let change = store.lastChange else { return "" }
+        if case .quickLogged(let payment) = change {
+            return String(localized: "Logged \(store.displayTitle(for: payment))")
+        }
+        return message
+    }
+
+    private var amountText: String? {
+        guard case .quickLogged(let payment) = store.lastChange else { return nil }
+        return payment.amount.formatted(locale: locale)
     }
 
     private var message: String {

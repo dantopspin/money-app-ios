@@ -72,6 +72,7 @@ struct SnapReceiptSheet: View {
                 } else if let reading {
                     Section("What we read") {
                         TextField("Shop", text: $merchant)
+                            .limitLength($merchant, to: TextLimit.name)
                             .focused($isMerchantFocused)
                         HStack {
                             TextField("Total", value: $total, format: .number)

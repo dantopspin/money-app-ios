@@ -56,7 +56,9 @@ struct SharePlanSheet: View {
 
         Section {
             TextField("Plan name", text: $planName)
+                .limitLength($planName, to: TextLimit.name)
             TextField("Your name, as others see it", text: $displayName)
+                .limitLength($displayName, to: TextLimit.name)
                 .textContentType(.givenName)
         } footer: {
             Text("Payments from \(store.plan.start.formatted(.dateTime.day().month())) are shared. Your cards stay private; only payments in this plan are shared.")
