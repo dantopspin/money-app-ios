@@ -496,6 +496,21 @@ struct StackCardFace: View {
 
     private var surfaceScale: CGFloat { visibleHeight / max(1, height) }
 
+    /// The card drawn at full height and squeezed to the strip by `surfaceScale`.
+    /// Its corners are pre-stretched by the same factor, so after the squeeze they
+    /// are the app's standard card corners (`Metrics.cardRadius`, continuous, as in
+    /// `CardSurfaceStyle`), not flattened ovals.
+    private var foldedShape: RoundedRectangle {
+        StackCardFace.foldedShape(scale: surfaceScale)
+    }
+
+    static func foldedShape(scale: CGFloat) -> RoundedRectangle {
+        RoundedRectangle(
+            cornerSize: CGSize(width: Metrics.cardRadius, height: Metrics.cardRadius / max(scale, 0.01)),
+            style: .continuous
+        )
+    }
+
     private var edge: Color {
         // Bone already has its own tested hairline. Never stack another stroke on it.
         card.tint == .bone ? card.tint.border : card.tint.foreground.opacity(contrast == .increased ? 0.18 : 0.09)
@@ -510,12 +525,12 @@ struct StackCardFace: View {
             let footerHeight = vertical ? height * 0.48 : (flow == nil ? 42 : 62)
             let balanceHeight = max(1, height - nameHeight - footerHeight - 16)
             ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                foldedShape
                     .fill(card.tint.surfaceGradient(increasedContrast: contrast == .increased))
                     .overlay {
                         // The tint's own sheen, sliding with the phone's tilt.
                         MovingSheen(shoulder: contrast == .increased ? .clear : card.tint.surfaceSheenColor(dark: scheme == .dark),
-                                    style: .circular)
+                                    cornerSize: CGSize(width: Metrics.cardRadius, height: Metrics.cardRadius / max(surfaceScale, 0.01)))
                     }
                     .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
                     .modifier(CardElevation(compact: !isExpanded))
@@ -580,18 +595,20 @@ struct StackCardFace: View {
                 .frame(width: geometry.size.width, height: height, alignment: .topLeading)
                 .modifier(StackForegroundMask(isAggregate: isAggregate && aggregateKeepsFace, scale: surfaceScale))
 
+                // The edges are drawn at the strip's real height, not squeezed: a
+                // squeezed stroke thins its top edge (the bevel's highlight) to a third.
                 if contrast != .increased {
                     // A restrained white highlight is separate from the tint's contrast edge.
-                    RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                    RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
                         .strokeBorder(CardSurfaceStyle.highlight, lineWidth: 1)
-                        .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
+                        .frame(height: visibleHeight)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
 
-                RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
                     .strokeBorder(edge, lineWidth: card.tint == .bone ? 1 : 0.5)
-                    .scaleEffect(x: 1, y: surfaceScale, anchor: .top)
+                    .frame(height: visibleHeight)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -643,7 +660,7 @@ private struct StackForegroundMask: ViewModifier {
             content
         } else {
             content.mask(alignment: .top) {
-                RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                StackCardFace.foldedShape(scale: scale)
                     .scaleEffect(x: 1, y: scale, anchor: .top)
             }
         }

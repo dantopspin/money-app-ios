@@ -96,16 +96,16 @@ struct CardTilt: ViewModifier {
 /// card, so contrast is unchanged. Increase Contrast keeps it off, as the original does.
 struct MovingSheen: View {
     let shoulder: Color
-    var cornerRadius = Metrics.cardRadius
-    /// Matches the surface it lies on.
-    var style: RoundedCornerStyle = .continuous
+    /// The surface's corners. Elliptical on a stack strip, whose shape is drawn tall
+    /// and squeezed (`StackCardFace.foldedShape`), so they come out round.
+    var cornerSize = CGSize(width: Metrics.cardRadius, height: Metrics.cardRadius)
     @Environment(\.deviceTilt) private var tilt
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let x = reduceMotion ? 0 : (tilt?.x ?? 0)
         let y = reduceMotion ? 0 : (tilt?.y ?? 0)
-        RoundedRectangle(cornerRadius: cornerRadius, style: style)
+        RoundedRectangle(cornerSize: cornerSize, style: .continuous)
             .fill(LinearGradient(stops: [
                 .init(color: .clear, location: 0),
                 .init(color: shoulder, location: 0.24),
