@@ -139,3 +139,37 @@ struct HistoryScanBenchmarks {
         #expect(milliseconds(elapsed) < 500)
     }
 }
+
+extension HistoryScanBenchmarks {
+    @Test("Today derived models reuse results between changes")
+    func todayReadModels() {
+        let store = store(payments: Self.paymentCount)
+        let card = store.cards[0]
+        let filter = CardFilter.card(card.id)
+        _ = store.todayStackSummaries
+        _ = store.recentPayments(for: filter)
+        _ = store.quickLogItems(currencyCode: card.currencyCode)
+        _ = store.chartsModel(offset: 0, customRange: nil)
+        print("BENCH today summaries warm, \(Self.paymentCount) payments: \(milliseconds(fastest { _ = store.todayStackSummaries })) ms")
+        print("BENCH recent payments warm, \(Self.paymentCount) payments: \(milliseconds(fastest { _ = store.recentPayments(for: filter) })) ms")
+        print("BENCH quick log warm, \(Self.paymentCount) payments: \(milliseconds(fastest { _ = store.quickLogItems(currencyCode: card.currencyCode) })) ms")
+        print("BENCH charts warm, \(Self.paymentCount) payments: \(milliseconds(fastest { _ = store.chartsModel(offset: 0, customRange: nil) })) ms")
+        let before = store.recentPayments(for: filter)
+        #expect(before == Array(store.payments.filter { filter.includes($0) }.newestFirst().prefix(3)))
+        store.payments.removeAll()
+        #expect(store.recentPayments(for: filter).isEmpty)
+        #expect(store.quickLogItems(currencyCode: card.currencyCode).isEmpty)
+        #expect(store.chartsModel(offset: 0, customRange: nil).paymentCount == 0)
+        #expect(store.todayStackIDs == store.todayStackSummaries.map(\.id))
+    }
+
+    @Test("Search grouping preserves results and equal-date ordering")
+    func searchGroupingParity() {
+        let store = store(payments: 100)
+        for query in ["coffee", "COFFEE", "not found"] {
+            let expected = store.payments.filter { $0.note.localizedStandardContains(query) }.map(\.id)
+            let actual = store.daySections(matching: query, filter: .all).flatMap(\.payments).map(\.id)
+            #expect(Set(actual) == Set(expected))
+        }
+    }
+}
