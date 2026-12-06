@@ -1,4 +1,6 @@
+import AVFoundation
 import PhotosUI
+import UIKit
 import SwiftUI
 
 /// Snap it: photo a receipt (or pick one), read it on device, check, save.
@@ -12,6 +14,10 @@ struct SnapReceiptSheet: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var isCameraPresented = false
     @State private var isReading = false
+    @State private var scanTask: Task<Void, Never>?
+    @State private var scanGeneration = UUID()
+    @State private var cameraDenied = false
+    @Environment(\.openURL) private var openURL
     @State private var reading: ReceiptReading?
     @State private var merchant = ""
     @State private var total: Decimal?
@@ -34,7 +40,7 @@ struct SnapReceiptSheet: View {
                 } else {
                 Section {
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                        Button { isCameraPresented = true } label: { Label { Text("Take a photo") } icon: { Image.app("camera") } }
+                        Button { requestCamera() } label: { Label { Text("Take a photo") } icon: { Image.app("camera") } }
                     }
                     PhotosPicker(selection: $photoItem, matching: .images) {
                         Label("Choose a photo or screenshot", systemImage: "photo")
@@ -111,7 +117,7 @@ struct SnapReceiptSheet: View {
             }
             .fullScreenCover(isPresented: $isCameraPresented) {
                 CameraPicker { data in
-                    Task { await read(data) }
+                    beginScan { data }
                 }
                 .ignoresSafeArea()
             }
@@ -124,14 +130,21 @@ struct SnapReceiptSheet: View {
             } message: {
                 Text(saveFailure ?? "")
             }
-            .task(id: photoItem) {
-                guard let photoItem, let data = try? await photoItem.loadTransferable(type: Data.self) else { return }
-                await read(data)
+            .onChange(of: photoItem) { _, item in
+                guard let item else { return }
+                beginScan { try await item.loadTransferable(type: Data.self) }
+            }
+            .alert("Camera access is off", isPresented: $cameraDenied) {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                Button("Cancel", role: .cancel) {}
             }
             .haptic(.success, trigger: savedTicks)
             .haptic(.impact(weight: .light), trigger: reading)
         }
         .presentationDetents([.medium, .large])
+        .onDisappear { cancelScan() }
     }
 
     private var selectedCard: Card? {
@@ -148,15 +161,54 @@ struct SnapReceiptSheet: View {
         return money
     }
 
-    private func read(_ data: Data) async {
+    private func requestCamera() {
+        guard UIImagePickerController.isSourceTypeAvailable(.camera) else { return }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: isCameraPresented = true
+        case .notDetermined:
+            Task {
+                if await AVCaptureDevice.requestAccess(for: .video) {
+                    isCameraPresented = UIImagePickerController.isSourceTypeAvailable(.camera)
+                } else { cameraDenied = true }
+            }
+        default: cameraDenied = true
+        }
+    }
+
+    private func cancelScan() {
+        scanGeneration = UUID()
+        scanTask?.cancel()
+        scanTask = nil
+        isReading = false
+    }
+
+    private func beginScan(_ load: @escaping @MainActor () async throws -> Data?) {
+        cancelScan()
+        let token = scanGeneration
         isReading = true
         failed = false
-        defer { isReading = false }
+        reading = nil
+        scanTask = Task {
+            do {
+                guard let data = try await load() else { throw CocoaError(.fileReadCorruptFile) }
+                guard !Task.isCancelled, scanGeneration == token else { return }
+                await read(data, token: token)
+            } catch {
+                guard !Task.isCancelled, scanGeneration == token else { return }
+                failed = true
+                isReading = false
+            }
+        }
+    }
+
+    private func read(_ data: Data, token: UUID) async {
+        defer { if scanGeneration == token { isReading = false } }
         let code = currencyCode
         let digits = CurrencyInfo.fractionDigits(for: code)
         do {
             let result = try await ReceiptReader.read(imageData: data, fractionDigits: digits)
             guard await PurchaseManager.hasActiveProEntitlement() else { throw ProAccessError.subscriptionRequired }
+            guard !Task.isCancelled, scanGeneration == token else { return }
             guard result.total != nil || result.merchant != nil else {
                 failed = true
                 return
@@ -169,9 +221,12 @@ struct SnapReceiptSheet: View {
                 if category == .other { category = .groceries }
             }
         } catch is ProAccessError {
+            guard !Task.isCancelled, scanGeneration == token else { return }
             await purchases.refreshEntitlements()
+            guard !Task.isCancelled, scanGeneration == token else { return }
             reading = nil
         } catch {
+            guard !Task.isCancelled, scanGeneration == token else { return }
             failed = true
         }
     }

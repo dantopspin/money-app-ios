@@ -27,6 +27,8 @@ final class SpeechCapture {
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
     private let recognizer: SFSpeechRecognizer?
+    @ObservationIgnored private var sessionActive = false
+    @ObservationIgnored private var audioObservers: [NSObjectProtocol] = []
 
     /// The language chosen in Settings → Voice language, or the phone's language.
     static var preferredLocale: Locale {
@@ -35,7 +37,7 @@ final class SpeechCapture {
     }
 
     init(locale: Locale = SpeechCapture.preferredLocale) {
-        recognizer = SFSpeechRecognizer(locale: locale) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-GB"))
+        recognizer = SFSpeechRecognizer(locale: locale)
     }
 
     var isListening: Bool { status == .listening }
@@ -74,8 +76,10 @@ final class SpeechCapture {
 
         do {
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement, options: .duckOthers)
-            try session.setActive(true, options: .notifyOthersOnDeactivation)
+            try session.setCategory(.record, mode: .measurement)
+            try session.setActive(true)
+            sessionActive = true
+            observeAudioChanges(id: id)
 
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.shouldReportPartialResults = true
@@ -129,6 +133,26 @@ final class SpeechCapture {
         }
     }
 
+    private func observeAudioChanges(id: UUID) {
+        let center = NotificationCenter.default
+        let session = AVAudioSession.sharedInstance()
+        audioObservers = [AVAudioSession.interruptionNotification, AVAudioSession.routeChangeNotification].map { name in
+            center.addObserver(forName: name, object: session, queue: nil) { [weak self] notification in
+                if name == AVAudioSession.interruptionNotification {
+                    guard let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                          type == AVAudioSession.InterruptionType.began.rawValue else { return }
+                } else {
+                    guard let reason = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                          reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue || reason == AVAudioSession.RouteChangeReason.newDeviceAvailable.rawValue else { return }
+                }
+                Task { @MainActor in
+                    guard let self, self.sessionID == id else { return }
+                    self.stop()
+                }
+            }
+        }
+    }
+
     private func teardown() {
         sessionID = nil
         if engine.isRunning { engine.stop() }
@@ -140,7 +164,12 @@ final class SpeechCapture {
         task = nil
         request = nil
         level = 0
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        for observer in audioObservers { NotificationCenter.default.removeObserver(observer) }
+        audioObservers.removeAll()
+        if sessionActive {
+            sessionActive = false
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 
     // MARK: Off-main helpers
@@ -159,6 +188,9 @@ final class SpeechCapture {
         onLevel: @escaping @Sendable (Double) -> Void
     ) throws {
         let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate.isFinite, format.sampleRate > 0, format.channelCount > 0 else {
+            throw CocoaError(.featureUnsupported)
+        }
         // The iOS 27 tap takes 100–400 ms buffers; 100 ms keeps the level meter lively.
         let frames = AVAudioFrameCount(max(4_800, format.sampleRate * 0.1))
         // The request is only appended to from the audio thread while it's live.

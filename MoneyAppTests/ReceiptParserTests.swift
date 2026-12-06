@@ -2,6 +2,13 @@ import Testing
 @testable import MoneyApp
 
 struct ReceiptParserTests {
+    @Test("Integer totals on explicit total lines")
+    func integerTotals() {
+        #expect(ReceiptParser.parse(lines: ["Shop", "Барлығы 4 500 ₸"], fractionDigits: 2).total == 450_000)
+        #expect(ReceiptParser.parse(lines: ["Shop", "TOTAL 12000"], fractionDigits: 0).total == 12_000)
+        #expect(ReceiptParser.parse(lines: ["Shop", "Receipt 123456"], fractionDigits: 2).total == nil)
+    }
+
     @Test("Finds the shop and the TOTAL line, not the subtotal or VAT")
     func typicalReceipt() {
         let lines = [

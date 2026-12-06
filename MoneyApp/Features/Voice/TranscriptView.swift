@@ -1,8 +1,10 @@
 import SwiftUI
+import UIKit
 
 /// What we heard, or what went wrong, in plain words.
 struct TranscriptView: View {
     let capture: SpeechCapture
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         Group {
@@ -10,6 +12,10 @@ struct TranscriptView: View {
             case .denied:
                 Label("Turn on Microphone and Speech Recognition in Settings, or type it below.", systemImage: "mic.slash")
                     .foregroundStyle(Palette.careText)
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                .buttonStyle(.bordered)
             case .unavailable:
                 Label("Speech isn't available right now. Type it below instead.", systemImage: "mic.slash")
                     .foregroundStyle(Palette.careText)
