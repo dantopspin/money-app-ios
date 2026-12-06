@@ -7,7 +7,9 @@ struct QuickLogItem: Identifiable, Hashable, Sendable {
     /// How many times it was made in the window; the ranking's first key.
     let count: Int
 
-    var id: UUID { template.id }
+    /// The habit, not the payment: the same after another one is logged, so a pill
+    /// keeps its identity (and its place) when you tap it.
+    var id: String { QuickLogRanking.identity(of: template) }
 }
 
 /// Which payments Log again offers: the most frequent spending of the last 30 days.
@@ -22,6 +24,12 @@ struct QuickLogItem: Identifiable, Hashable, Sendable {
 /// future, and amounts in another currency than the card being logged to.
 enum QuickLogRanking {
     static let windowDays = 30
+
+    /// A string form of `Key`, for SwiftUI identity and pinned order.
+    static func identity(of payment: Payment) -> String {
+        let key = Key(payment)
+        return "\(key.note)|\(key.category.rawValue)|\(key.amount.minorUnits)|\(key.amount.currencyCode)"
+    }
 
     struct Key: Hashable {
         let note: String

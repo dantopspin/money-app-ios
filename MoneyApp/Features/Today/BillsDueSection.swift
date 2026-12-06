@@ -2,10 +2,27 @@ import SwiftUI
 
 /// Today's "Due before payday": the next unpaid bills in this cycle as tiles, two
 /// to a row. One column at accessibility text sizes, so nothing is squeezed.
+///
+/// A bill marked paid stays where it is, as "Paid ✓", until Today next appears.
+/// Removing it at once slid the next bill's Paid button under the finger, so a
+/// quick second tap paid the wrong bill.
 struct BillsDueSection: View {
-    let bills: [Bill]
     var isMasked = false
+    @Environment(MoneyStore.self) private var store
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The bills shown when Today appeared, in their places.
+    @State private var pinned: [Bill.ID] = []
+
+    private var bills: [Bill] {
+        BillsDueSection.shown(pinned: pinned, due: store.billsDueBeforePayday, all: store.bills)
+    }
+
+    /// The pinned bills as they are now (paid or not, while they still exist),
+    /// then any newly due ones after them.
+    static func shown(pinned: [Bill.ID], due: [Bill], all: [Bill]) -> [Bill] {
+        let kept = pinned.compactMap { id in all.first { $0.id == id } }
+        return kept + due.filter { !pinned.contains($0.id) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
@@ -27,6 +44,7 @@ struct BillsDueSection: View {
                 }
             }
         }
+        .onAppear { pinned = store.billsDueBeforePayday.map(\.id) }
     }
 
     private var columns: [GridItem] {
@@ -83,7 +101,9 @@ struct BillTile: View {
 
             Spacer(minLength: 0)
 
-            if store.canMarkPaid(bill) {
+            if bill.isPaid {
+                paidState
+            } else if store.canMarkPaid(bill) {
                 paidButton
             }
         }
@@ -132,9 +152,22 @@ struct BillTile: View {
         .accessibilityLabel(Text("Mark \(bill.name) paid"))
     }
 
+    /// Where the button was: the same size, so nothing moves, and it says it worked.
+    private var paidState: some View {
+        Label { Text("Paid") } icon: { Image.app("checkmark") }
+            .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+            .foregroundStyle(Palette.ok)
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
+            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+            .background(Palette.ok.opacity(0.12), in: .capsule)
+            .transition(.opacity)
+    }
+
     private var spokenSummary: String {
         let due = bill.dueDate.formatted(.relative(presentation: .named))
         let amount = isMasked ? String(localized: "Hidden") : bill.amount.formatted(locale: locale)
+        if bill.isPaid { return "\(bill.name), \(amount), " + String(localized: "Paid") }
         return "\(bill.name), \(amount), \(due)"
     }
 

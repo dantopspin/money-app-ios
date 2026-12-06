@@ -29,7 +29,12 @@ struct TodayCardStack<Hero: View>: View {
     /// A payment that just landed: its card dips and shows the amount, the hero gives.
     private let impact: StackImpact?
     /// The hero's own height, measured: it grows with Dynamic Type and its words.
-    @State private var heroHeight: CGFloat = 220
+    /// Nil until measured; the first layout uses `heroSeed` instead of a fixed guess.
+    @State private var measuredHeroHeight: CGFloat?
+    /// Today's card at the current text size, before it's measured: close enough that
+    /// the first measurement doesn't move what's below the stack.
+    @ScaledMetric(relativeTo: .body) private var heroSeed: CGFloat = 226
+    private var heroHeight: CGFloat { measuredHeroHeight ?? heroSeed }
     /// Each card's own count of hits, so only the card paid from dips (a shared
     /// trigger would replay on every card whenever the hit moved between them).
     @State private var hits: [CardFilter: Int] = [:]
@@ -291,7 +296,7 @@ struct TodayCardStack<Hero: View>: View {
             // Its own height, never the deck's: the deck's height is built from this
             // measurement, so a hero that filled what it was offered would grow forever.
             .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measuredHeroHeight = $0 }
             .modifier(CardTilt(depth: 0))
             // Gives a little as a payment lands, then springs back.
             .modifier(StackHit(trigger: heroHits, kind: .give, reduceMotion: reduceMotion))
@@ -624,6 +629,9 @@ struct StackCardFace: View {
                         .animation(reduceMotion ? nil : .appSmooth, value: card.balance.minorUnits)
                         .frame(width: width, height: showsFullFace ? balanceHeight : peek, alignment: .leading)
                         .scaleEffect(showsFullFace ? 1 : compactScale, anchor: .leading)
+                        // A strip's amount is placed by its measured width; not drawn for the
+                        // one layout pass before that, so it never flashes at the far edge.
+                        .opacity(amountWidth == 0 && !showsFullFace && !vertical ? 0 : 1)
                         .offset(
                             // In a strip the amount ends on the trailing edge (anchor and
                             // alignment stay leading, so raising a card only scales and

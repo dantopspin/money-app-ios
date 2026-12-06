@@ -139,6 +139,14 @@ struct TodayView: View {
                         .transition(.opacity)
                     }
 
+                    if store.payments.isEmpty {
+                        SetupGuideCard()
+                    }
+
+                    BillsDueSection(isMasked: maskBalances)
+
+                    // Rate notices come and go as exchange rates arrive. Below the bills,
+                    // their arrival can't move a Paid button that's about to be tapped.
                     if store.pendingBillCount > 0 {
                         Label("^[\(store.pendingBillCount) bill](inflect: true) in another currency waiting for a confirmed rate.", systemImage: "arrow.triangle.2.circlepath")
                             .font(.rowDetail)
@@ -157,11 +165,6 @@ struct TodayView: View {
                             .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
                     }
 
-                    if store.payments.isEmpty {
-                        SetupGuideCard()
-                    }
-
-                    BillsDueSection(bills: store.billsDueBeforePayday, isMasked: maskBalances)
 
                     TodayPaymentsSection(payments: store.todaysPayments(for: .all), isMasked: maskBalances)
 
