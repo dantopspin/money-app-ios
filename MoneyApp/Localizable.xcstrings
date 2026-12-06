@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Camera access is off": {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Camera access is off"
+        }
+      },
+      "ru": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Доступ к камере отключён"
+        }
+      },
+      "kk": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Камераға қол жеткізу өшірулі"
+        }
+      }
+    }
+  },
     "Today": {
       "localizations": {
         "en": {
@@ -7192,6 +7214,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Жазылды: %@"
+          }
+        }
+      }
+    },
+    "Koppi Pro: puts a card payment in the Check list to confirm later. Set up a Wallet transaction automation.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi Pro: puts a card payment in the Check list to confirm later. Set up a Wallet transaction automation."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi Pro: добавляет оплату картой в список для последующего подтверждения. Настройте автоматизацию транзакций Wallet."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi Pro: карта төлемін кейін растау үшін тексеру тізіміне қосады. Wallet транзакциясын автоматтандыруды реттеңіз."
+          }
+        }
+      }
+    },
+    "I couldn't save those payments. Open Koppi to check your cards and amounts.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I couldn't save those payments. Open Koppi to check your cards and amounts."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить платежи. Откройте Koppi и проверьте карты и суммы."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Төлемдер сақталмады. Koppi қолданбасын ашып, карталар мен сомаларды тексеріңіз."
           }
         }
       }

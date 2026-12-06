@@ -11,8 +11,8 @@ struct SpendTodayWidget: Widget {
                 .containerBackground(.background, for: .widget)
                 .widgetURL(URL(string: "moneyapp://today"))
         }
-        .configurationDisplayName("Can spend today")
-        .description("Your daily number with bills already counted.")
+        .configurationDisplayName("Koppi · Can spend today")
+        .description("Your daily number in Koppi, with bills already counted.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -138,6 +138,7 @@ private struct SmallView: View {
                 .minimumScaleFactor(0.4)
                 .contentTransition(.numericText(value: Double(snapshot.remainingToday)))
             Text("Payday in ^[\(snapshot.daysUntilPayday) day](inflect: true)")
+                .privacySensitive()
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
@@ -223,6 +224,7 @@ private struct RectangularView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
             Text("Payday in ^[\(snapshot.daysUntilPayday) day](inflect: true)")
+                .privacySensitive()
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }

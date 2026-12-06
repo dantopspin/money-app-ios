@@ -9,7 +9,12 @@ struct CameraPicker: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UIImagePickerController {
         let picker = UIImagePickerController()
-        picker.sourceType = .camera
+        if UIImagePickerController.isSourceTypeAvailable(.camera) {
+            picker.sourceType = .camera
+        } else {
+            // The presenting view normally prevents this; never assign an unavailable source.
+            Task { @MainActor in dismiss() }
+        }
         picker.delegate = context.coordinator
         return picker
     }

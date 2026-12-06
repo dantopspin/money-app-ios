@@ -33,6 +33,10 @@ enum CSVImporter {
 
         let header = fields(of: headerLine, delimiter: delimiter).map { $0.lowercased().trimmingCharacters(in: .whitespaces) }
         let columns = Columns(header: header)
+        let isKoppiExport = header.last == "koppi csv v1"
+        func textField(_ value: String) -> String {
+            isKoppiExport ? CSVExporter.unprotectText(value) : value
+        }
         guard let dateColumn = columns.date else { throw .noDateColumn }
         guard columns.amount != nil || columns.debit != nil || columns.credit != nil else { throw .noAmountColumn }
 
@@ -65,8 +69,8 @@ enum CSVImporter {
                 skipped += 1
                 continue
             }
-            let note = columns.note.flatMap { record[safe: $0] }?.trimmingCharacters(in: .whitespaces) ?? ""
-            let categoryText = columns.category.flatMap { record[safe: $0] }?.lowercased() ?? ""
+            let note = textField(columns.note.flatMap { record[safe: $0] } ?? "")
+            let categoryText = textField(columns.category.flatMap { record[safe: $0] } ?? "").lowercased()
             let isIn = signed > 0
             let normalized = categoryText.trimmingCharacters(in: .whitespacesAndNewlines)
             let custom = customCategories.first { $0.isIncome == isIn && $0.name.compare(normalized, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
@@ -77,6 +81,18 @@ enum CSVImporter {
             rows.append(ImportedRow(date: date, minorUnits: abs(signed), isMoneyIn: isIn, note: note, category: category, currencyCode: sourceCurrency))
         }
         return Result(rows: rows, skippedLines: skipped)
+    }
+
+    /// Decode common spreadsheet encodings, preferring explicit BOMs.
+    static func decode(_ data: Data) -> String? {
+        if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) {
+            return String(data: data, encoding: .utf16)
+        }
+        if data.contains(0) {
+            if let text = String(data: data, encoding: .utf16LittleEndian), text.contains("\n"), !text.contains("\0") { return text }
+            if let text = String(data: data, encoding: .utf16BigEndian), text.contains("\n"), !text.contains("\0") { return text }
+        }
+        return String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1251)
     }
 
     // MARK: Columns

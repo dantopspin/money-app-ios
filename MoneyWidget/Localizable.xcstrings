@@ -1,24 +1,24 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "Can spend today": {
+    "Koppi · Can spend today": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Can spend today"
+            "value": "Koppi · Can spend today"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Можно потратить сегодня"
+            "value": "Koppi · Можно потратить сегодня"
           }
         },
         "kk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Бүгін жұмсауға болады"
+            "value": "Koppi · Бүгін жұмсауға болады"
           }
         }
       }
@@ -111,24 +111,24 @@
         }
       }
     },
-    "Your daily number with bills already counted.": {
+    "Your daily number in Koppi, with bills already counted.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your daily number with bills already counted."
+            "value": "Your daily number in Koppi, with bills already counted."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ваш дневной лимит с учётом счетов."
+            "value": "Ваш дневной лимит в Koppi с учётом счетов."
           }
         },
         "kk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Шоттар ескерілген күндік лимитіңіз."
+            "value": "Koppi-дегі шоттар ескерілген күндік сома."
           }
         }
       }
@@ -349,6 +349,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Төлем қосу"
+          }
+        }
+      }
+    },
+    "Can spend today": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can spend today"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Можно потратить сегодня"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бүгін жұмсауға болады"
           }
         }
       }

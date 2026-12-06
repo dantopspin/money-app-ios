@@ -144,7 +144,50 @@ struct CSVImporterTests {
     }
 }
 
+@MainActor
+struct CSVImportOccurrencesTests {
+    @Test("Statement occurrences are matched one for one")
+    func occurrences() throws {
+        let store = MoneyStore.sample()
+        let card = try #require(store.defaultCard)
+        let row = ImportedRow(date: store.now, minorUnits: 123, isMoneyIn: false, note: "Occurrence fixture", category: .other)
+        store.payments = []
+        #expect(store.newImportRows([row, row], currencyCode: card.currencyCode, cardID: card.id).count == 2)
+        #expect(store.importPayments([row], into: card.id) == 1)
+        #expect(store.newImportRows([row, row], currencyCode: card.currencyCode, cardID: card.id).count == 1)
+        #expect(store.importPayments([row, row], into: card.id) == 1)
+        #expect(store.importPayments([row, row], into: card.id) == 0)
+        #expect(store.importPayments([row, row, row], into: card.id) == 1)
+    }
+}
+
 struct CSVExporterTests {
+    @Test("Spreadsheet-safe text is reversible only for marked Koppi exports")
+    func safeText() throws {
+        let card = Card(name: "=Card", currencyCode: "GBP", tint: .violet, openingBalance: 0)
+        let notes = ["=1+1", "+SUM(A1)", "-text", "@name", "\tformula", "\rformula", "O\u{27}Brien", "\u{27}=literal", "line\rbreak"]
+        let payments = notes.map { Payment(amount: Money(minorUnits: 450, currencyCode: "GBP"), category: .other, cardID: card.id, note: $0, date: .now) }
+        let csv = CSVExporter.csv(payments: payments, cards: [card])
+        #expect(csv.hasPrefix("\u{FEFF}"))
+        #expect(csv.contains("\r\n"))
+        #expect(csv.contains(",-4.50,"))
+        #expect(!csv.contains(",=1+1,"))
+        let result = try CSVImporter.parse(csv, fractionDigits: 2)
+        #expect(Set(result.rows.map(\.note)) == Set(notes))
+        let bank = try CSVImporter.parse("Date,Amount,Note\n2026-11-01,-1,\u{27}=literal", fractionDigits: 2)
+        #expect(bank.rows.first?.note == "\u{27}=literal")
+    }
+
+    @Test("UTF-16 and Windows-1251 statements decode")
+    func encodings() throws {
+        let text = "Дата;Сумма\n01.11.2026;-4 500,00"
+        for encoding in [String.Encoding.utf16, .windowsCP1251] {
+            let data = try #require(text.data(using: encoding))
+            let decoded = try #require(CSVImporter.decode(data))
+            #expect(try CSVImporter.parse(decoded, fractionDigits: 2).rows.first?.minorUnits == 450_000)
+        }
+    }
+
     @Test("Export reads back through the importer")
     func roundTrip() throws {
         let card = Card(name: "Everyday", currencyCode: "GBP", tint: .violet, openingBalance: 0)

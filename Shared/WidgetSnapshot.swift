@@ -27,6 +27,8 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var cycleEnd: Date?
     /// Optional for older widget snapshots.
     var isEstimate: Bool? = nil
+    /// Optional so widgets can still decode older app-group snapshots.
+    var hasPlan: Bool? = nil
 
     static let fileName = "widget.json"
 
@@ -86,7 +88,8 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
 
     /// Shared by both provider entry points, so preview and timeline use identical dates.
     static func presentation(_ saved: WidgetSnapshot?, at date: Date, calendar: Calendar) -> (snapshot: WidgetSnapshot?, isCycleOver: Bool) {
-        (saved?.rolledOver(to: date, calendar: calendar), saved?.isExpired(at: date, calendar: calendar) ?? false)
+        guard let saved, saved.hasPlan != false else { return (nil, false) }
+        return (saved.rolledOver(to: date, calendar: calendar), saved.isExpired(at: date, calendar: calendar))
     }
 
     func format(_ minorUnits: Int, showsFraction: Bool = true, locale: Locale = .current) -> String {

@@ -1,5 +1,6 @@
 import Foundation
 import Vision
+import ImageIO
 
 /// On-device text recognition (Vision) for a receipt photo. Nothing leaves the phone.
 enum ReceiptReader {
@@ -8,12 +9,35 @@ enum ReceiptReader {
         try await PurchaseManager.requireActivePro(lookup: lookup)
     }
 
+    private nonisolated static func downsample(_ data: Data) throws -> Data {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 2400,
+                kCGImageSourceShouldCacheImmediately: true
+              ] as CFDictionary) else { throw CocoaError(.fileReadCorruptFile) }
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(output, "public.jpeg" as CFString, 1, nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else { throw CocoaError(.fileWriteUnknown) }
+        return output as Data
+    }
+
     static func read(imageData: Data, fractionDigits: Int) async throws -> ReceiptReading {
         try await authorizeScan()
+        try Task.checkCancellation()
+        let normalized = try await Task.detached(priority: .userInitiated) {
+            try downsample(imageData)
+        }.value
+        try Task.checkCancellation()
         var request = RecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
-        let observations = try await request.perform(on: imageData)
+        let observations = try await request.perform(on: normalized)
+        try Task.checkCancellation()
         let lines = observations.compactMap { $0.topCandidates(1).first?.string }
         return ReceiptParser.parse(lines: lines, fractionDigits: fractionDigits)
     }

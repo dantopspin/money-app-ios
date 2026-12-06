@@ -16,6 +16,8 @@ struct ImportSheet: View {
     /// card changes: "1,234" is twelve pounds thirty-four and 1,234 yen.
     @State private var fileText: String?
     @State private var preview = PreviewSummary()
+    @State private var importTask: Task<Void, Never>?
+    @State private var generation = UUID()
 
     private struct PreviewSummary {
         var newRows: [ImportedRow] = []
@@ -103,6 +105,7 @@ struct ImportSheet: View {
                 if cardID == nil { cardID = store.defaultCard?.id }
             }
             .onChange(of: cardID) { _, _ in reparse() }
+            .onDisappear { importTask?.cancel(); generation = UUID() }
             .onChange(of: store.payments) { _, _ in updatePreview() }
             .haptic(.success, trigger: addedCount)
         }
@@ -111,50 +114,69 @@ struct ImportSheet: View {
     private func updatePreview() {
         var summary = PreviewSummary()
         if let result {
-            for row in result.rows {
-                if !store.importable(row, onto: importCurrencyCode) {
-                    summary.otherCurrencies += 1
-                } else if store.isLikelyCopy(row, currencyCode: importCurrencyCode, cardID: cardID) {
-                    summary.copies += 1
-                } else {
-                    summary.newRows.append(row)
-                }
-            }
+            let eligible = result.rows.filter { store.importable($0, onto: importCurrencyCode) }
+            summary.otherCurrencies = result.rows.count - eligible.count
+            summary.newRows = store.newImportRows(eligible, currencyCode: importCurrencyCode, cardID: cardID)
+            summary.copies = eligible.count - summary.newRows.count
         }
         preview = summary
     }
 
     private func read(_ picked: Result<URL, any Error>) {
-        do {
-            let url = try picked.get()
-            let isScoped = url.startAccessingSecurityScopedResource()
-            defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
-            let text = try String(contentsOf: url, encoding: .utf8)
+        importTask?.cancel()
+        generation = UUID()
+        let token = generation
+        result = nil
+        fileText = nil
+        errorMessage = nil
+        updatePreview()
+        guard let url = try? picked.get() else { return }
+        importTask = Task {
+            let text = await Task.detached(priority: .userInitiated) {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                guard let data = try? Data(contentsOf: url) else { return nil as String? }
+                return CSVImporter.decode(data)
+            }.value
+            guard !Task.isCancelled, generation == token else { return }
+            guard let text else {
+                errorMessage = "The file couldn't be opened. Save it as UTF-8 CSV and try again."
+                return
+            }
             fileText = text
             reparse()
-        } catch {
-            result = nil
-            fileText = nil
-            errorMessage = "The file couldn't be opened. Save it as UTF-8 CSV and try again."
-            updatePreview()
         }
     }
 
-    /// Reads the same file again for the card now chosen.
     private func reparse() {
         guard let fileText, addedCount == nil else { return }
-        defer { updatePreview() }
-        do {
-            result = try CSVImporter.parse(fileText, fractionDigits: CurrencyInfo.fractionDigits(for: importCurrencyCode), customCategories: store.customCategories)
-            errorMessage = nil
-        } catch {
-            result = nil
-            errorMessage = switch error {
-            case .empty: "The file has no payments in it."
-            case .noDateColumn: "We couldn't find a date column. Check the first line has column names."
-            case .noAmountColumn: "We couldn't find an amount column (or paid in and paid out)."
-            case .unreadableDates: "The dates are in a format we don't know yet."
+        importTask?.cancel()
+        generation = UUID()
+        let token = generation
+        let digits = CurrencyInfo.fractionDigits(for: importCurrencyCode)
+        let categories = store.customCategories
+        result = nil
+        updatePreview()
+        importTask = Task {
+            let parsed = await Task.detached(priority: .userInitiated) {
+                Result { try CSVImporter.parse(fileText, fractionDigits: digits, customCategories: categories) }
+            }.value
+            guard !Task.isCancelled, generation == token else { return }
+            switch parsed {
+            case .success(let value):
+                result = value
+                errorMessage = nil
+            case .failure(let error):
+                result = nil
+                errorMessage = switch error as? CSVImporter.ImportError {
+                case .empty: "The file has no payments in it."
+                case .noDateColumn: "We couldn't find a date column. Check the first line has column names."
+                case .noAmountColumn: "We couldn't find an amount column (or paid in and paid out)."
+                case .unreadableDates: "The dates are in a format we don't know yet."
+                case nil: "The file couldn't be opened. Save it as UTF-8 CSV and try again."
+                }
             }
+            updatePreview()
         }
     }
 
@@ -162,7 +184,12 @@ struct ImportSheet: View {
         guard let cardID, !store.isWriteBlocked else { return }
         updatePreview()
         withAnimation(.appSmooth) {
-            addedCount = store.importPayments(preview.newRows, into: cardID)
+            let count = store.importPayments(result?.rows ?? [], into: cardID)
+            if count == 0, store.saveError != nil {
+                result = nil
+                errorMessage = "Payments not saved"
+                updatePreview()
+            } else { addedCount = count }
         }
     }
 }

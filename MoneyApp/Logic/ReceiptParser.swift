@@ -22,7 +22,7 @@ enum ReceiptParser {
             guard totalWords.contains(where: { lower.contains($0) }),
                   !excludedTotalWords.contains(where: { lower.contains($0) }),
                   !isTaxLine(lower),
-                  let amount = amounts(in: line, fractionDigits: fractionDigits).last
+                  let amount = amounts(in: line, fractionDigits: fractionDigits).last ?? integerTotal(in: line, fractionDigits: fractionDigits)
             else { continue }
             total = amount
             confident = true
@@ -32,6 +32,13 @@ enum ReceiptParser {
         }
 
         return ReceiptReading(merchant: merchant(in: cleaned), total: total, isTotalConfident: confident)
+    }
+
+    /// Integer-only totals are accepted on explicit total lines, not arbitrary receipt IDs.
+    private static func integerTotal(in line: String, fractionDigits: Int) -> Int? {
+        let pattern = #/\d+(?:[ \u{00A0}\u{202F}]\d{3})*/#
+        guard let match = line.matches(of: pattern).last else { return nil }
+        return CSVImporter.parseAmount(String(match.output), fractionDigits: fractionDigits)
     }
 
     /// Every money-looking number on a line, in minor units: "12.50", "1,234.56", "1 234,56".

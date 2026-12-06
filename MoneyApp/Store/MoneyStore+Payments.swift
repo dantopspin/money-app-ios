@@ -294,6 +294,13 @@ extension MoneyStore {
         guard !isWriteBlocked, amount.minorUnits > 0 else { return false }
         let matchingDefault = defaultCard.flatMap { $0.currencyCode == amount.currencyCode ? $0 : nil }
         guard let cardID = (matchingDefault ?? cards.first(where: { $0.isSpendable && $0.currencyCode == amount.currencyCode }) ?? defaultCard)?.id else { return false }
+        let merchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Wallet automations can deliver the same event twice in quick succession.
+        if checkItems.contains(where: {
+            $0.source == .applePay && $0.amount == amount &&
+            $0.merchant.caseInsensitiveCompare(merchant) == .orderedSame &&
+            abs(now.timeIntervalSince($0.date)) <= 5
+        }) { return true }
         let category = SpokenPaymentParser.guessCategory(for: merchant.lowercased())
         let duplicate = checkItems.contains { $0.amount == amount && $0.merchant == merchant }
             || payments.contains { $0.amount == amount && $0.note == merchant && calendar.isDate($0.date, inSameDayAs: now) }

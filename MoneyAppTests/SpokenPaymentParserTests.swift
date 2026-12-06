@@ -2,6 +2,13 @@ import Testing
 @testable import MoneyApp
 
 struct SpokenPaymentParserTests {
+    @Test("Kazakh conjunction and salary with narrow nonbreaking thousands separator")
+    func kazakhAmounts() {
+        let items = SpokenPaymentParser.parse("кофе 4\u{202F}500 теңге және жалақы 12000", fractionDigits: 2)
+        #expect(items.map(\.minorUnits) == [450_000, 1_200_000])
+        #expect(items.map(\.kind) == [.moneyOut, .moneyIn])
+    }
+
     @Test("Three payments in one sentence, one repeating")
     func threeAtOnce() {
         let items = SpokenPaymentParser.parse("Coffee 4.50, taxi 12 and Netflix 10.99 every month", fractionDigits: 2)

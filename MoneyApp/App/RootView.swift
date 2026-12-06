@@ -111,6 +111,7 @@ struct RootView: View {
         router.isArrivingFromOnboarding = true
         hasSeenTour = false
         hasFinishedOnboarding = true
+        store.publishWidgetSnapshot()
         // Chose "I already use another app" on Welcome. The tour waits for this sheet.
         if importAfterOnboarding {
             importAfterOnboarding = false

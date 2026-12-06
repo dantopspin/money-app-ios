@@ -6,6 +6,18 @@ import Testing
 /// A file that is there and cannot be read must never be mistaken for a first run.
 @MainActor
 struct PersistenceSafetyTests {
+    @Test("Failed durable import leaves no partially added payments")
+    func importRollback() throws {
+        let snapshot = sampleSnapshot()
+        let writer = SnapshotWriter(save: { _ in throw CocoaError(.fileWriteNoPermission) })
+        let store = MoneyStore(snapshot: snapshot, writer: writer)
+        let card = try #require(store.defaultCard)
+        let row = ImportedRow(date: store.now, minorUnits: 123, isMoneyIn: false, note: "Import rollback fixture", category: .other)
+        #expect(store.importPayments([row, row], into: card.id) == 0)
+        #expect(store.payments.map(\.id) == snapshot.payments.map(\.id))
+        #expect(store.saveError != nil)
+    }
+
     let calendar = Calendar(identifier: .gregorian)
 
     func cleanDirectory() {

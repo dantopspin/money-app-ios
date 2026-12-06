@@ -17,7 +17,7 @@ enum SpokenPaymentParser {
     // MARK: Splitting
 
     static func chunks(of sentence: String) -> [String] {
-        let separators = #/,\s+|;|\s+and\s+|\s+then\s+|\s+plus\s+|\s+и\s+|\s+потом\s+|\.\s+|\n/#.ignoresCase()
+        let separators = #/,\s+|;|\s+and\s+|\s+then\s+|\s+plus\s+|\s+и\s+|\s+потом\s+|\s+және\s+|\.\s+|\n/#.ignoresCase()
         return sentence
             .split(separator: separators)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)) }
@@ -84,7 +84,7 @@ enum SpokenPaymentParser {
 
     // MARK: Word lists (English first; add more languages alongside)
 
-    private static let incomeWords = ["salary", "got paid", "paid me", "income", "refund", "wages", "bonus", "earned", "received", "pay day", "payday", "зарплат", "аванс", "доход", "перевели", "получил"]
+    private static let incomeWords = ["salary", "got paid", "paid me", "income", "refund", "wages", "bonus", "earned", "received", "pay day", "payday", "зарплат", "аванс", "доход", "перевели", "получил", "жалақы", "табыс", "алдым"]
 
     private static let repeatRules: [(words: [String], repeats: Bill.Repeat)] = [
         (["every two weeks", "every 2 weeks", "fortnightly", "biweekly"], .everyTwoWeeks),
@@ -104,7 +104,7 @@ enum SpokenPaymentParser {
     private static let fillerWords: Set<String> = [
         "for", "on", "at", "the", "a", "an", "i", "spent", "paid", "pay", "bought", "was", "is", "it", "my",
         "pounds", "pound", "quid", "dollars", "dollar", "bucks", "euros", "euro", "pence", "cents", "p",
-        "weekly", "monthly", "yearly", "annually", "quarterly", "fortnightly", "biweekly", "today", "yesterday", "тенге", "рублей", "рубля", "рубль", "на", "за", "сегодня", "вчера", "потратил", "купил",
+        "weekly", "monthly", "yearly", "annually", "quarterly", "fortnightly", "biweekly", "today", "yesterday", "тенге", "рублей", "рубля", "рубль", "на", "за", "сегодня", "вчера", "потратил", "купил", "теңге", "бүгін", "кеше", "жұмсадым",
     ]
 
     private static let currencySymbols: Set<String> = ["£", "$", "€", "₸", "₽", "₹", "¥"]
