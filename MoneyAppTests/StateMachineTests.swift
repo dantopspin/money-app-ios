@@ -66,15 +66,22 @@ extension StateMachineTests {
 
     @Test func syncCoalescesRequests() {
         var state = SharedSyncPhase.idle
-        #expect(state.begin())
-        #expect(!state.begin())
-        #expect(!state.begin())
+        let transition1 = state.begin()
+        #expect(transition1)
+        let transition2 = state.begin()
+        #expect(!transition2)
+        let transition3 = state.begin()
+        #expect(!transition3)
         #expect(state == .queued)
-        #expect(state.end(succeeded: true))
+        let transition4 = state.end(succeeded: true)
+        #expect(transition4)
         #expect(state == .idle)
-        #expect(state.begin())
-        #expect(!state.begin())
-        #expect(!state.end(succeeded: false))
+        let transition5 = state.begin()
+        #expect(transition5)
+        let transition6 = state.begin()
+        #expect(!transition6)
+        let transition7 = state.end(succeeded: false)
+        #expect(!transition7)
         #expect(state == .idle)
     }
 }
