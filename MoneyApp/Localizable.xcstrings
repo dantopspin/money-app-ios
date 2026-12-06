@@ -7151,6 +7151,28 @@
           }
         }
       }
+    },
+    "One safe number every morning. Bills are set aside before they're due.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One safe number every morning. Bills are set aside before they're due."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Одно безопасное число каждое утро. Счета откладываются заранее, до срока оплаты."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Әр таңертең бір қауіпсіз сан. Шоттар мерзімінен бұрын бөлініп қойылады."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
