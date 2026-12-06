@@ -9,11 +9,18 @@ struct MainTabView: View {
     @Environment(\.undoManager) private var undoManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The + menu. Closed whenever a sheet opens.
-    @State private var isAddMenuOpen = false
+    @State private var presentation = AddBarPresentation.enteringClosed
+    private var isAddMenuOpen: Bool {
+        get { presentation.isOpen }
+        nonmutating set { presentation.setOpen(newValue) }
+    }
+    private var menuBinding: Binding<Bool> {
+        Binding(get: { isAddMenuOpen }, set: { isAddMenuOpen = $0 })
+    }
     /// +1 per new payment saved; the + acknowledges each one. Only goes up, so the
     /// Undo window closing later doesn't bounce it again.
     @State private var saveCount = 0
-    @State private var entranceSettled = false
+    private var entranceSettled: Bool { presentation.isSettled }
     /// The floating bar's measured height; seed the standard compact size.
     @State private var barHeight: CGFloat = 54
 
@@ -51,14 +58,14 @@ struct MainTabView: View {
         }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
-                if !isAddMenuOpen, store.lastChange != nil {
-                    UndoAccessory().accessoryCapsule()
-                } else if !isAddMenuOpen, let notice = store.notice {
-                    NoticeAccessory(notice: notice).accessoryCapsule()
+                switch BottomAccessory.resolve(menuOpen: isAddMenuOpen, undo: store.lastChange, notice: store.notice) {
+                case .none: EmptyView()
+                case .undo: UndoAccessory().accessoryCapsule()
+                case .notice(let notice): NoticeAccessory(notice: notice).accessoryCapsule()
                 }
                 // Settings is a full page: no tab bar under it, as on the board.
                 if !isSettingsShown {
-                    AppTabBar(selection: $router.selectedTab, isAddMenuOpen: $isAddMenuOpen, saves: saveCount, entranceSettled: entranceSettled) { mode in
+                    AppTabBar(selection: $router.selectedTab, isAddMenuOpen: menuBinding, saves: saveCount, entranceSettled: entranceSettled) { mode in
                         switch mode {
                         case .type: router.presentAdd()
                         case .say: router.presentVoice()
@@ -86,14 +93,14 @@ struct MainTabView: View {
         .task {
             guard !entranceSettled else { return }
             if router.didSettleAddEntrance || reduceMotion {
-                entranceSettled = true
+                presentation.settle()
                 router.didSettleAddEntrance = true
                 return
             }
             await Task.yield()
             guard !Task.isCancelled else { return }
             router.didSettleAddEntrance = true
-            withAnimation(reduceMotion ? nil : .appCard) { entranceSettled = true }
+            withAnimation(reduceMotion ? nil : .appCard) { presentation.settle() }
         }
         .onChange(of: isAddMenuOpen) { _, open in
             if open { store.clearUndo() }

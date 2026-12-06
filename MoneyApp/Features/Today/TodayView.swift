@@ -12,9 +12,10 @@ struct TodayView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
     @State private var reviewTask: Task<Void, Never>?
+    @State private var reviewState = TodayReviewState.idle
     /// The card raised in the stack, if any.
     @State private var raisedCard: CardFilter?
-    @State private var paydayLogFailed = false
+    @State private var paydayPromptState = PaydayPromptState.idle
     /// Today's one sheet: a card's editor, or Add filled in from Log again.
     @State private var sheet: TodaySheet?
     /// How far the page is pulled down past its top; only the card stack reads it.
@@ -53,8 +54,8 @@ struct TodayView: View {
                         maskBalances = false
                         return
                     }
-                    paydayLogFailed = !store.logPaydayIncome(cardID: card.id, amount: amount)
-                    if !paydayLogFailed, case .saved(let payment) = store.lastChange {
+                    paydayPromptState.record(success: store.logPaydayIncome(cardID: card.id, amount: amount))
+                    if paydayPromptState == .idle, case .saved(let payment) = store.lastChange {
                         scheduleReview(trigger: .paydayConfirmed, paymentID: payment.id)
                     }
                 } label: {
@@ -70,13 +71,13 @@ struct TodayView: View {
                     .font(.rowDetail)
                     .foregroundStyle(Palette.iron)
             }
-            if paydayLogFailed {
+            if paydayPromptState == .failed {
                 Text("Couldn't log income. Try again.")
                     .font(.rowDetail)
                     .foregroundStyle(Palette.careText)
             }
             Button("Not now") {
-                paydayLogFailed = false
+                paydayPromptState = .idle
                 store.dismissPaydayIncomeSuggestion()
             }
             .font(.rowDetail)
@@ -243,7 +244,7 @@ struct TodayView: View {
                 )
             }
         }
-        .onChange(of: store.todayStackSummaries.map(\.id)) { _, ids in
+        .onChange(of: store.todayStackIDs) { _, ids in
             // A raised card that left the stack (deleted, or "To spend" once only one
             // card you live on is left) can't stay raised.
             if let raised = raisedCard, !ids.contains(raised) {
@@ -260,7 +261,7 @@ struct TodayView: View {
         .onDisappear {
             tilt.setRunning(false)
             router.isTouring = false
-            reviewTask?.cancel()
+            cancelReview()
             router.reviewSavedPaymentID = nil
         }
         .onChange(of: router.reviewSavedPaymentID) { _, id in
@@ -269,10 +270,10 @@ struct TodayView: View {
             scheduleReview(trigger: .paymentSaved, paymentID: id)
         }
         .onChange(of: router.sheet) { _, sheet in
-            if sheet != nil { reviewTask?.cancel() }
+            if sheet != nil { cancelReview() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { reviewTask?.cancel() }
+            if phase != .active { cancelReview() }
         }
 
         // Once, after onboarding; again if Settings → Show the tour again resets it.
@@ -298,7 +299,6 @@ struct TodayView: View {
             && router.sheet == nil
             && sheet == nil
             && raisedCard == nil
-            && !stretch.isInteracting
             && !isScrolling
     }
 
@@ -317,24 +317,32 @@ struct TodayView: View {
     /// Only on Today, with nothing else on screen: a full-screen cover can't
     /// present over a sheet, and the stops must be laid out to be highlighted.
     private var canOfferTour: Bool {
-        !hasSeenTour
-            && !isTourShown
-            && router.sheet == nil
-            && router.selectedTab == .today
-            && raisedCard == nil
-            && router.todayDestination == nil
-            && sheet == nil
-            && tour.hasStops
+        TourEligibility.resolve(
+            seen: hasSeenTour, presenting: isTourShown,
+            screenClear: router.sheet == nil && router.selectedTab == .today
+                && raisedCard == nil && router.todayDestination == nil && sheet == nil,
+            hasStops: tour.hasStops
+        ) == .eligible
+    }
+
+    private func cancelReview() {
+        reviewTask?.cancel()
+        reviewTask = nil
+        reviewState = .blocked
     }
 
     /// Only a deliberate, successful new save or payday confirmation can enter here.
     private func scheduleReview(trigger: ReviewPromptCoordinator.Trigger, paymentID: UUID) {
-        reviewTask?.cancel()
+        cancelReview()
         guard reviewScreenIsClear else { return }
+        let token = UUID()
+        reviewState = .scheduled(paymentID: paymentID, token: token)
         let revision = store.revision
         reviewTask = Task { @MainActor in
+            defer { reviewState.finish(token: token) }
             do { try await Task.sleep(for: .seconds(1)) } catch { return }
-            guard !Task.isCancelled, reviewScreenIsClear, store.revision == revision,
+            guard !Task.isCancelled, reviewState == .scheduled(paymentID: paymentID, token: token),
+                  reviewScreenIsClear, store.revision == revision,
                   store.payments.contains(where: { $0.id == paymentID }) else { return }
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
             let dates = store.payments.filter { $0.addedBy == nil && $0.kind != .move }.map(\.date)
