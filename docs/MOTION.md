@@ -166,14 +166,25 @@ VoiceOver: the reveal shows its end state and reads the sum as one sentence.
 Today's cards behave like objects on a table, without any motion of their own while
 the phone and the money stay still.
 
+- **Touch** (`TouchLean`, `DeviceTilt.press`): hold on the pile for 0.25 s to pick it
+  up (one light haptic), then move: it leans toward the finger and the sheen and
+  shadow follow, eased with `appPress`; letting go springs back with `appCard`. A
+  tap still opens a card and a swipe still scrolls (moving 10 pt before the lift
+  gives up). Once lifted, the page doesn't scroll and the card under the finger
+  isn't tapped on release. Behind Today's card the strips have no long-press menu
+  for this reason. Off with Reduce Motion.
 - **Tilt** (`DeviceTilt`, `CardTilt`, `MovingSheen`, `TiltShadow`): gravity from Core
-  Motion at 30 Hz, no permission. The rest position follows the hand (1.5% a sample),
-  so any grip is level; ±0.35 g is a full tilt, low-passed and rounded to 1/50 so a
-  still phone redraws nothing. Cards lean up to 5° / 7°, less the deeper they sit;
+  Motion at 30 Hz, no permission. The rest position follows the hand slowly (0.5% a
+  sample, about 7 s), so any grip is level but a tilt is felt; ±0.25 g is a full tilt,
+  low-passed and rounded to 1/50 so a still phone redraws nothing. Cards lean up to 5° / 7°, less the deeper they sit;
   the tint's own sheen slides along the card (same stops and colours, so contrast is
   unchanged); a soft shadow falls away from the light. Render-only: layout, hit
   areas and VoiceOver frames don't move. Runs only while Today is what's on screen
   and the app is active; off with Reduce Motion and Low Power Mode.
+- **Raising a card**: from rest the deck moves on the tap (no wait for a payments
+  panel that isn't there); Today's card fades out in `appSnappy` while it slides in
+  behind the last tucked card, so it never shows through. Putting back keeps the
+  three beats: panel out (`appSnappy`), deck (`appCard`), nothing to bring in.
 - **A payment lands** (`StackImpact`, `StackHit`, `ImpactTag`): the card it came
   from dips 3 pt and springs back, Today's card gives to 97.5%, the numbers roll
   (`.numericText` on Today's amount and the card balance), and "−£4.50" sits on the
