@@ -240,6 +240,9 @@ struct TodayCardStack<Hero: View>: View {
     private func heroLayer(_ hero: Hero) -> some View {
         let isAway = displayed != nil
         return hero
+            // Its own height, never the deck's: the deck's height is built from this
+            // measurement, so a hero that filled what it was offered would grow forever.
+            .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heroHeight = $0 }
             .scaleEffect(isAway && !reduceMotion ? 0.97 : 1, anchor: .top)
             .opacity(isAway ? 0 : 1)
