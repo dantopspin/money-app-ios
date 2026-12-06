@@ -7,6 +7,7 @@ enum HistoryDestination: Hashable {
 /// Every payment, grouped by day with day totals. Native List: inset grouped
 /// spacing, swipe actions, context menus and search all come from the system.
 struct HistoryView: View {
+    @Environment(\.tabBarClearance) private var tabBarClearance
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
     @Environment(\.locale) private var locale
@@ -45,6 +46,8 @@ struct HistoryView: View {
                         .id(section.day)
                     }
                 }
+                .contentMargins(.bottom, tabBarClearance, for: .scrollContent)
+                .contentMargins(.bottom, tabBarClearance, for: .scrollIndicators)
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
                 .background(Palette.ground)

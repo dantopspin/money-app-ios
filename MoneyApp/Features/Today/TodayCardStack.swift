@@ -52,13 +52,9 @@ struct TodayCardStack<Hero: View>: View {
     /// name and balance never clip; capped so the deck still fits a screen at AX sizes.
     @ScaledMetric(relativeTo: .body) private var scaledCardHeight: CGFloat = 196
     @ScaledMetric(relativeTo: .body) private var scaledPeek: CGFloat = 56
-    /// The raised card's payments, measured: they decide where the other cards wait.
-    /// (Was a fixed 400 pt, which three rows at large text sizes ran into.)
-    @State private var paymentsHeight: CGFloat = 190
-    // The requested selection and the displayed deck are separate during handoff.
-    @State private var displayed: CardFilter?
-    @State private var panel: CardFilter?
-    @State private var motionGeneration = 0
+    /// The front card never changes draw order while fading; it cannot bleed through
+    /// the selected card or its payments. No completion changes selection later.
+    private var stackAnimation: Animation { reduceMotion ? .appSmooth : .appCard }
     /// Bumped once, on the first Today after onboarding: the cards rise into place one
     /// by one, the way the Card step stacked them.
     @State private var assembly = 0
@@ -119,8 +115,6 @@ struct TodayCardStack<Hero: View>: View {
         CardStackLayout.stripPeek(base: basePeek, count: cards.count, tightens: hasHero,
                                   floor: dynamicTypeSize.isAccessibilitySize ? basePeek * 0.7 : 36)
     }
-    /// Where the other cards wait while one is raised: under its payments.
-    private var tuckedTop: CGFloat { cardHeight + 12 + paymentsHeight + 16 }
     private var hasAggregate: Bool { cards.first?.id == .all }
     private var compactHeight: CGFloat { CardStackLayout.compactHeight(height: cardHeight, peek: peek) }
 
@@ -130,26 +124,29 @@ struct TodayCardStack<Hero: View>: View {
                 header
                     .transition(.appRise)
             }
-            ZStack(alignment: .top) {
+            StackDeckLayout(
+                restHeight: restHeight,
+                cardHeight: cardHeight,
+                tailHeight: tuckedTail,
+                isRaised: raised != nil
+            ) {
                 ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
+                    let position = placement(of: card, index: index)
                     cardButton(card, index: index)
+                        .layoutValue(key: StackDeckTop.self, value: position.top)
+                        .layoutValue(key: StackDeckTucked.self, value: raised != nil && raised != card.id)
                 }
                 if let hero {
                     heroLayer(hero)
+                        .layoutValue(key: StackDeckTop.self, value: heroTop)
                 }
-                if let panel {
-                    // Panel appears only after the deck has cleared its destination.
-                    RaisedCardPayments(filter: panel, isMasked: isMasked)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { paymentsHeight = $0 }
-                        .padding(.top, cardHeight + 12)
+                if let raised {
+                    RaisedCardPayments(filter: raised, isMasked: isMasked)
+                        .layoutValue(key: StackDeckPanel.self, value: true)
                         .zIndex(75)
                         .accessibilitySortPriority(75)
-                        .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
+                        .transition(reduceMotion ? .opacity : .offset(y: -18).combined(with: .opacity))
                 }
-            }
-            // Reserve the final scroll extent immediately; animate only the cards' transforms.
-            .animation(nil) { content in
-                content.frame(height: stackHeight, alignment: .top)
             }
             // VoiceOver reads by height in the pile: the raised card, its payments, then
             // the tucked ones (`accessibilitySortPriority` = z), not left-to-right order.
@@ -157,7 +154,7 @@ struct TodayCardStack<Hero: View>: View {
             // Hold on the pile to pick it up, then move: it leans toward the finger,
             // and the sheen and shadow follow. Taps and swipes work as before.
             .onGeometryChange(for: CGSize.self) { $0.size } action: { pileSize = $0 }
-            .gesture(TouchLean(isEnabled: tilt != nil && !reduceMotion) {
+            .gesture(TouchLean(isEnabled: tilt != nil && !reduceMotion && raised == nil && !stretch.isInteracting) {
                 lifts += 1
             } onChange: { location in
                 guard let tilt else { return }
@@ -170,19 +167,12 @@ struct TodayCardStack<Hero: View>: View {
             // One light tick as the stack lifts: tilting has started.
             .haptic(.impact(weight: .light), trigger: lifts)
         }
-        .onAppear {
-            displayed = raised
-            panel = raised
-            assembleIfArriving()
-        }
-        .animation(reduceMotion ? nil : .appSmooth, value: raised == nil)
-        .onChange(of: raised) { _, target in choreograph(to: target) }
+        .onAppear { assembleIfArriving() }
         .onChange(of: impact?.id) { _, id in
             guard id != nil, let impact else { return }
             hits[.card(impact.cardID), default: 0] += 1
             heroHits += 1
         }
-        .onChange(of: reduceMotion) { _, _ in choreograph(to: raised) }
     }
 
     private var header: some View {
@@ -193,16 +183,16 @@ struct TodayCardStack<Hero: View>: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .id(raised)
-                    .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
+                    .transition(.opacity)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .clipped()
-            .animation(.appSmooth, value: raised)
+            .animation(reduceMotion ? nil : .appSmooth, value: raised)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(raisedName ?? String(localized: "Cards")))
             .accessibilityAddTraits(.isHeader)
             Spacer()
-            if let raised, raised == displayed, raised != .all {
+            if let raised, raised != .all {
                 Button { onEdit(raised) } label: {
                     Label { Text("Edit") } icon: { Image.app("pencil") }
                         .font(.rowDetail)
@@ -212,15 +202,15 @@ struct TodayCardStack<Hero: View>: View {
                 .buttonStyle(.pressable)
             }
             Button {
-                if raised == nil { onNewCard() } else { raised = nil }
+                if raised == nil { onNewCard() } else { select(nil) }
             } label: {
                 Group {
                     if raised == nil {
                         Label { Text("Card") } icon: { Image.app("plus") }
-                            .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
+                            .transition(.opacity)
                     } else {
                         Text("Done")
-                            .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
+                            .transition(.opacity)
                     }
                 }
                 .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
@@ -240,18 +230,19 @@ struct TodayCardStack<Hero: View>: View {
     private func cardButton(_ card: CardSummary, index: Int) -> some View {
         let position = placement(of: card, index: index)
         return Button {
-            raised = raised == card.id ? nil : card.id
+            select(raised == card.id ? nil : card.id)
         } label: {
             StackCardFace(
                 card: card,
                 height: cardHeight,
                 peek: peek,
-                isExpanded: displayed == card.id,
-                showsFullFace: displayed == card.id || (card.id == .all && aggregateHasFace),
+                isExpanded: raised == card.id,
+                showsFullFace: raised == card.id || (card.id == .all && aggregateHasFace),
                 flow: cycleFlow(for: card),
                 isMasked: isMasked,
                 aggregateKeepsFace: aggregateHasFace,
-                widthScale: position.scale
+                widthScale: position.scale,
+                allowsLiveShadow: raised == nil
             )
         }
         .buttonStyle(.cardPressable)
@@ -268,8 +259,6 @@ struct TodayCardStack<Hero: View>: View {
             }
         }
         .animation(reduceMotion ? nil : .appSmooth, value: impactTag(for: card))
-        .offset(y: position.top)
-        .animation(reduceMotion ? nil : .appCard, value: displayed)
         .zIndex(position.z)
         .accessibilitySortPriority(raised == card.id ? 100 : (raised == nil ? Double(cards.count - index) : 50 - Double(index)))
         .modifier(StackAssembly(trigger: assembly, index: index, reduceMotion: reduceMotion))
@@ -277,7 +266,7 @@ struct TodayCardStack<Hero: View>: View {
         // have no long-press menu: a raised card's header has Edit, and new cards
         // are added in Settings or from Add.
         .contextMenu {
-            if !hasHero, card.id != .all, raised == card.id, displayed == card.id {
+            if !hasHero, card.id != .all, raised == card.id {
                 Button { onEdit(card.id) } label: {
                     Label { Text("Edit card") } icon: { Image.app("pencil") }
                 }
@@ -292,7 +281,7 @@ struct TodayCardStack<Hero: View>: View {
     /// In front at rest, read first by VoiceOver. While a card is raised it steps
     /// back and fades under the tucked cards, and returns with the deck.
     private func heroLayer(_ hero: Hero) -> some View {
-        let isAway = displayed != nil
+        let isAway = raised != nil
         return hero
             // Its own height, never the deck's: the deck's height is built from this
             // measurement, so a hero that filled what it was offered would grow forever.
@@ -301,13 +290,10 @@ struct TodayCardStack<Hero: View>: View {
             .modifier(CardTilt(depth: 0))
             // Gives a little as a payment lands, then springs back.
             .modifier(StackHit(trigger: heroHits, kind: .give, reduceMotion: reduceMotion))
-            .scaleEffect(isAway && !reduceMotion ? 0.97 : 1, anchor: .top)
-            // Gone quickly, so it never lingers as a see-through card under the tucked ones.
-            .animation(.appSnappy) { $0.opacity(isAway ? 0 : 1) }
-            .offset(y: heroTop)
-            // Reduce Motion: it fades (above) but doesn't slide.
-            .animation(reduceMotion ? nil : .appCard, value: displayed)
-            .zIndex(isAway ? 0 : Double(cards.count) + 1)
+            // Keep the hero below the selected card and panel in both states.
+            // It fades in the same transaction and never crosses the raised deck.
+            .opacity(isAway ? 0 : 1)
+            .zIndex(60)
             .allowsHitTesting(!isAway)
             .accessibilityHidden(isAway)
             .accessibilitySortPriority(Double(cards.count) + 1)
@@ -317,15 +303,13 @@ struct TodayCardStack<Hero: View>: View {
     /// "−£4.50" over the card a payment just came from, while its Undo is offered.
     /// Not on a raised deck, and never with amounts hidden.
     private func impactTag(for card: CardSummary) -> String? {
-        guard let impact, !isMasked, displayed == nil, card.id == .card(impact.cardID) else { return nil }
+        guard let impact, !isMasked, raised == nil, card.id == .card(impact.cardID) else { return nil }
         return impact.label
     }
 
-    /// At rest, in front of the strips. While a card is raised it slides in behind
-    /// the last tucked card, so it disappears under it rather than beside it.
+    /// Keep the hero in its resting slot while fading. No z-order flip.
     private var heroTop: CGFloat {
-        guard displayed != nil else { return CGFloat(cards.count) * (peek + spread) }
-        return tuckedTop + CGFloat(max(0, cards.count - 2)) * peek
+        CGFloat(cards.count) * (peek + spread)
     }
 
     private func cycleFlow(for card: CardSummary) -> CardCycleFlow? {
@@ -343,7 +327,7 @@ struct TodayCardStack<Hero: View>: View {
     /// The board's positions: stacked by `peek` at rest; raised card on top and the
     /// others tucked under the payments, each a little smaller.
     private func placement(of card: CardSummary, index: Int) -> (top: CGFloat, scale: CGFloat, z: Double) {
-        guard let raised = displayed else {
+        guard let raised = raised else {
             let scale = CardStackLayout.restScale(index: index, count: pileCount, isAggregate: card.id == .all && aggregateHasFace, flat: reduceMotion || dynamicTypeSize.isAccessibilitySize)
             let top = CardStackLayout.restTop(index: index, hasAggregate: aggregateHasFace, height: cardHeight, peek: peek, spread: spread)
             return (top, scale, Double(index))
@@ -351,14 +335,14 @@ struct TodayCardStack<Hero: View>: View {
         if card.id == raised { return (0, 1, 100) }
         let tucked = cards.filter { $0.id != raised && $0.id != .all }
         let behind = card.id == .all ? tucked.count : (tucked.firstIndex { $0.id == card.id } ?? 0)
-        return (tuckedTop + CGFloat(behind) * peek, reduceMotion || dynamicTypeSize.isAccessibilitySize ? 1 : 0.97, 1 + 49 * Double(behind) / Double(max(1, cards.count)))
+        return (CGFloat(behind) * peek, reduceMotion || dynamicTypeSize.isAccessibilitySize ? 1 : 0.97, 1 + 49 * Double(behind) / Double(max(1, cards.count)))
     }
 
     /// Extra gap per card while the page is pulled past its top: a fifth of the pull,
     /// capped so a long pull-to-refresh doesn't scatter the deck. None with Reduce Motion
     /// or while a card is raised.
     private var spread: CGFloat {
-        guard !reduceMotion, displayed == nil, raised == nil else { return 0 }
+        guard !reduceMotion, raised == nil else { return 0 }
         return CardStackLayout.accordion(offset: stretch.offset, interacting: stretch.isInteracting, peek: peek, count: pileCount)
     }
 
@@ -370,42 +354,19 @@ struct TodayCardStack<Hero: View>: View {
         }
     }
 
-    private var stackHeight: CGFloat {
-        if displayed == nil {
-            if hasHero { return CGFloat(cards.count) * peek + heroHeight }
-            return CardStackLayout.restHeight(count: cards.count, hasAggregate: hasAggregate, height: cardHeight, peek: peek)
-        }
-        let tail = (aggregateHasFace && displayed != .all ? cardHeight : compactHeight) + CGFloat(max(0, cards.count - 2)) * peek
-        return cards.count > 1 ? tuckedTop + tail : cardHeight + 12 + paymentsHeight
+    private var restHeight: CGFloat {
+        if hasHero { return CGFloat(cards.count) * peek + heroHeight }
+        return CardStackLayout.restHeight(count: cards.count, hasAggregate: hasAggregate, height: cardHeight, peek: peek)
     }
 
-    /// Completion-driven, interruptible handoff: no payment panel overlaps a moving deck.
-    private func choreograph(to target: CardFilter?) {
-        motionGeneration += 1
-        let generation = motionGeneration
-        let animation: Animation = reduceMotion ? .appSmooth : .appCard
-        let moveDeck = {
-            withAnimation(reduceMotion ? nil : animation, completionCriteria: .logicallyComplete) {
-                displayed = target
-            } completion: {
-                guard motionGeneration == generation, raised == target, displayed == target, let target else { return }
-                withAnimation(.appSmooth) { panel = target }
-            }
-        }
-        // Nothing to clear first (raising from rest): the deck moves on the tap,
-        // instead of waiting out a fade of a panel that isn't there.
-        guard panel != nil else {
-            moveDeck()
-            return
-        }
-        // Leaving is quicker than arriving (appPress vs appSmooth), so putting a card
-        // back starts moving the deck sooner.
-        withAnimation(.appPress, completionCriteria: .logicallyComplete) {
-            panel = nil
-        } completion: {
-            guard motionGeneration == generation, raised == target else { return }
-            moveDeck()
-        }
+    private var tuckedTail: CGFloat {
+        guard cards.count > 1 else { return 0 }
+        return (aggregateHasFace && raised != .all ? cardHeight : compactHeight) + CGFloat(max(0, cards.count - 2)) * peek
+    }
+
+    /// Every visual destination follows the binding in the same transaction.
+    private func select(_ target: CardFilter?) {
+        withAnimation(stackAnimation) { raised = target }
     }
 
     /// Runs once, on the Today that follows onboarding (`AppRouter.isArrivingFromOnboarding`).
@@ -417,6 +378,60 @@ struct TodayCardStack<Hero: View>: View {
 
     private var raisedName: String? {
         cards.first { $0.id == raised }?.name
+    }
+}
+
+/// Layout values keep a single live payment panel and let the layout measure its
+/// real 0–3 rows at the proposed width, including wrapped AX text, before placing
+/// the tucked deck. No guessed height or asynchronous geometry correction.
+private struct StackDeckTop: LayoutValueKey {
+    static let defaultValue: CGFloat = 0
+}
+
+private struct StackDeckTucked: LayoutValueKey {
+    static let defaultValue = false
+}
+
+private struct StackDeckPanel: LayoutValueKey {
+    static let defaultValue = false
+}
+
+struct StackDeckLayout: Layout {
+    let restHeight: CGFloat
+    let cardHeight: CGFloat
+    let tailHeight: CGFloat
+    let isRaised: Bool
+
+    static func expandedHeight(cardHeight: CGFloat, panelHeight: CGFloat, tailHeight: CGFloat) -> CGFloat {
+        cardHeight + 12 + panelHeight + (tailHeight > 0 ? 16 + tailHeight : 0)
+    }
+
+    static func tuckedOrigin(cardHeight: CGFloat, panelHeight: CGFloat) -> CGFloat {
+        cardHeight + 12 + panelHeight + 16
+    }
+
+    private func panelHeight(_ subviews: Subviews, width: CGFloat?) -> CGFloat {
+        guard isRaised, let panel = subviews.first(where: { $0[StackDeckPanel.self] }) else { return 0 }
+        return panel.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        let height = isRaised
+            ? Self.expandedHeight(cardHeight: cardHeight, panelHeight: panelHeight(subviews, width: width), tailHeight: tailHeight)
+            : restHeight
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let panelHeight = panelHeight(subviews, width: bounds.width)
+        let tucked = Self.tuckedOrigin(cardHeight: cardHeight, panelHeight: panelHeight)
+        for subview in subviews {
+            let top = subview[StackDeckPanel.self] ? cardHeight + 12
+                : subview[StackDeckTop.self] + (subview[StackDeckTucked.self] ? tucked : 0)
+            subview.place(at: CGPoint(x: bounds.minX, y: bounds.minY + top),
+                          anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: nil))
+        }
     }
 }
 
@@ -536,6 +551,7 @@ struct StackCardFace: View {
     /// are a little narrower). Only the card's shape narrows; its words keep their
     /// size and sit `Metrics.cardContentInset` from the edges of the card in front.
     var widthScale: CGFloat = 1
+    var allowsLiveShadow = true
     /// The amount's own width, measured: a strip's amount ends on the shared edge.
     @State private var amountWidth: CGFloat = 0
     @Environment(\.locale) private var locale
@@ -604,7 +620,7 @@ struct StackCardFace: View {
                     }
                     .scaleEffect(x: widthScale, y: surfaceScale, anchor: .top)
                     .modifier(CardElevation(compact: !isExpanded))
-                    .modifier(TiltShadow())
+                    .modifier(TiltShadow(isEnabled: allowsLiveShadow))
 
                 ZStack(alignment: .topLeading) {
                     name
@@ -678,7 +694,10 @@ struct StackCardFace: View {
                     .accessibilityHidden(!showsFullFace)
                 }
                 .frame(width: geometry.size.width, height: height, alignment: .topLeading)
-                .modifier(StackForegroundMask(isAggregate: isAggregate && aggregateKeepsFace, scale: surfaceScale, widthScale: widthScale))
+                .offset(x: -narrowing)
+                .frame(width: max(1, geometry.size.width * widthScale), height: visibleHeight, alignment: .topLeading)
+                .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+                .offset(x: narrowing)
 
                 // The edges are drawn at the strip's real height, not squeezed: a
                 // squeezed stroke thins its top edge (the bevel's highlight) to a third.
@@ -701,16 +720,10 @@ struct StackCardFace: View {
             }
             .frame(width: geometry.size.width, height: height, alignment: .topLeading)
             .animation(.appSmooth, value: isMasked)
-            .animation(reduceMotion ? nil : .appCard, value: showsFullFace)
-            .animation(reduceMotion ? nil : .appCard, value: widthScale)
-            .animation(reduceMotion ? .appSmooth : .appCard, value: isExpanded)
         }
         .frame(height: height)
-        // The drawing canvas stays fixed. Reserve the final hit-test/scroll
-        // extent without animating layout; the surface reveal above is a transform.
-        .animation(nil) { content in
-            content.frame(height: visibleHeight, alignment: .top)
-        }
+        // The fixed drawing canvas and visible clip share the selection transaction.
+        .frame(height: visibleHeight, alignment: .top)
         .foregroundStyle(card.tint.foreground)
         .contentShape(.rect(cornerRadius: Metrics.cardRadius))
     }
@@ -735,25 +748,6 @@ struct StackCardFace: View {
         if let caption = card.caption { return caption }
         if let lastFour = card.lastFour { return "•• \(lastFour)" }
         return String(localized: "Money you have")
-    }
-}
-
-/// The aggregate never changes its full-face geometry, so its foreground does
-/// not need an animated alpha mask (which creates an offscreen rendering pass).
-private struct StackForegroundMask: ViewModifier {
-    let isAggregate: Bool
-    let scale: CGFloat
-    var widthScale: CGFloat = 1
-
-    func body(content: Content) -> some View {
-        if isAggregate {
-            content
-        } else {
-            content.mask(alignment: .top) {
-                StackCardFace.foldedShape(scale: scale, widthScale: widthScale)
-                    .scaleEffect(x: widthScale, y: scale, anchor: .top)
-            }
-        }
     }
 }
 

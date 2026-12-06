@@ -5,6 +5,7 @@ import UIKit
 
 /// "How much can I spend today?"
 struct TodayView: View {
+    @Environment(\.tabBarClearance) private var tabBarClearance
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
     @Environment(\.requestReview) private var requestReview
@@ -18,6 +19,7 @@ struct TodayView: View {
     @State private var sheet: TodaySheet?
     /// How far the page is pulled down past its top; only the card stack reads it.
     @State private var stretch = StackStretch()
+    @State private var isScrolling = false
     @Environment(\.zoomNamespace) private var rootZoom
     @Namespace private var localZoom
     @State private var tour = TourModel()
@@ -176,6 +178,8 @@ struct TodayView: View {
                 .containerHorizontalMargins()
                 .padding(.bottom, Metrics.sectionSpacing)
             }
+            .contentMargins(.bottom, tabBarClearance, for: .scrollContent)
+            .contentMargins(.bottom, tabBarClearance, for: .scrollIndicators)
             .softTopEdge()
             .scrollEdgeEffectStyle(.soft, for: .bottom)
             // Pull past the top and the stack fans out, as in Wallet. Only the overscroll
@@ -187,6 +191,7 @@ struct TodayView: View {
             }
             .onScrollPhaseChange { _, phase in
                 stretch.isInteracting = phase == .interacting
+                isScrolling = phase != .idle
             }
             // Pull down: fresh exchange rates and the shared plan. The system
             // refresh control, not a custom one (see README › Not adopted).
@@ -218,7 +223,7 @@ struct TodayView: View {
                 switch sheet {
                 case .card(let target):
                     CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode) { card in
-                        withAnimation(.appCard) { raisedCard = .card(card.id) }
+                        withAnimation(reduceMotion ? .appSmooth : .appCard) { raisedCard = .card(card.id) }
                     }
                     // The editor grows out of the card it edits (or the + Card button).
                     .navigationTransition(.zoom(sourceID: ZoomSource.card(target.id), in: zoom))
@@ -241,7 +246,9 @@ struct TodayView: View {
         .onChange(of: store.todayStackSummaries.map(\.id)) { _, ids in
             // A raised card that left the stack (deleted, or "To spend" once only one
             // card you live on is left) can't stay raised.
-            if let raised = raisedCard, !ids.contains(raised) { raisedCard = nil }
+            if let raised = raisedCard, !ids.contains(raised) {
+                withAnimation(reduceMotion ? .appSmooth : .appCard) { raisedCard = nil }
+            }
         }
         .environment(\.tour, tour)
         .environment(\.deviceTilt, tilt)
@@ -290,6 +297,9 @@ struct TodayView: View {
             && router.todayDestination == nil
             && router.sheet == nil
             && sheet == nil
+            && raisedCard == nil
+            && !stretch.isInteracting
+            && !isScrolling
     }
 
     /// A payment that just landed on today, while its Undo is offered: the stack

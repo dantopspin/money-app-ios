@@ -24,9 +24,9 @@ struct AppTabBar: View {
     ]
 
     var body: some View {
-        GlassEffectContainer(spacing: 16) {
+        GlassEffectContainer(spacing: 12) {
             let stacked = dynamicTypeSize.isAccessibilitySize || horizontalSizeClass == .regular
-            let layout = stacked ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 14))
+            let layout = stacked ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
             layout {
                 let tabLayout = stacked ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
                 tabLayout {
@@ -36,7 +36,7 @@ struct AppTabBar: View {
                 }
                 .padding(4)
                 .frame(maxWidth: .infinity)
-                .frame(minHeight: 62)
+                .frame(minHeight: 54)
                 .koppiFunctionalSurface()
 
                 // The menu hangs above the + as an overlay, so the tab pill keeps its size.
@@ -50,7 +50,7 @@ struct AppTabBar: View {
                                 onPick(mode)
                             }
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.bottom, 62 + 12)
+                            .padding(.bottom, 54 + 12)
                             .transition(reduceMotion ? .opacity : .offset(y: 8).combined(with: .opacity))
                         }
                     }
@@ -70,13 +70,13 @@ struct AppTabBar: View {
             let labelLayout = dynamicTypeSize.isAccessibilitySize || horizontalSizeClass == .regular ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 2))
             labelLayout {
                 Image.app(item.icon)
-                    .font(.title3)
+                    .font(.body)
                     .accessibilityHidden(true)
                 Text(item.title)
                     .font(.medeo(12, weight: isSelected ? .semibold : .medium, relativeTo: .caption))
             }
             .foregroundStyle(isSelected ? Palette.violetText : Palette.iron)
-            .padding(.vertical, 4)
+            .padding(.vertical, 3)
             .frame(minWidth: Metrics.minTapTarget, maxWidth: .infinity, minHeight: Metrics.minTapTarget)
             .background {
                 if isSelected {
@@ -100,9 +100,8 @@ struct AppTabBar: View {
             isAddMenuOpen.toggle()
         } label: {
             Image.app("plus")
-                .font(.title2.weight(.semibold))
+                .font(.title3.weight(.semibold))
                 .foregroundStyle(Palette.inkInverse)
-                .accessibilityLabel(isAddMenuOpen ? Text("Close") : Text("Add payment"))
                 .symbolEffect(.bounce, options: .nonRepeating, value: saves)
                 .symbolEffectsRemoved(reduceMotion)
                 .scaleEffect(reduceMotion || entranceSettled ? 1 : 0.88)
@@ -112,20 +111,20 @@ struct AppTabBar: View {
                 .overlay {
                     if reduceMotion && isAddMenuOpen {
                         Image.app("xmark")
-                            .font(.title2.weight(.semibold))
+                            .font(.title3.weight(.semibold))
                             .foregroundStyle(Palette.inkInverse)
                             .accessibilityHidden(true)
                     }
                 }
-                .frame(width: 62, height: 62)
+                .frame(width: 54, height: 54)
                 .background(isAddMenuOpen ? Palette.ink : Palette.violetText, in: .circle)
         }
+        .accessibilityLabel(isAddMenuOpen ? Text("Close") : Text("Add payment"))
         .buttonStyle(.pressable)
         // The Add, Say and Snap sheets grow out of the + and shrink back into it.
         .matchedTransitionSource(id: ZoomSource.add, in: zoomNamespace ?? glass)
         // A light tap with the bounce: saved. Light, because saving happens many times a day.
         .haptic(.impact(weight: .light), trigger: saves)
-        .accessibilityLabel(isAddMenuOpen ? Text("Close") : Text("Add payment"))
         .accessibilityInputLabels([Text("Add payment"), Text("Add"), Text("Plus")])
     }
 }
