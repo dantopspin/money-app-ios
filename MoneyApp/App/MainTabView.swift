@@ -14,6 +14,11 @@ struct MainTabView: View {
     /// Undo window closing later doesn't bounce it again.
     @State private var saveCount = 0
     @State private var entranceSettled = false
+    /// The floating bar's height, measured. TabView hosts each tab on its own, so
+    /// the `safeAreaInset` below never reaches the tabs' scroll views (and the system
+    /// bar they'd otherwise make room for is hidden): each tab gets this much clear
+    /// inset of its own (`TabBarClearance`), so its last row scrolls up above the bar.
+    @State private var barHeight: CGFloat = 0
 
     var body: some View {
         @Bindable var router = router
@@ -21,14 +26,17 @@ struct MainTabView: View {
         TabView(selection: $router.selectedTab) {
             Tab(value: AppTab.today) {
                 TodayView().toolbarVisibility(.hidden, for: .tabBar)
+                    .modifier(TabBarClearance(height: clearance))
                     .accessibilityHidden(isAddMenuOpen)
             }
             Tab(value: AppTab.history) {
                 HistoryView().toolbarVisibility(.hidden, for: .tabBar)
+                    .modifier(TabBarClearance(height: clearance))
                     .accessibilityHidden(isAddMenuOpen)
             }
             Tab(value: AppTab.plan) {
                 PlanView().toolbarVisibility(.hidden, for: .tabBar)
+                    .modifier(TabBarClearance(height: clearance))
                     .accessibilityHidden(isAddMenuOpen)
             }
         }
@@ -65,6 +73,9 @@ struct MainTabView: View {
                     .allowsHitTesting(!router.isTouring)
                     .accessibilityHidden(router.isTouring)
                     .animation(reduceMotion ? nil : .appSmooth, value: router.isTouring)
+                    // The bar alone, not Undo above it: a toast that comes and goes
+                    // for a few seconds shouldn't shift the page under your finger.
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
                 }
             }
             .animation(reduceMotion ? nil : .appSmooth, value: isSettingsShown)
@@ -99,6 +110,11 @@ struct MainTabView: View {
         }
     }
 
+    /// No bar under Settings, so nothing to clear.
+    private var clearance: CGFloat {
+        isSettingsShown ? 0 : barHeight
+    }
+
     private var isSettingsShown: Bool {
         router.selectedTab == .today && router.todayDestination == .settings
     }
@@ -123,5 +139,21 @@ private extension View {
             .koppiFunctionalSurface()
             .containerHorizontalMargins()
             .transition(.appRise(distance: 24))
+    }
+}
+
+/// Room at the bottom of a tab for the floating bar: a clear inset, so content still
+/// scrolls on behind the glass mid-scroll, but the last row comes to rest above it.
+/// Lists and scroll views take it as their content inset; nothing pads twice.
+struct TabBarClearance: ViewModifier {
+    let height: CGFloat
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear
+                .frame(height: height)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 }
