@@ -218,7 +218,8 @@ struct TodayCardStack<Hero: View>: View {
                 showsFullFace: displayed == card.id || (card.id == .all && aggregateHasFace),
                 flow: cycleFlow(for: card),
                 isMasked: isMasked,
-                aggregateKeepsFace: aggregateHasFace
+                aggregateKeepsFace: aggregateHasFace,
+                widthScale: position.scale
             )
         }
         .buttonStyle(.cardPressable)
@@ -478,6 +479,12 @@ struct StackCardFace: View {
     /// The original layout's aggregate never folds to a strip, so it skips the mask.
     /// Behind Today's card it is a strip like the others and needs it.
     var aggregateKeepsFace = true
+    /// How much narrower the stack draws this card about its centre (deeper cards
+    /// are a little narrower). The words are inset to make up for it, so they line
+    /// up with Today's card in front.
+    var widthScale: CGFloat = 1
+    /// The amount's own width, measured: a strip's amount ends on the shared edge.
+    @State private var amountWidth: CGFloat = 0
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var scheme
@@ -504,6 +511,15 @@ struct StackCardFace: View {
         StackCardFace.foldedShape(scale: surfaceScale)
     }
 
+    /// The side inset, in this card's own coordinates, that puts its words
+    /// `Metrics.cardContentInset` in from the edges of a full-width card after the
+    /// stack draws this one `widthScale` narrower about its centre.
+    static func sideInset(cardWidth: CGFloat, widthScale: CGFloat) -> CGFloat {
+        let edge = Metrics.cardContentInset
+        guard widthScale > 0, widthScale < 1 else { return edge }
+        return max(0, cardWidth / 2 - (cardWidth / 2 - edge) / widthScale)
+    }
+
     static func foldedShape(scale: CGFloat) -> RoundedRectangle {
         RoundedRectangle(
             cornerSize: CGSize(width: Metrics.cardRadius, height: Metrics.cardRadius / max(scale, 0.01)),
@@ -518,7 +534,11 @@ struct StackCardFace: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let width = max(1, geometry.size.width - 40)
+            // Every card's words sit `Metrics.cardContentInset` in from the edges of the
+            // card in front, whatever this card's width scale: names line up with
+            // "Today", amounts end where Today's days-to-payday pill ends.
+            let inset = StackCardFace.sideInset(cardWidth: geometry.size.width, widthScale: widthScale)
+            let width = max(1, geometry.size.width - inset * 2)
             let vertical = dynamicTypeSize.isAccessibilitySize
             let compactScale: CGFloat = vertical ? 0.60 : 0.48
             let nameHeight = vertical ? peek * 0.55 : peek
@@ -540,7 +560,7 @@ struct StackCardFace: View {
                     name
                         .frame(width: vertical ? width : width * 0.46, alignment: .leading)
                         .frame(height: showsFullFace ? nameHeight : (vertical ? peek * 0.46 : peek), alignment: .leading)
-                        .offset(x: 20)
+                        .offset(x: inset)
 
                     // The font, text layout width and anchor never change on selection.
                     // Only the scale and translation change; there is one rolling Text.
@@ -550,13 +570,25 @@ struct StackCardFace: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         .layoutPriority(1)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { measured in
+                            // The first measure places it; later ones (a balance rolling to
+                            // more or fewer digits) slide it along with the roll.
+                            if amountWidth == 0 || reduceMotion {
+                                amountWidth = measured
+                            } else {
+                                withAnimation(.appSmooth) { amountWidth = measured }
+                            }
+                        }
                         .contentTransition(isMasked || reduceMotion || isAggregate ? .identity : .numericText(value: Double(card.balance.minorUnits)))
                         .animation(.appSmooth, value: isMasked)
                         .animation(reduceMotion ? nil : .appSmooth, value: card.balance.minorUnits)
                         .frame(width: width, height: showsFullFace ? balanceHeight : peek, alignment: .leading)
                         .scaleEffect(showsFullFace ? 1 : compactScale, anchor: .leading)
                         .offset(
-                            x: showsFullFace || vertical ? 20 : 20 + width * (1 - compactScale),
+                            // In a strip the amount ends on the trailing edge (anchor and
+                            // alignment stay leading, so raising a card only scales and
+                            // moves it); stacked at large text sizes it sits under the name.
+                            x: showsFullFace || vertical ? inset : inset + width - amountWidth * compactScale,
                             y: showsFullFace ? nameHeight : (vertical ? peek * 0.24 : 0)
                         )
 
@@ -587,7 +619,7 @@ struct StackCardFace: View {
                     .frame(width: width)
                     .frame(height: footerHeight, alignment: .bottomLeading)
                     .offset(y: height - footerHeight - 16)
-                    .offset(x: 20)
+                    .offset(x: inset)
                     .opacity(showsFullFace ? 1 : 0)
                     .allowsHitTesting(false)
                     .accessibilityHidden(!showsFullFace)

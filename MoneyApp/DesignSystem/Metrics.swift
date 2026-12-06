@@ -15,6 +15,9 @@ enum Metrics {
     static let textLeadingInset = rowIconSize + rowSpacing
     /// Corner radius for content cards and tiles.
     static let cardRadius = 22.0
+    /// Words on a card sit this far in from its sides: Today's card and every card
+    /// strip behind it, so names, amounts and the days-to-payday pill line up.
+    static let cardContentInset = 22.0
     static let cardPressedScale = 0.985
     /// Corner radius for small tiles and keypad keys.
     static let tileRadius = 16.0
