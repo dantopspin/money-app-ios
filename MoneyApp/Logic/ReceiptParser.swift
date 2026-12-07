@@ -61,7 +61,7 @@ enum ReceiptParser {
     }
 
     /// A complete numeric token, never a substring of a reference or another amount.
-    private static let numberPattern = #/(?:\d{1,3}(?:[ ,.\u{00A0}\u{202F}]\d{3})+|\d+)(?:[.,]\d{1,3})?(?![\d.,])/#
+    private static var numberPattern: Regex<Substring> { #/(?:\d{1,3}(?:[ ,.\u{00A0}\u{202F}]\d{3})+|\d+)(?:[.,]\d{1,3})?(?![\d.,])/# }
 
     private static func hasNumericBoundary(_ line: String, _ start: String.Index) -> Bool {
         guard start != line.startIndex else { return true }
