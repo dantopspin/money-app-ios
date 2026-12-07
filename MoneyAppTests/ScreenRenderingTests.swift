@@ -76,7 +76,7 @@ struct ScreenRenderingTests {
         let cards = tints.enumerated().map { index, tint in
             CardSummary(id: index == 0 ? .all : .card(UUID()), name: "Card", balance: Money(minorUnits: 100, currencyCode: "GBP"), tint: tint, lastFour: nil, caption: nil)
         }
-        try await show(Stack(cards: cards).environment(router).environment(MoneyStore.sample())) { window in
+        try await show(Stack(cards: cards).environment(router).environment(MoneyStore.sample()).environment(PurchaseManager())) { window in
             // Wait on what the test is about, not on a guess at how long it takes. A fixed
             // pause failed once on a starved CI runner: the arrival hadn't begun when it
             // ended, so every card was still at its first, invisible keyframe.

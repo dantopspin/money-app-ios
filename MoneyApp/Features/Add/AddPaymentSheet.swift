@@ -281,7 +281,9 @@ struct AddPaymentSheet: View {
                     Label { Text(CaptureMode.say.title) } icon: { Image.app(CaptureMode.say.systemImage) }
                 }
                 Button { sheet = .snap } label: {
-                    Label { Text(purchases.isPro ? "Snap it" : "Snap it · Pro") } icon: { Image.app(CaptureMode.snap.systemImage) }
+                    Label { Text(ProFeature.receipt.allows(isPro: purchases.isPro) ? "Snap it" : "Snap it · Pro") } icon: {
+                        Image.app(ProFeature.receipt.allows(isPro: purchases.isPro) ? CaptureMode.snap.systemImage : "lock")
+                    }
                 }
                 Divider()
             }
@@ -291,7 +293,11 @@ struct AddPaymentSheet: View {
                 }
             }
             Button { sheet = .newCard } label: {
-                Label { Text("New card") } icon: { Image.app("plus") }
+                Label {
+                    Text(ProFeature.additionalCards.allows(isPro: purchases.isPro, cardCount: store.cards.count) ? "New card" : "New card · Pro")
+                } icon: {
+                    Image.app(ProFeature.additionalCards.allows(isPro: purchases.isPro, cardCount: store.cards.count) ? "plus" : "lock")
+                }
             }
         } label: {
             Label { Text("More ways to add") } icon: { Image.app("ellipsis") }

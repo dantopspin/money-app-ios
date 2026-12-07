@@ -10,7 +10,25 @@ extension MoneyStore {
         return (source, destination)
     }
 
-    /// Adds a new card or replaces the one with the same id.
+    /// User-initiated mutation boundary. Check the actual card identity, not UI mode.
+    /// The entitlement lookup is performed immediately before mutation, with no
+    /// suspension after the final count/identity check.
+    func saveCardWithEntitlement(
+        _ card: Card,
+        lookup: @MainActor () async -> Bool = { await PurchaseManager.hasActiveProEntitlement() }
+    ) async throws {
+        guard !isWriteBlocked else { throw CocoaError(.fileWriteUnknown) }
+        if !cards.contains(where: { $0.id == card.id }), cards.count >= 2 {
+            try await PurchaseManager.requireActivePro(lookup: lookup)
+        }
+        try Task.checkCancellation()
+        guard !isWriteBlocked else { throw CocoaError(.fileWriteUnknown) }
+        upsertCard(card)
+        guard cards.contains(where: { $0.id == card.id }) else { throw CocoaError(.validationMissingMandatoryProperty) }
+    }
+
+    /// Internal ledger primitive for trusted setup, recovery and fixtures.
+    /// User-created cards must go through saveCardWithEntitlement.
     func upsertCard(_ card: Card) {
         guard !isWriteBlocked else { return }
         if let index = cards.firstIndex(where: { $0.id == card.id }) {

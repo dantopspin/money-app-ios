@@ -30,6 +30,7 @@ struct MoneyApp: App {
                         guard !Task.isCancelled else { return }
                         let previousDay = store.startOfToday
                         store.refreshLiveClock()
+                        await purchases.refreshEntitlements()
                         if store.startOfToday != previousDay { store.publishWidgetSnapshot() }
                     }
                 }

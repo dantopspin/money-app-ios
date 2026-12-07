@@ -59,6 +59,12 @@ struct TodayCardStack<Hero: View>: View {
     /// by one, the way the Card step stacked them.
     @State private var assembly = 0
     @Environment(AppRouter.self) private var router
+    @Environment(MoneyStore.self) private var store
+    @Environment(PurchaseManager.self) private var purchases
+
+    private var canAddCard: Bool {
+        ProFeature.additionalCards.allows(isPro: purchases.isPro, cardCount: store.cards.count)
+    }
 
     init(
         cards: [CardSummary],
@@ -206,7 +212,7 @@ struct TodayCardStack<Hero: View>: View {
             } label: {
                 Group {
                     if raised == nil {
-                        Label { Text("Card") } icon: { Image.app("plus") }
+                        Label { Text(canAddCard ? "Card" : "Card · Pro") } icon: { Image.app(canAddCard ? "plus" : "lock") }
                             .transition(.opacity)
                     } else {
                         Text("Done")
@@ -223,7 +229,7 @@ struct TodayCardStack<Hero: View>: View {
             }
             .buttonStyle(.pressable)
             .matchedTransitionSource(id: ZoomSource.card("new"), in: zoom)
-            .accessibilityLabel(raised == nil ? Text("New card") : Text("Done"))
+            .accessibilityLabel(raised == nil ? Text(canAddCard ? "New card" : "New card · Pro") : Text("Done"))
         }
     }
 

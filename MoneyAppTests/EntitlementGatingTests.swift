@@ -111,4 +111,43 @@ struct EntitlementGatingTests {
         #expect(saved)
         #expect(store.cards.count == existingCount)
     }
+    @Test func allFeaturePoliciesReactToEntitlementChanges() {
+        for feature in ProFeature.allCases {
+            #expect(!feature.allows(isPro: false, cardCount: 2))
+            #expect(feature.allows(isPro: true, cardCount: 2))
+            #expect(!feature.allows(isPro: false, cardCount: 2))
+        }
+        #expect(ProFeature.additionalCards.allows(isPro: false, cardCount: 1))
+    }
+
+    @Test func userCardMutationRequiresVerifiedAccess() async throws {
+        let store = MoneyStore.sample()
+        let first = Card(name: "Extra A", currencyCode: store.currencyCode, tint: .violet, openingBalance: 100)
+        while store.cards.count < 2 {
+            try await store.saveCardWithEntitlement(Card(name: "Free", currencyCode: store.currencyCode, tint: .violet, openingBalance: 100), lookup: { false })
+        }
+        let count = store.cards.count
+        do {
+            try await store.saveCardWithEntitlement(first, lookup: { false })
+            Issue.record("Free user created a paid card")
+        } catch ProAccessError.subscriptionRequired {}
+        #expect(store.cards.count == count)
+        try await store.saveCardWithEntitlement(first, lookup: { true })
+        #expect(store.cards.count == count + 1)
+        var edited = first
+        edited.name = "Still available"
+        try await store.saveCardWithEntitlement(edited, lookup: { false })
+        #expect(store.card(id: first.id)?.name == "Still available")
+        #expect(store.cards.count == count + 1)
+    }
+
+    @Test func monthlyAnnualWelcomeAndLifetimeUnlockEveryFeature() {
+        for id in PurchaseManager.productIDs {
+            let expiration = id == PurchaseManager.lifetimeID ? nil : now.addingTimeInterval(3600)
+            let active = entitlement(expiration: expiration, productID: id)
+            for feature in ProFeature.allCases {
+                #expect(feature.allows(isPro: active, cardCount: 2))
+            }
+        }
+    }
 }

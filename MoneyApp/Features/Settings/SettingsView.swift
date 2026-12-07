@@ -44,7 +44,11 @@ struct SettingsView: View {
                         // Today's "+ Card" pill. The plain Label picked up the settings rows'
                         // icon-tile style, leaving a black + in a grey box apart from its word.
                         Button { sheet = .card(.new) } label: {
-                            Label { Text("Card") } icon: { Image.app("plus") }
+                            Label {
+                                 Text(ProFeature.additionalCards.allows(isPro: purchases.isPro, cardCount: store.cards.count) ? "Card" : "Card · Pro")
+                             } icon: {
+                                 Image.app(ProFeature.additionalCards.allows(isPro: purchases.isPro, cardCount: store.cards.count) ? "plus" : "lock")
+                             }
                                 .labelStyle(.titleAndIcon)
                                 .fixedSize(horizontal: true, vertical: false)
                                 .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
@@ -57,7 +61,7 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.pressable)
                         .textCase(nil)
-                        .accessibilityLabel(Text("New card"))
+                        .accessibilityLabel(Text(ProFeature.additionalCards.allows(isPro: purchases.isPro, cardCount: store.cards.count) ? "New card" : "New card · Pro"))
                     }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 8) {
                         ForEach(store.cards) { card in
@@ -79,7 +83,7 @@ struct SettingsView: View {
             .listRowInsets(EdgeInsets())
 
             Section {
-                if purchases.isPro {
+                if ProFeature.applePayCapture.allows(isPro: purchases.isPro) {
                 CatchApplePayCard()
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
@@ -92,7 +96,7 @@ struct SettingsView: View {
                         .frame(minHeight: Metrics.minTapTarget)
                 }
                 } else {
-                    NavigationLink { ProPlansView().nativeInteractivePop() } label: {
+                    NavigationLink { ShortcutsSetupGuide().nativeInteractivePop() } label: {
                         Label {
                             let layout = dynamicTypeSize.isAccessibilitySize
                                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
@@ -106,7 +110,7 @@ struct SettingsView: View {
                                     .padding(.vertical, 3)
                                     .background(Palette.lavender, in: .capsule)
                             }
-                        } icon: { Image.app("wave.3.right") }
+                        } icon: { Image.app("lock") }
                         .frame(minHeight: Metrics.minTapTarget)
                         .listRowBackground(Palette.paper)
                     }
