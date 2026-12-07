@@ -6195,7 +6195,8 @@
             "value": "Koppi Pro"
           }
         }
-      }
+      },
+      "extractionState": "manual"
     },
     "No bank logins. Private by design.": {
       "localizations": {
@@ -8254,6 +8255,1041 @@
           "stringUnit": {
             "state": "translated",
             "value": "Koppi қолданбасын бағалау"
+          }
+        }
+      }
+    },
+    "Who we are": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who we are"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кто мы"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Біз туралы"
+          }
+        }
+      }
+    },
+    "Koppi is a personal finance app provided by Imagine Inc. This policy describes the initial release. For privacy questions or requests, email 3762663087@qq.com.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi is a personal finance app provided by Imagine Inc. This policy describes the initial release. For privacy questions or requests, email 3762663087@qq.com."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi — приложение для управления личными финансами, предоставляемое Imagine Inc. Эта политика описывает первоначальную версию приложения. По вопросам конфиденциальности и соответствующим запросам пишите на 3762663087@qq.com."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi — Imagine Inc. ұсынатын жеке қаржыны басқару қолданбасы. Бұл саясат қолданбаның алғашқы нұсқасына қатысты. Құпиялық мәселелері мен сұраулар бойынша 3762663087@qq.com мекенжайына жазыңыз."
+          }
+        }
+      }
+    },
+    "Financial data on your device": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Financial data on your device"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Финансовые данные на вашем устройстве"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Құрылғыңыздағы қаржылық деректер"
+          }
+        }
+      }
+    },
+    "Koppi stores payments, cards and their balances, bills, budgets, debts, owned items, notes and preferences on your device. You enter or import this information. Koppi does not connect to your bank, require an account, or send your financial ledger to a server operated by Imagine Inc. The widget uses a limited summary in shared app storage.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi stores payments, cards and their balances, bills, budgets, debts, owned items, notes and preferences on your device. You enter or import this information. Koppi does not connect to your bank, require an account, or send your financial ledger to a server operated by Imagine Inc. The widget uses a limited summary in shared app storage."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi хранит платежи, карты и их остатки, счета, бюджеты, долги, имущество, заметки и настройки на вашем устройстве. Вы вводите или импортируете эти сведения. Koppi не подключается к вашему банку, не требует учётной записи и не отправляет финансовые записи на сервер Imagine Inc. Виджет использует ограниченную сводку в общем хранилище приложения."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi төлемдерді, карталар мен олардың қалдықтарын, шоттарды, бюджеттерді, қарыздарды, мүлікті, жазбалар мен баптауларды құрылғыңызда сақтайды. Бұл ақпаратты өзіңіз енгізесіз немесе импорттайсыз. Koppi банкіңізге қосылмайды, тіркелгіні талап етпейді және қаржылық жазбаларыңызды Imagine Inc. серверіне жібермейді. Виджет қолданбаның ортақ жадындағы шектеулі жиынтық ақпаратты пайдаланады."
+          }
+        }
+      }
+    },
+    "Voice and receipts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice and receipts"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Голосовой ввод и чеки"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дауыс және түбіртектер"
+          }
+        }
+      }
+    },
+    "If you choose voice entry, microphone and speech permissions allow Apple Speech to transcribe your words. Recognition is on-device when supported; otherwise Apple may process audio through its services. Receipt photos you select or take are processed using Apple Vision on your device. We do not operate a receipt or voice upload service. You can revoke these permissions in iOS Settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you choose voice entry, microphone and speech permissions allow Apple Speech to transcribe your words. Recognition is on-device when supported; otherwise Apple may process audio through its services. Receipt photos you select or take are processed using Apple Vision on your device. We do not operate a receipt or voice upload service. You can revoke these permissions in iOS Settings."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "При выборе голосового ввода разрешения на использование микрофона и распознавание речи позволяют Apple Speech преобразовывать ваши слова в текст. Если поддерживается локальное распознавание, оно выполняется на устройстве; иначе Apple может обрабатывать аудио через свои сервисы. Выбранные или снятые фотографии чеков обрабатываются Apple Vision на вашем устройстве. Мы не предоставляем сервис загрузки чеков или аудио на сервер. Разрешения можно отозвать в настройках iOS."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дауыспен енгізуді таңдағанда микрофон мен сөйлеуді тануға берілген рұқсаттар Apple Speech қызметіне сөздеріңізді мәтінге айналдыруға мүмкіндік береді. Қолдау болса, тану құрылғыда орындалады; әйтпесе Apple дыбысты өз қызметтері арқылы өңдеуі мүмкін. Таңдаған немесе түсірген түбіртек фотолары құрылғыңызда Apple Vision арқылы өңделеді. Біз түбіртек немесе дыбыс жүктейтін серверлік қызмет ұсынбаймыз. Рұқсаттарды iOS баптауларында қайтарып алуға болады."
+          }
+        }
+      }
+    },
+    "Exchange rates and network requests": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exchange rates and network requests"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Курсы валют и сетевые запросы"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Валюта бағамдары және желілік сұраулар"
+          }
+        }
+      }
+    },
+    "Koppi retrieves exchange rates from ExchangeRate-API (open.er-api.com). Requests do not include your transactions or balances, but the service may receive ordinary network information such as your IP address. Rates may be cached locally. Apple and the exchange-rate provider process information under their respective policies.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi retrieves exchange rates from ExchangeRate-API (open.er-api.com). Requests do not include your transactions or balances, but the service may receive ordinary network information such as your IP address. Rates may be cached locally. Apple and the exchange-rate provider process information under their respective policies."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi получает курсы валют от ExchangeRate-API (open.er-api.com). Запросы не содержат ваших операций или остатков, но сервис может получать обычные сетевые сведения, например IP-адрес. Курсы могут сохраняться локально. Apple и поставщик курсов обрабатывают информацию согласно своим политикам."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi валюта бағамдарын ExchangeRate-API (open.er-api.com) қызметінен алады. Сұрауларда операцияларыңыз немесе қалдықтарыңыз болмайды, бірақ қызмет IP мекенжайы сияқты әдеттегі желілік ақпаратты алуы мүмкін. Бағамдар жергілікті жадта сақталуы мүмкін. Apple және бағам жеткізушісі ақпаратты өз саясаттарына сәйкес өңдейді."
+          }
+        }
+      }
+    },
+    "Purchases, Shortcuts and notifications": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchases, Shortcuts and notifications"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покупки, команды и уведомления"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сатып алулар, пәрмендер және хабарландырулар"
+          }
+        }
+      }
+    },
+    "Apple processes App Store purchases and subscription payments; Koppi receives entitlement and transaction information needed to provide access, not your payment card details. Optional Apple Pay capture uses a personal Shortcuts automation you configure; it does not read Wallet history. Reminders use local notifications if you allow them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple processes App Store purchases and subscription payments; Koppi receives entitlement and transaction information needed to provide access, not your payment card details. Optional Apple Pay capture uses a personal Shortcuts automation you configure; it does not read Wallet history. Reminders use local notifications if you allow them."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple обрабатывает покупки в App Store и платежи по подпискам; Koppi получает сведения о правах доступа и транзакциях, необходимые для предоставления доступа, а не данные платёжной карты. Необязательный учёт Apple Pay использует персональную автоматизацию в приложении «Команды», которую вы настраиваете сами; история Wallet не считывается. Напоминания используют локальные уведомления при наличии вашего разрешения."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple App Store сатып алуларын және жазылым төлемдерін өңдейді; Koppi төлем картаңыздың деректерін емес, қолжетімділік беруге қажетті құқықтар мен транзакция ақпаратын алады. Apple Pay операцияларын тіркеудің қосымша мүмкіндігі өзіңіз баптайтын Shortcuts жеке автоматтандыруын пайдаланады; Wallet тарихын оқымайды. Рұқсат берсеңіз, еске салғыштар жергілікті хабарландыруларды пайдаланады."
+          }
+        }
+      }
+    },
+    "Sharing, exports and backups": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sharing, exports and backups"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Общий доступ, экспорт и резервные копии"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бөлісу, экспорт және сақтық көшірмелер"
+          }
+        }
+      }
+    },
+    "Shared plans are disabled in this release. If you export data, choose a file provider, share a file or enable device backups, copies may be stored by the services or people you choose. Their handling is outside Koppi's control.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared plans are disabled in this release. If you export data, choose a file provider, share a file or enable device backups, copies may be stored by the services or people you choose. Their handling is outside Koppi's control."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Совместные планы отключены в этой версии. При экспорте данных, выборе файлового сервиса, передаче файла или включении резервного копирования устройства копии могут храниться у выбранных вами сервисов или людей. Их обращение с данными не контролируется Koppi."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бұл нұсқада ортақ жоспарлар өшірілген. Деректерді экспорттасаңыз, файл қызметін таңдасаңыз, файлмен бөліссеңіз немесе құрылғының сақтық көшірмесін қоссаңыз, көшірмелерді өзіңіз таңдаған қызметтер немесе адамдар сақтауы мүмкін. Олардың деректерді өңдеуі Koppi бақылауынан тыс."
+          }
+        }
+      }
+    },
+    "Analytics and advertising": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analytics and advertising"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аналитика и реклама"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Талдау және жарнама"
+          }
+        }
+      }
+    },
+    "Koppi includes no developer-operated analytics, advertising or cross-app tracking SDK. We do not sell your financial data or use it for targeted advertising.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi includes no developer-operated analytics, advertising or cross-app tracking SDK. We do not sell your financial data or use it for targeted advertising."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi не содержит SDK для аналитики, рекламы или межприложенческого отслеживания, управляемых разработчиком. Мы не продаём ваши финансовые данные и не используем их для таргетированной рекламы."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi құрамында әзірлеуші басқаратын талдау, жарнама немесе қолданбалар арасындағы бақылау SDK құралдары жоқ. Біз қаржылық деректеріңізді сатпаймыз және нысаналы жарнама үшін пайдаланбаймыз."
+          }
+        }
+      }
+    },
+    "Retention and deletion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retention and deletion"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хранение и удаление"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сақтау және жою"
+          }
+        }
+      }
+    },
+    "Financial records are retained locally until you delete them. Settings → Delete all data removes the app's saved financial records and recovery copies, subject to successful completion. Separately exported files, device backups, Apple purchase records and copies outside the app are not deleted by this action. Deleting data or uninstalling does not cancel a subscription.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Financial records are retained locally until you delete them. Settings → Delete all data removes the app's saved financial records and recovery copies, subject to successful completion. Separately exported files, device backups, Apple purchase records and copies outside the app are not deleted by this action. Deleting data or uninstalling does not cancel a subscription."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Финансовые записи хранятся локально, пока вы их не удалите. Команда «Настройки → Удалить все данные» удаляет сохранённые финансовые записи приложения и копии для восстановления при успешном завершении операции. Отдельно экспортированные файлы, резервные копии устройства, записи о покупках Apple и копии вне приложения этим действием не удаляются. Удаление данных или приложения не отменяет подписку."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қаржылық жазбалар сіз оларды жойғанға дейін жергілікті сақталады. «Баптаулар → Барлық деректерді жою» әрекеті сәтті аяқталса, қолданбадағы сақталған қаржылық жазбалар мен қалпына келтіру көшірмелері жойылады. Бөлек экспортталған файлдар, құрылғының сақтық көшірмелері, Apple сатып алу жазбалары және қолданбадан тыс көшірмелер жойылмайды. Деректерді немесе қолданбаны жою жазылымды тоқтатпайды."
+          }
+        }
+      }
+    },
+    "Support and your choices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support and your choices"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поддержка и ваши права"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қолдау және таңдауыңыз"
+          }
+        }
+      }
+    },
+    "If you email us, we receive your email address and the information you choose to include, and use it to respond and resolve your request. We retain support correspondence as needed for that purpose and applicable obligations. Avoid sending financial records or sensitive identifiers. You may contact us to request access, correction or deletion of information we hold, subject to applicable law.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you email us, we receive your email address and the information you choose to include, and use it to respond and resolve your request. We retain support correspondence as needed for that purpose and applicable obligations. Avoid sending financial records or sensitive identifiers. You may contact us to request access, correction or deletion of information we hold, subject to applicable law."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если вы пишете нам по электронной почте, мы получаем ваш адрес и сведения, которые вы решили предоставить, и используем их для ответа и решения вашего вопроса. Мы храним переписку столько, сколько необходимо для этой цели и выполнения применимых обязательств. Не отправляйте финансовые записи или конфиденциальные идентификаторы. Вы можете обратиться к нам с запросом на доступ, исправление или удаление имеющихся у нас сведений в соответствии с применимым законодательством."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бізге электрондық хат жіберсеңіз, электрондық пошта мекенжайыңызды және өзіңіз берген ақпаратты аламыз, оны жауап беру және сұрауыңызды шешу үшін пайдаланамыз. Қолдау хаттарын осы мақсатқа және қолданылатын міндеттемелерге қажет мерзімде сақтаймыз. Қаржылық жазбаларды немесе құпия сәйкестендіргіштерді жібермеңіз. Қолданыстағы заңға сәйкес біздегі ақпаратқа қол жеткізу, оны түзету немесе жою туралы сұрау жібере аласыз."
+          }
+        }
+      }
+    },
+    "Changes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменения"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Өзгерістер"
+          }
+        }
+      }
+    },
+    "We may update this policy when practices change. The revised version will be made available in the app or on the public policy page.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We may update this policy when practices change. The revised version will be made available in the app or on the public policy page."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мы можем обновлять эту политику при изменении наших практик. Новая версия будет доступна в приложении или на публичной странице политики."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жұмыс тәртібіміз өзгергенде осы саясатты жаңартуымыз мүмкін. Жаңартылған нұсқа қолданбада немесе саясаттың ашық веб-бетінде қолжетімді болады."
+          }
+        }
+      }
+    },
+    "About Koppi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About Koppi"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "О Koppi"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi туралы"
+          }
+        }
+      }
+    },
+    "Koppi is provided by Imagine Inc. Your use of the app is subject to Apple's standard Licensed Application End User License Agreement (EULA), applicable law and these supplementary terms. Nothing here limits mandatory consumer rights.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi is provided by Imagine Inc. Your use of the app is subject to Apple's standard Licensed Application End User License Agreement (EULA), applicable law and these supplementary terms. Nothing here limits mandatory consumer rights."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi предоставляется Imagine Inc. Использование приложения регулируется стандартным лицензионным соглашением Apple для конечного пользователя (EULA), применимым законодательством и настоящими дополнительными условиями. Ничто в этих условиях не ограничивает обязательные права потребителей."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi қолданбасын Imagine Inc. ұсынады. Қолданбаны пайдалану Apple компаниясының соңғы пайдаланушыға арналған стандартты лицензиялық келісімімен (EULA), қолданыстағы заңмен және осы қосымша шарттармен реттеледі. Бұл шарттар тұтынушылардың міндетті құқықтарын шектемейді."
+          }
+        }
+      }
+    },
+    "Personal finance tool": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal finance tool"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Инструмент управления личными финансами"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жеке қаржыны басқару құралы"
+          }
+        }
+      }
+    },
+    "Koppi helps you record spending and estimate how much you can spend. It is not a bank, payment service, accounting service or financial adviser. Estimates depend on your entries, dates, balances and available exchange rates. Check your actual account balances and obligations before making decisions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi helps you record spending and estimate how much you can spend. It is not a bank, payment service, accounting service or financial adviser. Estimates depend on your entries, dates, balances and available exchange rates. Check your actual account balances and obligations before making decisions."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi помогает учитывать расходы и оценивать, сколько вы можете потратить. Это не банк, платёжный или бухгалтерский сервис и не финансовый консультант. Оценки зависят от введённых данных, дат, остатков и доступных курсов валют. Перед принятием решений проверяйте фактические остатки на счетах и обязательства."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi шығындарды тіркеуге және қанша жұмсай алатыныңызды бағалауға көмектеседі. Ол банк, төлем немесе бухгалтерлік қызмет, сондай-ақ қаржылық кеңесші емес. Бағалаулар енгізген деректеріңізге, күндерге, қалдықтарға және қолжетімді валюта бағамдарына байланысты. Шешім қабылдамас бұрын шоттарыңыздың нақты қалдықтары мен міндеттемелерін тексеріңіз."
+          }
+        }
+      }
+    },
+    "Your records": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your records"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваши записи"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жазбаларыңыз"
+          }
+        }
+      }
+    },
+    "You are responsible for the accuracy of entries and for keeping appropriate backups or exports. Only import or share information you are entitled to use. Exchange rates, speech recognition and receipt extraction can be unavailable or inaccurate; review suggested entries before saving.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You are responsible for the accuracy of entries and for keeping appropriate backups or exports. Only import or share information you are entitled to use. Exchange rates, speech recognition and receipt extraction can be unavailable or inaccurate; review suggested entries before saving."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы отвечаете за точность записей и создание надлежащих резервных копий или экспортов. Импортируйте и передавайте только информацию, которую вправе использовать. Курсы валют, распознавание речи и извлечение сведений из чеков могут быть недоступны или неточны; проверяйте предложенные записи перед сохранением."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жазбалардың дәлдігіне және тиісті сақтық көшірмелерді немесе экспорт файлдарын жасауға өзіңіз жауап бересіз. Тек пайдалануға құқығыңыз бар ақпаратты импорттаңыз немесе бөлісіңіз. Валюта бағамдары, сөйлеуді тану және түбіртектен дерек алу қолжетімсіз немесе дәл емес болуы мүмкін; сақтамас бұрын ұсынылған жазбаларды тексеріңіз."
+          }
+        }
+      }
+    },
+    "Optional paid products unlock the features described on the purchase screen. The App Store displays the actual price, currency and billing period before purchase. Monthly and annual subscriptions renew automatically unless canceled through Apple. Lifetime access, if offered, is a one-time purchase, not a subscription. Existing card access is governed by the app's entitlement behavior.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional paid products unlock the features described on the purchase screen. The App Store displays the actual price, currency and billing period before purchase. Monthly and annual subscriptions renew automatically unless canceled through Apple. Lifetime access, if offered, is a one-time purchase, not a subscription. Existing card access is governed by the app's entitlement behavior."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Необязательные платные продукты открывают функции, описанные на экране покупки. App Store показывает фактическую цену, валюту и период оплаты до покупки. Месячные и годовые подписки продлеваются автоматически, если их не отменить через Apple. Бессрочный доступ, если предлагается, приобретается однократно и не является подпиской. Доступ к существующим картам определяется правилами прав доступа приложения."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қосымша ақылы өнімдер сатып алу экранында сипатталған мүмкіндіктерді ашады. App Store сатып алуға дейін нақты бағаны, валютаны және төлем кезеңін көрсетеді. Айлық және жылдық жазылымдар Apple арқылы тоқтатылмаса, автоматты түрде жаңартылады. Өмір бойғы қолжетімділік ұсынылса, ол бір реттік сатып алу болып табылады, жазылым емес. Бұрыннан бар карталарға қолжетімділік қолданбаның қолжетімділік құқықтарының ережелеріне сәйкес реттеледі."
+          }
+        }
+      }
+    },
+    "Billing and cancellation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Billing and cancellation"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оплата и отмена подписки"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Төлем және жазылымды тоқтату"
+          }
+        }
+      }
+    },
+    "Apple handles billing, renewals, cancellation and refund requests. Manage subscriptions in iOS Settings → Apple Account → Subscriptions. Cancel at least 24 hours before renewal to avoid renewal charges, subject to Apple's applicable terms. Restore Purchases is available in the app. Deleting Koppi or its data does not cancel a subscription.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple handles billing, renewals, cancellation and refund requests. Manage subscriptions in iOS Settings → Apple Account → Subscriptions. Cancel at least 24 hours before renewal to avoid renewal charges, subject to Apple's applicable terms. Restore Purchases is available in the app. Deleting Koppi or its data does not cancel a subscription."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple обрабатывает платежи, продления, отмену и запросы на возврат. Управляйте подписками в настройках iOS → Учётная запись Apple → Подписки. Чтобы избежать списания за продление, отмените подписку не менее чем за 24 часа до продления с учётом применимых условий Apple. В приложении доступно восстановление покупок. Удаление Koppi или его данных не отменяет подписку."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple төлемдерді, жаңартуларды, тоқтатуды және ақшаны қайтару сұрауларын өңдейді. Жазылымдарды iOS баптаулары → Apple тіркелгісі → Жазылымдар бөлімінде басқарыңыз. Жаңарту төлемін болдырмау үшін Apple қолданылатын шарттарына сәйкес жазылымды жаңартуға кемінде 24 сағат қалғанда тоқтатыңыз. Қолданбада сатып алуларды қалпына келтіру мүмкіндігі бар. Koppi немесе оның деректерін жою жазылымды тоқтатпайды."
+          }
+        }
+      }
+    },
+    "Availability and responsibility": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Availability and responsibility"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступность и ответственность"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қолжетімділік және жауапкершілік"
+          }
+        }
+      }
+    },
+    "We aim to keep Koppi reliable, but features and third-party services may be interrupted. To the extent permitted by law, Koppi is provided without guarantees of uninterrupted availability or accuracy of financial estimates. Apple's EULA and mandatory consumer protections continue to apply.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We aim to keep Koppi reliable, but features and third-party services may be interrupted. To the extent permitted by law, Koppi is provided without guarantees of uninterrupted availability or accuracy of financial estimates. Apple's EULA and mandatory consumer protections continue to apply."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мы стремимся обеспечить надёжность Koppi, но работа функций и сторонних сервисов может прерываться. В пределах, допускаемых законом, Koppi предоставляется без гарантий бесперебойной доступности или точности финансовых оценок. Лицензионное соглашение Apple и обязательные меры защиты потребителей продолжают действовать."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi сенімді жұмыс істеуі үшін күш саламыз, бірақ мүмкіндіктер мен үшінші тарап қызметтерінің жұмысы үзілуі мүмкін. Заң рұқсат еткен шекте Koppi үздіксіз қолжетімділікке немесе қаржылық бағалаулардың дәлдігіне кепілдіксіз ұсынылады. Apple лицензиялық келісімі және тұтынушыларды қорғаудың міндетті нормалары қолданыла береді."
+          }
+        }
+      }
+    },
+    "Contact": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Контакты"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Байланыс"
+          }
+        }
+      }
+    },
+    "For questions about Koppi or these terms, contact Imagine Inc. at 3762663087@qq.com.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For questions about Koppi or these terms, contact Imagine Inc. at 3762663087@qq.com."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По вопросам Koppi или этих условий обращайтесь в Imagine Inc. по адресу 3762663087@qq.com."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi немесе осы шарттар туралы сұрақтар бойынша Imagine Inc. компаниясына 3762663087@qq.com мекенжайы арқылы хабарласыңыз."
+          }
+        }
+      }
+    },
+    "Contact us": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact us"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Связаться с нами"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бізбен байланысу"
+          }
+        }
+      }
+    },
+    "Email 3762663087@qq.com for help with Koppi. Include your app version, iOS version, a short description and steps to reproduce the problem. Do not send passwords, complete card numbers or sensitive financial records.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Email 3762663087@qq.com for help with Koppi. Include your app version, iOS version, a short description and steps to reproduce the problem. Do not send passwords, complete card numbers or sensitive financial records."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для получения помощи с Koppi напишите на 3762663087@qq.com. Укажите версию приложения, версию iOS, краткое описание и шаги воспроизведения проблемы. Не отправляйте пароли, полные номера карт или конфиденциальные финансовые записи."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi бойынша көмек алу үшін 3762663087@qq.com мекенжайына жазыңыз. Қолданба нұсқасын, iOS нұсқасын, қысқаша сипаттаманы және мәселені қайталау қадамдарын көрсетіңіз. Құпиясөздерді, карталардың толық нөмірлерін немесе құпия қаржылық жазбаларды жібермеңіз."
+          }
+        }
+      }
+    },
+    "Getting started": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getting started"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начало работы"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жұмысты бастау"
+          }
+        }
+      }
+    },
+    "Create a card, set your balance and payday, and add recurring bills. Today shows an estimated daily allowance. Use the plus button to record a payment; review the amount, card and date before saving.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create a card, set your balance and payday, and add recurring bills. Today shows an estimated daily allowance. Use the plus button to record a payment; review the amount, card and date before saving."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создайте карту, укажите остаток и день зарплаты, добавьте регулярные счета. Раздел «Сегодня» показывает расчётную дневную сумму доступных расходов. Для записи платежа нажмите кнопку «+»; перед сохранением проверьте сумму, карту и дату."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта қосып, қалдықты және жалақы күнін белгілеңіз, тұрақты шоттарды енгізіңіз. «Бүгін» бөлімі күніне жұмсауға болатын болжамды соманы көрсетеді. Төлемді тіркеу үшін «+» түймесін пайдаланыңыз; сақтамас бұрын соманы, картаны және күнді тексеріңіз."
+          }
+        }
+      }
+    },
+    "Purchases and restoration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchases and restoration"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покупки и восстановление"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сатып алулар және қалпына келтіру"
+          }
+        }
+      }
+    },
+    "If Pro is missing, check that you use the Apple Account that purchased it, then choose Restore Purchases on the Pro screen. Manage or cancel subscriptions in iOS Settings → Apple Account → Subscriptions. For billing and refund requests use Apple's support.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If Pro is missing, check that you use the Apple Account that purchased it, then choose Restore Purchases on the Pro screen. Manage or cancel subscriptions in iOS Settings → Apple Account → Subscriptions. For billing and refund requests use Apple's support."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если Pro недоступен, убедитесь, что используете учётную запись Apple, с которой совершена покупка, затем выберите «Восстановить покупки» на экране Pro. Управляйте подписками или отменяйте их в настройках iOS → Учётная запись Apple → Подписки. По вопросам оплаты и возврата обращайтесь в поддержку Apple."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro қолжетімсіз болса, сатып алу жасалған Apple тіркелгісін пайдаланып тұрғаныңызды тексеріп, Pro экранында «Сатып алуларды қалпына келтіру» пәрменін таңдаңыз. Жазылымдарды iOS баптаулары → Apple тіркелгісі → Жазылымдар бөлімінде басқарыңыз немесе тоқтатыңыз. Төлем және ақшаны қайтару бойынша Apple қолдау қызметіне хабарласыңыз."
+          }
+        }
+      }
+    },
+    "Voice and receipt capture": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice and receipt capture"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Голосовой ввод и сканирование чеков"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дауыспен енгізу және түбіртекті сканерлеу"
+          }
+        }
+      }
+    },
+    "Check microphone, speech, camera and photo permissions in iOS Settings. Voice recognition may require connectivity for some languages. Receipt capture requires Pro. Always review recognized amounts before saving.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check microphone, speech, camera and photo permissions in iOS Settings. Voice recognition may require connectivity for some languages. Receipt capture requires Pro. Always review recognized amounts before saving."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте разрешения на микрофон, распознавание речи, камеру и фотографии в настройках iOS. Для некоторых языков распознавание речи может требовать подключения к интернету. Сканирование чеков требует Pro. Всегда проверяйте распознанные суммы перед сохранением."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS баптауларында микрофонға, сөйлеуді тануға, камераға және фотоларға рұқсаттарды тексеріңіз. Кейбір тілдер үшін сөйлеуді тануға интернет байланысы қажет болуы мүмкін. Түбіртекті сканерлеу үшін Pro қажет. Сақтамас бұрын танылған сомаларды әрдайым тексеріңіз."
+          }
+        }
+      }
+    },
+    "Exchange rates and data": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exchange rates and data"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Курсы валют и данные"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Валюта бағамдары және деректер"
+          }
+        }
+      }
+    },
+    "Use Update rates now in Settings if rates are out of date. You can export financial records from Settings. Delete all data removes local saved financial records and recovery copies; it does not remove exported copies or cancel subscriptions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Update rates now in Settings if rates are out of date. You can export financial records from Settings. Delete all data removes local saved financial records and recovery copies; it does not remove exported copies or cancel subscriptions."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если курсы устарели, используйте команду «Обновить курсы» в настройках. Там же можно экспортировать финансовые записи. Команда «Удалить все данные» удаляет локальные сохранённые финансовые записи и копии для восстановления, но не удаляет экспортированные копии и не отменяет подписки."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бағамдар ескірсе, баптаулардағы «Бағамдарды жаңарту» пәрменін пайдаланыңыз. Қаржылық жазбаларды да баптаулардан экспорттауға болады. «Барлық деректерді жою» жергілікті қаржылық жазбалар мен қалпына келтіру көшірмелерін жояды, бірақ экспортталған көшірмелерді жоймайды және жазылымдарды тоқтатпайды."
+          }
+        }
+      }
+    },
+    "Privacy requests": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy requests"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запросы о конфиденциальности"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Құпиялық сұраулары"
+          }
+        }
+      }
+    },
+    "Contact Imagine Inc. at 3762663087@qq.com for privacy questions or requests regarding information we hold.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contact Imagine Inc. at 3762663087@qq.com for privacy questions or requests regarding information we hold."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По вопросам конфиденциальности или запросам относительно имеющихся у нас сведений обращайтесь в Imagine Inc. по адресу 3762663087@qq.com."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Құпиялық мәселелері немесе біздегі ақпаратқа қатысты сұраулар бойынша Imagine Inc. компаниясына 3762663087@qq.com мекенжайы арқылы хабарласыңыз."
           }
         }
       }
