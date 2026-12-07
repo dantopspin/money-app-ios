@@ -84,8 +84,9 @@ struct NetWorthView: View {
         .reorderContainer(for: OwnedThing.self) { change in
             change.apply(to: &store.things)
             store.save()
+
+            TabBarPushedListClearance()
         }
-        .tabBarPushedListClearance()
         .listStyle(.insetGrouped)
         .softTopEdge()
         .navigationTitle("Your total")

@@ -78,8 +78,9 @@ struct ChartsView: View {
                         .listRowBackground(Color.clear)
                 }
             }
+
+            TabBarPushedListClearance()
         }
-        .tabBarPushedListClearance()
         .listStyle(.insetGrouped)
         .softTopEdge()
         .navigationTitle("Charts")
