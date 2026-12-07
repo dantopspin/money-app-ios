@@ -132,6 +132,22 @@ struct SettingsView: View {
                 if let rates = store.rates {
                     SettingsValueRow(icon: "clock", title: "Rates updated", value: rates.updatedAt.formatted(.relative(presentation: .named)))
                 }
+                if store.needsRates {
+                    if store.rates == nil {
+                        Text("Exchange rates unavailable. Foreign-currency totals may be incomplete.")
+                            .font(.rowDetail)
+                            .foregroundStyle(Palette.careText)
+                    } else if store.rates?.isStale(at: store.now) == true {
+                        Text("Using last known exchange rates. Converted totals are estimates.")
+                            .font(.rowDetail)
+                            .foregroundStyle(Palette.careText)
+                    }
+                    if store.exchangeRateRefreshFailed {
+                        Text("Could not refresh exchange rates. Your saved transactions are unchanged.")
+                            .font(.rowDetail)
+                            .foregroundStyle(Palette.careText)
+                    }
+                }
                 Button {
                     Task {
                         isRefreshingRates = true
@@ -146,7 +162,7 @@ struct SettingsView: View {
                             .symbolEffect(.rotate, isActive: isRefreshingRates)
                     }
                 }
-                .disabled(isRefreshingRates)
+                .disabled(isRefreshingRates || store.isRefreshingExchangeRates)
                 if let attribution = ExchangeRateService.attributionURL {
                     Link("Rates by Exchange Rate API", destination: attribution)
                         .font(.footnote)

@@ -164,7 +164,13 @@ struct SnapReceiptSheet: View {
                 if !hasSelectedDate { date = store.now }
             }
             .onChange(of: total) { reviewedAmount = false; duplicateConfirmed = false }
-            .onChange(of: cardID) { reviewedAmount = false; duplicateConfirmed = false; if reading != nil { total = nil } }
+            .onChange(of: currencyCode) { old, new in
+                guard old != new, let reading else { return }
+                reviewedAmount = false
+                duplicateConfirmed = false
+                total = reading.currencyCode == new ? reading.total.map { Money(minorUnits: $0, currencyCode: new).decimalValue } : nil
+            }
+            .onChange(of: cardID) { duplicateConfirmed = false }
             .onChange(of: date) { duplicateConfirmed = false }
             .onChange(of: merchant) { duplicateConfirmed = false }
             .onChange(of: photoItem) { _, item in
@@ -287,7 +293,8 @@ struct SnapReceiptSheet: View {
             withAnimation(.appSmooth) {
                 scanState.finish(token: token, result: .ready(result))
                 merchant = result.merchant ?? ""
-                total = result.currencyCode.map { $0 != code } == true ? nil : result.total.map { Money(minorUnits: $0, currencyCode: code).decimalValue }
+                total = result.currencyIsAmbiguous || result.currencyCode.map({ $0 != code }) == true || currencyCode != code
+                    ? nil : result.total.map { Money(minorUnits: $0, currencyCode: code).decimalValue }
                 if let receiptDate = result.date {
                     date = receiptDate
                     hasSelectedDate = true
@@ -319,7 +326,10 @@ struct SnapReceiptSheet: View {
             return
         }
         let instant = store.refreshTransactionClock()
-        if !hasSelectedDate { date = instant }
+        if !hasSelectedDate, !store.calendar.isDate(date, inSameDayAs: instant) {
+            date = instant
+            duplicateConfirmed = false
+        }
         guard canSaveReceipt, let amount = checkedTotal, let cardID = selectedCard?.id else { return }
         let payment = Payment(
             amount: amount,
