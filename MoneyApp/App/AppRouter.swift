@@ -11,6 +11,25 @@ final class AppRouter {
     static let shared = AppRouter()
 
     var selectedTab: AppTab = .today
+    /// Emitted whenever the user taps the already-active tab so that tab can pop
+    /// to root (if drilled down) or smoothly scroll to the top (if already at root).
+    struct TabRetapEvent: Equatable {
+        let tab: AppTab
+        let nonce: Int
+    }
+    var tabRetapEvent: TabRetapEvent?
+    @ObservationIgnored private var retapNonce = 0
+
+    /// Switches tabs immediately or emits a re-tap reset event when tapping the active tab.
+    func handleTabTap(_ tab: AppTab) {
+        isAddMenuOpen = false
+        if selectedTab == tab {
+            retapNonce += 1
+            tabRetapEvent = TabRetapEvent(tab: tab, nonce: retapNonce)
+        } else {
+            selectedTab = tab
+        }
+    }
     @ObservationIgnored var didSettleAddEntrance = false
     /// Debug screenshots only: opens the + menu on launch.
     var showsAddMenuForScreenshot = false

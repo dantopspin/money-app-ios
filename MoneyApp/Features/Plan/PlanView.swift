@@ -6,17 +6,22 @@ import SwiftUI
 /// and the split's drag only redraws what it changes.
 struct PlanView: View {
     @Environment(MoneyStore.self) private var store
+    @Environment(AppRouter.self) private var router
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.zoomNamespace) private var rootZoom
     @Namespace private var localZoom
     private var paydayZoom: Namespace.ID { rootZoom ?? localZoom }
+    /// Pushed destinations (Debts, Net Worth) so re-tapping Plan can pop to root.
+    @State private var path: [PlanDestination] = []
     /// The one sheet Plan shows, if any.
     @State private var sheet: PlanSheet?
     /// The split's value while its handle is being dragged, so the number above follows.
     @State private var liveSetAside: Int?
+    @State private var scrollPosition = ScrollPosition(edge: .top)
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     paydayPill
@@ -69,10 +74,12 @@ struct PlanView: View {
                 }
                 .containerHorizontalMargins()
             }
+            .scrollPosition($scrollPosition)
             .tabBarScrollClearance()
             // Swipe actions on the bill rows outside a List (iOS 27).
             .swipeActionsContainer()
             .background(Palette.ground)
+            .nativeInteractivePop()
             .scrollIndicators(.hidden)
             .navigationTitle("Plan")
             .toolbarTitleDisplayMode(.inlineLarge)
@@ -91,6 +98,16 @@ struct PlanView: View {
                 case .payday:
                     EditPlanSheet(plan: store.plan)
                         .navigationTransition(.zoom(sourceID: ZoomSource.payday, in: paydayZoom))
+                }
+            }
+            .onChange(of: router.tabRetapEvent) { _, event in
+                guard event?.tab == .plan else { return }
+                if !path.isEmpty {
+                    path.removeAll()
+                } else {
+                    withAnimation(reduceMotion ? nil : .appSmooth) {
+                        scrollPosition.scrollTo(edge: .top)
+                    }
                 }
             }
         }
@@ -285,6 +302,7 @@ private struct PlanDailyRate: View {
 #Preview {
     PlanView()
         .environment(MoneyStore.sample())
+        .environment(AppRouter())
 }
 
 private enum PlanSheet: Identifiable {

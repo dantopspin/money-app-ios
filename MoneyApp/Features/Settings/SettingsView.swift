@@ -92,7 +92,7 @@ struct SettingsView: View {
                         .frame(minHeight: Metrics.minTapTarget)
                 }
                 } else {
-                    NavigationLink { ProPlansView() } label: {
+                    NavigationLink { ProPlansView().nativeInteractivePop() } label: {
                         Label {
                             let layout = dynamicTypeSize.isAccessibilitySize
                                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))

@@ -20,6 +20,7 @@ struct TodayView: View {
     /// How far the page is pulled down past its top; only the card stack reads it.
     @State private var stretch = StackStretch()
     @State private var isScrolling = false
+    @State private var scrollPosition = ScrollPosition(edge: .top)
     @Environment(\.zoomNamespace) private var rootZoom
     @Namespace private var localZoom
     @State private var tour = TourModel()
@@ -180,6 +181,7 @@ struct TodayView: View {
                 .containerHorizontalMargins()
                 .padding(.bottom, Metrics.sectionSpacing)
             }
+            .scrollPosition($scrollPosition)
             .tabBarScrollClearance()
             .softTopEdge()
             .scrollEdgeEffectStyle(.soft, for: .bottom)
@@ -247,6 +249,18 @@ struct TodayView: View {
                     openCharts: { router.todayDestination = .charts },
                     openCheckList: openCheckList
                 )
+            }
+            .onChange(of: router.tabRetapEvent) { _, event in
+                guard event?.tab == .today else { return }
+                if router.todayDestination != nil {
+                    router.todayDestination = nil
+                } else if raisedCard != nil {
+                    withAnimation(reduceMotion ? .appSmooth : .appCard) { raisedCard = nil }
+                } else {
+                    withAnimation(reduceMotion ? nil : .appSmooth) {
+                        scrollPosition.scrollTo(edge: .top)
+                    }
+                }
             }
         }
         .onChange(of: store.todayStackIDs) { _, ids in
