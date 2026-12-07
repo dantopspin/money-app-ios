@@ -36,10 +36,14 @@ struct CameraPicker: UIViewControllerRepresentable {
         }
 
         func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            if let image = info[.originalImage] as? UIImage, let data = image.jpegData(compressionQuality: 0.9) {
-                onImage(data)
-            }
+            let image = info[.originalImage] as? UIImage
             dismiss()
+            guard let image else { return }
+            let deliver = onImage
+            Task.detached(priority: .userInitiated) {
+                guard let data = image.jpegData(compressionQuality: 0.9) else { return }
+                await deliver(data)
+            }
         }
 
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {

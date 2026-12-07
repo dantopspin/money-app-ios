@@ -8,6 +8,7 @@ struct Keypad: View {
     var showsOperators = true
     var compact = false
     var showsEquals = false
+    var equalsEnabled = true
     /// Digit keys' fill: Bone on a white page, Paper on the Add sheet's grey ground.
     var keyFill: Color = Palette.bone
     let onKey: @MainActor (AmountInput.Key) -> Void
@@ -63,6 +64,8 @@ struct Keypad: View {
                             .background(Palette.lavender, in: .rect(cornerRadius: Metrics.tileRadius))
                     }
                     .buttonStyle(.pressable)
+                    .disabled(!equalsEnabled)
+                    .opacity(equalsEnabled ? 1 : 0.45)
                     .accessibilityLabel(Text("Equals"))
                     .gridCellColumns(4)
                 }

@@ -144,7 +144,7 @@ struct QuickLogSection: View {
 
     private func selection(default id: Card.ID) -> Binding<Card.ID> {
         Binding {
-            UUID(uuidString: storedCardID) ?? id
+            id
         } set: { newValue in
             storedCardID = newValue.uuidString
         }

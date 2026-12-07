@@ -5,31 +5,36 @@ import SwiftUI
 struct DayHeader: View {
     let day: Date
     let total: Money
+    var today: Date = .now
+    var calendar: Calendar = .current
     @Environment(\.locale) private var locale
-    @Environment(\.calendar) private var calendar
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack {
                 title
                 Spacer()
-                amount
+                if total.minorUnits > 0 { amount }
             }
             VStack(alignment: .leading, spacing: 2) {
                 title
-                amount
+                if total.minorUnits > 0 { amount }
             }
         }
         .accessibilityElement(children: .combine)
     }
 
     private var title: Text {
-        if calendar.isDateInToday(day) {
-            Text("Today")
-        } else if calendar.isDateInYesterday(day) {
-            Text("Yesterday")
+        let startOfToday = calendar.startOfDay(for: today)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: startOfToday)
+        if calendar.isDate(day, inSameDayAs: startOfToday) {
+            return Text("Today")
+        } else if let yesterday, calendar.isDate(day, inSameDayAs: yesterday) {
+            return Text("Yesterday")
+        } else if calendar.isDate(day, equalTo: startOfToday, toGranularity: .year) {
+            return Text(day.formatted(.dateTime.weekday(.wide).day().month().locale(locale)))
         } else {
-            Text(day, format: .dateTime.weekday(.wide).day().month())
+            return Text(day.formatted(.dateTime.weekday(.wide).day().month().year().locale(locale)))
         }
     }
 

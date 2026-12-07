@@ -20,13 +20,11 @@ struct CategoryBreakdownCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .body) private var chartHeight: CGFloat = 220
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             if mode == .circular {
                 CategoryDonut(slices: slices, currencyCode: currencyCode, selectedCategory: $selectedCategory)
-                    .frame(height: chartHeight)
                     .transition(.opacity)
             } else {
                 LinearCategoryBar(slices: slices, currencyCode: currencyCode, selectedCategory: $selectedCategory)
@@ -130,6 +128,7 @@ struct CategoryDonut: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedAngle: Int?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var chartHeight: CGFloat = 220
 
     var body: some View {
         VStack(spacing: 8) {
@@ -137,6 +136,7 @@ struct CategoryDonut: View {
                 CategoryReadout(slices: slices, currencyCode: currencyCode, selectedCategory: selectedCategory)
             }
             chart
+                .frame(height: chartHeight)
         }
     }
 
@@ -157,9 +157,8 @@ struct CategoryDonut: View {
             for slice in slices {
                 running = running.addingClamped(slice.total)
                 if angle < running {
-                    guard selectedCategory != slice.category else { return }
                     withAnimation(reduceMotion ? .appSmooth : .appSnappy) {
-                        selectedCategory = slice.category
+                        selectedCategory = selectedCategory == slice.category ? nil : slice.category
                     }
                     break
                 }

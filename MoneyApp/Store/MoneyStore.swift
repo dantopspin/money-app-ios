@@ -72,6 +72,7 @@ final class MoneyStore {
     @ObservationIgnored var daySectionsCache: (key: DaySectionsKey, value: [DaySection])?
     @ObservationIgnored var suggestionsCache: (revision: Int, chosen: [HistoryToken], value: [HistoryToken])?
     @ObservationIgnored var dayTotalsCache: (revision: Int, value: [Date: Money])?
+    @ObservationIgnored var earliestPaymentCache: (revision: Int, value: Date?)?
     /// The widget's last published data, so saving doesn't read the widget file back each time.
     @ObservationIgnored var lastWidgetSnapshot: WidgetSnapshot?
 

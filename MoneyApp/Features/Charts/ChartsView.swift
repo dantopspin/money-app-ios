@@ -26,29 +26,50 @@ struct ChartsView: View {
             }
 
             if model.categorySlices.isEmpty {
-                ContentUnavailableView(
-                    "No spending data yet",
-                    systemImage: "chart.pie",
-                    description: Text(model.isCurrentCycle ? "Charts fill in as you add payments." : "No payments in this period.")
-                )
+                if model.unvaluedCount > 0 {
+                    ContentUnavailableView(
+                        "Waiting for exchange rates",
+                        systemImage: "arrow.triangle.2.circlepath",
+                        description: Text("Foreign-currency spending in this period will appear once exchange rates are available.")
+                    )
+                } else {
+                    ContentUnavailableView(
+                        "No spending data yet",
+                        systemImage: "chart.pie",
+                        description: Text(model.isCurrentCycle ? "Charts fill in as you add payments." : "No payments in this period.")
+                    )
+                }
             } else {
                 Section {
                     CategoryBreakdownCard(slices: model.categorySlices, currencyCode: store.currencyCode, mode: mode, selectedCategory: $selectedCategory)
                 } header: {
-                    HStack {
-                        Text("Spending by category")
-                        Spacer()
-                        modePicker
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            Text("Spending by category")
+                            Spacer()
+                            modePicker
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Spending by category")
+                            modePicker
+                        }
                     }
                 }
 
                 Section("Daily spending") {
-                    DailyBars(
-                        days: model.dailyTotals,
-                        dailyAllowance: model.isCurrentCycle ? store.allowance.dailyAmount : model.dailyAverage,
-                        currencyCode: store.currencyCode,
-                        referenceLabel: model.isCurrentCycle ? "Daily number" : "Daily average"
-                    )
+                    if model.dailyTotals.isEmpty {
+                        Text("No everyday spending in this period. Bills are included in the category breakdown above.")
+                            .font(.rowDetail)
+                            .foregroundStyle(Palette.iron)
+                            .padding(.vertical, 8)
+                    } else {
+                        DailyBars(
+                            days: model.dailyTotals,
+                            dailyAllowance: model.isCurrentCycle ? store.allowance.dailyAmount : model.dailyAverage,
+                            currencyCode: store.currencyCode,
+                            referenceLabel: model.isCurrentCycle ? "Daily number" : "Daily average"
+                        )
+                    }
                 }
 
                 Section("Highlights") {
