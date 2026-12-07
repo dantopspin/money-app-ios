@@ -40,12 +40,8 @@ struct SnapReceiptSheet: View {
 
     var body: some View {
         NavigationStack {
+            ProFeatureGate(feature: .receipt) {
             Form {
-                if !purchases.isPro {
-                    Section {
-                        NavigationLink { ProPlansView().nativeInteractivePop() } label: { Text("Unlock Snap with Pro") }
-                    }
-                } else {
                 Section {
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
                         Button { requestCamera() } label: { Label { Text("Take a photo") } icon: { Image.app("camera") } }
@@ -127,7 +123,6 @@ struct SnapReceiptSheet: View {
                         }
                     }
                 }
-                }
             }
             .navigationTitle("Snap it")
             .keyboardDoneButton { isMerchantFocused = false; isTotalFocused = false }
@@ -193,6 +188,17 @@ struct SnapReceiptSheet: View {
             }
             .haptic(.success, trigger: savedTicks)
             .haptic(.impact(weight: .light), trigger: reading)
+            }
+        }
+        .onChange(of: purchases.isPro) { _, pro in
+            if !pro {
+                cancelScan()
+                scanState = .idle
+                isCameraPresented = false
+                photoItem = nil
+                total = nil
+                merchant = ""
+            }
         }
         .presentationDetents([.medium, .large])
         .onDisappear { cancelScan() }
@@ -236,12 +242,13 @@ struct SnapReceiptSheet: View {
     }
 
     private func requestCamera() {
-        guard UIImagePickerController.isSourceTypeAvailable(.camera) else { return }
+        guard purchases.isPro, UIImagePickerController.isSourceTypeAvailable(.camera) else { return }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: isCameraPresented = true
         case .notDetermined:
             Task {
                 if await AVCaptureDevice.requestAccess(for: .video) {
+                    guard purchases.isPro else { return }
                     isCameraPresented = UIImagePickerController.isSourceTypeAvailable(.camera)
                 } else { cameraDenied = true }
             }
@@ -259,6 +266,7 @@ struct SnapReceiptSheet: View {
     }
 
     private func beginScan(_ load: @escaping @MainActor () async throws -> Data?) {
+        guard purchases.isPro else { return }
         cancelScan()
         let token = scanGeneration
         reviewedAmount = false

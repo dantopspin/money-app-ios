@@ -11,9 +11,9 @@ struct AddMenuItems: View {
                 onPick(mode)
             } label: {
                 Label {
-                    Text(mode == .snap && !purchases.isPro ? "Snap it · Pro" : mode.title)
+                    Text(mode == .snap && !ProFeature.receipt.allows(isPro: purchases.isPro) ? "Snap it · Pro" : mode.title)
                 } icon: {
-                    Image(systemName: mode.systemImage)
+                    Image(systemName: mode == .snap && !ProFeature.receipt.allows(isPro: purchases.isPro) ? "lock" : mode.systemImage)
                 }
             }
         }

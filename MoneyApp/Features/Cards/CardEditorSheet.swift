@@ -32,11 +32,8 @@ struct CardEditorSheet: View {
         @Bindable var model = model
 
         NavigationStack {
-            if !model.isEditing && (creationBlocked || !PurchaseManager.canCreateCard(existingCount: store.cards.count, isPro: purchases.isPro)) {
-                ProPlansView(onClose: {
-                    if purchases.isPro { creationBlocked = false } else { dismiss() }
-                }, cardLimit: true)
-            } else {
+            ProFeatureGate(feature: .additionalCards, requiresPro: !model.isEditing,
+                           forceLocked: creationBlocked, onUnlocked: { creationBlocked = false }) {
             ScrollViewReader { proxy in
             Form {
                 Section {
@@ -185,24 +182,24 @@ struct CardEditorSheet: View {
 
     private func save() async {
         guard model.canSave, !store.isWriteBlocked else { return }
-        if !model.isEditing && store.cards.count >= 2 {
-            guard !checkingCreation else { return }
-            checkingCreation = true
-            await purchases.refreshEntitlements()
-            checkingCreation = false
-            guard !Task.isCancelled, model.canSave else { return }
-            guard PurchaseManager.canCreateCard(existingCount: store.cards.count, isPro: purchases.isPro) else {
-                creationBlocked = true
-                return
-            }
-        }
-        guard !store.isWriteBlocked else { return }
+        guard !checkingCreation else { return }
+        checkingCreation = true
+        defer { checkingCreation = false }
         var card = model.makeCard()
         if let id = model.editingID, let existing = store.card(id: id) {
             card.openingBalance = existing.openingBalance
             card.balanceAdjustments = existing.balanceAdjustments
         }
-        store.upsertCard(card)
+        do {
+            try await store.saveCardWithEntitlement(card)
+        } catch ProAccessError.subscriptionRequired {
+            await purchases.refreshEntitlements()
+            guard !Task.isCancelled else { return }
+            creationBlocked = true
+            return
+        } catch {
+            return
+        }
         saveTask = nil
         onSaved?(card)
         dismiss()

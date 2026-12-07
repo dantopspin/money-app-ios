@@ -46,6 +46,7 @@ struct ShortcutsSetupGuide: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
+        ProFeatureGate(feature: .applePayCapture) {
         Form {
             Section {
                 Text("Log after Apple Pay")
@@ -99,6 +100,7 @@ struct ShortcutsSetupGuide: View {
         .softTopEdge()
         .navigationTitle("Shortcuts")
         .toolbarTitleDisplayMode(.inlineLarge)
+        }
     }
 
     private func step(_ number: String, _ instruction: LocalizedStringResource) -> some View {
