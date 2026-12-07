@@ -94,6 +94,10 @@ jobs:
           grep -E "\.swift:[0-9]+:[0-9]+: warning:" build.log | sort -u > swift-warnings.log || true
           cat swift-warnings.log
           echo "Unique Swift compiler warnings: $(wc -l < swift-warnings.log | tr -d ' ')"
+          if [ -s swift-warnings.log ]; then
+            echo "::error::Swift compiler warnings are not allowed"
+            exit 1
+          fi
 
       - name: Run the tests
         run: |

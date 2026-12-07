@@ -36,6 +36,7 @@ extension MoneyStore {
         for card in cards { cardNames[card.id] = card.name }
         // A dozen categories, not ten thousand: look each title up once.
         var categoryTitles: [SpendCategory: String] = [:]
+        var amountTitles: [Money: String] = [:]
 
         var value: [IndexedPayment] = []
         value.reserveCapacity(payments.count)
@@ -47,18 +48,19 @@ extension MoneyStore {
                 title = categoryName(payment.category)
                 categoryTitles[payment.category] = title
             }
+            let amountTitle: String
+            if let known = amountTitles[payment.amount] {
+                amountTitle = known
+            } else {
+                amountTitle = payment.amount.decimalValue.description
+                amountTitles[payment.amount] = amountTitle
+            }
             // A separator no one can type, so a match can't span two fields.
-            let parts = [
-                payment.note,
-                title,
-                payment.amount.decimalValue.description,
-                cardNames[payment.cardID] ?? "",
-                // A transfer is findable by the card it went to, not just the
-                // one it left. This was a fifth comparison per payment per
-                // keystroke on the scan the index replaced.
-                payment.destinationCardID.flatMap { cardNames[$0] } ?? "",
-            ]
-            value.append(IndexedPayment(payment: payment, key: Self.folded(parts.joined(separator: "\u{1F}"))))
+            let source = cardNames[payment.cardID] ?? ""
+            // Transfers remain findable by either card.
+            let destination = payment.destinationCardID.flatMap { cardNames[$0] } ?? ""
+            let key = "\(payment.note)\u{1F}\(title)\u{1F}\(amountTitle)\u{1F}\(source)\u{1F}\(destination)"
+            value.append(IndexedPayment(payment: payment, key: Self.folded(key)))
         }
         searchIndexCache = (revision, value)
         return value
