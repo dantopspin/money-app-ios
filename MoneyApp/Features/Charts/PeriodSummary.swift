@@ -85,14 +85,28 @@ struct PeriodSummary: View {
         if let range = model.customRange {
             return range.formatted(calendar: model.calendar, now: model.now, locale: locale)
         }
-        return Self.periodTitle(interval: model.interval, offset: model.offset, calendar: model.calendar)
+        return Self.periodTitle(interval: model.interval, offset: model.offset, calendar: model.calendar, now: model.now, locale: locale)
     }
 
-    static func periodTitle(interval: DateInterval, offset: Int, calendar: Calendar) -> String {
+    static func periodTitle(
+        interval: DateInterval,
+        offset: Int,
+        calendar: Calendar,
+        now: Date = .now,
+        locale: Locale = .current
+    ) -> String {
         if offset == 0 { return String(localized: "This period so far") }
         let last = calendar.date(byAdding: .day, value: -1, to: interval.end) ?? interval.end
-        guard last > interval.start else { return interval.start.formatted(.dateTime.day().month()) }
-        return (interval.start..<last).formatted(.interval.day().month())
+        let sameYear = calendar.isDate(interval.start, equalTo: now, toGranularity: .year)
+            && calendar.isDate(last, equalTo: now, toGranularity: .year)
+        if last <= interval.start {
+            return sameYear
+                ? interval.start.formatted(.dateTime.day().month().locale(locale))
+                : interval.start.formatted(.dateTime.day().month().year().locale(locale))
+        }
+        return sameYear
+            ? (interval.start..<last).formatted(.interval.day().month().locale(locale))
+            : (interval.start..<last).formatted(.interval.day().month().year().locale(locale))
     }
 
     /// Only once both periods have real data, so "100% more" never shows after one payment.

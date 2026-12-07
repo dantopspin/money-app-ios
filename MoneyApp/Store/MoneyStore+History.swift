@@ -3,6 +3,15 @@ import Foundation
 extension MoneyStore {
     // MARK: Search and sections
 
+    /// Cached earliest payment date so `HistoryView.body` avoids O(N) scans per redraw.
+    var earliestPaymentDate: Date? {
+        let payments = self.payments
+        if let cached = earliestPaymentCache, cached.revision == revision { return cached.value }
+        let value = payments.min { $0.date < $1.date }?.date
+        earliestPaymentCache = (revision, value)
+        return value
+    }
+
     /// A payment with everything History searches folded into one string: the
     /// note, what it was for, the amount as it was typed, and the card's name.
     struct IndexedPayment {

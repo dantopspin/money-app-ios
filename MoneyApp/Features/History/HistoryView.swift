@@ -40,7 +40,7 @@ struct HistoryView: View {
                                 .listRowInsets(EdgeInsets(top: Metrics.groupedRowVertical, leading: Metrics.groupedHorizontal, bottom: Metrics.groupedRowVertical, trailing: Metrics.groupedHorizontal))
                             }
                         } header: {
-                            DayHeader(day: section.day, total: section.totalOut)
+                            DayHeader(day: section.day, total: section.totalOut, today: store.startOfToday, calendar: store.calendar)
                         }
                         .id(section.day)
                     }
@@ -56,8 +56,9 @@ struct HistoryView: View {
                         if showsWeekStrip {
                             WeekStrip(
                                 spentByDay: spentByDay,
-                                earliest: store.payments.map(\.date).min() ?? store.now,
+                                earliest: store.earliestPaymentDate ?? store.now,
                                 today: store.startOfToday,
+                                calendar: store.calendar,
                                 selection: jumpedDay
                             ) { day in
                                 jump(to: day, in: sections, proxy: proxy)
@@ -177,9 +178,11 @@ struct HistoryView: View {
 
     private func subtitle(for sections: [DaySection]) -> String {
         guard let dateRange else { return "" }
+        let rangeText = dateRange.formatted(calendar: store.calendar, now: store.now, locale: locale)
+        guard filter == .all || filter == .moneyOut else { return rangeText }
         let out = sections.reduce(0) { $0.addingClamped($1.totalOut.minorUnits) }
         let total = Money(minorUnits: out, currencyCode: store.currencyCode).formatted(locale: locale)
-        return String(localized: "\(dateRange.formatted(calendar: store.calendar, now: store.now, locale: locale)) · \(total) out")
+        return String(localized: "\(rangeText) · \(total) out")
     }
 
     private var showsWeekStrip: Bool {
@@ -200,6 +203,7 @@ struct HistoryView: View {
     }
 
     private func delete(_ payment: Payment) {
+        guard payment.addedBy == nil else { return }
         withAnimation(.appSmooth) {
             store.delete(payment)
         }

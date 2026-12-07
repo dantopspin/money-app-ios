@@ -20,12 +20,15 @@ struct SnapReceiptSheet: View {
     @State private var scanTask: Task<Void, Never>?
     @State private var scanGeneration = UUID()
     @State private var cameraDenied = false
+    @State private var cameraRestricted = false
     @Environment(\.openURL) private var openURL
     @State private var merchant = ""
     @State private var total: Decimal?
+    @State private var date: Date = .now
     @State private var category: SpendCategory = .groceries
     @State private var savedTicks = 0
     @State private var cardID: Card.ID?
+    @State private var isSaving = false
     @State private var saveFailure: String?
 
     @FocusState private var isMerchantFocused: Bool
@@ -82,8 +85,8 @@ struct SnapReceiptSheet: View {
                             .limitLength($merchant, to: TextLimit.name)
                             .focused($isMerchantFocused)
                         HStack {
-                            TextField("Total", value: $total, format: .number)
-                                .keyboardType(.decimalPad)
+                            TextField("Total (\(currencyCode))", value: $total, format: .number)
+                                .keyboardType(CurrencyInfo.fractionDigits(for: currencyCode) == 0 ? .numberPad : .decimalPad)
                                 .focused($isTotalFocused)
                             if !reading.isTotalConfident {
                                 Text("Check this")
@@ -92,9 +95,11 @@ struct SnapReceiptSheet: View {
                             }
                         }
                         .listRowBackground(reading.isTotalConfident ? nil : Palette.care.opacity(0.12))
+                        DatePicker("When", selection: $date, in: ...store.now, displayedComponents: .date)
                         Picker("What for", selection: $category) {
-                            ForEach(SpendCategory.spending) { category in
-                                Label(category.title, systemImage: category.systemImage).tag(category)
+                            ForEach(store.categories(isIncome: false)) { category in
+                                Label { Text(store.categoryName(category)) } icon: { Image.app(store.categorySymbol(category)) }
+                                    .tag(category)
                             }
                         }
                     }
@@ -111,7 +116,7 @@ struct SnapReceiptSheet: View {
             }
             .safeAreaBar(edge: .bottom) {
                 if purchases.isPro, reading != nil, !isReading {
-                    PrimaryActionButton("Save payment", isEnabled: checkedTotal != nil && selectedCard != nil && !store.isWriteBlocked, action: save)
+                    PrimaryActionButton("Save payment", isEnabled: checkedTotal != nil && selectedCard != nil && !store.isWriteBlocked && !isSaving, action: save)
                         .padding(.horizontal)
                         .padding(.bottom, 8)
                 }
@@ -123,6 +128,7 @@ struct SnapReceiptSheet: View {
                 .ignoresSafeArea()
             }
             .task {
+                date = store.now
                 await purchases.refreshEntitlements()
                 if cardID == nil { cardID = store.defaultCard?.id }
             }
@@ -133,6 +139,7 @@ struct SnapReceiptSheet: View {
             }
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
+                photoItem = nil
                 beginScan { try await item.loadTransferable(type: Data.self) }
             }
             .alert("Camera access is off", isPresented: $cameraDenied) {
@@ -140,6 +147,13 @@ struct SnapReceiptSheet: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
                 Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Turn on camera access in Settings, or choose a receipt photo from your library instead.")
+            }
+            .alert("Camera unavailable", isPresented: $cameraRestricted) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Camera access is restricted on this device. You can still choose a receipt photo from your library.")
             }
             .haptic(.success, trigger: savedTicks)
             .haptic(.impact(weight: .light), trigger: reading)
@@ -172,6 +186,8 @@ struct SnapReceiptSheet: View {
                     isCameraPresented = UIImagePickerController.isSourceTypeAvailable(.camera)
                 } else { cameraDenied = true }
             }
+        case .restricted:
+            cameraRestricted = true
         default: cameraDenied = true
         }
     }
@@ -229,10 +245,13 @@ struct SnapReceiptSheet: View {
     }
 
     private func save() {
+        guard !isSaving else { return }
+        isSaving = true
         Task { await saveIfEntitled() }
     }
 
     private func saveIfEntitled() async {
+        defer { isSaving = false }
         guard await PurchaseManager.hasActiveProEntitlement() else {
             await purchases.refreshEntitlements()
             scanState = .idle
@@ -244,7 +263,7 @@ struct SnapReceiptSheet: View {
             category: category,
             cardID: cardID,
             note: merchant.trimmingCharacters(in: .whitespaces),
-            date: store.now
+            date: date
         )
         guard store.save(payment) else {
             saveFailure = store.saveProblem.map { String(localized: $0.message) } ?? String(localized: "Check the card and amount, then try again.")

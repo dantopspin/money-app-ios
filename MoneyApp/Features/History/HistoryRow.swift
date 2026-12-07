@@ -8,13 +8,17 @@ struct HistoryRow: View {
     let copy: @MainActor () -> Void
     let delete: @MainActor () -> Void
 
+    private var canDelete: Bool { payment.addedBy == nil }
+
     var body: some View {
         Button(action: edit) {
             PaymentRow(payment: payment)
         }
         .tint(Palette.ink)
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            Button(role: .destructive, action: delete) { Label { Text("Delete") } icon: { Image.app("trash") } }
+            if canDelete {
+                Button(role: .destructive, action: delete) { Label { Text("Delete") } icon: { Image.app("trash") } }
+            }
         }
         .swipeActions(edge: .leading) {
             Button("Copy", systemImage: "plus.square.on.square", action: copy)
@@ -24,8 +28,10 @@ struct HistoryRow: View {
         .contextMenu {
             Button("Edit", systemImage: "pencil", action: edit)
             Button("Copy", systemImage: "plus.square.on.square", action: copy)
-            Divider()
-            Button(role: .destructive, action: delete) { Label { Text("Delete") } icon: { Image.app("trash") } }
+            if canDelete {
+                Divider()
+                Button(role: .destructive, action: delete) { Label { Text("Delete") } icon: { Image.app("trash") } }
+            }
         } preview: {
             PaymentRow(payment: payment)
                 .padding()

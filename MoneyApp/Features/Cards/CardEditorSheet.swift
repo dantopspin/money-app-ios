@@ -9,6 +9,7 @@ struct CardEditorSheet: View {
     @State private var model: CardEditorModel
     @State private var creationBlocked = false
     @State private var checkingCreation = false
+    @State private var saveTask: Task<Void, Never>?
     @State private var isDeleteConfirmationShown = false
     @State private var bankBalance: Decimal?
     @State private var isCorrectingBalance = false
@@ -81,7 +82,7 @@ struct CardEditorSheet: View {
                     Text("Your daily number is shared out from the cards you live on. Turn this off for a credit card or a savings pot: it still shows here and in History, it just isn't money to spend.")
                 }
 
-                if model.isEditing {
+                if model.isEditing, !store.sharing.isActive {
                     Section {
                         Button("Set balance to what my bank says") {
                             bankBalance = model.editingID.flatMap { store.card(id: $0) }.map { store.balance(of: $0).decimalValue }
@@ -106,6 +107,8 @@ struct CardEditorSheet: View {
                     } footer: {
                         Text("Corrects your balance without logging an expense or income. Your earlier payments stay unchanged.")
                     }
+                }
+                if model.isEditing {
                     Section {
                         Button("Delete card", role: .destructive) {
                             isDeleteConfirmationShown = true
@@ -132,12 +135,22 @@ struct CardEditorSheet: View {
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", role: .cancel) { dismiss() }
+                    Button("Cancel", role: .cancel) {
+                        saveTask?.cancel()
+                        dismiss()
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(model.isEditing ? "Save" : "Add card", role: .confirm) { Task { await save() } }
-                        .disabled(!model.canSave || checkingCreation)
+                    Button(model.isEditing ? "Save" : "Add card", role: .confirm) {
+                        saveTask?.cancel()
+                        saveTask = Task { await save() }
+                    }
+                    .disabled(!model.canSave || checkingCreation)
                 }
+            }
+            .onDisappear {
+                saveTask?.cancel()
+                saveTask = nil
             }
             .task {
                 if !model.isEditing { isNameFocused = true }
@@ -190,6 +203,7 @@ struct CardEditorSheet: View {
             card.balanceAdjustments = existing.balanceAdjustments
         }
         store.upsertCard(card)
+        saveTask = nil
         onSaved?(card)
         dismiss()
     }
