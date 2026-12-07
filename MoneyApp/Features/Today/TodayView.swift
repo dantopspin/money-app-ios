@@ -5,7 +5,6 @@ import UIKit
 
 /// "How much can I spend today?"
 struct TodayView: View {
-    @Environment(\.tabBarClearance) private var tabBarClearance
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
     @Environment(\.requestReview) private var requestReview
@@ -179,8 +178,7 @@ struct TodayView: View {
                 .containerHorizontalMargins()
                 .padding(.bottom, Metrics.sectionSpacing)
             }
-            .contentMargins(.bottom, tabBarClearance, for: .scrollContent)
-            .contentMargins(.bottom, tabBarClearance, for: .scrollIndicators)
+            .tabBarScrollClearance()
             .softTopEdge()
             .scrollEdgeEffectStyle(.soft, for: .bottom)
             // Pull past the top and the stack fans out, as in Wallet. Only the overscroll
