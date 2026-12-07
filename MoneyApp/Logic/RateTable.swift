@@ -26,6 +26,21 @@ struct RateTable: Codable, Equatable, Sendable {
         return Money.checked(major: money.decimalValue * rate, currencyCode: code)
     }
 
+    /// Reject malformed and future-dated tables, but keep old valid rates available offline.
+    func isValid(at instant: Date) -> Bool {
+        guard base.count == 3, !rates.isEmpty,
+              updatedAt.timeIntervalSince1970.isFinite,
+              updatedAt.timeIntervalSince1970 > 0,
+              updatedAt.timeIntervalSince(instant) <= 300 else { return false }
+        return rates.allSatisfy { code, rate in
+            code.count == 3 && !rate.isNaN && rate > 0
+        } && (rates[base].map { $0 == 1 } ?? true)
+    }
+
+    func isStale(at instant: Date) -> Bool {
+        instant.timeIntervalSince(updatedAt) >= Self.maxAge
+    }
+
     /// Rates older than this are refreshed when the app opens.
     static let maxAge: TimeInterval = 12 * 60 * 60
 }

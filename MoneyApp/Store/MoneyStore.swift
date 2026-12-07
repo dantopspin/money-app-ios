@@ -21,6 +21,8 @@ final class MoneyStore {
     var defaultCardID: Card.ID? { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     /// Today's exchange rates (cached on disk; refreshed when the app opens).
     var rates: RateTable? { didSet { revision &+= 1 } }
+    var isRefreshingExchangeRates = false
+    var exchangeRateRefreshFailed = false
 
     /// Set when saved data was there and could not be read. The unreadable file is
     /// kept, never overwritten, and the app starts empty rather than pretending.

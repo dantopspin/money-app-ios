@@ -61,8 +61,25 @@ extension MoneyStore {
     func refreshRates(force: Bool = false, fetch: () async throws -> RateTable = ExchangeRateService.fetch) async -> Bool {
         guard !isWriteBlocked else { return false }
         if valueBills() { persist() }
-        if !force, let rates, now.timeIntervalSince(rates.updatedAt) < RateTable.maxAge { return true }
-        guard let fresh = try? await fetch() else { return false }
+        let instant = refreshLiveClock()
+        if !force, let rates, rates.isValid(at: instant), !rates.isStale(at: instant) { return true }
+        guard !isRefreshingExchangeRates else { return false }
+        isRefreshingExchangeRates = true
+        defer { isRefreshingExchangeRates = false }
+        let fresh: RateTable
+        do {
+            fresh = try await fetch()
+            try Task.checkCancellation()
+        } catch {
+            if !Task.isCancelled { exchangeRateRefreshFailed = true }
+            return false
+        }
+        guard !isWriteBlocked, fresh.isValid(at: refreshLiveClock()),
+              rates.map({ fresh.updatedAt >= $0.updatedAt }) ?? true else {
+            exchangeRateRefreshFailed = true
+            return false
+        }
+        exchangeRateRefreshFailed = false
         rates = fresh
         let repairedBills = valueBills()
         let repairPayments = pendingConversionCount > 0
