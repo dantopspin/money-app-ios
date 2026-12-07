@@ -79,6 +79,7 @@ extension MoneyStore {
     /// Correct the ledger at the current instant without changing opening balances.
     @discardableResult
     func setBankBalance(cardID: Card.ID, balance target: Money) -> Bool {
+        refreshTransactionClock()
         guard !isWriteBlocked, !sharing.isActive, let index = cards.firstIndex(where: { $0.id == cardID }),
               cards[index].currencyCode == target.currencyCode else { return false }
         let current = balance(of: cards[index])
@@ -112,6 +113,7 @@ extension MoneyStore {
     }
 
     func settle(_ debt: Debt) {
+        refreshTransactionClock()
         guard !isWriteBlocked else { return }
         guard let index = debts.firstIndex(where: { $0.id == debt.id }) else { return }
         debts[index].settledOn = now
