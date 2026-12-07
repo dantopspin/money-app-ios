@@ -12,32 +12,28 @@ private struct TabBarScrollClearance: ViewModifier {
     }
 }
 
-/// Reserves bottom scroll clearance on pushed inset-grouped `List` destinations
-/// (`ChartsView`, `NetWorthView`, `DebtsView`) via `safeAreaInset`, where
-/// `UICollectionView` otherwise ignores `.contentMargins(.bottom, ..., for: .scrollContent)`
-/// and snaps the final card back behind `AppTabBar` on release.
-private struct TabBarPushedListClearance: ViewModifier {
+/// The pushed inset-grouped List must contain the clearance itself: an
+/// external inset can be ignored when the collection view settles after a drag.
+struct TabBarPushedListClearance: View {
     @Environment(\.tabBarClearance) private var clearance
 
-    func body(content: Content) -> some View {
-        content
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if clearance > 0 {
-                    Color.clear
-                        .frame(height: clearance)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
+    var body: some View {
+        if clearance > 0 {
+            Section {
+                Color.clear
+                    .frame(height: clearance)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
+        }
     }
 }
 
 extension View {
     func tabBarScrollClearance() -> some View {
         modifier(TabBarScrollClearance())
-    }
-
-    func tabBarPushedListClearance() -> some View {
-        modifier(TabBarPushedListClearance())
     }
 }

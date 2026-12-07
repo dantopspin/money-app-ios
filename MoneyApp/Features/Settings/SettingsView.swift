@@ -228,11 +228,23 @@ struct SettingsView: View {
                 }
                 if let url = LegalLinks.writeReview {
                     Button { openURL(url) } label: {
-                        Label { Text("Rate Money") } icon: { Image.app("star") }
+                        Label { Text("Rate Koppi") } icon: { Image.app("star") }
                     }
                 }
-                Link(destination: LegalLinks.privacy) {
+                NavigationLink {
+                    LegalDocumentView(document: .privacy)
+                } label: {
                     Label { Text("Privacy") } icon: { Image.app("lock") }
+                }
+                NavigationLink {
+                    LegalDocumentView(document: .terms)
+                } label: {
+                    Label { Text("Terms of Use") } icon: { Image.app("doc.text") }
+                }
+                NavigationLink {
+                    LegalDocumentView(document: .support)
+                } label: {
+                    Label { Text("Help & Support") } icon: { Image.app("questionmark.circle") }
                 }
             }
             .tint(Palette.ink)
