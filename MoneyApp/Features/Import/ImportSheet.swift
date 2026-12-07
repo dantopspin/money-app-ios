@@ -18,6 +18,7 @@ struct ImportSheet: View {
     @State private var preview = PreviewSummary()
     @State private var importTask: Task<Void, Never>?
     @State private var generation = UUID()
+    @State private var isLoading = false
 
     private struct PreviewSummary {
         var newRows: [ImportedRow] = []
@@ -42,6 +43,10 @@ struct ImportSheet: View {
                         Button("Done") { dismiss() }
                             .buttonStyle(.glassProminent)
                     }
+                } else if isLoading {
+                    ProgressView("Reading file…")
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 32)
                 } else if let result {
                     Section {
                         Picker("Add to card", selection: $cardID) {
@@ -61,9 +66,17 @@ struct ImportSheet: View {
                         }
                     }
 
-                    Section("Preview") {
-                        ForEach(preview.newRows.prefix(30)) { row in
-                            ImportRowView(row: row, currencyCode: importCurrencyCode)
+                    if !preview.newRows.isEmpty {
+                        Section {
+                            ForEach(preview.newRows.prefix(30)) { row in
+                                ImportRowView(row: row, currencyCode: importCurrencyCode)
+                            }
+                        } header: {
+                            Text("Preview")
+                        } footer: {
+                            if preview.newRows.count > 30 {
+                                Text("Showing 30 of \(preview.newRows.count)")
+                            }
                         }
                     }
                 } else if let errorMessage {
@@ -88,10 +101,12 @@ struct ImportSheet: View {
             .navigationTitle("Import")
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", role: .cancel) { dismiss() }
+                if addedCount == nil {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel", role: .cancel) { dismiss() }
+                    }
                 }
-                if result != nil, addedCount == nil {
+                if result != nil, addedCount == nil, !isLoading {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Add ^[\(preview.newRows.count) payment](inflect: true)", role: .confirm) { add() }
                             .disabled(preview.newRows.isEmpty || cardID == nil || store.isWriteBlocked)
@@ -114,10 +129,10 @@ struct ImportSheet: View {
     private func updatePreview() {
         var summary = PreviewSummary()
         if let result {
-            let eligible = result.rows.filter { store.importable($0, onto: importCurrencyCode) }
-            summary.otherCurrencies = result.rows.count - eligible.count
+            let eligible = result.rows.filter { $0.minorUnits > 0 && store.importable($0, onto: importCurrencyCode) }
+            summary.otherCurrencies = result.rows.count { $0.minorUnits > 0 && !store.importable($0, onto: importCurrencyCode) }
             summary.newRows = store.newImportRows(eligible, currencyCode: importCurrencyCode, cardID: cardID)
-            summary.copies = eligible.count - summary.newRows.count
+            summary.copies = max(0, eligible.count - summary.newRows.count)
         }
         preview = summary
     }
@@ -130,7 +145,18 @@ struct ImportSheet: View {
         fileText = nil
         errorMessage = nil
         updatePreview()
-        guard let url = try? picked.get() else { return }
+        let url: URL
+        switch picked {
+        case .success(let pickedURL):
+            url = pickedURL
+        case .failure(let error):
+            isLoading = false
+            if (error as? CocoaError)?.code != .userCancelled {
+                errorMessage = "The file couldn't be opened. Save it as UTF-8 CSV and try again."
+            }
+            return
+        }
+        isLoading = true
         importTask = Task {
             let text = await Task.detached(priority: .userInitiated) {
                 let scoped = url.startAccessingSecurityScopedResource()
@@ -140,6 +166,7 @@ struct ImportSheet: View {
             }.value
             guard !Task.isCancelled, generation == token else { return }
             guard let text else {
+                isLoading = false
                 errorMessage = "The file couldn't be opened. Save it as UTF-8 CSV and try again."
                 return
             }
@@ -155,6 +182,7 @@ struct ImportSheet: View {
         let token = generation
         let digits = CurrencyInfo.fractionDigits(for: importCurrencyCode)
         let categories = store.customCategories
+        isLoading = true
         result = nil
         updatePreview()
         importTask = Task {
@@ -162,6 +190,7 @@ struct ImportSheet: View {
                 Result { try CSVImporter.parse(fileText, fractionDigits: digits, customCategories: categories) }
             }.value
             guard !Task.isCancelled, generation == token else { return }
+            isLoading = false
             switch parsed {
             case .success(let value):
                 result = value
@@ -183,10 +212,10 @@ struct ImportSheet: View {
     private func add() {
         guard let cardID, !store.isWriteBlocked else { return }
         updatePreview()
+        let expected = preview.newRows.count
         withAnimation(.appSmooth) {
             let count = store.importPayments(result?.rows ?? [], into: cardID)
-            if count == 0, store.saveError != nil {
-                result = nil
+            if count == 0, expected > 0 || store.saveError != nil {
                 errorMessage = "Payments not saved"
                 updatePreview()
             } else { addedCount = count }

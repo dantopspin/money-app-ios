@@ -121,7 +121,7 @@ struct ChartsModel {
         totalSpent = spending.sum
         let current = customRange == nil && offset == 0
         let unpaid = current ? store.bills.filter { !$0.isPaid && $0.dueDate < store.plan.end } : []
-        let reserved = current ? (store.plan.setAside ?? 0).addingClamped(unpaid.reduce(0) { $0.addingClamped($1.reservedUnits(in: store.currencyCode)) }) : 0
+        let reserved = current ? (store.plan.setAside ?? 0).addingClamped(unpaid.reduce(0) { $0.addingClamped($1.reservedUnits(in: store.currencyCode, rates: store.rates, unresolvedHold: max(0, store.plan.spendable))) }) : 0
         utilization = CycleUtilization(limit: cycleLimit, spent: spending.sum, reserved: reserved)
         let missing = spending.count { $0.isConversionPending(planCurrency: store.currencyCode) } + unpaid.count { $0.isValuationPending(planCurrency: store.currencyCode) }
         unvaluedCount = missing
@@ -210,9 +210,9 @@ struct ChartsModel {
 
     /// Share of everyday spending that happened on Saturday or Sunday.
     func weekendShare(calendar: Calendar) -> Double {
-        let total = dailyTotals.reduce(0) { $0 + $1.total }
+        let total = dailyTotals.reduce(0.0) { $0 + Double($1.total) }
         guard total > 0 else { return 0 }
-        let weekend = dailyTotals.filter { calendar.isDateInWeekend($0.day) }.reduce(0) { $0 + $1.total }
-        return Double(weekend) / Double(total)
+        let weekend = dailyTotals.filter { calendar.isDateInWeekend($0.day) }.reduce(0.0) { $0 + Double($1.total) }
+        return weekend / total
     }
 }

@@ -145,7 +145,9 @@ struct TodayView: View {
                         SetupGuideCard()
                     }
 
-                    BillsDueSection(isMasked: maskBalances)
+                    BillsDueSection(isMasked: maskBalances) { bill in
+                        sheet = .editBill(bill)
+                    }
 
                     // Rate notices come and go as exchange rates arrive. Below the bills,
                     // their arrival can't move a Paid button that's about to be tapped.
@@ -186,7 +188,10 @@ struct TodayView: View {
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 geometry.contentOffset.y + geometry.contentInsets.top
             } action: { _, offset in
-                stretch.offset = offset
+                let effective: CGFloat = (offset < 0 || (stretch.isInteracting && offset < 400)) ? offset : 0
+                if abs(stretch.offset - effective) > 0.5 || (effective == 0 && stretch.offset != 0) {
+                    stretch.offset = effective
+                }
             }
             .onScrollPhaseChange { _, phase in
                 stretch.isInteracting = phase == .interacting
@@ -228,6 +233,8 @@ struct TodayView: View {
                     .navigationTransition(.zoom(sourceID: ZoomSource.card(target.id), in: zoom))
                 case .quickLog(let template):
                     AddPaymentSheet(template: template)
+                case .editBill(let bill):
+                    AddBillSheet(editing: bill, nextDue: store.nextEditableDue(for: bill))
                 }
             }
             .toolbar {
@@ -258,7 +265,7 @@ struct TodayView: View {
         .onChange(of: isTourShown) { _, shown in router.isTouring = shown }
         .onDisappear {
             tilt.setRunning(false)
-            router.isTouring = false
+            dismissTourIfActive()
             cancelReview()
             router.reviewSavedPaymentID = nil
         }
@@ -267,8 +274,17 @@ struct TodayView: View {
             router.reviewSavedPaymentID = nil
             scheduleReview(trigger: .paymentSaved, paymentID: id)
         }
+        .onChange(of: router.todayDestination) { _, destination in
+            if destination != nil { dismissTourIfActive() }
+        }
+        .onChange(of: router.selectedTab) { _, tab in
+            if tab != .today { dismissTourIfActive() }
+        }
         .onChange(of: router.sheet) { _, sheet in
-            if sheet != nil { cancelReview() }
+            if sheet != nil {
+                dismissTourIfActive()
+                cancelReview()
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { cancelReview() }
@@ -318,9 +334,18 @@ struct TodayView: View {
         TourEligibility.resolve(
             seen: hasSeenTour, presenting: isTourShown,
             screenClear: router.sheet == nil && router.selectedTab == .today
-                && raisedCard == nil && router.todayDestination == nil && sheet == nil,
+                && raisedCard == nil && router.todayDestination == nil && sheet == nil
+                && !router.isAddMenuOpen,
             hasStops: tour.hasStops
         ) == .eligible
+    }
+
+    private func dismissTourIfActive() {
+        if isTourShown {
+            isTourShown = false
+            tour.end()
+        }
+        router.isTouring = false
     }
 
     private func cancelReview() {
@@ -392,8 +417,10 @@ struct TodayView: View {
     /// Pull to refresh: say so if it didn't work, with Try again.
     private func refresh() async {
         let ratesUpdated = await store.refreshRates(force: true)
-        await store.syncSharedPlan()
-        if store.sharing.isActive, store.sharing.lastError != nil {
+        if SharedPlanService.isFeatureEnabled {
+            await store.syncSharedPlan()
+        }
+        if SharedPlanService.isFeatureEnabled, store.sharing.isActive, store.sharing.lastError != nil {
             store.post(.syncFailed)
         } else if !ratesUpdated, store.needsRates {
             store.post(.ratesFailed)
@@ -414,11 +441,14 @@ enum TodaySheet: Identifiable {
     case card(CardEditorTarget)
     /// Add, filled in from a Log again pill (its long-press → Edit amount).
     case quickLog(Payment)
+    /// Editing a bill from Due before payday.
+    case editBill(Bill)
 
     var id: String {
         switch self {
         case .card(let target): "card.\(target.id)"
         case .quickLog(let template): "quickLog.\(template.id)"
+        case .editBill(let bill): "bill.\(bill.id)"
         }
     }
 }

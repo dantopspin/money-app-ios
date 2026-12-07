@@ -50,8 +50,24 @@ struct PaymentCardFace: View {
         .opacity(isSelected ? 1 : 0.72)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(card.name), balance \(balance.formatted(locale: locale))"))
-        .accessibilityValue(isSelected ? Text("Amount: \(amountText)") : Text(""))
+        .accessibilityValue(isSelected ? Text(spokenValue) : Text(""))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var spokenValue: String {
+        var parts = [String(localized: "Amount: \(amountText)")]
+        if let expression = AmountDisplay.expressionText(input, currencyCode: card.currencyCode, locale: locale) {
+            parts.append(expression)
+        }
+        if !input.isEmpty {
+            let afterText = after.formatted(locale: locale)
+            if isShort {
+                parts.append(String(localized: "Not enough, balance after \(afterText)"))
+            } else {
+                parts.append(String(localized: "After this \(afterText)"))
+            }
+        }
+        return parts.joined(separator: ". ")
     }
 
     private var amount: some View {

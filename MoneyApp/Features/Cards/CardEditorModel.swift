@@ -18,6 +18,7 @@ final class CardEditorModel {
     /// Whether the daily number is shared out from this card.
     var isSpendable: Bool
     let editingID: Card.ID?
+    private let draftID = UUID()
 
     init(card: Card?, defaultCurrency: String) {
         name = card?.name ?? ""
@@ -48,7 +49,7 @@ final class CardEditorModel {
     /// What the live preview shows while typing.
     func preview(balance: Money?) -> CardSummary {
         CardSummary(
-            id: .card(editingID ?? UUID()),
+            id: .card(editingID ?? draftID),
             name: trimmedName.isEmpty ? String(localized: "Card name") : trimmedName,
             balance: balance ?? Money(minorUnits: openingMinorUnits, currencyCode: currencyCode),
             tint: tint,

@@ -11,10 +11,10 @@ struct WeekStrip: View {
     let spentByDay: [Date: Money]
     let earliest: Date
     let today: Date
+    var calendar: Calendar = .current
     let selection: Date?
     let onSelect: @MainActor (Date) -> Void
 
-    @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -25,7 +25,7 @@ struct WeekStrip: View {
 
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(visibleWeek ?? today, format: .dateTime.month(.wide).year())
+                Text(headerDate.formatted(.dateTime.month(.wide).year().locale(locale)))
                     .font(.caption)
                     .foregroundStyle(Palette.iron)
                     .contentTransition(reduceMotion ? .opacity : .numericText())
@@ -67,6 +67,12 @@ struct WeekStrip: View {
             }
         }
         .padding(.vertical, 8)
+    }
+
+    /// Uses the midpoint of the visible week so month-boundary weeks don't flip backward.
+    private var headerDate: Date {
+        guard let visibleWeek else { return today }
+        return calendar.date(byAdding: .day, value: 3, to: visibleWeek) ?? visibleWeek
     }
 
     private func dayButton(_ day: Date) -> some View {

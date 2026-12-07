@@ -67,8 +67,26 @@ final class AppRouter {
     /// Settings is a full page pushed on Today, not a sheet.
     func presentSettings() {
         sheet = nil
+        isAddMenuOpen = false
+        isTouring = false
         selectedTab = .today
         todayDestination = .settings
+    }
+
+    /// External entry points (notifications, system Notification Settings) must not
+    /// queue Settings while onboarding is still running.
+    func presentSettingsIfReady(isReady: Bool? = nil) {
+        guard isReady ?? self.isReady else { return }
+        presentSettings()
+    }
+
+    /// Clears transient navigation and modal state when entering or leaving onboarding.
+    func resetForOnboarding() {
+        sheet = nil
+        todayDestination = nil
+        selectedTab = .today
+        isTouring = false
+        isAddMenuOpen = false
     }
 
     /// What Today has pushed, if anything. Settings hides the tab bar.
@@ -79,6 +97,9 @@ final class AppRouter {
     /// True while the first-run tour is on screen. The tab bar dims and stops taking
     /// taps and VoiceOver focus, so the tour is modal across the whole window.
     var isTouring = false
+    /// True while the floating + menu is open. Mirrored here so Today's tour gate
+    /// and programmatic navigation never collide with the menu dimmer.
+    var isAddMenuOpen = false
 
     /// Nothing outside the app may open a screen before onboarding is done.
     private var isReady: Bool {
@@ -98,8 +119,13 @@ final class AppRouter {
         case "today":
             dismissSheets()
             todayDestination = nil
+            isAddMenuOpen = false
+            isTouring = false
             selectedTab = .today
         case "add":
+            todayDestination = nil
+            isAddMenuOpen = false
+            isTouring = false
             selectedTab = .today
             presentAdd()
         default:
@@ -110,6 +136,9 @@ final class AppRouter {
     func perform(_ action: QuickAction) {
         guard isReady else { return }
         dismissSheets()
+        todayDestination = nil
+        isAddMenuOpen = false
+        isTouring = false
         selectedTab = .today
         switch action {
         case .add: presentAdd()

@@ -256,7 +256,7 @@ struct SettingsView: View {
                         .labelStyle(SettingsRowLabelStyle(tile: Palette.over.opacity(0.12), tint: Palette.over))
                 }
                 .holdToConfirm(.deleteAllData, isPresented: $isDeleteConfirmationShown) {
-                    try store.deleteAll()
+                    try store.deleteAll(resetOnboarding: false)
                 } onFinish: {
                     finishDeleteAll()
                 }
@@ -297,12 +297,12 @@ struct SettingsView: View {
         }
     }
 
-    /// "Money 1.0 (27)"
+    /// "Koppi 1.0 (27)"
     private var versionText: String {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? ""
         let build = info?["CFBundleVersion"] as? String ?? ""
-        return "Money \(version) (\(build))"
+        return "Koppi \(version) (\(build))"
     }
 
     private func restartOnboarding() {

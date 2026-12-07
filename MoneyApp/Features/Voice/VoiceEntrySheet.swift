@@ -10,8 +10,10 @@ struct VoiceEntrySheet: View {
     @State private var capture = SpeechCapture()
     @State private var typed = ""
     @State private var items: [SpokenPayment] = []
+    @State private var cardID: Card.ID?
     @State private var savedTicks = 0
     @State private var saveFailed = false
+    @FocusState private var isTypedFocused: Bool
 
     var body: some View {
         NavigationStack {
@@ -23,13 +25,26 @@ struct VoiceEntrySheet: View {
 
                     TranscriptView(capture: capture)
 
+                    if store.cards.count > 1 {
+                        Picker("Pay with", selection: $cardID) {
+                            ForEach(store.cards) { card in
+                                Text("\(card.name) · \(card.currencyCode)").tag(Optional(card.id))
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .tint(Palette.ink)
+                        .padding(.horizontal, 14)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
+                        .background(Palette.bone, in: .rect(cornerRadius: Metrics.tileRadius))
+                    }
+
                     if items.isEmpty {
                         VoiceExamples()
                     } else {
                         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
                             SectionHeader(title: "Check these")
                             ForEach($items) { $item in
-                                SpokenPaymentRow(item: $item, currencyCode: store.defaultCard?.currencyCode ?? store.currencyCode) {
+                                SpokenPaymentRow(item: $item, currencyCode: activeCurrencyCode) {
                                     withAnimation(.appSmooth) { items.removeAll { $0.id == item.id } }
                                 }
                             }
@@ -40,6 +55,7 @@ struct VoiceEntrySheet: View {
                     TextField("Or type it: coffee 4.50, taxi 12", text: $typed, axis: .vertical)
                         .font(.rowDetail)
                         .lineLimit(1...3)
+                        .focused($isTypedFocused)
                         .submitLabel(.done)
                         .padding(14)
                         .background(Palette.bone, in: .rect(cornerRadius: Metrics.tileRadius))
@@ -49,6 +65,7 @@ struct VoiceEntrySheet: View {
                 .padding(.bottom, Metrics.sectionSpacing)
             }
             .scrollDismissesKeyboard(.interactively)
+            .keyboardDoneButton { isTypedFocused = false }
             .softTopEdge()
             .navigationTitle("Say it")
             .toolbarTitleDisplayMode(.inline)
@@ -59,17 +76,24 @@ struct VoiceEntrySheet: View {
             }
             .safeAreaBar(edge: .bottom) {
                 if !items.isEmpty {
-                    PrimaryActionButton(saveTitle, action: saveAll)
+                    PrimaryActionButton(saveTitle, isEnabled: selectedCard != nil && !store.isWriteBlocked, action: saveAll)
                         .padding(.horizontal)
                         .padding(.bottom, 8)
                 }
             }
             .animation(.appSmooth, value: items.isEmpty)
+            .task {
+                if cardID == nil { cardID = store.defaultCard?.id }
+            }
             .onChange(of: capture.transcript) { _, transcript in
-                parse(transcript)
+                guard !transcript.isEmpty else { return }
+                typed = transcript
             }
             .onChange(of: typed) { _, text in
                 parse(text)
+            }
+            .onChange(of: cardID) { _, _ in
+                parse(typed)
             }
             .haptic(.success, trigger: savedTicks)
             .haptic(.impact(weight: .light), trigger: items.count)
@@ -82,7 +106,16 @@ struct VoiceEntrySheet: View {
         .horizontalBarsOnly()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .onDisappear { capture.stop() }
+        .onDisappear { capture.cancel() }
+    }
+
+    private var selectedCard: Card? {
+        if let cardID { return store.card(id: cardID) }
+        return store.defaultCard
+    }
+
+    private var activeCurrencyCode: String {
+        selectedCard?.currencyCode ?? store.defaultCard?.currencyCode ?? store.currencyCode
     }
 
     private var saveTitle: LocalizedStringResource {
@@ -94,13 +127,13 @@ struct VoiceEntrySheet: View {
     }
 
     private func parse(_ text: String) {
-        let parsed = SpokenPaymentParser.parse(text, fractionDigits: CurrencyInfo.fractionDigits(for: store.defaultCard?.currencyCode ?? store.currencyCode))
+        let parsed = SpokenPaymentParser.parse(text, fractionDigits: CurrencyInfo.fractionDigits(for: activeCurrencyCode))
         items = SpokenPayment.preservingCategories(from: items, in: parsed)
     }
 
     private func saveAll() {
-        guard let cardID = store.defaultCard?.id else { return }
-        capture.stop()
+        guard let cardID = selectedCard?.id, !store.isWriteBlocked else { return }
+        capture.cancel()
         guard store.saveSpoken(items, cardID: cardID) else { saveFailed = true; return }
         savedTicks += 1
         dismiss()
@@ -108,7 +141,7 @@ struct VoiceEntrySheet: View {
     }
 
     private func close() {
-        capture.stop()
+        capture.cancel()
         dismiss()
     }
 }

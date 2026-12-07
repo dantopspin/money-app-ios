@@ -29,6 +29,7 @@ final class SpeechCapture {
     private let recognizer: SFSpeechRecognizer?
     @ObservationIgnored private var sessionActive = false
     @ObservationIgnored private var audioObservers: [NSObjectProtocol] = []
+    @ObservationIgnored private var finalizationTask: Task<Void, Never>?
 
     /// The language chosen in Settings → Voice language, or the phone's language.
     static var preferredLocale: Locale {
@@ -113,8 +114,31 @@ final class SpeechCapture {
         }
     }
 
+    /// Ends audio capture and gives the recognizer a short window to flush trailing words.
     func stop() {
+        guard status == .listening else {
+            teardown()
+            return
+        }
+        let activeSession = sessionID
+        if engine.isRunning { engine.stop() }
+        if tapInstalled {
+            engine.inputNode.removeTap(onBus: 0)
+            tapInstalled = false
+        }
+        level = 0
         request?.endAudio()
+        finalizationTask?.cancel()
+        finalizationTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .milliseconds(900)) } catch { return }
+            guard let self, self.sessionID == activeSession else { return }
+            self.teardown()
+            if self.status == .listening { self.status = .idle }
+        }
+    }
+
+    /// Aborts recognition immediately (used when dismissing the sheet).
+    func cancel() {
         teardown()
         if status == .listening {
             status = .idle
@@ -151,6 +175,8 @@ final class SpeechCapture {
     }
 
     private func teardown() {
+        finalizationTask?.cancel()
+        finalizationTask = nil
         sessionID = nil
         if engine.isRunning { engine.stop() }
         if tapInstalled {

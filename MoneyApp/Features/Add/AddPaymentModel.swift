@@ -44,7 +44,7 @@ final class AddPaymentModel {
     }
 
     func setReceivedManually(_ value: Decimal?) {
-        receivedIsManual = true
+        receivedIsManual = value != nil
         receivedMajor = value
     }
 
@@ -90,10 +90,20 @@ final class AddPaymentModel {
     /// starts and saved as a new payment, never over the one it was copied from.
     convenience init(template: Payment) {
         self.init(editing: nil, currencyCode: template.amount.currencyCode)
+        kind = template.kind
         input = AmountInput(money: template.amount)
-        category = template.category
+        if template.kind == .moneyIn {
+            incomeCategory = template.category
+        } else {
+            category = template.category
+        }
         hasManualCategory = true
         cardID = template.cardID
+        if template.kind == .move {
+            destinationCardID = template.destinationCardID
+            receivedMajor = template.destinationAmount?.decimalValue
+            receivedIsManual = template.destinationAmount != nil
+        }
         note = template.note
     }
 
@@ -153,10 +163,18 @@ final class AddPaymentModel {
     }
 
     /// Cards can have their own currency. When the picked card's currency has
-    /// different decimals (JPY vs GBP), start the amount again rather than misread it.
+    /// different decimals (JPY vs GBP), keep the whole units rather than wiping to 0.
     func matchCurrency(_ code: String) {
         let digits = CurrencyInfo.fractionDigits(for: code)
         guard digits != input.fractionDigits else { return }
+        if !input.isEmpty && !input.isCalculating {
+            let oldScale = pow(10.0, Double(input.fractionDigits))
+            let whole = Decimal(Int((Double(input.minorUnits) / oldScale).rounded(.towardZero)))
+            if whole > 0, let preserved = Money.checked(major: whole, currencyCode: code) {
+                input = AmountInput(money: preserved)
+                return
+            }
+        }
         input = AmountInput(fractionDigits: digits)
     }
 

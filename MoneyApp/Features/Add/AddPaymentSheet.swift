@@ -45,7 +45,8 @@ struct AddPaymentSheet: View {
                             if original?.kind == .move {
                                 Text("Move money").font(.rowTitle)
                             } else {
-                                KindSwitch(kind: $model.kind)
+                                KindSwitch(kind: $model.kind, allowsMove: original == nil && store.cards.count > 1)
+                                    .disabled(original?.billID != nil)
                                     .containerHorizontalMargins()
                             }
                         }
@@ -128,7 +129,8 @@ struct AddPaymentSheet: View {
                         if original?.kind == .move {
                             Text("Move money").font(.rowTitle)
                         } else {
-                            KindSwitch(kind: $model.kind)
+                            KindSwitch(kind: $model.kind, allowsMove: original == nil && store.cards.count > 1)
+                                .disabled(original?.billID != nil)
                         }
                     }
                 }
@@ -200,6 +202,10 @@ struct AddPaymentSheet: View {
             if model.kind != .move { isReceivedAmountFocused = false }
             model.suggestCategory(from: store.payments)
         }
+        .onKeyPress { press in
+            guard !isTextEntryFocused else { return .ignored }
+            return handleHardwareKey(press)
+        }
     }
 
     // MARK: Pieces
@@ -215,7 +221,15 @@ struct AddPaymentSheet: View {
         VStack(spacing: 6) {
             PrimaryActionButton(saveTitle, isEnabled: model.canSave && selectedCard != nil && (model.kind != .move || transferReady), action: save)
                 .containerHorizontalMargins()
-            Keypad(allowsDecimal: model.input.fractionDigits > 0 || model.input.pendingOperator == .multiply || model.input.pendingOperator == .divide, showsOperators: true, compact: true, showsEquals: true, keyFill: Palette.paper, onKey: model.press)
+            Keypad(
+                allowsDecimal: model.input.fractionDigits > 0 || model.input.pendingOperator == .multiply || model.input.pendingOperator == .divide,
+                showsOperators: true,
+                compact: true,
+                showsEquals: true,
+                equalsEnabled: model.input.isCalculating && !model.input.hasInvalidExpression,
+                keyFill: Palette.paper,
+                onKey: model.press
+            )
                 .containerHorizontalMargins()
         }
     }
@@ -312,10 +326,51 @@ struct AddPaymentSheet: View {
     }
 
     private var saveTitle: LocalizedStringResource {
+        if model.input.hasInvalidExpression { return "Finish calculation" }
+        if model.kind == .move {
+            if destination == nil { return "Choose destination" }
+            if !transferReady { return "Enter amount received" }
+            if model.isEditing { return "Save changes" }
+            let amount = AmountDisplay.resultText(model.input, currencyCode: currencyCode, locale: locale)
+            return "Move \(amount)"
+        }
         if model.isEditing { return "Save changes" }
         guard !model.input.isEmpty else { return "Enter an amount" }
         let amount = AmountDisplay.resultText(model.input, currencyCode: currencyCode, locale: locale)
         return model.kind == .moneyIn ? "Save income \(amount)" : "Save \(amount)"
+    }
+
+    private func handleHardwareKey(_ press: KeyPress) -> KeyPress.Result {
+        if press.key == .delete {
+            model.press(.delete)
+            return .handled
+        }
+        if press.key == .return {
+            if model.input.isCalculating {
+                model.press(.equals)
+            } else if model.canSave && selectedCard != nil && (model.kind != .move || transferReady) {
+                save()
+            }
+            return .handled
+        }
+        guard press.characters.count == 1, let char = press.characters.first else { return .ignored }
+        switch char {
+        case "0"..."9":
+            if let digit = char.wholeNumberValue {
+                model.press(.digit(digit))
+                return .handled
+            }
+        case ".", ",":
+            model.press(.decimal)
+            return .handled
+        case "+": model.press(.operation(.add)); return .handled
+        case "-", "−": model.press(.operation(.subtract)); return .handled
+        case "*", "×": model.press(.operation(.multiply)); return .handled
+        case "/", "÷": model.press(.operation(.divide)); return .handled
+        case "=": model.press(.equals); return .handled
+        default: break
+        }
+        return .ignored
     }
 
     // MARK: Numbers
@@ -376,7 +431,7 @@ struct AddPaymentSheet: View {
             .background(Palette.paper, in: .capsule)
             if let destination, destination.currencyCode != currencyCode {
                 TextField("Amount received (\(destination.currencyCode))", value: Binding(get: { model.receivedMajor }, set: { model.setReceivedManually($0) }), format: .number)
-                    .keyboardType(.decimalPad)
+                    .keyboardType(CurrencyInfo.fractionDigits(for: destination.currencyCode) == 0 ? .numberPad : .decimalPad)
                     .focused($isReceivedAmountFocused)
                     .font(.rowTitle)
                     .padding(.horizontal, PillLabel.textInset(height: Metrics.minTapTarget))
@@ -490,6 +545,7 @@ private enum AddSheet: String, Identifiable {
 /// Expense, Income or a two-sided Move between accounts.
 private struct KindSwitch: View {
     @Binding var kind: Payment.Kind
+    var allowsMove = true
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -499,7 +555,9 @@ private struct KindSwitch: View {
         layout {
             option(.moneyOut, title: "Expense", selectedText: Palette.ink)
             option(.moneyIn, title: "Income", selectedText: Palette.ok)
-            option(.move, title: "Move", selectedText: Palette.violetText)
+            if allowsMove {
+                option(.move, title: "Move", selectedText: Palette.violetText)
+            }
         }
         .padding(3)
         .background(Palette.ink.opacity(0.07), in: .capsule)

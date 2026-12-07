@@ -86,6 +86,8 @@ struct PlanView: View {
             .sheet(item: $sheet) { sheet in
                 switch sheet {
                 case .addBill: AddBillSheet()
+                case .editBill(let bill):
+                    AddBillSheet(editing: bill, nextDue: store.nextEditableDue(for: bill))
                 case .payday:
                     EditPlanSheet(plan: store.plan)
                         .navigationTransition(.zoom(sourceID: ZoomSource.payday, in: paydayZoom))
@@ -147,7 +149,7 @@ struct PlanView: View {
                         .padding(.vertical, Metrics.groupedRowVertical)
                 } else {
                     ForEach(bills) { bill in
-                        PlanBillRow(bill: bill)
+                        PlanBillRow(bill: bill) { sheet = .editBill($0) }
                         if bill.id != bills.last?.id { divider.padding(.leading, 8 + Metrics.rowSpacing) }
                     }
                 }
@@ -220,7 +222,7 @@ struct PlanView: View {
         guard let liveSetAside else { return store.allowance.dailyAmount }
         var preview = store.plan
         preview.setAside = min(max(0, liveSetAside), store.maxSetAside)
-        return AllowanceCalculator.compute(plan: preview, payments: store.payments, bills: store.bills, now: store.now, calendar: store.calendar).dailyAmount
+        return AllowanceCalculator.compute(plan: preview, payments: store.payments, bills: store.bills, now: store.now, calendar: store.calendar, rates: store.rates).dailyAmount
     }
 
     private var splitHint: LocalizedStringResource {
@@ -286,7 +288,15 @@ private struct PlanDailyRate: View {
 }
 
 private enum PlanSheet: Identifiable {
-    case addBill, payday
+    case addBill
+    case editBill(Bill)
+    case payday
 
-    var id: Self { self }
+    var id: String {
+        switch self {
+        case .addBill: "addBill"
+        case .editBill(let bill): "bill.\(bill.id)"
+        case .payday: "payday"
+        }
+    }
 }

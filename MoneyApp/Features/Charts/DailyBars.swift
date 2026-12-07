@@ -8,54 +8,84 @@ struct DailyBars: View {
     let currencyCode: String
     var referenceLabel: LocalizedStringResource = "Daily number"
     @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
     @Environment(\.accessibilityDifferentiateWithoutColor) private var withoutColor
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// How many stagger groups have grown from the baseline; nil until the first rise
     /// starts. Kept for the view's life, so a period change doesn't play it again.
     @State private var risenGroups: Int?
+    @State private var selectedDay: Date?
+
+    private var activeDay: ChartsModel.DayTotal? {
+        guard let selectedDay else { return nil }
+        return days.first { calendar.isDate($0.day, inSameDayAs: selectedDay) }
+    }
 
     var body: some View {
-        Chart {
-            ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
-                BarMark(
-                    x: .value("Day", day.day, unit: .day),
-                    y: .value("Spent", major(hasRisen(index) ? day.total : 0)),
-                    width: days.count == 1 ? .fixed(24) : .ratio(0.7)
-                )
-                .foregroundStyle(barFill(isOver: day.total > dailyAllowance))
-                .cornerRadius(Metrics.chartMarkRadius)
-                .accessibilityLabel(Text(day.day, format: .dateTime.weekday(.wide).day().month()))
-                .accessibilityValue(Text(day.total > dailyAllowance
-                    ? "\(money(day.total)), over \(String(localized: referenceLabel))"
-                    : "\(money(day.total))"))
-            }
-            RuleMark(y: .value(String(localized: referenceLabel), major(dailyAllowance)))
-                .foregroundStyle(Palette.iron)
-                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                .annotation(position: .top, alignment: .leading) {
-                    Text(referenceLabel)
+        VStack(alignment: .leading, spacing: 6) {
+            if let activeDay {
+                HStack {
+                    Text(activeDay.day.formatted(.dateTime.weekday(.abbreviated).day().month().locale(locale)))
                         .font(.caption)
                         .foregroundStyle(Palette.iron)
+                    Spacer()
+                    Text(money(activeDay.total))
+                        .font(.rowValue)
+                        .monospacedDigit()
+                        .foregroundStyle(dailyAllowance > 0 && activeDay.total > dailyAllowance ? Palette.careText : Palette.ink)
                 }
-            // Invisible, at the tallest bar: the scale is the finished chart's from the
-            // first frame, so the axis and the reference line don't move while bars grow.
-            RuleMark(y: .value("Scale", major(days.map(\.total).max() ?? 0)))
-                .opacity(0)
                 .accessibilityHidden(true)
-        }
-        .chartYAxis {
-            AxisMarks { value in
-                AxisGridLine()
-                AxisValueLabel {
-                    if let amount = value.as(Double.self) {
-                        Text(Money(major: Decimal(amount), currencyCode: currencyCode).compactFormatted(locale: locale))
+            }
+            Chart {
+                ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
+                    let isOver = dailyAllowance > 0 && day.total > dailyAllowance
+                    let isDimmed = activeDay != nil && activeDay?.id != day.id
+                    BarMark(
+                        x: .value("Day", day.day, unit: .day),
+                        y: .value("Spent", major(hasRisen(index) ? day.total : 0)),
+                        width: days.count == 1 ? .fixed(24) : .ratio(0.7)
+                    )
+                    .foregroundStyle(barFill(isOver: isOver))
+                    .opacity(isDimmed ? 0.35 : 1)
+                    .cornerRadius(Metrics.chartMarkRadius)
+                    .accessibilityLabel(Text(day.day, format: .dateTime.weekday(.wide).day().month()))
+                    .accessibilityValue(Text(isOver
+                        ? "\(money(day.total)), over \(String(localized: referenceLabel))"
+                        : "\(money(day.total))"))
+                }
+                if dailyAllowance > 0 {
+                    RuleMark(y: .value(String(localized: referenceLabel), major(dailyAllowance)))
+                        .foregroundStyle(Palette.iron)
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                        .annotation(position: .top, alignment: .leading) {
+                            Text(referenceLabel)
+                                .font(.caption)
+                                .foregroundStyle(Palette.iron)
+                        }
+                }
+                // Invisible, at the tallest bar: the scale is the finished chart's from the
+                // first frame, so the axis and the reference line don't move while bars grow.
+                RuleMark(y: .value("Scale", major(days.map(\.total).max() ?? 0)))
+                    .opacity(0)
+                    .accessibilityHidden(true)
+            }
+            .chartXSelection(value: $selectedDay)
+            .chartYAxis {
+                AxisMarks { value in
+                    AxisGridLine()
+                    AxisValueLabel {
+                        if let amount = value.as(Double.self) {
+                            Text(Money(major: Decimal(amount), currencyCode: currencyCode).compactFormatted(locale: locale))
+                        }
                     }
                 }
             }
+            .accessibilityChartDescriptor(DailyBarsChartDescriptor(days: days, currencyCode: currencyCode, locale: locale))
+            .frame(height: 200)
         }
-        .frame(height: 200)
         .padding(.vertical, 8)
+        .haptic(.selection, trigger: activeDay?.id)
         // Restarts only when Reduce Motion changes: switched on, everything shows grown;
         // switched off again, it carries on from where it got to. Never on a new period.
         .task(id: reduceMotion) {
@@ -134,5 +164,50 @@ struct DailyBars: View {
         var scale = 1.0
         for _ in 0..<digits { scale *= 10 }
         return Double(minor) / scale
+    }
+}
+
+private struct DailyBarsChartDescriptor: AXChartDescriptorRepresentable {
+    let days: [ChartsModel.DayTotal]
+    let currencyCode: String
+    let locale: Locale
+
+    func makeChartDescriptor() -> AXChartDescriptor {
+        let digits = CurrencyInfo.fractionDigits(for: currencyCode)
+        var scale = 1.0
+        for _ in 0..<digits { scale *= 10 }
+        let labels = days.map { $0.day.formatted(.dateTime.month(.abbreviated).day().locale(locale)) }
+        let maxMajor = days.map { Double($0.total) / scale }.max() ?? 0
+        let xAxis = AXCategoricalDataAxisDescriptor(
+            title: String(localized: "Day"),
+            categoryOrder: labels
+        )
+        let yAxis = AXNumericDataAxisDescriptor(
+            title: String(localized: "Spent"),
+            range: 0...max(1, maxMajor),
+            gridlinePositions: []
+        ) { value in
+            Money(major: Decimal(value), currencyCode: currencyCode).formatted(locale: locale)
+        }
+        let points = zip(labels, days).map { label, day in
+            AXDataPoint(
+                x: label,
+                y: Double(day.total) / scale,
+                label: Money(minorUnits: day.total, currencyCode: currencyCode).formatted(locale: locale)
+            )
+        }
+        let series = AXDataSeriesDescriptor(
+            name: String(localized: "Daily spending"),
+            isContinuous: false,
+            dataPoints: points
+        )
+        return AXChartDescriptor(
+            title: String(localized: "Daily spending"),
+            summary: nil,
+            xAxis: xAxis,
+            yAxis: yAxis,
+            additionalAxes: [],
+            series: [series]
+        )
     }
 }
