@@ -21,7 +21,7 @@ enum ScreenshotMode {
                 router.presentSettings()
             }
         case "checklist": router.presentCheckList()
-        case "addmenu": router.showsAddMenuForScreenshot = true
+        case "addmenu": router.selectedTab = .today // XCUITest taps the actual native menu.
         default: router.selectedTab = .today
         }
     }
