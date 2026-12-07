@@ -18,22 +18,27 @@ struct CardStep: View {
     private let peek: CGFloat = 26
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            StepHeader(title: "What's on your main card?", subtitle: "Rough is fine. You can add more cards later.")
-            ZStack(alignment: .top) {
-                allCardsBehind
-                cardFace
-                    .hero(heroes?.hero(OnboardingHero.money))
-                    .padding(.top, peek)
+        VStack(alignment: .leading, spacing: 12) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    StepHeader(title: "What's on your main card?", subtitle: "Rough is fine. You can add more cards later.")
+                    ZStack(alignment: .top) {
+                        allCardsBehind
+                        cardFace
+                            .hero(heroes?.hero(OnboardingHero.money))
+                            .padding(.top, peek)
+                    }
+                    bankChips
+                }
+                .padding(.top, 8)
+                .padding(.bottom, 4)
             }
-            bankChips
-            Spacer(minLength: 8)
+            .scrollBounceBehavior(.basedOnSize)
             Keypad(allowsDecimal: model.balance.fractionDigits > 0, showsOperators: false) { key in
                 _ = model.balance.press(key)
             }
         }
         .padding(.horizontal)
-        .padding(.top, 8)
         .padding(.bottom, 8)
         .haptic(.impact(weight: .light, intensity: 0.6), trigger: model.balance)
         .task {

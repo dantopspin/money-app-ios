@@ -103,10 +103,26 @@ struct MainTabView: View {
             withAnimation(reduceMotion ? nil : .appCard) { presentation.settle() }
         }
         .onChange(of: isAddMenuOpen) { _, open in
+            if router.isAddMenuOpen != open { router.isAddMenuOpen = open }
             if open { store.clearUndo() }
+        }
+        .onChange(of: router.isAddMenuOpen) { _, open in
+            if isAddMenuOpen != open { isAddMenuOpen = open }
         }
         .onChange(of: router.sheet) {
             if router.sheet != nil { isAddMenuOpen = false }
+        }
+        .onChange(of: isSettingsShown) { _, shown in
+            if shown { isAddMenuOpen = false }
+        }
+        .onChange(of: router.isTouring) { _, touring in
+            if touring { isAddMenuOpen = false }
+        }
+        .onChange(of: router.selectedTab) { _, _ in
+            isAddMenuOpen = false
+        }
+        .onChange(of: router.todayDestination) { _, destination in
+            if destination != nil { isAddMenuOpen = false }
         }
         .onChange(of: store.lastChange) { _, change in
             if case .saved = change { saveCount += 1 }

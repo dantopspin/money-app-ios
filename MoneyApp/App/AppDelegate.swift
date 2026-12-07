@@ -33,7 +33,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         await MainActor.run {
             guard !MoneyStore.shared.isWriteBlocked else { return }
             if target == "settings" {
-                AppRouter.shared.presentSettings()
+                AppRouter.shared.presentSettingsIfReady()
             } else if let url = URL(string: "moneyapp://today") {
                 AppRouter.shared.open(url)
             }
@@ -44,7 +44,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?) {
         Task { @MainActor in
             guard !MoneyStore.shared.isWriteBlocked else { return }
-            AppRouter.shared.presentSettings()
+            AppRouter.shared.presentSettingsIfReady()
         }
     }
 }

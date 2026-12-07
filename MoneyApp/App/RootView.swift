@@ -23,7 +23,7 @@ struct RootView: View {
                 VStack(spacing: 16) {
                     Text("Your saved data is unavailable")
                         .font(.sectionTitle)
-                    Text("Your records are protected. Try again after unlocking your iPhone, or update Money if your data was saved by a newer version.")
+                    Text("Your records are protected. Try again after unlocking your iPhone, or update Koppi if your data was saved by a newer version.")
                         .font(.rowDetail)
                         .multilineTextAlignment(.center)
                     if let failure = store.loadFailure {
@@ -34,7 +34,7 @@ struct RootView: View {
                                 .font(.rowDetail)
                         }
                         if failure.needsNewerApp {
-                            Text("Update Money to open your saved data.")
+                            Text("Update Koppi to open your saved data.")
                                 .font(.rowDetail)
                         }
                     }
@@ -95,6 +95,11 @@ struct RootView: View {
                 store.sharedWelcome = nil
             }
         }
+        .onChange(of: hasFinishedOnboarding) { _, finished in
+            if !finished {
+                router.resetForOnboarding()
+            }
+        }
         .onOpenURL { url in
             guard !store.isWriteBlocked else { return }
             router.open(url)
@@ -108,6 +113,7 @@ struct RootView: View {
         // Arrival on Today: the number is the one onboarding ended on, so it doesn't
         // roll up again; the card stack rises into place, as the Card step built it.
         TodayAmountView.markSeen(store.allowance.remainingToday, currencyCode: store.currencyCode)
+        router.resetForOnboarding()
         router.isArrivingFromOnboarding = true
         hasSeenTour = false
         hasFinishedOnboarding = true

@@ -40,6 +40,7 @@ private struct TourOverlay: View {
     @AccessibilityFocusState private var focusedStop: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.tabBarClearance) private var tabBarClearance
 
     private var stops: [TourStop] { model.playlist }
     /// Always a valid index while there are stops, even if the playlist changed.
@@ -53,13 +54,14 @@ private struct TourOverlay: View {
                 .ignoresSafeArea()
             cardLayer
         }
+        .accessibilityAddTraits(.isModal)
         .opacity(isShown ? 1 : 0)
         .task {
             if stops.isEmpty {
                 onClose()
                 return
             }
-            withAnimation(.appSmooth) { isShown = true }
+            withAnimation(reduceMotion ? nil : .appSmooth) { isShown = true }
         }
         // Moves VoiceOver to each new stop's title once its card is in place.
         .task(id: current) {
@@ -141,21 +143,25 @@ private struct TourOverlay: View {
     /// Above or below the highlight, whichever side has more room inside the
     /// safe area. If neither side has enough, the card covers the bottom half.
     private var placement: Placement {
-        guard let stop, let frame = model.frame(for: stop), safeFrame.height > 0 else { return Placement() }
+        let bottomInset = tabBarClearance
+        let usableHeight = max(0, safeFrame.height - bottomInset)
+        guard let stop, let frame = model.frame(for: stop), usableHeight > 0 else {
+            return Placement(padding: bottomInset + 16, room: max(140, usableHeight / 2))
+        }
         let gap: CGFloat = 16
         let minimum: CGFloat = 140
         let target: CGRect = frame
             .offsetBy(dx: -safeFrame.minX, dy: -safeFrame.minY)
             .insetBy(dx: -stop.inset, dy: -stop.inset)
         let above: CGFloat = target.minY - gap
-        let below: CGFloat = safeFrame.height - target.maxY - gap
+        let below: CGFloat = usableHeight - target.maxY - gap
         if below >= above && below >= minimum {
             return Placement(alignment: .top, edge: .top, padding: max(target.maxY + gap, 0), room: below)
         }
         if above >= minimum {
-            return Placement(alignment: .bottom, edge: .bottom, padding: max(safeFrame.height - target.minY + gap, 0), room: above)
+            return Placement(alignment: .bottom, edge: .bottom, padding: max(safeFrame.height - target.minY + gap, bottomInset + 16), room: above)
         }
-        return Placement(room: safeFrame.height / 2)
+        return Placement(padding: bottomInset + 16, room: max(minimum, usableHeight / 2))
     }
 
     // MARK: The card
@@ -184,7 +190,6 @@ private struct TourOverlay: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
         .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
     }
 
     private var buttons: some View {
@@ -226,8 +231,13 @@ private struct TourOverlay: View {
     private func finish() {
         guard !isFinishing else { return }
         isFinishing = true
-        withAnimation(.appSmooth) { isShown = false } completion: {
+        if reduceMotion {
+            isShown = false
             onClose()
+        } else {
+            withAnimation(.appSmooth) { isShown = false } completion: {
+                onClose()
+            }
         }
     }
 }

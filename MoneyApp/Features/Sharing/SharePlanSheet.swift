@@ -9,6 +9,7 @@ struct SharePlanSheet: View {
     @AppStorage(SharedPlanService.displayNameKey) private var displayName = ""
     @State private var planName = String(localized: "Our plan")
     @State private var isStopConfirmationShown = false
+    @State private var isStopping = false
 
     var body: some View {
         let sharing = store.sharing
@@ -79,6 +80,9 @@ struct SharePlanSheet: View {
     @ViewBuilder
     private func activeSections(_ sharing: SharedPlanService) -> some View {
         Section("People") {
+            TextField("Your name, as others see it", text: $displayName)
+                .limitLength($displayName, to: TextLimit.name)
+                .textContentType(.givenName)
             LabeledContent(displayName.isEmpty ? String(localized: "You") : displayName, value: sharing.isOwner ? String(localized: "Owner") : String(localized: "Member"))
             ForEach(sharing.otherParticipants, id: \.self) { participant in
                 LabeledContent(name(of: participant), value: status(of: participant))
@@ -118,16 +122,30 @@ struct SharePlanSheet: View {
         }
 
         Section {
-            Button(sharing.isOwner ? "Stop sharing" : "Leave this plan", role: .destructive) {
+            Button(role: .destructive) {
                 isStopConfirmationShown = true
+            } label: {
+                HStack {
+                    Text(sharing.isOwner ? "Stop sharing" : "Leave this plan")
+                    if isStopping {
+                        Spacer()
+                        ProgressView()
+                    }
+                }
             }
+            .disabled(isStopping)
             .confirmationDialog(
                 sharing.isOwner ? "Stop sharing this plan?" : "Leave this plan?",
                 isPresented: $isStopConfirmationShown,
                 titleVisibility: .visible
             ) {
                 Button(sharing.isOwner ? "Stop sharing" : "Leave", role: .destructive) {
-                    Task { await store.stopSharing() }
+                    guard !isStopping else { return }
+                    isStopping = true
+                    Task {
+                        await store.stopSharing()
+                        isStopping = false
+                    }
                 }
             } message: {
                 Text(sharing.isOwner

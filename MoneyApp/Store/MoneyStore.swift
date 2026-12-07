@@ -253,7 +253,7 @@ final class MoneyStore {
     ///
     /// `leavingShare` is for a file that can't be opened: Settings is out of reach
     /// then, so this phone also forgets the shared plan, once the files are gone.
-    func deleteAll(leavingShare: Bool = false) throws {
+    func deleteAll(leavingShare: Bool = false, resetOnboarding: Bool = true) throws {
         guard leavingShare || !sharing.isActive else { throw SharedPlanService.SharingError.leaveBeforeDeleting }
         pendingWrite?.cancel()
         try writer?.delete(sequence: allocateWriteSequence())
@@ -264,7 +264,9 @@ final class MoneyStore {
         lastPersistedRevision = persistenceRevision
         hasUnsyncedWrite = false
         if writer != nil {
-            UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
+            if resetOnboarding {
+                UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
+            }
             publishWidgetSnapshot()
             Task { await Reminders.forgetFinancialReminders(for: self) }
         }
@@ -317,7 +319,7 @@ final class MoneyStore {
     private func didPersist(scheduleSharing: Bool = true) {
         if scheduleSharing { hasUnsyncedWrite = false }
         publishWidgetSnapshot()
-        if self === MoneyStore.shared {
+        if self === MoneyStore.shared, UserDefaults.standard.bool(forKey: "hasFinishedOnboarding") {
             // A paid bill or a new payment changes tomorrow's reminders.
             Task { await Reminders.reschedule(for: self) }
         }

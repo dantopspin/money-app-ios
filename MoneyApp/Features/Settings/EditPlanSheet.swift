@@ -60,12 +60,16 @@ struct EditPlanSheet: View {
 
                 Section {
                     LabeledContent("This cycle") {
-                        Text(store.plan.limit.formatted(locale: locale))
+                        Text(previewCycleLimit.formatted(locale: locale))
                             .font(.medeo(17, relativeTo: .body))
                             .foregroundStyle(Palette.iron)
                     }
                 } footer: {
-                    Text("Worked out from the cards above, so money arriving before payday raises it.")
+                    if !stagedCards.contains(where: \.isSpendable) {
+                        Text("No cards are selected as money you live on, so your daily number will be zero.")
+                    } else {
+                        Text("Worked out from the cards above, so money arriving before payday raises it.")
+                    }
                 }
             }
             .navigationTitle("Your plan")
@@ -85,19 +89,37 @@ struct EditPlanSheet: View {
                         store.updatePlan(payday: payday, rhythm: rhythm)
                         dismiss()
                     }
+                    .disabled(store.isWriteBlocked)
                 }
             }
         }
     }
 
-    private var previewCash: Money {
-        let cards = store.cards.map { card in
+    private var stagedCards: [Card] {
+        store.cards.map { card in
             var copy = card
             copy.isSpendable = stagedSpendable[card.id] ?? card.isSpendable
             return copy
         }
-        let value = CycleRoller.spendableCash(at: tomorrow, cards: cards, payments: store.payments, currencyCode: store.currencyCode, convert: { store.rates?.convert($0, to: store.currencyCode) })
+    }
+
+    private var previewCash: Money {
+        let value = CycleRoller.spendableCash(at: tomorrow, cards: stagedCards, payments: store.payments, currencyCode: store.currencyCode, convert: { store.rates?.convert($0, to: store.currencyCode) })
         return Money(minorUnits: value, currencyCode: store.currencyCode)
+    }
+
+    private var previewCycleLimit: Money {
+        guard store.plan.cycleOpeningCash != nil else { return store.plan.limit }
+        var previewPlan = store.plan
+        previewPlan.end = max(store.calendar.startOfDay(for: payday), tomorrow)
+        previewPlan.cycleOpeningCash = CycleRoller.spendableCash(
+            at: previewPlan.start,
+            cards: stagedCards,
+            payments: store.payments,
+            currencyCode: store.currencyCode,
+            convert: { store.rates?.convert($0, to: store.currencyCode) }
+        )
+        return CycleRoller.limit(for: previewPlan, payments: store.payments, cards: stagedCards) ?? store.plan.limit
     }
 
     private var tomorrow: Date {

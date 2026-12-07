@@ -39,7 +39,9 @@ struct MoneyApp: App {
                     await purchases.refreshEntitlements()
                     await store.refreshRates()
                     await store.syncSharedPlan()
-                    await Reminders.reschedule(for: store)
+                    if UserDefaults.standard.bool(forKey: "hasFinishedOnboarding") {
+                        await Reminders.reschedule(for: store)
+                    }
                 }
             case .background:
                 router.sceneDidEnterBackground()
