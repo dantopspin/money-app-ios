@@ -25,7 +25,7 @@ struct SharedPlanWelcomeSheet: View {
             ]
         ) {
             Label {
-                Text("Shared through iCloud. There's no Money server, and you can leave any time in Plan → Spend together.")
+                Text("Shared through iCloud. There's no Koppi server, and you can leave any time in Plan → Spend together.")
                     .font(.caption)
                     .foregroundStyle(Palette.iron)
             } icon: {

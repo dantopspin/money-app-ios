@@ -51,10 +51,26 @@ final class DeviceTilt {
     @ObservationIgnored private let manager = CMMotionManager()
     @ObservationIgnored private var rest: SIMD2<Double>?
     @ObservationIgnored private var smoothed = SIMD2<Double>(0, 0)
+    @ObservationIgnored private var wantsRunning = false
+    @ObservationIgnored private var powerTask: Task<Void, Never>?
     private(set) var isRunning = false
+
+    init() {
+        powerTask = Task { @MainActor [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: .NSProcessInfoPowerStateDidChange) {
+                guard let self else { break }
+                self.setRunning(self.wantsRunning)
+            }
+        }
+    }
+
+    deinit {
+        powerTask?.cancel()
+    }
 
     /// Starts or stops the updates; calling it again with the same value does nothing.
     func setRunning(_ running: Bool) {
+        wantsRunning = running
         let allowed = running && manager.isDeviceMotionAvailable && !ProcessInfo.processInfo.isLowPowerModeEnabled
         if !running { release() }
         guard allowed != isRunning else { return }
@@ -70,7 +86,9 @@ final class DeviceTilt {
             manager.stopDeviceMotionUpdates()
             rest = nil
             smoothed = .zero
-            if x != 0 || y != 0 { x = 0; y = 0 }
+            if x != 0 || y != 0 {
+                withAnimation(.appCard) { x = 0; y = 0 }
+            }
         }
     }
 

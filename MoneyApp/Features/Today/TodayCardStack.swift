@@ -665,13 +665,13 @@ struct StackCardFace: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(caption)
                                 .font(.rowDetail)
-                                .foregroundStyle(card.tint.secondaryForeground)
+                                .foregroundStyle(card.tint.secondaryForeground(increasedContrast: contrast == .increased))
                                 .lineLimit(2)
                                 .minimumScaleFactor(0.8)
                             if let flow {
                                 Text(flow.caption(currencyCode: card.balance.currencyCode, locale: locale, isSpendable: card.isSpendable, isMasked: isMasked))
                                     .font(.caption)
-                                    .foregroundStyle(card.tint.secondaryForeground)
+                                    .foregroundStyle(card.tint.secondaryForeground(increasedContrast: contrast == .increased))
                                     .lineLimit(vertical ? 4 : 2)
                                     .minimumScaleFactor(0.65)
                                     .contentTransition(.opacity)
@@ -682,7 +682,7 @@ struct StackCardFace: View {
                         Spacer(minLength: 0)
                         Image.app(isAggregate ? "square.stack" : "creditcard")
                             .font(.title3)
-                            .foregroundStyle(card.tint.secondaryForeground)
+                            .foregroundStyle(card.tint.secondaryForeground(increasedContrast: contrast == .increased))
                             .accessibilityHidden(true)
                     }
                     .frame(width: width)

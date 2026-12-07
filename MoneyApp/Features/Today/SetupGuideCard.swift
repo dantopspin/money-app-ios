@@ -29,6 +29,7 @@ struct SetupGuideCard: View {
                             .foregroundStyle(step.isDone ? Palette.ok : Palette.ash)
                             .contentTransition(.symbolEffect(.replace))
                     }
+                    .accessibilityValue(step.isDone ? Text("Done") : Text("Not done"))
                 }
             }
 

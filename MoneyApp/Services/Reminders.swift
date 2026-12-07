@@ -138,7 +138,7 @@ enum Reminders {
         let amount: Int
         if todayAtEight > store.now {
             fireDate = todayAtEight
-            amount = store.allowance.dailyAmount
+            amount = store.allowance.remainingToday
         } else {
             guard let tomorrowAtEight = calendar.date(byAdding: .day, value: 1, to: todayAtEight),
                   let tomorrow = store.widgetSnapshot.tomorrowAmount

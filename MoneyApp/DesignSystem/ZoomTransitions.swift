@@ -17,7 +17,6 @@ enum ZoomSource {
     static let add = "zoom.add"
     static let checkList = "zoom.checkList"
     static let charts = "zoom.charts"
-    static let settings = "zoom.settings"
     /// Plan’s payday pill, paired with EditPlanSheet in the window namespace.
     static let payday = "zoom.payday"
 

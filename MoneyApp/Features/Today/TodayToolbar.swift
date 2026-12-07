@@ -4,7 +4,7 @@ import SwiftUI
 /// on the trailing side. Add (Type, Say, Snap) is the + in the tab bar. System toolbar items get Liquid Glass and adapt to
 /// iPhone Duo's vertical bar.
 struct TodayToolbar: ToolbarContent {
-    /// Settings, Charts and the Check list each grow out of their button (`ZoomSource`).
+    /// Charts and the Check list each grow out of their button (`ZoomSource`). Settings uses a native push.
     let zoom: Namespace.ID
     let checkCount: Int
     var isMasked = false
@@ -22,9 +22,6 @@ struct TodayToolbar: ToolbarContent {
             Button("Settings", systemImage: "person.crop.circle", action: openSettings)
                 // Voice Control: say what the icon looks like, not only its name.
                 .accessibilityInputLabels([Text("Settings"), Text("Profile"), Text("Account")])
-                // On the button, never on the leading item: the zoom hides its source
-                // while the page is open, and Back takes over that item's place.
-                .matchedTransitionSource(id: ZoomSource.settings, in: zoom)
         }
 
         ToolbarItem(placement: .topBarTrailing) {

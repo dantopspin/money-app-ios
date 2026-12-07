@@ -33,9 +33,9 @@ struct UndoAccessory: View {
 
             Button("Undo", action: store.undoLastChange)
                 .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+                .frame(minHeight: Metrics.minTapTarget)
                 .accessibilityInputLabels([Text("Undo"), Text("Undo \(store.lastChange?.payment.displayTitle ?? "")")])
         }
-        .padding(.horizontal)
         .task(id: store.lastChange) {
             announce()
         }
@@ -73,8 +73,14 @@ struct UndoAccessory: View {
     /// VoiceOver users can't see the hero number change, so say it.
     private func announce() {
         guard store.lastChange != nil else { return }
-        let left = Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode).formatted(locale: locale)
-        let text = String(localized: "\(message). \(left) left today.")
+        if UserDefaults.standard.bool(forKey: "today.maskBalances") {
+            AccessibilityNotification.Announcement(message).post()
+            return
+        }
+        let amount = Money(minorUnits: abs(store.allowance.remainingToday), currencyCode: store.currencyCode).formatted(locale: locale)
+        let text = store.allowance.isOver
+            ? String(localized: "\(message). \(amount) over today.")
+            : String(localized: "\(message). \(amount) left today.")
         AccessibilityNotification.Announcement(text).post()
     }
 }

@@ -38,14 +38,16 @@ struct InsightGrid: View {
                 )
                 InsightTile(
                     title: "At the weekend",
-                    value: model.weekendShare(calendar: calendar).formatted(.percent.precision(.fractionLength(0))),
+                    value: model.weekendShare(calendar: model.calendar).formatted(.percent.precision(.fractionLength(0))),
                     detail: "Of everyday spending",
                     systemImage: "sun.max"
                 )
             } else {
                 InsightTile(
                     title: "More soon",
-                    value: "\(min(model.trackedDays, PaydayForecast.minimumTrackedDays))/\(PaydayForecast.minimumTrackedDays)",
+                    value: model.trackedDays >= PaydayForecast.minimumTrackedDays
+                        ? "\(min(model.paymentCount, PaydayForecast.minimumPaymentsForInsights))/\(PaydayForecast.minimumPaymentsForInsights)"
+                        : "\(min(model.trackedDays, PaydayForecast.minimumTrackedDays))/\(PaydayForecast.minimumTrackedDays)",
                     detail: "Biggest day and weekend share show after 7 days and 10 payments.",
                     systemImage: "hourglass"
                 )

@@ -4,32 +4,40 @@ struct DebtRow: View {
     let debt: Debt
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var avatarSize: CGFloat = Metrics.rowIconSize
 
     var body: some View {
-        HStack(spacing: Metrics.rowSpacing) {
-            Text(initials)
-                .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
-                .foregroundStyle(Palette.violetText)
-                .frame(width: 36, height: 36)
-                .background(Palette.lavender, in: .circle)
-                .accessibilityHidden(true)
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: Metrics.rowSpacing))
+        layout {
+            HStack(spacing: Metrics.rowSpacing) {
+                Text(initials)
+                    .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                    .foregroundStyle(Palette.violetText)
+                    .frame(width: min(avatarSize, 56), height: min(avatarSize, 56))
+                    .background(Palette.lavender, in: .circle)
+                    .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(debt.person)
-                    .font(.rowTitle)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
-                Text(subtitle)
-                    .font(.rowDetail)
-                    .foregroundStyle(isOverdue ? Palette.careText : Palette.iron)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(debt.person)
+                        .font(.rowTitle)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
+                    Text(subtitle)
+                        .font(.rowDetail)
+                        .foregroundStyle(isOverdue ? Palette.careText : Palette.iron)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
+                }
             }
 
-            Spacer(minLength: 8)
+            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
 
             Text(debt.amount.formatted(locale: locale))
                 .font(.rowValue)
                 .strikethrough(!debt.isOpen)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .layoutPriority(1)
         }
         .frame(minHeight: Metrics.minTapTarget)

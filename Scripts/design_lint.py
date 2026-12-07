@@ -77,6 +77,12 @@ RULES = [
         "Use a Reduce Motion opacity branch or an accessibility-aware transition helper.",
     ),
     Rule(
+        "numeric-transition-needs-reduce-motion",
+        re.compile(r"\.contentTransition\(\s*\.numericText\("),
+        "Guard numeric text transitions with Reduce Motion: .contentTransition(reduceMotion ? .opacity : .numericText()) or .rollingNumber(...).",
+        allow=("MoneyApp/DesignSystem/RollingNumber.swift", "MoneyWidget/"),
+    ),
+    Rule(
         "no-tap-gesture-buttons",
         re.compile(r"\.onTapGesture\s*\{"),
         "Use a Button so VoiceOver, Voice Control and the press feedback work.",

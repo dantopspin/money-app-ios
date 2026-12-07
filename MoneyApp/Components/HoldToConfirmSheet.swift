@@ -12,6 +12,7 @@ struct HoldToConfirm {
     /// Shown when the action throws. Say what did and didn't happen.
     var failureMessage: LocalizedStringKey
     var caution: LocalizedStringKey?
+    var accessibilityHint: LocalizedStringKey = "Opens a confirmation."
     var holdDuration: Duration = .seconds(1.5)
 }
 
@@ -153,9 +154,10 @@ private struct HoldToConfirmSheet: View {
             Circle()
                 .fill(tint.opacity(0.12))
             Circle()
-                .stroke(Palette.over.opacity(0.3), lineWidth: 2)
+                .stroke(tint.opacity(0.3), lineWidth: 2)
                 .scaleEffect(phase == .holding && !reduceMotion ? 1.35 : 1)
                 .opacity(phase == .holding && !reduceMotion ? 0 : 1)
+                .animation(reduceMotion ? nil : .appSmooth, value: phase)
             Image.app(phase == .done ? "checkmark" : confirm.symbol)
                 .font(.heroSymbol)
                 .foregroundStyle(tint)
@@ -205,7 +207,7 @@ private struct HoldToConfirmSheet: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(buttonLabel)
-        .accessibilityHint("Opens a confirmation before deleting.")
+        .accessibilityHint(confirm.accessibilityHint)
         .accessibilityAction {
             guard canLeave else { return }
             isAccessibilityConfirmationShown = true

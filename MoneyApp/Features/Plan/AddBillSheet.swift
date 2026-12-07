@@ -89,7 +89,11 @@ struct AddBillSheet: View {
     }
 
     private var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespaces).isEmpty && (amount ?? 0) > 0
+        guard !name.trimmingCharacters(in: .whitespaces).isEmpty,
+              let amount,
+              let money = Money.checked(major: amount, currencyCode: billCurrency.isEmpty ? store.currencyCode : billCurrency)
+        else { return false }
+        return money.minorUnits > 0
     }
 
     private func save() {
