@@ -51,7 +51,7 @@ struct CycleSummaryCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
         .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 
     private func stableText(_ visible: String, masked: String) -> some View {

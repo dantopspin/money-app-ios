@@ -54,6 +54,7 @@ struct PaymentRow: View {
         // The key form is the overload that takes an optional value; nil rows are left out.
         .accessibilityCustomContent(AccessibilityCustomContentKey("What for"), Text(store.categoryName(payment.category)), importance: .high)
         .accessibilityCustomContent(AccessibilityCustomContentKey("Card"), cardName.map { Text($0) })
+        .accessibilityCustomContent(AccessibilityCustomContentKey("To card"), destinationCardName.map { Text($0) })
         .accessibilityCustomContent(AccessibilityCustomContentKey("Time"), Text(payment.date, format: .dateTime.hour().minute()))
         .accessibilityCustomContent(AccessibilityCustomContentKey("Added by"), payment.addedBy.map { Text($0) })
     }
@@ -82,12 +83,21 @@ struct PaymentRow: View {
         switch payment.kind {
         case .moneyIn: return String(localized: "received \(formattedAmount)")
         case .moneyOut: return String(localized: "spent \(formattedAmount)")
-        case .move: return String(localized: "moved \(formattedAmount)")
+        case .move:
+            if let received = payment.destinationAmount, received.currencyCode != payment.amount.currencyCode {
+                return String(localized: "moved \(formattedAmount) to \(received.formatted(locale: locale))")
+            }
+            return String(localized: "moved \(formattedAmount)")
         }
     }
 
     private var cardName: String? {
         store.card(id: payment.cardID)?.name
+    }
+
+    private var destinationCardName: String? {
+        guard payment.kind == .move, let id = payment.destinationCardID else { return nil }
+        return store.card(id: id)?.name
     }
 
     /// What for, and whose card when that tells you something.

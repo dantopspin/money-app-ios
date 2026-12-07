@@ -30,6 +30,7 @@ struct CheckItemRow: View {
                 Text(item.amount.formatted(locale: locale))
                     .font(.rowValue)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
 
             if item.isMaybeDuplicate {
@@ -38,18 +39,27 @@ struct CheckItemRow: View {
                     .foregroundStyle(Palette.careText)
             }
 
-            HStack(spacing: 8) {
+            let actionsLayout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 8))
+            actionsLayout {
                 Button("Keep", action: confirm)
                     .buttonStyle(.borderedProminent)
                     .tint(Palette.ink)
+                    .foregroundStyle(Palette.inkInverse)
+                    .frame(minHeight: Metrics.minTapTarget)
+                    .accessibilityLabel(Text("Keep \(item.merchant)"))
                 Button("Fix it", action: fix)
                     .buttonStyle(.bordered)
-                Spacer()
+                    .frame(minHeight: Metrics.minTapTarget)
+                    .accessibilityLabel(Text("Fix \(item.merchant)"))
+                if !dynamicTypeSize.isAccessibilitySize { Spacer() }
                 Button("Not mine", role: .destructive, action: reject)
                     .buttonStyle(.borderless)
+                    .frame(minHeight: Metrics.minTapTarget)
+                    .accessibilityLabel(Text("Not mine, \(item.merchant)"))
             }
             .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
-            .controlSize(.small)
         }
         .padding(.vertical, 6)
         .swipeActions(edge: .trailing) {

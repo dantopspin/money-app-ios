@@ -59,7 +59,7 @@ struct PaymentCardFace: View {
             if let expression = AmountDisplay.expressionText(input, currencyCode: card.currencyCode, locale: locale) {
                 Text(expression)
                     .font(.medeo(20, weight: .medium, relativeTo: .title3))
-                    .foregroundStyle(card.tint.secondaryForeground)
+                    .foregroundStyle(card.tint.secondaryForeground(increasedContrast: contrast == .increased))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
             }
@@ -91,18 +91,18 @@ struct PaymentCardFace: View {
                 }
                 Text(balance.formatted(locale: locale))
                     .font(.rowDetail)
-                    .foregroundStyle(card.tint.secondaryForeground)
+                    .foregroundStyle(card.tint.secondaryForeground(increasedContrast: contrast == .increased))
             } else if isSelected {
                 // Nothing typed yet, so the big figure is the amount being
                 // entered, not the balance. The word on its own captioned a
                 // number that wasn't there, and read as a balance of zero.
                 Text("Balance \(balance.formatted(locale: locale))")
                     .font(.rowDetail)
-                    .foregroundStyle(card.tint.secondaryForeground)
+                    .foregroundStyle(card.tint.secondaryForeground(increasedContrast: contrast == .increased))
             } else {
                 Text("Balance")
                     .font(.rowDetail)
-                    .foregroundStyle(card.tint.secondaryForeground)
+                    .foregroundStyle(card.tint.secondaryForeground(increasedContrast: contrast == .increased))
             }
         }
         .fixedSize(horizontal: false, vertical: true)

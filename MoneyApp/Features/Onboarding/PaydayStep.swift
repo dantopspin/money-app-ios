@@ -44,8 +44,8 @@ struct PaydayStep: View {
                     HStack(spacing: 6) { paydaySummary }
                     VStack(alignment: .leading, spacing: 6) { paydaySummary }
                 }
-                .contentTransition(.numericText())
-                .animation(.appSnappy, value: model.nextPayday)
+                .contentTransition(reduceMotion ? .opacity : .numericText())
+                .animation(reduceMotion ? nil : .appSnappy, value: model.nextPayday)
             }
             .padding(.horizontal)
             .padding(.top, 8)

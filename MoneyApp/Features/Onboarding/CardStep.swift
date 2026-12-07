@@ -89,8 +89,8 @@ struct CardStep: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .opacity(model.balance.isEmpty ? 0.6 : 1)
-                .contentTransition(.numericText())
-                .animation(.appSnappy, value: model.balance)
+                .contentTransition(reduceMotion ? .opacity : .numericText())
+                .animation(reduceMotion ? nil : .appSnappy, value: model.balance)
             Text("Balance now")
                 .font(.caption)
         }
@@ -110,8 +110,8 @@ struct CardStep: View {
             Text(model.formatted(model.balance.minorUnits, locale: locale))
                 .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
                 .monospacedDigit()
-                .contentTransition(.numericText())
-                .animation(.appSnappy, value: model.balance)
+                .contentTransition(reduceMotion ? .opacity : .numericText())
+                .animation(reduceMotion ? nil : .appSnappy, value: model.balance)
         }
         .lineLimit(1)
         .foregroundStyle(Card.Tint.ink.foreground)

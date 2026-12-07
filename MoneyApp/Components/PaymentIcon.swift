@@ -8,12 +8,15 @@ struct PaymentIcon: View {
     let kind: Payment.Kind
     let category: SpendCategory
     var custom: CustomCategory? = nil
+    @ScaledMetric(relativeTo: .body) private var tileSize: CGFloat = Metrics.rowIconSize
 
     var body: some View {
+        let size = min(tileSize, 56)
         Image.app(symbol)
             .font(.body)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
             .foregroundStyle(tint)
-            .frame(width: 36, height: 36)
+            .frame(width: size, height: size)
             .background(fill, in: .rect(cornerRadius: Metrics.iconTileRadius))
             .accessibilityHidden(true)
     }

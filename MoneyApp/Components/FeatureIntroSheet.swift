@@ -29,9 +29,9 @@ struct FeatureIntroSheet<Footer: View>: View {
                 VStack(alignment: .leading, spacing: 24) {
                     Image.app(systemImage)
                         .font(.heroSymbol)
-                        .foregroundStyle(Palette.inkInverse)
+                        .foregroundStyle(Palette.onTodayCard)
                         .frame(width: 96, height: 96)
-                        .background(Palette.violet.gradient, in: .rect(cornerRadius: Metrics.cardRadius))
+                        .background(Palette.todayCard.gradient, in: .rect(cornerRadius: Metrics.cardRadius))
                         .frame(maxWidth: .infinity)
                         .padding(.top, 40)
                         .accessibilityHidden(true)

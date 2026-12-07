@@ -34,8 +34,18 @@ enum AppIcons {
         "wave.3.right": "money.contactless",
     ]
 
+    private static let rtlFlipped: Set<String> = [
+        "chevron.right",
+        "bubble.left",
+        "wave.3.right",
+    ]
+
     static func drawnName(for systemName: String) -> String? {
         usesDrawnIcons ? drawn[systemName] : nil
+    }
+
+    static func flipsForRTL(_ systemName: String) -> Bool {
+        rtlFlipped.contains(systemName)
     }
 }
 

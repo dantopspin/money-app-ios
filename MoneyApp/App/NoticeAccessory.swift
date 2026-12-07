@@ -25,12 +25,13 @@ struct NoticeAccessory: View {
                     Task { await retry() }
                 }
                 .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+                .frame(minHeight: Metrics.minTapTarget)
             } else {
                 Button("OK") { store.clearNotice() }
                     .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+                    .frame(minHeight: Metrics.minTapTarget)
             }
         }
-        .padding(.horizontal)
         .task(id: notice) {
             AccessibilityNotification.Announcement(String(localized: notice.message)).post()
         }

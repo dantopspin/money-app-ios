@@ -50,7 +50,7 @@ struct PaydayForecast: Equatable, Sendable {
         let projected = spentSoFar.addingClamped(unpaid).addingClamped(pace.multipliedClamped(by: max(0, daysAfterToday)))
         let hasAnyPayment = firstPayment != nil
         return PaydayForecast(
-            projectedLeft: plan.limit.minorUnits.subtractingClamped(projected),
+            projectedLeft: plan.spendable.subtractingClamped(projected),
             everydayPace: pace,
             trackedDays: hasAnyPayment ? trackedDays : 0
         )

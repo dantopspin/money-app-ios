@@ -13,7 +13,7 @@ struct CardTintPicker: View {
                         Circle()
                             .fill(tint.background)
                             .overlay {
-                                Circle().strokeBorder(Palette.ash.opacity(tint == .bone ? 1 : 0), lineWidth: 1)
+                                Circle().strokeBorder(Palette.ash.opacity(tint == .bone || tint == .ink ? 1 : 0), lineWidth: 1)
                             }
                             .overlay {
                                 Image.app("checkmark")

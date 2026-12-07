@@ -31,6 +31,12 @@ extension Card.Tint {
         foreground.opacity(self == .mint || self == .ocean ? 0.9 : 0.82)
     }
 
+    /// Full-opacity foreground when Increase Contrast is enabled so darkened high-contrast
+    /// tints (such as Violet) stay above WCAG AA 4.5:1.
+    func secondaryForeground(increasedContrast: Bool) -> Color {
+        increasedContrast ? foreground : secondaryForeground
+    }
+
     var border: Color {
         self == .bone ? Palette.ink.opacity(0.12) : .clear
     }

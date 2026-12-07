@@ -83,7 +83,7 @@ struct TodayAmountView: View {
     private var amountText: Text {
         if isMasked { return Text("••••••") }
         let money = Money(minorUnits: abs(shownAmount), currencyCode: currencyCode)
-        guard onCard, allowance.isOver else {
+        guard onCard, shownAmount < 0 else {
             return BalanceTypography.text(money, locale: locale, primary: primary, secondary: secondary,
                                           increasedContrast: contrast == .increased)
         }

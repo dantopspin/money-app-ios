@@ -152,14 +152,26 @@ struct TodayCard: View {
     }
 
     private var spokenSummary: String {
-        guard !isMasked else { return String(localized: "Today, hidden") }
+        if isMasked {
+            var parts = [String(localized: "Today, hidden"), daysText]
+            if allowance.isEstimate {
+                parts.append(String(localized: "Estimate. Funds held until foreign-currency rates are available."))
+            }
+            return parts.joined(separator: ". ")
+        }
         let left = format(abs(allowance.remainingToday))
         let opening = allowance.isOver
             ? String(localized: "Over today by \(left)")
             : String(localized: "You can spend \(left) today")
         let details = String(localized: "\(format(allowance.spentToday)) spent, \(format(allowance.dailyAmount)) a day")
-        let tail = allowance.isOver ? caption : daysText
-        return "\(opening). \(details). \(tail)"
+        var parts = [opening, details, daysText]
+        if allowance.isOver {
+            parts.append(caption)
+        }
+        if allowance.isEstimate {
+            parts.append(String(localized: "Estimate. Funds held until foreign-currency rates are available."))
+        }
+        return parts.joined(separator: ". ")
     }
 
     private func format(_ minorUnits: Int) -> String {

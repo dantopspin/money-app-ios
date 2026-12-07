@@ -50,6 +50,7 @@ extension MoneyStore {
         }
         if let index = payments.firstIndex(where: { $0.id == payment.id }) {
             payments[index] = payment
+            if lastChange?.payment.id == payment.id { clearUndo() }
         } else {
             payments.append(payment)
             if isQuickLog {

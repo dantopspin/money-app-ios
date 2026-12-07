@@ -91,7 +91,7 @@ struct PlanSplitBar: View {
         .haptic(.selection, trigger: selectionTicks)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Put aside before payday"))
-        .accessibilityValue(Text("\(money(saved)). \(money(free)) free to spend"))
+        .accessibilityValue(Text("\(money(bills)) bills, \(money(saved)) put aside, \(money(free)) free to spend"))
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: onCommit(min(maxSetAside, saved.addingClamped(step)))
@@ -235,7 +235,7 @@ struct PlanSplitBar: View {
                     Capsule().fill(Palette.ash).frame(width: 2, height: 16)
                 }
             }
-            .shadow(color: Palette.ink.opacity(0.25), radius: 4, y: 2)
+            .shadow(color: Palette.obsidian.opacity(0.25), radius: 4, y: 2)
             .frame(width: Metrics.minTapTarget, height: 88)
             .contentShape(.rect)
     }
