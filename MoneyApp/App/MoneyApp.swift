@@ -41,7 +41,9 @@ struct MoneyApp: App {
                     if SharedPlanService.isFeatureEnabled {
                         await store.syncSharedPlan()
                     }
-                    await Reminders.reschedule(for: store)
+                    if UserDefaults.standard.bool(forKey: "hasFinishedOnboarding") {
+                        await Reminders.reschedule(for: store)
+                    }
                 }
             case .background:
                 router.sceneDidEnterBackground()

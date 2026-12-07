@@ -118,6 +118,13 @@ extension MoneyStore {
         persist()
     }
 
+    func reopen(_ debt: Debt) {
+        guard !isWriteBlocked else { return }
+        guard let index = debts.firstIndex(where: { $0.id == debt.id }) else { return }
+        debts[index].settledOn = nil
+        persist()
+    }
+
     func deleteDebt(_ debt: Debt) {
         guard !isWriteBlocked else { return }
         debts.removeAll { $0.id == debt.id }

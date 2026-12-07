@@ -8,19 +8,20 @@ import SwiftUI
 /// quick second tap paid the wrong bill.
 struct BillsDueSection: View {
     var isMasked = false
+    var onEdit: ((Bill) -> Void)? = nil
     @Environment(MoneyStore.self) private var store
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The bills shown when Today appeared, in their places.
     @State private var pinned: [Bill.ID] = []
 
     private var bills: [Bill] {
-        BillsDueSection.shown(pinned: pinned, due: store.billsDueBeforePayday, all: store.bills)
+        BillsDueSection.shown(pinned: pinned, due: store.billsDueBeforePayday, all: store.bills, planEnd: store.plan.end)
     }
 
-    /// The pinned bills as they are now (paid or not, while they still exist),
+    /// The pinned bills as they are now (paid or not, while they still exist in this cycle),
     /// then any newly due ones after them.
-    static func shown(pinned: [Bill.ID], due: [Bill], all: [Bill]) -> [Bill] {
-        let kept = pinned.compactMap { id in all.first { $0.id == id } }
+    static func shown(pinned: [Bill.ID], due: [Bill], all: [Bill], planEnd: Date = .distantFuture) -> [Bill] {
+        let kept = pinned.compactMap { id in all.first { $0.id == id && $0.dueDate < planEnd } }
         return kept + due.filter { !pinned.contains($0.id) }
     }
 
@@ -39,12 +40,18 @@ struct BillsDueSection: View {
             } else {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: Metrics.rowSpacing) {
                     ForEach(bills) { bill in
-                        BillTile(bill: bill, isMasked: isMasked)
+                        BillTile(bill: bill, isMasked: isMasked, onEdit: onEdit)
                     }
                 }
             }
         }
         .onAppear { pinned = store.billsDueBeforePayday.map(\.id) }
+        .onChange(of: store.plan.end) { _, _ in
+            pinned = store.billsDueBeforePayday.map(\.id)
+        }
+        .onChange(of: store.startOfToday) { _, _ in
+            pinned = store.billsDueBeforePayday.map(\.id)
+        }
     }
 
     private var columns: [GridItem] {
@@ -58,16 +65,16 @@ struct BillsDueSection: View {
 struct BillTile: View {
     let bill: Bill
     var isMasked = false
+    var onEdit: ((Bill) -> Void)? = nil
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var badgeSize: CGFloat = 32
     @State private var paidTrigger = 0
-    @State private var editing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
-            Button { editing = true } label: {
+            Button { onEdit?(bill) } label: {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .center, spacing: 8) {
                         badge
@@ -115,11 +122,8 @@ struct BillTile: View {
                 Button("Mark paid", systemImage: "checkmark.circle", action: markPaid)
             }
             if bill.seriesClosed != true {
-                Button("Edit bill", systemImage: "pencil") { editing = true }
+                Button("Edit bill", systemImage: "pencil") { onEdit?(bill) }
             }
-        }
-        .sheet(isPresented: $editing) {
-            AddBillSheet(editing: bill, nextDue: store.nextEditableDue(for: bill))
         }
         .haptic(.success, trigger: paidTrigger)
     }

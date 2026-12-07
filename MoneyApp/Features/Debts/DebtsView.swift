@@ -67,6 +67,27 @@ struct DebtsView: View {
                     ForEach(settled) { debt in
                         DebtRow(debt: debt)
                             .foregroundStyle(Palette.iron)
+                            .swipeActions(edge: .leading) {
+                                Button("Mark unpaid", systemImage: "arrow.uturn.backward") {
+                                    withAnimation(.appSmooth) { store.reopen(debt) }
+                                }
+                                .tint(Palette.violetText)
+                            }
+                            .swipeActions(edge: .trailing) {
+                                Button(role: .destructive) {
+                                    withAnimation(.appSmooth) { store.deleteDebt(debt) }
+                                } label: {
+                                    Label { Text("Delete") } icon: { Image.app("trash") }
+                                }
+                            }
+                            .contextMenu {
+                                Button("Mark unpaid", systemImage: "arrow.uturn.backward") {
+                                    withAnimation(.appSmooth) { store.reopen(debt) }
+                                }
+                                Button("Delete", systemImage: "trash", role: .destructive) {
+                                    withAnimation(.appSmooth) { store.deleteDebt(debt) }
+                                }
+                            }
                     }
                 }
             }
