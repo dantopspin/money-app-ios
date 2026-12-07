@@ -202,3 +202,96 @@ extension HistoryScanBenchmarks {
         }
     }
 }
+
+extension HistoryScanBenchmarks {
+    /// Independent sessions; fixture construction and warm-up are outside the
+    /// timed interval. Report every sample, median, and min/max (milliseconds).
+    @Test("History search latency probes across five fresh sessions")
+    func historyLatencyProbes() {
+        let clock = ContinuousClock()
+        let typed = ["c", "co", "cof", "coff", "coffe", "coffee"]
+        var samples: [String: [Double]] = [:]
+        func record(_ name: String, _ work: () -> Void) {
+            samples[name, default: []].append(milliseconds(clock.measure(work)))
+        }
+        for _ in 0..<5 {
+            let store = store(payments: Self.paymentCount)
+            record("empty-query scan") {
+                _ = store.daySections(matching: "", filter: .all)
+            }
+            #expect(store.searchIndexCache == nil)
+            record("first text-index build plus query") {
+                _ = store.daySections(matching: "coffee", filter: .all)
+            }
+            #expect(store.searchIndexCache != nil)
+            record("warmed unique keystrokes (six queries)") {
+                for query in typed {
+                    _ = store.daySections(matching: query, filter: .all)
+                }
+            }
+            let card = store.cards[0]
+            let range = HistoryDateRange(start: store.plan.start, end: store.now)
+            record("warm token and date-range query") {
+                _ = store.daySections(matching: "c", tokens: [.card(card.id, name: card.name)],
+                                      filter: .moneyOut, range: range)
+            }
+            // Measure many exact hits together so the clock overhead is not
+            // mistaken for the cost of one cache hit.
+            let tokens: [HistoryToken] = [.card(card.id, name: card.name)]
+            record("cached redraw (1000 hits)") {
+                for _ in 0..<1_000 {
+                    _ = store.daySections(matching: "c", tokens: tokens,
+                                          filter: .moneyOut, range: range)
+                }
+            }
+            store.now = store.now.addingTimeInterval(1)
+            record("text-index rebuild after revision change") {
+                _ = store.daySections(matching: "coffee", filter: .all)
+            }
+        }
+        for (name, values) in samples.sorted(by: { $0.key < $1.key }) {
+            let ordered = values.sorted()
+            print("BENCH PROBE \(name), \(Self.paymentCount) payments: samples=\(values) median=\(ordered[2]) min=\(ordered[0]) max=\(ordered[4]) ms")
+            #expect(values.count == 5)
+        }
+    }
+
+    @Test("Indexed search agrees with the original joined-field matcher")
+    func indexedSearchParity() {
+        let store = store(payments: 100)
+        var payments = store.payments
+        payments[0].note = "CAFÉ"
+        payments[1].note = "Ｃａｆｅ"
+        payments[2].note = "Кофе"
+        payments[3].note = "Қазақша"
+        payments[4].kind = .move
+        payments[4].destinationCardID = store.cards[1].id
+        payments[4].destinationAmount = payments[4].amount
+        store.payments = payments
+        let card = store.cards[1]
+        let range = HistoryDateRange(start: payments[0].date, end: payments[20].date)
+        let tokenSets: [[HistoryToken]] = [[], [.card(card.id, name: card.name)]]
+        for query in ["cafe", "CAFÉ", "кофе", "ҚАЗАҚША", "credit card", "5", "not found", ""] {
+            for tokens in tokenSets {
+                let expected = payments.filter { payment in
+                    let fields = [
+                        payment.note, store.categoryName(payment.category),
+                        payment.amount.decimalValue.description,
+                        store.card(id: payment.cardID)?.name ?? "",
+                        payment.destinationCardID.flatMap { store.card(id: $0)?.name } ?? ""
+                    ]
+                    return HistoryToken.matches(payment, all: tokens)
+                        && range.contains(payment.date, calendar: calendar)
+                        && (query.isEmpty || MoneyStore.folded(fields.joined(separator: "\u{1F}")).contains(MoneyStore.folded(query)))
+                }
+                let buckets = Dictionary(grouping: expected) { calendar.startOfDay(for: $0.date) }
+                let sections = buckets.keys.sorted(by: >).map { day in
+                    let items = (buckets[day] ?? []).newestFirst()
+                    return DaySection(day: day, payments: items,
+                        totalOut: Money(minorUnits: items.filter(\.isSpending).sum, currencyCode: store.currencyCode))
+                }
+                #expect(store.daySections(matching: query, tokens: tokens, filter: .all, range: range) == sections)
+            }
+        }
+    }
+}

@@ -59,7 +59,7 @@ The app ships `en`, `ru` and `kk` (`Localizable.xcstrings`).
 
 ## Bottom clearance
 
-- Add `.safeAreaPadding(.bottom, 96)` to Today's `ScrollView`, so the last bill tile can scroll fully above the floating tab bar and the undo accessory.
+- `MainTabView` provides `tabBarClearance` from the measured bar height plus 12 pt (zero when Settings is shown). Today applies it via `.contentMargins(.bottom, tabBarClearance, for: .scrollContent)` and `.contentMargins(.bottom, tabBarClearance, for: .scrollIndicators)`. History and Plan use the same environment value. Do not add fixed bottom safe-area padding.
 - On a 402×874 screen with one card, the bill tiles end about 31 pt above the tab bar without scrolling. Keep that true when changing the card height.
 
 ## Done when
