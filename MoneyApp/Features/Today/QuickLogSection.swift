@@ -28,7 +28,7 @@ struct QuickLogSection: View {
     @ScaledMetric(relativeTo: .body) private var titleMaxWidth: CGFloat = 150
 
     var body: some View {
-        if let target = store.quickLogTarget(storedID: storedCardID) {
+        if let target = resolvedTarget {
             let items = QuickLogSection.ordered(store.quickLogItems(currencyCode: target.currencyCode), by: pinned)
             if !items.isEmpty {
                 VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
@@ -44,14 +44,48 @@ struct QuickLogSection: View {
                     // Pills slide out to the screen's edge instead of stopping at the margin.
                     .scrollClipDisabled()
                 }
-                .onAppear { pin() }
+                .onAppear { reconcileStoredCard(); pin() }
                 .onChange(of: storedCardID) { pin() }
+                .onChange(of: store.cards) { reconcileStoredCard(); pin() }
             }
         }
     }
 
+    /// Cards offered in the quick-log dropdown: all spendable cards when 2+ exist,
+    /// otherwise all cards so users with 1 spendable + tracked card(s) can still switch.
+    static func selectableCards(in store: MoneyStore) -> [Card] {
+        let spendable = store.quickLogCards
+        return spendable.count > 1 ? spendable : store.cards
+    }
+
+    /// Resilient target selection: honors a valid stored ID, otherwise falls back
+    /// cleanly to `quickLogTarget`, `defaultCard`, or the first available card.
+    static func resolvedTarget(storedID: String, in store: MoneyStore) -> Card? {
+        let candidates = selectableCards(in: store)
+        if let id = UUID(uuidString: storedID), let chosen = candidates.first(where: { $0.id == id }) {
+            return chosen
+        }
+        return store.quickLogTarget(storedID: storedID) ?? store.defaultCard ?? store.cards.first
+    }
+
+    private var selectableCards: [Card] {
+        Self.selectableCards(in: store)
+    }
+
+    private var resolvedTarget: Card? {
+        Self.resolvedTarget(storedID: storedCardID, in: store)
+    }
+
+    private func reconcileStoredCard() {
+        guard !storedCardID.isEmpty else { return }
+        if let id = UUID(uuidString: storedCardID), store.cards.contains(where: { $0.id == id }) {
+            return
+        }
+        storedCardID = resolvedTarget?.id.uuidString ?? ""
+    }
+
     private func pin() {
-        guard let target = store.quickLogTarget(storedID: storedCardID) else { pinned = []; return }
+        guard let target = resolvedTarget else { pinned = []; return }
         pinned = store.quickLogItems(currencyCode: target.currencyCode).map(\.id)
     }
 
@@ -93,8 +127,8 @@ struct QuickLogSection: View {
 
     @ViewBuilder
     private func cardControl(target: Card) -> some View {
-        let cards = store.quickLogCards
-        if cards.count < 2 {
+        let cards = selectableCards
+        if store.cards.count < 2 || cards.count < 2 {
             Text(target.name)
                 .font(.rowDetail)
                 .foregroundStyle(Palette.iron)
@@ -102,21 +136,20 @@ struct QuickLogSection: View {
                 .accessibilityLabel(Text("Saved to \(target.name)"))
         } else {
             Menu {
-                Picker(selection: selection(default: target.id)) {
-                    ForEach(cards) { card in
+                ForEach(cards) { card in
+                    Button {
+                        storedCardID = card.id.uuidString
+                    } label: {
                         Label {
-                            Text(card.name)
+                            Text("\(card.name) · \(card.currencyCode)")
                             Text(balance(of: card))
                         } icon: {
-                            Image.app("circle.fill")
-                                .foregroundStyle(card.tint.background)
+                            if card.id == target.id {
+                                Image.app("checkmark")
+                            }
                         }
-                        .tag(card.id)
                     }
-                } label: {
-                    Text("Log again to")
                 }
-                .pickerStyle(.inline)
             } label: {
                 HStack(spacing: 6) {
                     Circle()
@@ -128,25 +161,17 @@ struct QuickLogSection: View {
                         .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
                         .foregroundStyle(Palette.ink)
                         .lineLimit(1)
-                    Image.app("chevron.down")
+                    Image.app("chevron.up.chevron.down")
                         .font(.caption)
                         .foregroundStyle(Palette.iron)
                         .accessibilityHidden(true)
                 }
                 .padding(.horizontal, 10)
                 .frame(minHeight: Metrics.minTapTarget)
-                .contentShape(.capsule)
+                .contentShape(.rect)
             }
             .accessibilityLabel(Text("Log again to \(target.name)"))
             .accessibilityHint(Text("Changes the card Log again saves to"))
-        }
-    }
-
-    private func selection(default id: Card.ID) -> Binding<Card.ID> {
-        Binding {
-            id
-        } set: { newValue in
-            storedCardID = newValue.uuidString
         }
     }
 
@@ -158,7 +183,7 @@ struct QuickLogSection: View {
         let amount = payment.amount.formatted(locale: locale)
         let alternatives = store.quickLogAlternatives(for: item, excluding: target.id)
         return Button {
-            store.quickLog(payment, to: target.id)
+            store.quickLog(payment, to: target.id, allowTracked: store.quickLogCards.count <= 1)
         } label: {
             HStack(spacing: 8) {
                 Image.app(store.categorySymbol(payment.category))
