@@ -31,6 +31,9 @@ struct SnapReceiptSheet: View {
     @State private var cardID: Card.ID?
     @State private var isSaving = false
     @State private var saveFailure: String?
+    @State private var reviewedAmount = false
+    @State private var reviewedDate = false
+    @State private var duplicateConfirmed = false
 
     @FocusState private var isMerchantFocused: Bool
     @FocusState private var isTotalFocused: Bool
@@ -89,14 +92,33 @@ struct SnapReceiptSheet: View {
                             TextField("Total (\(currencyCode))", value: $total, format: .number)
                                 .keyboardType(CurrencyInfo.fractionDigits(for: currencyCode) == 0 ? .numberPad : .decimalPad)
                                 .focused($isTotalFocused)
-                            if !reading.isTotalConfident {
+                            if !reading.isTotalConfident || currencyNeedsReview {
                                 Text("Check this")
                                     .font(.caption)
                                     .foregroundStyle(Palette.careText)
                             }
                         }
                         .listRowBackground(reading.isTotalConfident ? nil : Palette.care.opacity(0.12))
-                        DatePicker("When", selection: Binding(get: { date }, set: { date = $0; hasSelectedDate = true }), in: ...store.now, displayedComponents: .date)
+                        if let code = reading.currencyCode, code != currencyCode {
+                            Text("Receipt currency: \(code). Choose a matching card or enter the amount actually charged in \(currencyCode).")
+                                .font(.rowDetail)
+                                .foregroundStyle(Palette.careText)
+                        } else if reading.currencyIsAmbiguous {
+                            Text("Receipt currency is unclear. Check the card and amount.")
+                                .font(.rowDetail)
+                                .foregroundStyle(Palette.careText)
+                        }
+                        if !reading.isTotalConfident || currencyNeedsReview {
+                            Toggle("I checked the amount and currency", isOn: $reviewedAmount)
+                        }
+                        DatePicker("When", selection: Binding(get: { date }, set: { date = $0; hasSelectedDate = true; reviewedDate = false }), in: ...store.now, displayedComponents: .date)
+                        if reading.dateIsAmbiguous {
+                            Toggle("I checked the receipt date", isOn: $reviewedDate)
+                        }
+                        if possibleDuplicate {
+                            Toggle("Save anyway — possible duplicate", isOn: $duplicateConfirmed)
+                                .foregroundStyle(Palette.careText)
+                        }
                         Picker("What for", selection: $category) {
                             ForEach(store.categories(isIncome: false)) { category in
                                 Label { Text(store.categoryName(category)) } icon: { Image.app(store.categorySymbol(category)) }
@@ -117,7 +139,7 @@ struct SnapReceiptSheet: View {
             }
             .safeAreaBar(edge: .bottom) {
                 if purchases.isPro, reading != nil, !isReading {
-                    PrimaryActionButton("Save payment", isEnabled: checkedTotal != nil && selectedCard != nil && !store.isWriteBlocked && !isSaving, action: save)
+                    PrimaryActionButton("Save payment", isEnabled: canSaveReceipt && !isSaving, action: save)
                         .padding(.horizontal)
                         .padding(.bottom, 8)
                 }
@@ -141,6 +163,10 @@ struct SnapReceiptSheet: View {
             .onChange(of: store.startOfToday) {
                 if !hasSelectedDate { date = store.now }
             }
+            .onChange(of: total) { reviewedAmount = false; duplicateConfirmed = false }
+            .onChange(of: cardID) { reviewedAmount = false; duplicateConfirmed = false; if reading != nil { total = nil } }
+            .onChange(of: date) { duplicateConfirmed = false }
+            .onChange(of: merchant) { duplicateConfirmed = false }
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
                 photoItem = nil
@@ -180,6 +206,29 @@ struct SnapReceiptSheet: View {
         return money
     }
 
+    private var currencyNeedsReview: Bool {
+        guard let reading else { return false }
+        return reading.currencyIsAmbiguous || (reading.currencyCode.map { $0 != currencyCode } ?? false)
+    }
+
+    private var possibleDuplicate: Bool {
+        guard let amount = checkedTotal, let card = selectedCard else { return false }
+        let note = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
+        return store.payments.contains {
+            $0.kind == .moneyOut && $0.cardID == card.id && $0.amount == amount
+                && store.calendar.isDate($0.date, inSameDayAs: date)
+                && $0.note.trimmingCharacters(in: .whitespacesAndNewlines).localizedCaseInsensitiveCompare(note) == .orderedSame
+        }
+    }
+
+    private var canSaveReceipt: Bool {
+        guard let reading, checkedTotal != nil, selectedCard != nil, !store.isWriteBlocked,
+              !isReading else { return false }
+        return (reading.isTotalConfident && !currencyNeedsReview || reviewedAmount)
+            && (!reading.dateIsAmbiguous || reviewedDate)
+            && (!possibleDuplicate || duplicateConfirmed)
+    }
+
     private func requestCamera() {
         guard UIImagePickerController.isSourceTypeAvailable(.camera) else { return }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -206,6 +255,11 @@ struct SnapReceiptSheet: View {
     private func beginScan(_ load: @escaping @MainActor () async throws -> Data?) {
         cancelScan()
         let token = scanGeneration
+        reviewedAmount = false
+        reviewedDate = false
+        duplicateConfirmed = false
+        hasSelectedDate = false
+        date = store.refreshTransactionClock()
         scanState = .reading(token)
         scanTask = Task {
             do {
@@ -233,9 +287,12 @@ struct SnapReceiptSheet: View {
             withAnimation(.appSmooth) {
                 scanState.finish(token: token, result: .ready(result))
                 merchant = result.merchant ?? ""
-                total = result.total.map { Money(minorUnits: $0, currencyCode: code).decimalValue }
-                category = SpokenPaymentParser.guessCategory(for: merchant.lowercased())
-                if category == .other { category = .groceries }
+                total = result.currencyCode.map { $0 != code } == true ? nil : result.total.map { Money(minorUnits: $0, currencyCode: code).decimalValue }
+                if let receiptDate = result.date {
+                    date = receiptDate
+                    hasSelectedDate = true
+                }
+                category = ReceiptParser.suggestedCategory(merchant: merchant)
             }
         } catch is ProAccessError {
             guard !Task.isCancelled, scanGeneration == token else { return }
@@ -261,8 +318,9 @@ struct SnapReceiptSheet: View {
             scanState = .idle
             return
         }
-        guard let amount = checkedTotal, let cardID = selectedCard?.id else { return }
         let instant = store.refreshTransactionClock()
+        if !hasSelectedDate { date = instant }
+        guard canSaveReceipt, let amount = checkedTotal, let cardID = selectedCard?.id else { return }
         let payment = Payment(
             amount: amount,
             category: category,
