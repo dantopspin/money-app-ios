@@ -10,6 +10,7 @@ struct HistoryView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var searchText = ""
     @State private var tokens: [HistoryToken] = []
     @State private var filter: HistoryFilter = .all
@@ -146,6 +147,16 @@ struct HistoryView: View {
                 }
                 .haptic(.impact(weight: .medium), trigger: deletedCount)
                 .haptic(.selection, trigger: jumpedDay)
+                .onChange(of: router.tabRetapEvent) { _, event in
+                    guard event?.tab == .history else { return }
+                    if destination != nil {
+                        destination = nil
+                    } else if let top = sections.first?.day {
+                        withAnimation(reduceMotion ? nil : .appSmooth) {
+                            proxy.scrollTo(top, anchor: .top)
+                        }
+                    }
+                }
             }
         }
     }

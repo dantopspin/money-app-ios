@@ -19,7 +19,7 @@ struct SubscriptionSection: View {
                 }
             } else {
                 NavigationLink {
-                    ProPlansView()
+                    ProPlansView().nativeInteractivePop()
                 } label: {
                     Label { Text("See Pro plans") } icon: { Image.app("sparkles") }
                 }

@@ -65,7 +65,13 @@ struct MainTabView: View {
                 }
                 // Settings is a full page: no tab bar under it, as on the board.
                 if !isSettingsShown {
-                    AppTabBar(selection: $router.selectedTab, isAddMenuOpen: menuBinding, saves: saveCount, entranceSettled: entranceSettled) { mode in
+                    AppTabBar(
+                        selection: $router.selectedTab,
+                        isAddMenuOpen: menuBinding,
+                        saves: saveCount,
+                        entranceSettled: entranceSettled,
+                        onRetap: { router.handleTabTap($0) }
+                    ) { mode in
                         switch mode {
                         case .type: router.presentAdd()
                         case .say: router.presentVoice()

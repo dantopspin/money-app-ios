@@ -39,7 +39,7 @@ struct SnapReceiptSheet: View {
             Form {
                 if !purchases.isPro {
                     Section {
-                        NavigationLink { ProPlansView() } label: { Text("Unlock Snap with Pro") }
+                        NavigationLink { ProPlansView().nativeInteractivePop() } label: { Text("Unlock Snap with Pro") }
                     }
                 } else {
                 Section {

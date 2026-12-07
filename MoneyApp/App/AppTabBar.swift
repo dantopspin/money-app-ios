@@ -10,6 +10,7 @@ struct AppTabBar: View {
     /// the save went where the sheet came from.
     var saves = 0
     var entranceSettled = true
+    var onRetap: @MainActor (AppTab) -> Void = { _ in }
     let onPick: @MainActor (CaptureMode) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -38,6 +39,8 @@ struct AppTabBar: View {
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: 54)
                 .koppiFunctionalSurface()
+                // Spring animation stays strictly on the active tab pill, never on tab content.
+                .animation(reduceMotion ? nil : .appSnappy, value: selection)
 
                 // The menu hangs above the + as an overlay, so the tab pill keeps its size.
                 plusButton
@@ -58,14 +61,21 @@ struct AppTabBar: View {
         }
         .containerHorizontalMargins()
         .animation(reduceMotion ? nil : .appMorph, value: isAddMenuOpen)
-        .animation(reduceMotion ? nil : .appSnappy, value: selection)
     }
 
     private func tabButton(_ item: (tab: AppTab, title: LocalizedStringResource, icon: String)) -> some View {
         let isSelected = selection == item.tab
         return Button {
-            selection = item.tab
             isAddMenuOpen = false
+            if isSelected {
+                onRetap(item.tab)
+            } else {
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    selection = item.tab
+                }
+            }
         } label: {
             let labelLayout = dynamicTypeSize.isAccessibilitySize || horizontalSizeClass == .regular ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 2))
             labelLayout {
