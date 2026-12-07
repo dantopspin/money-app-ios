@@ -11,7 +11,6 @@ struct AppTabBar: View {
     var saves = 0
     var entranceSettled = true
     var onRetap: @MainActor (AppTab) -> Void = { _ in }
-    let onPick: @MainActor (CaptureMode) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -42,21 +41,7 @@ struct AppTabBar: View {
                 // Spring animation stays strictly on the active tab pill, never on tab content.
                 .animation(reduceMotion ? nil : .appSnappy, value: selection)
 
-                // The menu hangs above the + as an overlay, so the tab pill keeps its size.
                 plusButton
-                    .overlay(alignment: .bottomTrailing) {
-                        // The solid close button is not a glass morph source. The menu
-                        // owns its translucent material independently.
-                        if isAddMenuOpen {
-                            AddMenuItems(glass: glass) { mode in
-                                isAddMenuOpen = false
-                                onPick(mode)
-                            }
-                            .fixedSize()
-                            .padding(.bottom, 54 + 12)
-                            .transition(reduceMotion ? .opacity : .offset(y: 8).combined(with: .opacity))
-                        }
-                    }
             }
         }
         .containerHorizontalMargins()
