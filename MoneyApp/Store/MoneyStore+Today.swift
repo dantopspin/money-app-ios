@@ -39,6 +39,7 @@ extension MoneyStore {
     /// one-tap action has no sheet to show a problem in.
     @discardableResult
     func quickLog(_ template: Payment, to cardID: Card.ID, allowTracked: Bool = false) -> Bool {
+        refreshTransactionClock()
         guard let target = card(id: cardID), (allowTracked || target.isSpendable),
               target.currencyCode == template.amount.currencyCode else {
             post(.paymentNeedsMatchingCard)

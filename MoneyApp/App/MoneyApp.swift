@@ -1,5 +1,6 @@
 import SwiftUI
 import TipKit
+import UIKit
 
 @main
 struct MoneyApp: App {
@@ -21,7 +22,27 @@ struct MoneyApp: App {
                 .environment(purchases)
                 // The first thing that happens, before anything is shown: a payday
                 // may have passed while the app was closed.
-                .task { store.rollCyclesIfNeeded() }
+                .task { store.refreshLiveClock(force: true) }
+                .task(id: scenePhase) {
+                    guard scenePhase == .active else { return }
+                    while !Task.isCancelled {
+                        do { try await Task.sleep(for: .seconds(30)) } catch { return }
+                        guard !Task.isCancelled else { return }
+                        let previousDay = store.startOfToday
+                        store.refreshLiveClock()
+                        if store.startOfToday != previousDay { store.publishWidgetSnapshot() }
+                    }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                    guard scenePhase == .active else { return }
+                    store.refreshLiveClock(force: true)
+                    store.publishWidgetSnapshot()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+                    guard scenePhase == .active else { return }
+                    store.refreshLiveClock()
+                    store.publishWidgetSnapshot()
+                }
                 .task { await purchases.load() }
                 .task { ScreenshotMode.apply(to: router) }
                 .tint(Palette.violetText)
@@ -32,9 +53,8 @@ struct MoneyApp: App {
                 router.sceneDidBecomeActive()
                 // A new day means a new daily number, and a payday that passed
                 // while the app was shut means a new cycle.
-                store.now = .now
                 store.retryLoad()
-                store.rollCyclesIfNeeded()
+                store.refreshLiveClock(force: true)
                 Task {
                     await purchases.refreshEntitlements()
                     await store.refreshRates()

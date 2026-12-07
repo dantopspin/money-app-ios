@@ -56,6 +56,35 @@ final class MoneyStore {
     var now: Date { didSet { revision &+= 1 } }
     var calendar: Calendar { didSet { revision &+= 1 } }
 
+    /// Only the process-wide store follows wall time; fixtures retain their injected clock.
+    @ObservationIgnored var liveClock: (() -> Date)?
+
+    /// Refresh calendar-dependent state without invalidating every cache on a timer tick.
+    @discardableResult
+    func refreshLiveClock(force: Bool = false) -> Date {
+        guard let liveClock else { return now }
+        let instant = liveClock()
+        let currentCalendar = Calendar.current
+        let changedCalendar = calendar != currentCalendar
+        let changedDay = !currentCalendar.isDate(now, inSameDayAs: instant)
+        let crossedCycle = now < plan.end && instant >= plan.end
+        if changedCalendar { calendar = currentCalendar }
+        if force || changedCalendar || changedDay || crossedCycle {
+            if now != instant { now = instant }
+            _ = rollCyclesIfNeeded()
+        }
+        return instant
+    }
+
+    /// Called at a mutation boundary, not during a view's body. Existing edits/imports
+    /// keep their own dates; now is refreshed for validations and cycle calculations.
+    @discardableResult
+    func refreshTransactionClock() -> Date {
+        let instant = refreshLiveClock()
+        if now != instant { now = instant }
+        return instant
+    }
+
     /// Bumped when anything the derived numbers read changes. Views re-read
     /// `allowance`, `forecast` and balances many times per change (every key press
     /// in Add); with this they're worked out once per change instead.
@@ -116,7 +145,11 @@ final class MoneyStore {
 
     /// The app's one store. Siri and Shortcuts intents run in the app process
     /// and use the same instance, so the screen updates as they save.
-    static let shared = MoneyStore.launch()
+    static let shared: MoneyStore = {
+        let store = MoneyStore.launch()
+        store.liveClock = { .now }
+        return store
+    }()
 
     /// Saved data if there is any, the sample month on a first run, and an empty
     /// store when a file was there but could not be read.

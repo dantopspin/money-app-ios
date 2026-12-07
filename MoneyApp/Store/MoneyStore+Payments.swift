@@ -8,6 +8,7 @@ extension MoneyStore {
     /// `Metrics.quickLogUndoWindow` instead of the usual "Saved …".
     @discardableResult
     func save(_ payment: Payment, isQuickLog: Bool = false) -> Bool {
+        refreshTransactionClock()
         saveProblem = isWriteBlocked ? .unavailable : .cardOrCurrency
         guard var payment = validatedPayment(payment) else { return false }
         let old = payments.first(where: { $0.id == payment.id })
@@ -97,6 +98,7 @@ extension MoneyStore {
 
     @discardableResult
     func logPaydayIncome(cardID: Card.ID, amount: Money) -> Bool {
+        refreshTransactionClock()
         guard paydayIncomeSuggestion != nil, amount.minorUnits > 0,
               let card = card(id: cardID), card.isSpendable, card.currencyCode == amount.currencyCode else { return false }
         guard save(Payment(kind: .moneyIn, amount: amount, category: .income, cardID: cardID, note: String(localized: "Payday"), date: now)) else { return false }
@@ -192,6 +194,7 @@ extension MoneyStore {
 
     /// Swipe right in History: copy a payment to now.
     func duplicate(_ payment: Payment) {
+        refreshTransactionClock()
         let copy = Payment(
             kind: payment.kind,
             amount: payment.amount,
@@ -251,6 +254,7 @@ extension MoneyStore {
 
     @discardableResult
     func markPaid(_ bill: Bill) -> Bool {
+        refreshTransactionClock()
         guard !isWriteBlocked else { return false }
         guard let index = bills.firstIndex(where: { $0.id == bill.id }), !bills[index].isPaid, bills[index].dueDate < plan.end else { return false }
         let current = bills[index]
@@ -272,6 +276,7 @@ extension MoneyStore {
     /// next due one period from now.
     @discardableResult
     func saveSpoken(_ items: [SpokenPayment], cardID: Card.ID) -> Bool {
+        refreshTransactionClock()
         // Said out loud, an amount is in the currency of the card it goes on.
         guard !isWriteBlocked, let code = card(id: cardID)?.currencyCode, !items.isEmpty,
               items.allSatisfy({ $0.minorUnits > 0 && $0.kind != .move }),
@@ -299,6 +304,7 @@ extension MoneyStore {
     /// Siri / Shortcuts: a payment caught from Apple Pay waits in the Check list.
     @discardableResult
     func catchPayment(amount: Money, merchant: String) -> Bool {
+        refreshTransactionClock()
         guard !isWriteBlocked, amount.minorUnits > 0 else { return false }
         let matchingDefault = defaultCard.flatMap { $0.currencyCode == amount.currencyCode ? $0 : nil }
         guard let cardID = (

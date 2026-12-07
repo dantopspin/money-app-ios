@@ -25,6 +25,7 @@ struct SnapReceiptSheet: View {
     @State private var merchant = ""
     @State private var total: Decimal?
     @State private var date: Date = .now
+    @State private var hasSelectedDate = false
     @State private var category: SpendCategory = .groceries
     @State private var savedTicks = 0
     @State private var cardID: Card.ID?
@@ -95,7 +96,7 @@ struct SnapReceiptSheet: View {
                             }
                         }
                         .listRowBackground(reading.isTotalConfident ? nil : Palette.care.opacity(0.12))
-                        DatePicker("When", selection: $date, in: ...store.now, displayedComponents: .date)
+                        DatePicker("When", selection: Binding(get: { date }, set: { date = $0; hasSelectedDate = true }), in: ...store.now, displayedComponents: .date)
                         Picker("What for", selection: $category) {
                             ForEach(store.categories(isIncome: false)) { category in
                                 Label { Text(store.categoryName(category)) } icon: { Image.app(store.categorySymbol(category)) }
@@ -128,7 +129,7 @@ struct SnapReceiptSheet: View {
                 .ignoresSafeArea()
             }
             .task {
-                date = store.now
+                if !hasSelectedDate { date = store.refreshTransactionClock() }
                 await purchases.refreshEntitlements()
                 if cardID == nil { cardID = store.defaultCard?.id }
             }
@@ -136,6 +137,9 @@ struct SnapReceiptSheet: View {
                 Button("OK", role: .cancel) { saveFailure = nil }
             } message: {
                 Text(saveFailure ?? "")
+            }
+            .onChange(of: store.startOfToday) {
+                if !hasSelectedDate { date = store.now }
             }
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
@@ -258,12 +262,13 @@ struct SnapReceiptSheet: View {
             return
         }
         guard let amount = checkedTotal, let cardID = selectedCard?.id else { return }
+        let instant = store.refreshTransactionClock()
         let payment = Payment(
             amount: amount,
             category: category,
             cardID: cardID,
             note: merchant.trimmingCharacters(in: .whitespaces),
-            date: date
+            date: hasSelectedDate ? date : instant
         )
         guard store.save(payment) else {
             saveFailure = store.saveProblem.map { String(localized: $0.message) } ?? String(localized: "Check the card and amount, then try again.")

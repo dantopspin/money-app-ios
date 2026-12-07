@@ -58,6 +58,22 @@ final class AddPaymentModel {
     }
     var note: String
     var date: Date
+    private(set) var followsToday = true
+
+    func selectDate(_ value: Date) {
+        followsToday = false
+        date = value
+    }
+
+    func selectToday(_ value: Date) {
+        followsToday = !isEditing
+        date = value
+    }
+
+    func updateToday(_ value: Date) {
+        guard !isEditing, followsToday else { return }
+        date = value
+    }
     /// Set when editing an existing payment (or fixing a caught one).
     let editingID: UUID?
     let billID: Bill.ID?
@@ -114,7 +130,7 @@ final class AddPaymentModel {
         hasStarted = true
         if cardID == nil { cardID = store.defaultCard?.id }
         guard !isEditing else { return }
-        date = store.now
+        date = store.refreshTransactionClock()
         matchCurrency(currencyCode(in: store))
     }
 

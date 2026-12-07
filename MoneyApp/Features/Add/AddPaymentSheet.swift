@@ -144,7 +144,7 @@ struct AddPaymentSheet: View {
                 case .snap: SnapReceiptSheet { dismiss() }
                 case .date:
                     NavigationStack {
-                        DatePicker("When", selection: $model.date, displayedComponents: [.date])
+                        DatePicker("When", selection: Binding(get: { model.date }, set: { model.selectDate($0) }), displayedComponents: [.date])
                             .datePickerStyle(.graphical)
                             .padding(.horizontal)
                             .navigationTitle("When")
@@ -183,6 +183,7 @@ struct AddPaymentSheet: View {
         }
         .onChange(of: model.input) { selectedBillID = nil; updateTransferQuote() }
         .onChange(of: model.date) { selectedBillID = nil }
+        .onChange(of: store.startOfToday) { model.updateToday(store.now) }
         .onChange(of: store.rates) { updateTransferQuote() }
         .onChange(of: model.cardID) {
             selectedBillID = nil
@@ -243,8 +244,11 @@ struct AddPaymentSheet: View {
             : AnyLayout(HStackLayout(spacing: 8))
         return layout {
             Menu {
-                Button("Today") { model.date = store.now }
-                Button("Yesterday") { model.date = yesterday }
+                Button("Today") { model.selectToday(store.refreshTransactionClock()) }
+                Button("Yesterday") {
+                    let instant = store.refreshTransactionClock()
+                    model.selectDate(store.calendar.date(byAdding: .day, value: -1, to: instant) ?? instant)
+                }
                 Button("Another day…") { sheet = .date }
             } label: {
                 PillLabel(verbatim: dayLabel, systemImage: "clock", weight: .semibold, vertical: 12.25)
@@ -494,6 +498,7 @@ struct AddPaymentSheet: View {
     }
 
     private func save() {
+        model.updateToday(store.refreshTransactionClock())
         guard let payment = model.makePayment(currencyCode: currencyCode, destinationCurrency: destination?.currencyCode) else { return }
         // One transaction for every consequence, so they move together while the sheet
         // shrinks back into the +: the row rises into Today's payments, the number and
