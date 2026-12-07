@@ -1,4 +1,4 @@
-# App Review notes — Money 1.0
+# App Review notes — Koppi 1.0
 
 No login or developer account is required. Create a card, enter the balance and payday, add bills, and see the daily allowance. Choose Continue with Free on the subscription screen; manual logging, cards, budgets and the widget remain available.
 
@@ -16,4 +16,4 @@ Continue on the reminders introduction invokes the system notification permissio
 
 ## Submission configuration
 
-Before submitting, replace LegalLinks.productionDomain with the verified hosted privacy policy domain; set APP_STORE_ID to the numeric App Store Connect ID in build settings, verify the write-review link, and publish the same privacy URL in App Store Connect. Confirm live product pricing and absence of introductory offers in App Store Connect; Products.storekit is for local testing only. Confirm App Privacy disclosures against the release build, including exchange-rate network requests and speech recognition behavior. Verify manifests in an archive.
+Before submitting, enable GitHub Pages for dantopspin/koppi-legal and verify https://dantopspin.github.io/koppi-legal/privacy.html and https://dantopspin.github.io/koppi-legal/support.html return public HTTPS pages. Enter them in App Store Connect. Native offline Privacy, Terms and Help pages are in Settings. Support contact: Imagine Inc., 3762663087@qq.com. Set APP_STORE_ID to the numeric App Store Connect ID in build settings, verify the write-review link, and publish the same privacy URL in App Store Connect. Confirm live product pricing and absence of introductory offers in App Store Connect; Products.storekit is for local testing only. Confirm App Privacy disclosures against the release build, including exchange-rate network requests and speech recognition behavior. Verify manifests in an archive.
