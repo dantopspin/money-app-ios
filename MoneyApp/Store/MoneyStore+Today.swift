@@ -38,8 +38,8 @@ extension MoneyStore {
     /// in that currency, or saving is blocked) it says so above the tab bar, since a
     /// one-tap action has no sheet to show a problem in.
     @discardableResult
-    func quickLog(_ template: Payment, to cardID: Card.ID) -> Bool {
-        guard let target = card(id: cardID), target.isSpendable,
+    func quickLog(_ template: Payment, to cardID: Card.ID, allowTracked: Bool = false) -> Bool {
+        guard let target = card(id: cardID), (allowTracked || target.isSpendable),
               target.currencyCode == template.amount.currencyCode else {
             post(.paymentNeedsMatchingCard)
             return false
