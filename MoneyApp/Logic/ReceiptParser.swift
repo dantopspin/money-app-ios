@@ -61,10 +61,16 @@ enum ReceiptParser {
     }
 
     /// A complete numeric token, never a substring of a reference or another amount.
-    private static let numberPattern = #/(?<![\d.,\-−])(?:\d{1,3}(?:[ ,.\u{00A0}\u{202F}]\d{3})+|\d+)(?:[.,]\d{1,3})?(?![\d.,])/#
+    private static let numberPattern = #/(?:\d{1,3}(?:[ ,.\u{00A0}\u{202F}]\d{3})+|\d+)(?:[.,]\d{1,3})?(?![\d.,])/#
+
+    private static func hasNumericBoundary(_ line: String, _ start: String.Index) -> Bool {
+        guard start != line.startIndex else { return true }
+        let previous = line[line.index(before: start)]
+        return !previous.isNumber && !".,-−".contains(previous)
+    }
 
     static func amounts(in line: String, fractionDigits: Int) -> [Int] {
-        line.matches(of: numberPattern).compactMap { match in
+        line.matches(of: numberPattern).filter { hasNumericBoundary(line, $0.range.lowerBound) }.compactMap { match in
             let raw = String(match.output)
             guard raw.contains(".") || raw.contains(",") else { return nil }
             return minorUnits(raw, fractionDigits: fractionDigits)
@@ -73,7 +79,7 @@ enum ReceiptParser {
 
     private static func explicitAmounts(in line: String, fractionDigits: Int) -> [Int] {
         guard !line.contains("%"), !line.contains("/") else { return [] }
-        return line.matches(of: numberPattern).compactMap { minorUnits(String($0.output), fractionDigits: fractionDigits) }
+        return line.matches(of: numberPattern).filter { hasNumericBoundary(line, $0.range.lowerBound) }.compactMap { minorUnits(String($0.output), fractionDigits: fractionDigits) }
     }
 
     private static func standaloneAmount(_ line: String, fractionDigits: Int) -> Int? {
@@ -109,8 +115,8 @@ enum ReceiptParser {
     }
 
     private static func detectDate(_ lines: [String], calendar: Calendar, now: Date) -> (value: Date?, ambiguous: Bool) {
-        let iso = #/(?<!\d)(\d{4})[-./年](\d{1,2})[-./月](\d{1,2})(?:日)?(?!\d)/#
-        let local = #/(?<!\d)(\d{1,2})[-./](\d{1,2})[-./](\d{4})(?!\d)/#
+        let iso = #/(\d{4})[-./年](\d{1,2})[-./月](\d{1,2})(?:日)?(?!\d)/#
+        let local = #/(\d{1,2})[-./](\d{1,2})[-./](\d{4})(?!\d)/#
         var dates = Set<Date>()
         var ambiguous = false
         func add(_ y: Int?, _ m: Int?, _ d: Int?) {
@@ -123,8 +129,8 @@ enum ReceiptParser {
             dates.insert(value)
         }
         for line in lines {
-            for match in line.matches(of: iso) { add(Int(match.output.1), Int(match.output.2), Int(match.output.3)) }
-            for match in line.matches(of: local) {
+            for match in line.matches(of: iso) where hasNumericBoundary(line, match.range.lowerBound) { add(Int(match.output.1), Int(match.output.2), Int(match.output.3)) }
+            for match in line.matches(of: local) where hasNumericBoundary(line, match.range.lowerBound) {
                 guard let a = Int(match.output.1), let b = Int(match.output.2) else { continue }
                 if a <= 12 && b <= 12 && a != b { ambiguous = true; continue }
                 if a > 12 { add(Int(match.output.3), b, a) }
