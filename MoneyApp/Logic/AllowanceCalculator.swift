@@ -78,6 +78,37 @@ enum AllowanceCalculator {
         return DailyAllowance(dailyAmount: safeDaily, spentToday: everydayToday, daysLeft: days, tomorrowAmount: unresolved ? tomorrowAmount.map { min(0, $0) } : tomorrowAmount, isEstimate: unresolved)
     }
 
+    /// Remaining spendable pool at the start of `now`'s day (`L - K - S_before - B_unpaid`).
+    /// Returns `nil` when unvalued foreign-currency obligations are holding funds.
+    static func remainingPool(
+        plan: SpendingPlan,
+        payments: [Payment],
+        bills: [Bill],
+        now: Date,
+        calendar: Calendar,
+        rates: RateTable? = nil
+    ) -> Int? {
+        let today = calendar.startOfDay(for: now)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today
+        let inPlan = payments.filter { plan.contains($0.date) && $0.isSpending && $0.date < tomorrow }
+        let unresolved = inPlan.contains { $0.isConversionPending(planCurrency: plan.currencyCode) && rates?.convert($0.amount, to: plan.currencyCode) == nil }
+            || bills.contains { $0.dueDate < plan.end && ($0.paidOn.map { $0 >= today } ?? true) && $0.isValuationPending(planCurrency: plan.currencyCode) && rates?.convert($0.amount, to: plan.currencyCode) == nil }
+        guard !unresolved else { return nil }
+        let hold = max(0, plan.spendable)
+        let spentBefore = inPlan
+            .filter { $0.date < today }
+            .map { $0.allowanceUnits(in: plan.currencyCode, rates: rates, unresolvedHold: hold) }
+            .clampedSum
+        let unpaidAtStartOfDay = bills
+            .filter { $0.dueDate < plan.end }
+            .filter { bill in
+                guard let paidOn = bill.paidOn else { return true }
+                return paidOn >= today
+            }
+            .reduce(0) { $0.addingClamped($1.reservedUnits(in: plan.currencyCode, rates: rates, unresolvedHold: hold)) }
+        return plan.spendable.subtractingClamped(spentBefore).subtractingClamped(unpaidAtStartOfDay)
+    }
+
     /// A, rounded half away from zero to the nearest minor unit
     /// (the spec's worked example: £700 ÷ 13 = £53.85).
     static func dailyAmount(limit: Int, spentBefore: Int, unpaidBills: Int, daysLeft: Int) -> Int {

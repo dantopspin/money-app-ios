@@ -10,7 +10,12 @@ struct NetWorth: Equatable, Sendable {
     /// Items in other currencies with no rate available, so not counted.
     let skippedOtherCurrency: Int
 
-    var total: Int { cards + things + owedToYou - youOwe }
+    var total: Int {
+        cards
+            .addingClamped(things)
+            .addingClamped(owedToYou)
+            .subtractingClamped(youOwe)
+    }
 
     /// Other currencies go through `convert` (today's rate); ones it can't convert are skipped and counted.
     static func compute(
@@ -23,12 +28,12 @@ struct NetWorth: Equatable, Sendable {
         var skipped = 0
         func sum(_ amounts: [Money]) -> Int {
             amounts.reduce(0) { total, money in
-                if money.currencyCode == currencyCode { return total + money.minorUnits }
+                if money.currencyCode == currencyCode { return total.addingClamped(money.minorUnits) }
                 guard let converted = convert(money), converted.currencyCode == currencyCode else {
                     skipped += 1
                     return total
                 }
-                return total + converted.minorUnits
+                return total.addingClamped(converted.minorUnits)
             }
         }
         let open = debts.filter(\.isOpen)

@@ -32,10 +32,19 @@ struct CatchApplePayIntent: AppIntent {
     }
 
     @MainActor
+    static func isReady(
+        in store: MoneyStore,
+        hasFinishedOnboarding: Bool = UserDefaults.standard.bool(forKey: "hasFinishedOnboarding")
+    ) -> Bool {
+        hasFinishedOnboarding && !store.isWriteBlocked && !store.cards.isEmpty
+    }
+
+    @MainActor
     func perform() async throws -> some IntentResult {
         try await Self.authorizeCapture()
         let store = MoneyStore.shared
         guard !store.isWriteBlocked else { throw CocoaError(.fileWriteUnknown) }
+        guard Self.isReady(in: store) else { throw CocoaError(.featureUnsupported) }
         store.now = .now
         store.rollCyclesIfNeeded()
         guard amount.isFinite, amount > 0 else { throw CocoaError(.validationMissingMandatoryProperty) }

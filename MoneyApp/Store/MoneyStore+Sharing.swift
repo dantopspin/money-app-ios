@@ -5,10 +5,10 @@ extension MoneyStore {
     /// Upload this phone's changes, then bring in everyone else's.
     /// Safe to call often: overlapping calls are dropped and nothing is sent when nothing changed.
     func syncSharedPlan() async {
-        guard !isWriteBlocked, sharing.isActive, sharing.beginSync() else { return }
+        guard SharedPlanService.isFeatureEnabled, !isWriteBlocked, sharing.isActive, sharing.beginSync() else { return }
         var runsAgain = true
         while runsAgain {
-            runsAgain = await syncOnce() && !isWriteBlocked && sharing.isActive && sharing.beginSync()
+            runsAgain = await syncOnce() && SharedPlanService.isFeatureEnabled && !isWriteBlocked && sharing.isActive && sharing.beginSync()
         }
     }
 
