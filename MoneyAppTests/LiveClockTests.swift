@@ -45,7 +45,8 @@ struct LiveClockTests {
         let nextDay = try #require(store.calendar.date(byAdding: .day, value: 1, to: store.calendar.startOfDay(for: store.now)))
         let instant = nextDay.addingTimeInterval(600)
         store.liveClock = { instant }
-        let card = try #require(store.cards.first(where: \.isSpendable))
+        let spendable = store.cards.first { $0.isSpendable }
+        let card = try #require(spendable)
         let template = Payment(amount: Money(minorUnits: 100, currencyCode: card.currencyCode), category: .groceries, cardID: card.id)
         #expect(store.quickLog(template, to: card.id))
         #expect(store.startOfToday == nextDay)
