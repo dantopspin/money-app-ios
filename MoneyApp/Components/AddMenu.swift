@@ -18,33 +18,36 @@ struct AddMenuItems: View {
     @AccessibilityFocusState private var focused: CaptureMode?
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 12) {
-            ForEach(modes) { mode in
-                Button {
-                    onPick(mode)
-                } label: {
-                    HStack(spacing: 12) {
-                        Text(mode == .snap && !purchases.isPro ? "Snap it · Pro" : mode.title)
-                            .font(.rowTitle)
-                            .foregroundStyle(Palette.ink)
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 50)
-                            .fixedSize()
-                            .koppiFunctionalSurface(interactive: true)
-                        Image.app(mode.systemImage)
-                            .font(.title3)
-                            .foregroundStyle(mode == .type ? Palette.inkInverse : Palette.ink)
-                            .frame(width: 50, height: 50)
-                            .background {
-                                if mode == .type { Circle().fill(Palette.violetText) }
-                            }
-                            .padding(.horizontal, 6)
-                            .modifier(AddMenuIconSurface(glass: glass, mode: mode, staticSurface: reduceMotion || reduceTransparency || dynamicTypeSize.isAccessibilitySize))
-                            .accessibilityHidden(true)
+        GlassEffectContainer(spacing: 8) {
+            VStack(alignment: .trailing, spacing: 12) {
+                ForEach(modes) { mode in
+                    Button {
+                        onPick(mode)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Text(mode == .snap && !purchases.isPro ? "Snap it · Pro" : mode.title)
+                                .font(.rowTitle)
+                                .foregroundStyle(Palette.ink)
+                                .lineLimit(1)
+                                .padding(.horizontal, 16)
+                                .frame(minHeight: 50)
+                                .fixedSize()
+                                .koppiFunctionalSurface(interactive: true)
+                            Image.app(mode.systemImage)
+                                .font(.title3)
+                                .foregroundStyle(mode == .type ? Palette.inkInverse : Palette.ink)
+                                .frame(width: 50, height: 50)
+                                .background {
+                                    if mode == .type { Circle().fill(Palette.violetText) }
+                                }
+                                .padding(.horizontal, 6)
+                                .modifier(AddMenuIconSurface(glass: glass, mode: mode, staticSurface: reduceMotion || reduceTransparency || dynamicTypeSize.isAccessibilitySize))
+                                .accessibilityHidden(true)
+                        }
                     }
+                    .buttonStyle(.pressable)
+                    .accessibilityFocused($focused, equals: mode)
                 }
-                .buttonStyle(.pressable)
-                .accessibilityFocused($focused, equals: mode)
             }
         }
         .onAppear { focused = .type }

@@ -23,6 +23,7 @@ struct MainTabView: View {
     private var entranceSettled: Bool { presentation.isSettled }
     /// The floating bar's measured height; seed the standard compact size.
     @State private var barHeight: CGFloat = 54
+    @Namespace private var addMenuGlass
 
     var body: some View {
         @Bindable var router = router
@@ -58,6 +59,21 @@ struct MainTabView: View {
         }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
+                if !isSettingsShown, isAddMenuOpen {
+                    AddMenuItems(glass: addMenuGlass) { mode in
+                        isAddMenuOpen = false
+                        switch mode {
+                        case .type: router.presentAdd()
+                        case .say: router.presentVoice()
+                        case .snap: router.presentSnap()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .containerHorizontalMargins()
+                    .padding(.bottom, 4)
+                    .transition(reduceMotion ? .opacity : .offset(y: 8).combined(with: .opacity))
+                }
+
                 switch BottomAccessory.resolve(menuOpen: isAddMenuOpen, undo: store.lastChange, notice: store.notice) {
                 case .none: EmptyView()
                 case .undo: UndoAccessory().accessoryCapsule()
@@ -71,13 +87,7 @@ struct MainTabView: View {
                         saves: saveCount,
                         entranceSettled: entranceSettled,
                         onRetap: { router.handleTabTap($0) }
-                    ) { mode in
-                        switch mode {
-                        case .type: router.presentAdd()
-                        case .say: router.presentVoice()
-                        case .snap: router.presentSnap()
-                        }
-                    }
+                    )
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                     // Under the tour's dimmer: the tour is modal, so the bar can't be used.
                     .opacity(router.isTouring ? 0.3 : 1)
@@ -89,6 +99,7 @@ struct MainTabView: View {
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
                 }
             }
+            .animation(reduceMotion ? nil : .appMorph, value: isAddMenuOpen)
             .animation(reduceMotion ? nil : .appSmooth, value: isSettingsShown)
             .animation(reduceMotion ? nil : .appSmooth, value: store.lastChange != nil || store.notice != nil)
         }
