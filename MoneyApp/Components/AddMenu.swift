@@ -18,7 +18,6 @@ struct AddMenuItems: View {
     @AccessibilityFocusState private var focused: CaptureMode?
 
     var body: some View {
-        GlassEffectContainer(spacing: 16) {
         VStack(alignment: .trailing, spacing: 12) {
             ForEach(modes) { mode in
                 Button {
@@ -30,7 +29,7 @@ struct AddMenuItems: View {
                             .foregroundStyle(Palette.ink)
                             .padding(.horizontal, 16)
                             .frame(minHeight: 50)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .fixedSize()
                             .koppiFunctionalSurface(interactive: true)
                         Image.app(mode.systemImage)
                             .font(.title3)
@@ -47,7 +46,6 @@ struct AddMenuItems: View {
                 .buttonStyle(.pressable)
                 .accessibilityFocused($focused, equals: mode)
             }
-        }
         }
         .onAppear { focused = .type }
         .accessibilityElement(children: .contain)

@@ -25,10 +25,12 @@ struct RemindersSection: View {
                 Label { Text("Bills due tomorrow") } icon: { Image.app("calendar.badge.clock") }
                     .labelStyle(.settingsRow)
             }
+            .disabled(isAllowed != true)
             Toggle(isOn: $remindMorning) {
                 Label { Text("Morning number") } icon: { Image.app("sun.max") }
                     .labelStyle(.settingsRow)
             }
+            .disabled(isAllowed != true)
         } header: {
             SettingsHeader("Reminders")
         } footer: {
@@ -43,7 +45,7 @@ struct RemindersSection: View {
 
     private var footer: LocalizedStringResource {
         if isAllowed == false {
-            "Notifications are off for Money, so these won't arrive."
+            "Notifications are off for Koppi, so these won't arrive."
         } else {
             "The evening before a bill, and your number at 8 in the morning. Never ads."
         }
@@ -51,11 +53,17 @@ struct RemindersSection: View {
 
     /// Asks once; after a "Don't Allow", iOS only lets the person change it in Settings.
     private func turnOn() async {
-        if await Reminders.requestPermission() {
-            isAllowed = true
+        let status = await Reminders.authorizationStatus()
+        if status == .denied {
+            if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                openURL(url)
+            }
+            return
+        }
+        let granted = await Reminders.requestPermission()
+        isAllowed = granted
+        if granted {
             await Reminders.reschedule(for: store)
-        } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-            openURL(url)
         }
     }
 

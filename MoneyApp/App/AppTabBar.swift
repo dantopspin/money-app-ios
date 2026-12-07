@@ -24,8 +24,8 @@ struct AppTabBar: View {
     ]
 
     var body: some View {
-        GlassEffectContainer(spacing: 12) {
-            let stacked = dynamicTypeSize.isAccessibilitySize || horizontalSizeClass == .regular
+        GlassEffectContainer(spacing: 8) {
+            let stacked = dynamicTypeSize.isAccessibilitySize
             let layout = stacked ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
             layout {
                 let tabLayout = stacked ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
@@ -49,7 +49,7 @@ struct AppTabBar: View {
                                 isAddMenuOpen = false
                                 onPick(mode)
                             }
-                            .fixedSize(horizontal: false, vertical: true)
+                            .fixedSize()
                             .padding(.bottom, 54 + 12)
                             .transition(reduceMotion ? .opacity : .offset(y: 8).combined(with: .opacity))
                         }

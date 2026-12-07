@@ -4,20 +4,15 @@ import SwiftUI
 /// Due tomorrow reads in orange. Swipe right, long-press or VoiceOver's action marks it paid.
 struct PlanBillRow: View {
     let bill: Bill
+    var onEdit: ((Bill) -> Void)? = nil
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The edit sheet or the stop question. One value, so only one can be open.
-    @State private var presented: Presented?
-
-    private enum Presented: Identifiable {
-        case edit, stop
-        var id: Self { self }
-    }
+    @State private var confirmingStop = false
 
     var body: some View {
-        Button { if bill.seriesClosed != true { presented = .edit } } label: {
+        Button { if bill.seriesClosed != true { onEdit?(bill) } } label: {
             let layout = dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                 : AnyLayout(HStackLayout(spacing: Metrics.rowSpacing))
@@ -52,7 +47,7 @@ struct PlanBillRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .allowsHitTesting(bill.seriesClosed != true)
+        .disabled(bill.seriesClosed == true)
         .frame(minHeight: Metrics.minTapTarget)
         .contentShape(.rect)
         // Opaque, so the swipe reveals the action behind the row, not the card.
@@ -69,8 +64,8 @@ struct PlanBillRow: View {
         }
         .contextMenu {
             if bill.seriesClosed != true {
-                Button("Edit future bills") { presented = .edit }
-                Button("Stop recurring bill", role: .destructive) { presented = .stop }
+                Button("Edit future bills") { onEdit?(bill) }
+                Button("Stop recurring bill", role: .destructive) { confirmingStop = true }
             }
             if !bill.isPaid {
                 Button { markPaid() } label: {
@@ -78,16 +73,17 @@ struct PlanBillRow: View {
                 }
             }
         }
-        .sheet(item: Binding { presented == .edit ? presented : nil } set: { presented = $0 }) { _ in
-            AddBillSheet(editing: bill, nextDue: store.nextEditableDue(for: bill))
-        }
-        .confirmationDialog("Stop future bills?", isPresented: Binding { presented == .stop } set: { if !$0 { presented = nil } }, titleVisibility: .visible) {
+        .confirmationDialog("Stop future bills?", isPresented: $confirmingStop, titleVisibility: .visible) {
             Button("Stop future bills", role: .destructive) { _ = store.stopBillSeries(bill) }
         } message: {
             Text("Paid and overdue bills will be kept. Future unpaid bills will be removed.")
         }
         .accessibilityElement(children: .combine)
-        .accessibilityAction(named: Text("Mark paid")) { markPaid() }
+        .accessibilityActions {
+            if store.canMarkPaid(bill) {
+                Button("Mark paid", action: markPaid)
+            }
+        }
     }
 
     private var days: Int {
@@ -99,7 +95,7 @@ struct PlanBillRow: View {
     /// "Tomorrow · Tue 1 Dec", "Mon 7 Dec · in 7 days", "Today", or "Paid".
     private var whenText: String {
         if bill.isPaid { return String(localized: "Paid") }
-        let date = bill.dueDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        let date = bill.dueDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale))
         switch days {
         case ..<0: return String(localized: "Overdue · \(date)")
         case 0: return String(localized: "Today · \(date)")

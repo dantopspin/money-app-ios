@@ -20,9 +20,20 @@ struct LogPaymentIntent: AppIntent {
     }
 
     @MainActor
+    static func isReady(
+        in store: MoneyStore,
+        hasFinishedOnboarding: Bool = UserDefaults.standard.bool(forKey: "hasFinishedOnboarding")
+    ) -> Bool {
+        hasFinishedOnboarding && !store.isWriteBlocked && !store.cards.isEmpty
+    }
+
+    @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let store = MoneyStore.shared
         guard !store.isWriteBlocked else { throw CocoaError(.fileWriteUnknown) }
+        guard Self.isReady(in: store) else {
+            return .result(dialog: "Open Koppi to finish setting up your plan first.")
+        }
         store.now = .now
         store.rollCyclesIfNeeded()
         let items = Self.parse(sentence, in: store)

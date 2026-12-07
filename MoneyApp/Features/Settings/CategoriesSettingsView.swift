@@ -131,7 +131,7 @@ private struct CategoryEditor: View {
     @State private var symbol: String
     @State private var tint: CustomCategory.Tint
     @State private var income: Bool
-    @State private var replacement: SpendCategory = .other
+    @State private var replacement: SpendCategory
     @State private var confirmingDelete = false
     @State private var error: LocalizedStringResource?
 
@@ -141,6 +141,7 @@ private struct CategoryEditor: View {
         _symbol = State(initialValue: target.existing?.systemImage ?? "tag")
         _tint = State(initialValue: target.existing?.tint ?? .violetText)
         _income = State(initialValue: target.existing?.isIncome ?? false)
+        _replacement = State(initialValue: target.existing?.isIncome == true ? .income : .other)
     }
 
     var body: some View {

@@ -136,8 +136,13 @@ enum CSVImporter {
         }
         if let typeIndex = columns.type {
             let type = (record[safe: typeIndex] ?? "").lowercased()
-            if ["expense", "out", "debit", "spending", "расход"].contains(where: { type.contains($0) }) { return -abs(amount) }
-            if ["income", "in", "credit", "доход"].contains(where: { type.contains($0) }) { return abs(amount) }
+            let tokens = Set(type.split { !$0.isLetter }.map(String.init))
+            if ["expense", "debit", "spending", "расход"].contains(where: { type.contains($0) }) || tokens.contains("out") {
+                return -abs(amount)
+            }
+            if ["income", "credit", "доход"].contains(where: { type.contains($0) }) || tokens.contains("in") {
+                return abs(amount)
+            }
         }
         return amount
     }

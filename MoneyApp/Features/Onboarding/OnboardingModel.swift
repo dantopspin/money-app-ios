@@ -63,7 +63,7 @@ final class OnboardingModel {
     /// True while a purchase sheet is up, so the button can't be double-tapped.
     var isPurchasing = false
 
-    let now: Date
+    var now: Date
     let calendar: Calendar
 
     init(
@@ -105,6 +105,14 @@ final class OnboardingModel {
     var today: Date { calendar.startOfDay(for: now) }
 
     var tomorrow: Date { calendar.date(byAdding: .day, value: 1, to: today) ?? today }
+
+    /// Keeps dates fresh if onboarding stays open across midnight.
+    func syncClock(to date: Date) {
+        now = date
+        if nextPayday < tomorrow {
+            nextPayday = tomorrow
+        }
+    }
 
     // MARK: Navigation
 

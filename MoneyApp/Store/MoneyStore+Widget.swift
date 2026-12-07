@@ -8,6 +8,9 @@ extension MoneyStore {
         let tomorrow: Int? = tomorrowStart < plan.end
             ? AllowanceCalculator.compute(plan: plan, payments: payments, bills: bills, now: tomorrowStart, calendar: calendar, rates: rates).dailyAmount
             : nil
+        let tomorrowPool: Int? = tomorrowStart < plan.end
+            ? AllowanceCalculator.remainingPool(plan: plan, payments: payments, bills: bills, now: tomorrowStart, calendar: calendar, rates: rates)
+            : nil
         let nextBill = upcomingBills.first
         return WidgetSnapshot(
             day: startOfToday,
@@ -16,6 +19,7 @@ extension MoneyStore {
             dailyAmount: today.dailyAmount,
             remainingToday: today.remainingToday,
             tomorrowAmount: tomorrow,
+            tomorrowRemainingPool: tomorrowPool,
             daysUntilPayday: daysUntilPayday,
             nextBillName: nextBill?.name,
             nextBillAmount: nextBill.flatMap { bill in

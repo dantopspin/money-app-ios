@@ -8,6 +8,7 @@ import SwiftUI
 /// show four progress dots. With Reduce Motion nothing flies; steps crossfade.
 struct OnboardingFlow: View {
     let onFinish: @MainActor () -> Void
+    @Environment(MoneyStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @State private var model = OnboardingModel()
@@ -43,7 +44,10 @@ struct OnboardingFlow: View {
                 }
             }
         }
-        .environment(\.colorScheme, model.step == .welcome ? .dark : colorScheme)
+        .environment(\.colorScheme, model.step.isDark ? .dark : colorScheme)
+        .onChange(of: store.now) { _, now in
+            model.syncClock(to: now)
+        }
         .animation(reduceMotion ? .appSmooth : .appStep, value: model.step)
         // Step changes are acknowledged by the initiating control; avoid a second haptic.
     }
