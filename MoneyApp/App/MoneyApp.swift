@@ -38,7 +38,9 @@ struct MoneyApp: App {
                 Task {
                     await purchases.refreshEntitlements()
                     await store.refreshRates()
-                    await store.syncSharedPlan()
+                    if SharedPlanService.isFeatureEnabled {
+                        await store.syncSharedPlan()
+                    }
                     await Reminders.reschedule(for: store)
                 }
             case .background:

@@ -52,7 +52,7 @@ enum CloudRecords {
         )
         payment.addedBy = record["addedBy"] as? String ?? String(localized: "Someone")
         // The sender already fixed the rate; keep it so nothing is converted twice.
-        if let planAmount, planAmount.currencyCode != currency, amount != 0 {
+        if let planAmount, planAmount.currencyCode != currency, planAmount.minorUnits > 0, amount != 0 {
             payment.planRate = planAmount.decimalValue / payment.amount.decimalValue
         }
         return payment

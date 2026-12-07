@@ -230,6 +230,7 @@ extension MoneyStore {
     /// "Mark paid": records the bill's payment and marks it paid today.
     /// Plan's split: put money aside before payday. Clamped to what's free; 0 clears it.
     func setAside(_ minorUnits: Int) {
+        guard !isWriteBlocked else { return }
         let value = min(max(0, minorUnits), maxSetAside)
         plan.setAside = value == 0 ? nil : value
         persist()
@@ -249,9 +250,15 @@ extension MoneyStore {
 
     @discardableResult
     func markPaid(_ bill: Bill) -> Bool {
+        guard !isWriteBlocked else { return false }
         guard let index = bills.firstIndex(where: { $0.id == bill.id }), !bills[index].isPaid, bills[index].dueDate < plan.end else { return false }
         let current = bills[index]
-        guard let cardID = (defaultCard.flatMap { $0.currencyCode == current.amount.currencyCode ? $0 : nil } ?? cards.first(where: { $0.currencyCode == current.amount.currencyCode }))?.id else { post(.paymentNeedsMatchingCard); return false }
+        let matchingDefault = defaultCard.flatMap { $0.currencyCode == current.amount.currencyCode ? $0 : nil }
+        guard let cardID = (
+            matchingDefault
+            ?? cards.first(where: { $0.isSpendable && $0.currencyCode == current.amount.currencyCode })
+            ?? cards.first(where: { $0.currencyCode == current.amount.currencyCode })
+        )?.id else { post(.paymentNeedsMatchingCard); return false }
         let payment = Payment(amount: current.amount, category: current.category ?? .bills, cardID: cardID, note: current.name, date: now, billID: current.id)
         guard validatedPayment(payment) != nil else { return false }
         bills[index].paidOn = now
@@ -293,7 +300,12 @@ extension MoneyStore {
     func catchPayment(amount: Money, merchant: String) -> Bool {
         guard !isWriteBlocked, amount.minorUnits > 0 else { return false }
         let matchingDefault = defaultCard.flatMap { $0.currencyCode == amount.currencyCode ? $0 : nil }
-        guard let cardID = (matchingDefault ?? cards.first(where: { $0.isSpendable && $0.currencyCode == amount.currencyCode }) ?? defaultCard)?.id else { return false }
+        guard let cardID = (
+            matchingDefault
+            ?? cards.first(where: { $0.isSpendable && $0.currencyCode == amount.currencyCode })
+            ?? cards.first(where: { $0.currencyCode == amount.currencyCode })
+            ?? defaultCard
+        )?.id else { return false }
         let merchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
         // Wallet automations can deliver the same event twice in quick succession.
         if checkItems.contains(where: {
@@ -391,6 +403,7 @@ extension MoneyStore {
     // MARK: Check list
 
     func confirm(_ item: CheckItem) {
+        guard !isWriteBlocked else { return }
         guard checkItems.contains(where: { $0.id == item.id }) else { return }
         if !payments.contains(where: { $0.id == item.id }), !save(item.asPayment) { return }
         checkItems.removeAll { $0.id == item.id }
@@ -398,11 +411,13 @@ extension MoneyStore {
     }
 
     func reject(_ item: CheckItem) {
+        guard !isWriteBlocked else { return }
         checkItems.removeAll { $0.id == item.id }
         persist()
     }
 
     func confirmAll() {
+        guard !isWriteBlocked else { return }
         let items = checkItems
         var confirmed = Set<UUID>()
         for item in items {
@@ -418,6 +433,7 @@ extension MoneyStore {
 
     /// After "Fix it", drop the item if the edited payment was saved.
     func resolveIfSaved(_ item: CheckItem) {
+        guard !isWriteBlocked else { return }
         guard payments.contains(where: { $0.id == item.id }) else { return }
         checkItems.removeAll { $0.id == item.id }
         persist()
