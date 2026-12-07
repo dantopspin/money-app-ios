@@ -80,12 +80,13 @@ struct NetWorthView: View {
                 LabeledContent("You owe", value: money(-worth.youOwe))
                 NavigationLink("See all debts", value: PlanDestination.debts)
             }
+
+            TabBarPushedListClearance()
         }
         .reorderContainer(for: OwnedThing.self) { change in
             change.apply(to: &store.things)
             store.save()
         }
-        .tabBarPushedListClearance()
         .listStyle(.insetGrouped)
         .softTopEdge()
         .navigationTitle("Your total")

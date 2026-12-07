@@ -5,7 +5,7 @@ import SwiftUI
 /// The system tab bar is hidden; TabView still holds each tab's state.
 struct AppTabBar: View {
     @Binding var selection: AppTab
-    @Binding var isAddMenuOpen: Bool
+    let onCapture: @MainActor (CaptureMode) -> Void
     /// Counts new payments saved. The + bounces as the Add sheet lands back in it:
     /// the save went where the sheet came from.
     var saves = 0
@@ -45,13 +45,11 @@ struct AppTabBar: View {
             }
         }
         .containerHorizontalMargins()
-        .animation(reduceMotion ? nil : .appMorph, value: isAddMenuOpen)
     }
 
     private func tabButton(_ item: (tab: AppTab, title: LocalizedStringResource, icon: String)) -> some View {
         let isSelected = selection == item.tab
         return Button {
-            isAddMenuOpen = false
             if isSelected {
                 onRetap(item.tab)
             } else {
@@ -91,8 +89,8 @@ struct AppTabBar: View {
     }
 
     private var plusButton: some View {
-        Button {
-            isAddMenuOpen.toggle()
+        Menu {
+            AddMenuItems(onPick: onCapture)
         } label: {
             Image.app("plus")
                 .font(.title3.weight(.semibold))
@@ -100,22 +98,14 @@ struct AppTabBar: View {
                 .symbolEffect(.bounce, options: .nonRepeating, value: saves)
                 .symbolEffectsRemoved(reduceMotion)
                 .scaleEffect(reduceMotion || entranceSettled ? 1 : 0.88)
-                .rotationEffect(.degrees(isAddMenuOpen && !reduceMotion ? 45 : 0))
-                .opacity(reduceMotion && isAddMenuOpen ? 0 : 1)
                 .accessibilityHidden(true)
-                .overlay {
-                    if reduceMotion && isAddMenuOpen {
-                        Image.app("xmark")
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(Palette.inkInverse)
-                            .accessibilityHidden(true)
-                    }
-                }
                 .frame(width: 54, height: 54)
-                .background(isAddMenuOpen ? Palette.ink : Palette.violetText, in: .circle)
+                .background(Palette.violetText, in: .circle)
         }
-        .accessibilityLabel(isAddMenuOpen ? Text("Close") : Text("Add payment"))
-        .buttonStyle(.pressable)
+        .accessibilityLabel(Text("Add payment"))
+        .menuIndicator(.hidden)
+        .menuStyle(.borderlessButton)
+        .buttonStyle(.plain)
         // The Add, Say and Snap sheets grow out of the + and shrink back into it.
         .matchedTransitionSource(id: ZoomSource.add, in: zoomNamespace ?? glass)
         // A light tap with the bounce: saved. Light, because saving happens many times a day.
