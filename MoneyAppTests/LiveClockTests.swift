@@ -53,6 +53,33 @@ struct LiveClockTests {
         #expect(store.payments.last?.date == instant)
     }
 
+    @Test func newDraftMatchesBillAfterSameDayClockAdvance() throws {
+        let calendar = Calendar.current
+        let day = calendar.startOfDay(for: .now)
+        let start = try #require(calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day))
+        let later = start.addingTimeInterval(4 * 3600)
+        let store = MoneyStore.sample(now: start, calendar: calendar)
+        store.liveClock = { later }
+        let draft = AddPaymentModel(editing: nil, currencyCode: store.currencyCode)
+        draft.start(in: store)
+        #expect(draft.date == later)
+        #expect(store.now == later)
+    }
+
+    @Test func paydayRollsBeforeNewQuickLog() throws {
+        let store = MoneyStore.sample()
+        let end = store.plan.end
+        let instant = end.addingTimeInterval(600)
+        store.liveClock = { instant }
+        let spendable = store.cards.first { $0.isSpendable }
+        let card = try #require(spendable)
+        let template = Payment(amount: Money(minorUnits: 100, currencyCode: card.currencyCode), category: .groceries, cardID: card.id)
+        #expect(store.quickLog(template, to: card.id))
+        #expect(store.plan.contains(instant))
+        #expect(store.payments.last?.date == instant)
+        #expect(!store.archivedCycles.isEmpty)
+    }
+
     @Test func fixtureClockRemainsDeterministic() {
         let store = MoneyStore.sample()
         let pinned = store.now

@@ -244,8 +244,11 @@ struct AddPaymentSheet: View {
             : AnyLayout(HStackLayout(spacing: 8))
         return layout {
             Menu {
-                Button("Today") { model.selectToday(store.refreshLiveClock()) }
-                Button("Yesterday") { model.selectDate(yesterday) }
+                Button("Today") { model.selectToday(store.refreshTransactionClock()) }
+                Button("Yesterday") {
+                    let instant = store.refreshTransactionClock()
+                    model.selectDate(store.calendar.date(byAdding: .day, value: -1, to: instant) ?? instant)
+                }
                 Button("Another day…") { sheet = .date }
             } label: {
                 PillLabel(verbatim: dayLabel, systemImage: "clock", weight: .semibold, vertical: 12.25)

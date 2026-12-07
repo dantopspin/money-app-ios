@@ -130,7 +130,7 @@ final class AddPaymentModel {
         hasStarted = true
         if cardID == nil { cardID = store.defaultCard?.id }
         guard !isEditing else { return }
-        date = store.refreshLiveClock()
+        date = store.refreshTransactionClock()
         matchCurrency(currencyCode(in: store))
     }
 
