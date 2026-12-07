@@ -5,7 +5,6 @@ import SwiftUI
 /// A scroll view of cards rather than a grouped list, so it looks like the board
 /// and the split's drag only redraws what it changes.
 struct PlanView: View {
-    @Environment(\.tabBarClearance) private var tabBarClearance
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
     @Environment(\.zoomNamespace) private var rootZoom
@@ -70,8 +69,7 @@ struct PlanView: View {
                 }
                 .containerHorizontalMargins()
             }
-            .contentMargins(.bottom, tabBarClearance, for: .scrollContent)
-            .contentMargins(.bottom, tabBarClearance, for: .scrollIndicators)
+            .tabBarScrollClearance()
             // Swipe actions on the bill rows outside a List (iOS 27).
             .swipeActionsContainer()
             .background(Palette.ground)

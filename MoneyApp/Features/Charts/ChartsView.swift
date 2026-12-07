@@ -58,6 +58,7 @@ struct ChartsView: View {
                 }
             }
         }
+        .tabBarScrollClearance()
         .listStyle(.insetGrouped)
         .softTopEdge()
         .navigationTitle("Charts")

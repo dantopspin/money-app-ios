@@ -85,6 +85,7 @@ struct NetWorthView: View {
             change.apply(to: &store.things)
             store.save()
         }
+        .tabBarScrollClearance()
         .listStyle(.insetGrouped)
         .softTopEdge()
         .navigationTitle("Your total")

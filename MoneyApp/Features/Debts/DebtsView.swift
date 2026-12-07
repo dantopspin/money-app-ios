@@ -71,6 +71,7 @@ struct DebtsView: View {
                 }
             }
         }
+        .tabBarScrollClearance()
         .listStyle(.insetGrouped)
         .softTopEdge()
         .navigationTitle("Debts")
