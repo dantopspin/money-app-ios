@@ -417,8 +417,10 @@ struct TodayView: View {
     /// Pull to refresh: say so if it didn't work, with Try again.
     private func refresh() async {
         let ratesUpdated = await store.refreshRates(force: true)
-        await store.syncSharedPlan()
-        if store.sharing.isActive, store.sharing.lastError != nil {
+        if SharedPlanService.isFeatureEnabled {
+            await store.syncSharedPlan()
+        }
+        if SharedPlanService.isFeatureEnabled, store.sharing.isActive, store.sharing.lastError != nil {
             store.post(.syncFailed)
         } else if !ratesUpdated, store.needsRates {
             store.post(.ratesFailed)

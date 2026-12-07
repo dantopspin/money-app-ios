@@ -41,7 +41,7 @@ enum CycleRoller {
         while today >= calendar.startOfDay(for: plan.end), rolls < maxCyclesPerRoll {
             rolls += 1
             let closing = plan
-            let nextStart = closing.end
+            let nextStart = calendar.startOfDay(for: closing.end)
             let rhythm = closing.rhythm ?? PayRhythm.inferred(fromDays: closing.days(calendar: calendar))
             let anchor = rhythm == .monthly ? closing.resolvedMonthlyAnchor(calendar: calendar) : nil
             let nextEnd = rhythm.nextPayday(
@@ -53,7 +53,11 @@ enum CycleRoller {
 
             guard nextEnd > nextStart else { break }
             bills = materialize(bills, before: closing.end, calendar: calendar)
-            archived.append(summary(of: closing, payments: payments, bills: bills))
+            var summaryPlan = closing
+            if nextStart > closing.start, nextStart < closing.end {
+                summaryPlan.end = nextStart
+            }
+            archived.append(summary(of: summaryPlan, payments: payments, bills: bills))
 
             let opening = spendableCash(
                 at: nextStart,

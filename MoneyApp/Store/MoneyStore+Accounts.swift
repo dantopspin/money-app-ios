@@ -12,6 +12,7 @@ extension MoneyStore {
 
     /// Adds a new card or replaces the one with the same id.
     func upsertCard(_ card: Card) {
+        guard !isWriteBlocked else { return }
         if let index = cards.firstIndex(where: { $0.id == card.id }) {
             guard cards[index].currencyCode == card.currencyCode || !payments.contains(where: { $0.touchesCard(card.id) }) else { post(.paymentNeedsMatchingCard); return }
             var updated = card
@@ -22,14 +23,37 @@ extension MoneyStore {
             cards.append(card)
         }
         refreshOpeningCash()
+        clampSetAsideToAvailable()
         persist()
     }
 
     /// Deletes a card and its payments. The last card can't be deleted.
+    /// Transfers touching the deleted card preserve the surviving card's leg as a
+    /// dated balance adjustment so surviving balances and `plan.limit` stay exact.
     func deleteCard(id: Card.ID) {
         guard !isWriteBlocked, cards.count > 1, cards.contains(where: { $0.id == id }) else { return }
         if lastChange?.payment.touchesCard(id) == true {
             clearUndo()
+        }
+        for payment in payments where payment.kind == .move && payment.touchesCard(id) {
+            guard let destinationID = payment.destinationCardID,
+                  let destinationAmount = payment.destinationAmount else { continue }
+            if payment.cardID == id, destinationID != id,
+               let survivingIndex = cards.firstIndex(where: { $0.id == destinationID }) {
+                let receivedValue = payment.destinationPlanAmount ?? payment.planAmount
+                let planDelta: Money? = receivedValue.currencyCode == currencyCode ? receivedValue : toPlanCurrency(destinationAmount)
+                var adjustments = cards[survivingIndex].balanceAdjustments ?? []
+                adjustments.append(BalanceAdjustment(date: payment.date, delta: destinationAmount, planDelta: planDelta))
+                cards[survivingIndex].balanceAdjustments = adjustments
+            } else if destinationID == id, payment.cardID != id,
+                      let survivingIndex = cards.firstIndex(where: { $0.id == payment.cardID }) {
+                let negatedDelta = Money(minorUnits: 0.subtractingClamped(payment.amount.minorUnits), currencyCode: payment.amount.currencyCode)
+                let planSource: Money? = payment.planAmount.currencyCode == currencyCode ? payment.planAmount : toPlanCurrency(payment.amount)
+                let negatedPlanDelta = planSource.map { Money(minorUnits: 0.subtractingClamped($0.minorUnits), currencyCode: $0.currencyCode) }
+                var adjustments = cards[survivingIndex].balanceAdjustments ?? []
+                adjustments.append(BalanceAdjustment(date: payment.date, delta: negatedDelta, planDelta: negatedPlanDelta))
+                cards[survivingIndex].balanceAdjustments = adjustments
+            }
         }
         cards.removeAll { $0.id == id }
         // Not `delete`: that reopens the bill a payment settled. The bills were
@@ -38,14 +62,17 @@ extension MoneyStore {
         checkItems.removeAll { $0.suggestedCardID == id }
         if defaultCardID == id { defaultCardID = nil }
         refreshOpeningCash()
+        clampSetAsideToAvailable()
         persist()
     }
 
     func setSpendable(_ isSpendable: Bool, forCardID id: Card.ID) {
+        guard !isWriteBlocked else { return }
         guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
         guard cards[index].isSpendable != isSpendable else { return }
         cards[index].isSpendable = isSpendable
         refreshOpeningCash()
+        clampSetAsideToAvailable()
         persist()
     }
 
@@ -75,6 +102,7 @@ extension MoneyStore {
     // MARK: Debts and your total
 
     func upsertDebt(_ debt: Debt) {
+        guard !isWriteBlocked else { return }
         if let index = debts.firstIndex(where: { $0.id == debt.id }) {
             debts[index] = debt
         } else {
@@ -84,6 +112,7 @@ extension MoneyStore {
     }
 
     func settle(_ debt: Debt) {
+        guard !isWriteBlocked else { return }
         guard let index = debts.firstIndex(where: { $0.id == debt.id }) else { return }
         debts[index].settledOn = now
         persist()
@@ -97,11 +126,13 @@ extension MoneyStore {
     }
 
     func deleteDebt(_ debt: Debt) {
+        guard !isWriteBlocked else { return }
         debts.removeAll { $0.id == debt.id }
         persist()
     }
 
     func upsertThing(_ thing: OwnedThing) {
+        guard !isWriteBlocked else { return }
         if let index = things.firstIndex(where: { $0.id == thing.id }) {
             things[index] = thing
         } else {
@@ -111,6 +142,7 @@ extension MoneyStore {
     }
 
     func deleteThing(_ thing: OwnedThing) {
+        guard !isWriteBlocked else { return }
         things.removeAll { $0.id == thing.id }
         persist()
     }

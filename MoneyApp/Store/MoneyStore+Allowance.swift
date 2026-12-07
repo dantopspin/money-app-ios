@@ -69,7 +69,7 @@ extension MoneyStore {
     }
 
     func dismissCycleSummary() {
-        guard unseenCycleSummary != nil else { return }
+        guard !isWriteBlocked, unseenCycleSummary != nil else { return }
         unseenCycleSummary = nil
         persist()
     }
@@ -85,6 +85,7 @@ extension MoneyStore {
     /// Changes the pay cycle from Settings: a new payday, a different rhythm, or
     /// cards moving in and out of the daily number.
     func updatePlan(payday: Date, rhythm: PayRhythm) {
+        guard !isWriteBlocked else { return }
         let end = max(calendar.startOfDay(for: payday), calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday)
         let keepAnchor = rhythm == .monthly && plan.rhythm == .monthly
             && calendar.isDate(end, inSameDayAs: plan.end)
@@ -93,10 +94,19 @@ extension MoneyStore {
         plan.rhythm = rhythm
         plan.monthlyAnchorDay = rhythm == .monthly ? anchor : nil
         refreshOpeningCash()
-        // A shorter cycle can leave less room than is already put aside.
-        let clamped = min(plan.setAside ?? 0, maxSetAside)
-        plan.setAside = clamped == 0 ? nil : clamped
+        clampSetAsideToAvailable()
         persist()
+    }
+
+    /// Re-clamps `plan.setAside` after materializing bills and refreshing `plan.limit`
+    /// so structural plan/card changes cannot leave `plan.spendable` negative.
+    func clampSetAsideToAvailable() {
+        guard let current = plan.setAside else { return }
+        let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
+        if expanded != bills { bills = expanded }
+        syncDerivedLimit()
+        let clamped = min(current, maxSetAside)
+        plan.setAside = clamped == 0 ? nil : clamped
     }
 
     /// Re-reads the cash this cycle opened with. Needed when the cards it is

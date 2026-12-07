@@ -13,6 +13,11 @@ import Observation
 @MainActor
 @Observable
 final class SharedPlanService {
+    /// Shared plans are gated off for this release until full CloudKit share acceptance
+    /// and multi-device conflict QA ship. Keeping the flag here lets tests exercise
+    /// sync helpers while preventing background CloudKit sync in production.
+    nonisolated static let isFeatureEnabled = false
+
     struct State: Codable, Equatable {
         enum Role: String, Codable {
             case owner
@@ -224,7 +229,7 @@ final class SharedPlanService {
     func upload(payments: [Payment], plan: SpendingPlan) async throws {
         guard var state, let zoneID else { return }
         let session = self.session
-        let mine = payments.filter { $0.kind != .move && $0.addedBy == nil && $0.date >= state.joinedOn && plan.contains($0.date) }
+        let mine = Self.uploadCandidates(payments: payments, plan: plan, state: state)
         let changed = mine.filter { state.uploaded[$0.id] != CloudRecords.signature(of: $0) }
         // Delete remotely only what this phone actually deleted. Matching against
         // the current cycle instead would wipe everyone's history from the zone the
@@ -279,6 +284,13 @@ final class SharedPlanService {
             saveState()
         }
         if incomplete { throw SharingError.incompleteSync }
+    }
+
+    static func uploadCandidates(payments: [Payment], plan: SpendingPlan, state: State) -> [Payment] {
+        payments.filter {
+            $0.kind != .move && $0.addedBy == nil && $0.date >= state.joinedOn
+                && (plan.contains($0.date) || state.uploaded[$0.id] != nil)
+        }
     }
 
     static func removedPaymentIDs(uploaded: Set<UUID>, payments: [Payment], joinedOn: Date) -> Set<UUID> {

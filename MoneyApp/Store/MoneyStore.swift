@@ -323,7 +323,7 @@ final class MoneyStore {
             // A paid bill or a new payment changes tomorrow's reminders.
             Task { await Reminders.reschedule(for: self) }
         }
-        if scheduleSharing, sharing.isActive {
+        if scheduleSharing, SharedPlanService.isFeatureEnabled, sharing.isActive {
             Task { await syncSharedPlan() }
         }
     }

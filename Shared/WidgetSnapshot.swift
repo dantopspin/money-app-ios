@@ -17,6 +17,10 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var remainingToday: Int
     /// Tomorrow's daily number if nothing else is spent today. `nil` on the last day.
     var tomorrowAmount: Int?
+    /// Remaining spendable pool at the start of tomorrow (`L - K - S_through_today - B_unpaid`),
+    /// so Day 3+ midnight rollovers recompute `pool ÷ daysLeft` without opening the app.
+    /// Optional for backwards compatibility with older serialized widget snapshots.
+    var tomorrowRemainingPool: Int? = nil
     var daysUntilPayday: Int
     var nextBillName: String?
     var nextBillAmount: Int?
@@ -68,22 +72,36 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         guard target > original else { return self }
         var next = self
         next.day = target
-        let amount = tomorrowAmount ?? dailyAmount
-        next.dailyAmount = amount
-        next.remainingToday = amount
-        next.tomorrowAmount = nil
         let elapsed = max(0, calendar.dateComponents([.day], from: original, to: target).day ?? 0)
         if let cycleEnd {
             next.daysUntilPayday = max(0, calendar.dateComponents([.day], from: target, to: calendar.startOfDay(for: cycleEnd)).day ?? 0)
         } else {
             next.daysUntilPayday = max(0, daysUntilPayday - min(elapsed, max(0, daysUntilPayday)))
         }
+        let amount: Int
+        if let pool = tomorrowRemainingPool, next.daysUntilPayday > 0 {
+            amount = Self.divideRounded(pool, by: next.daysUntilPayday)
+        } else {
+            amount = tomorrowAmount ?? dailyAmount
+        }
+        next.dailyAmount = amount
+        next.remainingToday = amount
+        next.tomorrowAmount = nil
         if let due = nextBillDue, calendar.startOfDay(for: due) < target {
             next.nextBillDue = nil
             next.nextBillName = nil
             next.nextBillAmount = nil
         }
         return next
+    }
+
+    /// Integer division rounded half away from zero (mirrors `AllowanceCalculator.divideRounded`).
+    private static func divideRounded(_ numerator: Int, by denominator: Int) -> Int {
+        precondition(denominator > 0, "Divide by a positive number of days")
+        let quotient = numerator / denominator
+        let remainder = numerator % denominator
+        guard abs(remainder) >= denominator / 2 + denominator % 2 else { return quotient }
+        return quotient + (numerator < 0 ? -1 : 1)
     }
 
     /// Shared by both provider entry points, so preview and timeline use identical dates.

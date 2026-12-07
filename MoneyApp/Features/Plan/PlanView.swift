@@ -222,7 +222,7 @@ struct PlanView: View {
         guard let liveSetAside else { return store.allowance.dailyAmount }
         var preview = store.plan
         preview.setAside = min(max(0, liveSetAside), store.maxSetAside)
-        return AllowanceCalculator.compute(plan: preview, payments: store.payments, bills: store.bills, now: store.now, calendar: store.calendar).dailyAmount
+        return AllowanceCalculator.compute(plan: preview, payments: store.payments, bills: store.bills, now: store.now, calendar: store.calendar, rates: store.rates).dailyAmount
     }
 
     private var splitHint: LocalizedStringResource {
