@@ -54,6 +54,7 @@ enum LegalDocument: String, Identifiable {
 /// Offline legal text; no web view or network request is needed to read it.
 struct LegalDocumentView: View {
     let document: LegalDocument
+    @Environment(\.locale) private var locale
 
     var body: some View {
         ScrollView {
@@ -67,10 +68,10 @@ struct LegalDocumentView: View {
                 ForEach(document.sections.indices, id: \.self) { index in
                     let section = document.sections[index]
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(verbatim: section.0)
+                        Text(verbatim: String(localized: String.LocalizationValue(section.0), locale: locale))
                             .font(.sectionTitle)
                             .accessibilityAddTraits(.isHeader)
-                        Text(verbatim: section.1)
+                        Text(verbatim: String(localized: String.LocalizationValue(section.1), locale: locale))
                             .font(.rowTitle)
                             .fixedSize(horizontal: false, vertical: true)
                     }
