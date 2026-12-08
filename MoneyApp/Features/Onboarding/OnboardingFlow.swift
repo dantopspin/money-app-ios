@@ -19,6 +19,7 @@ struct OnboardingFlow: View {
             ZStack {
                 OnboardingStepView(model: model, onFinish: onFinish)
                     .id(model.step)
+                    .accessibilityIdentifier("onboarding-step-\(String(describing: model.step))")
                     .transition(stepTransition) // design-lint: ignore — stepTransition returns opacity with Reduce Motion.
                     .environment(\.heroNamespace, reduceMotion ? nil : heroes)
             }

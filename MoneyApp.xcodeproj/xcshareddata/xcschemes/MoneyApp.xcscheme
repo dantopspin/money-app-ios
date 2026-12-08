@@ -38,6 +38,9 @@
                ReferencedContainer = "container:MoneyApp.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference skipped="NO" parallelizable="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="C10000000000000000000001" BuildableName="MoneyAppUITests.xctest" BlueprintName="MoneyAppUITests" ReferencedContainer="container:MoneyApp.xcodeproj"/>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

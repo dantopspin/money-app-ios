@@ -25,6 +25,7 @@
 			remoteGlobalIDString = E8173D1080A28ECDFD3BF6B2;
 			remoteInfo = MoneyWidgetExtension;
 		};
+		C10000000000000000000008 = {isa = PBXContainerItemProxy; containerPortal = 46F86FAA6BBF9AC94A7E4595; proxyType = 1; remoteGlobalIDString = 3D4C91345015A4DD0A099400; remoteInfo = MoneyApp; };
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -45,6 +46,7 @@
 		2C090C541E206D79AB76701F /* MoneyApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MoneyApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5712F26D85A4C414CDC3A9E3 /* MoneyAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MoneyAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3258589194685BD5E2DE209B /* MoneyWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MoneyWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C10000000000000000000003 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MoneyAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -93,6 +95,7 @@
 			path = MoneyAppTests;
 			sourceTree = "<group>";
 		};
+		C10000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = MoneyAppUITests; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -117,6 +120,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C10000000000000000000005 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -127,6 +131,7 @@
 				D236FE8BF1D4779E8CA80529 /* Shared */,
 				330EDCB68D1E74AA6F52B350 /* MoneyWidget */,
 				F850DA3429877D0A2E262956 /* MoneyAppTests */,
+				C10000000000000000000002 /* MoneyAppUITests */,
 				86024CAD1E83101D97359D73 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -136,6 +141,7 @@
 			children = (
 				2C090C541E206D79AB76701F /* MoneyApp.app */,
 				5712F26D85A4C414CDC3A9E3 /* MoneyAppTests.xctest */,
+				C10000000000000000000003 /* MoneyAppUITests.xctest */,
 				3258589194685BD5E2DE209B /* MoneyWidgetExtension.appex */,
 			);
 			name = Products;
@@ -215,6 +221,19 @@
 			productReference = 3258589194685BD5E2DE209B;
 			productType = "com.apple.product-type.app-extension";
 		};
+		C10000000000000000000001 /* MoneyAppUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C1000000000000000000000B;
+			buildPhases = (C10000000000000000000004, C10000000000000000000005, C10000000000000000000006);
+			buildRules = ();
+			dependencies = (C10000000000000000000007);
+			fileSystemSynchronizedGroups = (C10000000000000000000002);
+			name = MoneyAppUITests;
+			packageProductDependencies = ();
+			productName = MoneyAppUITests;
+			productReference = C10000000000000000000003;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -225,6 +244,7 @@
 				LastSwiftUpdateCheck = 2700;
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
+					C10000000000000000000001 = { CreatedOnToolsVersion = 27.0; TestTargetID = 3D4C91345015A4DD0A099400; };
 					3D4C91345015A4DD0A099400 = {
 						CreatedOnToolsVersion = 27.0;
 					};
@@ -255,6 +275,7 @@
 			targets = (
 				3D4C91345015A4DD0A099400 /* MoneyApp */,
 				DFEE19449146DDDB4DD78AD1 /* MoneyAppTests */,
+				C10000000000000000000001 /* MoneyAppUITests */,
 				E8173D1080A28ECDFD3BF6B2 /* MoneyWidgetExtension */,
 			);
 		};
@@ -282,6 +303,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C10000000000000000000006 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -306,6 +328,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C10000000000000000000004 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -319,6 +342,7 @@
 			target = E8173D1080A28ECDFD3BF6B2 /* MoneyWidgetExtension */;
 			targetProxy = 5CED535EB61BE438590BEA85 /* PBXContainerItemProxy */;
 		};
+		C10000000000000000000007 = {isa = PBXTargetDependency; target = 3D4C91345015A4DD0A099400; targetProxy = C10000000000000000000008; };
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -512,6 +536,8 @@
 			};
 			name = Release;
 		};
+		C10000000000000000000009 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = com.dantopspin.moneyapp.uitests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = NO; TARGETED_DEVICE_FAMILY = 1; TEST_TARGET_NAME = MoneyApp; }; name = Debug; };
+		C1000000000000000000000A = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = com.dantopspin.moneyapp.uitests; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = NO; TARGETED_DEVICE_FAMILY = 1; TEST_TARGET_NAME = MoneyApp; }; name = Release; };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -551,6 +577,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		C1000000000000000000000B = {isa = XCConfigurationList; buildConfigurations = (C10000000000000000000009, C1000000000000000000000A); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 	};
 	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
