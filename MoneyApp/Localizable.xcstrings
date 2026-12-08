@@ -3651,7 +3651,8 @@
             "value": "Жалғастыру"
           }
         }
-      }
+      },
+      "comment": "Neutral action for the onboarding notification permission introduction; also used as a general continuation label."
     },
     "I already use another app": {
       "localizations": {

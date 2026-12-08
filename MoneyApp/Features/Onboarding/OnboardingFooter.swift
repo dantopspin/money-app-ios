@@ -32,7 +32,6 @@ struct OnboardingFooter: View {
                     // Ash on the dark steps measured 1.6:1 — a control you could
                     // not see, and on Welcome the only way past the paywall.
                     .tint(Palette.iron)
-                    .disabled(model.step == .reminders && reminderRequest != nil)
                 }
             }
         }
@@ -61,7 +60,7 @@ struct OnboardingFooter: View {
         case .bills: model.bills.isEmpty ? "No bills before payday" : "Next"
         case .reveal: "Log a payment"
         case .firstPayment: model.hasFirstPayment ? "Nice. Next" : "Next"
-        case .reminders: "Enable reminders"
+        case .reminders: "Continue"
         case .trial: "Continue"
         }
     }
@@ -70,7 +69,6 @@ struct OnboardingFooter: View {
         switch model.step {
         case .welcome: "I already use another app"
         case .firstPayment where !model.hasFirstPayment: "Skip for now"
-        case .reminders: "Skip for now"
         case .trial: "Keep the free version"
         default: nil
         }
