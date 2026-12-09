@@ -778,6 +778,50 @@
         }
       }
     },
+    "Account": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Счёт"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шот"
+          }
+        }
+      }
+    },
+    "Account changed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account changed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аккаунт изменён"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аккаунт өзгерді"
+          }
+        }
+      }
+    },
     "Actual bank balance": {
       "localizations": {
         "en": {
@@ -1529,6 +1573,50 @@
         }
       }
     },
+    "Archive card": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive card"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Архивировать карту"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Картаны мұрағаттау"
+          }
+        }
+      }
+    },
+    "Archived cards": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archived cards"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Архивные карты"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мұрағатталған карталар"
+          }
+        }
+      }
+    },
     "At the weekend": {
       "localizations": {
         "en": {
@@ -1547,6 +1635,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Демалыс күндері"
+          }
+        }
+      }
+    },
+    "Attach receipt photo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attach receipt photo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прикрепить фото чека"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чек фотосын тіркеу"
+          }
+        }
+      }
+    },
+    "Attachment unavailable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attachment unavailable"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вложение недоступно"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тіркеме қолжетімсіз"
           }
         }
       }
@@ -2191,6 +2323,28 @@
         }
       }
     },
+    "Cancel recurring income": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel recurring income"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отменить регулярный доход"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тұрақты кірісті тоқтату"
+          }
+        }
+      }
+    },
     "Cancel subscription": {
       "localizations": {
         "en": {
@@ -2341,6 +2495,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Санаттар"
+          }
+        }
+      }
+    },
+    "Category": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Category"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Категория"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Санат"
           }
         }
       }
@@ -2651,6 +2827,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ауыстыру үшін басқа санат таңдаңыз."
+          }
+        }
+      }
+    },
+    "Choose account before keeping": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose account before keeping"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите счёт перед сохранением"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сақтамас бұрын шотты таңдаңыз"
           }
         }
       }
@@ -3342,6 +3540,28 @@
         }
       }
     },
+    "Data & Sync": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data & Sync"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Данные и синхронизация"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Деректер және синхрондау"
+          }
+        }
+      }
+    },
     "Deadline": {
       "localizations": {
         "en": {
@@ -3518,6 +3738,28 @@
         }
       }
     },
+    "Delete selected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete selected"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить выбранные"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Таңдалғандарды жою"
+          }
+        }
+      }
+    },
     "Deleting a goal keeps your account and all its money.": {
       "localizations": {
         "en": {
@@ -3558,6 +3800,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Жалақы түсті ме?"
+          }
+        }
+      }
+    },
+    "Difference preview": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Difference preview"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разница"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Айырмашылық"
           }
         }
       }
@@ -3778,6 +4042,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Үлгіні өңдеу"
+          }
+        }
+      }
+    },
+    "Edit recurring income": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit recurring income"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить регулярный доход"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тұрақты кірісті өңдеу"
           }
         }
       }
@@ -6197,6 +6483,50 @@
         }
       }
     },
+    "Mark received": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark received"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отметить полученным"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Алынды деп белгілеу"
+          }
+        }
+      }
+    },
+    "Matches recorded balance": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matches recorded balance"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Совпадает с балансом"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Балансқа сәйкес келеді"
+          }
+        }
+      }
+    },
     "Message text": {
       "localizations": {
         "en": {
@@ -6593,6 +6923,28 @@
         }
       }
     },
+    "New recurring income": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New recurring income"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый регулярный доход"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жаңа тұрақты кіріс"
+          }
+        }
+      }
+    },
     "New savings goal": {
       "localizations": {
         "en": {
@@ -6655,6 +7007,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Келесі"
+          }
+        }
+      }
+    },
+    "Next expected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next expected"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Следующая дата"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Келесі күтілетін күн"
           }
         }
       }
@@ -6901,6 +7275,28 @@
         }
       }
     },
+    "No recurring income": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recurring income"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет регулярного дохода"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тұрақты кіріс жоқ"
+          }
+        }
+      }
+    },
     "No spending data yet": {
       "localizations": {
         "en": {
@@ -7117,6 +7513,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Жарайды"
+          }
+        }
+      }
+    },
+    "Offline": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет сети"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Желі жоқ"
           }
         }
       }
@@ -8248,6 +8666,28 @@
         }
       }
     },
+    "Re-link iCloud account": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Re-link iCloud account"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переподключить аккаунт iCloud"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud аккаунтын қайта қосу"
+          }
+        }
+      }
+    },
     "Reassign and delete": {
       "localizations": {
         "en": {
@@ -8314,6 +8754,28 @@
         }
       }
     },
+    "Receipt attachment": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receipt attachment"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вложение чека"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чек тіркемесі"
+          }
+        }
+      }
+    },
     "Receipt currency is unclear. Check the card and amount.": {
       "localizations": {
         "en": {
@@ -8354,6 +8816,116 @@
           "stringUnit": {
             "state": "translated",
             "value": "Түбіртек валютасы: %1$@. Сәйкес картаны таңдаңыз немесе %2$@ валютасындағы нақты есептен шығарылған соманы енгізіңіз."
+          }
+        }
+      }
+    },
+    "Reconcile account": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconcile account"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сверка счёта"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шотты салыстыру"
+          }
+        }
+      }
+    },
+    "Reconcile balance": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconcile balance"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сверить баланс"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Балансты салыстыру"
+          }
+        }
+      }
+    },
+    "Reconciliation history": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconciliation history"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "История сверок"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Салыстыру тарихы"
+          }
+        }
+      }
+    },
+    "Recorded balance": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recorded balance"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Баланс в приложении"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қолданбадағы баланс"
+          }
+        }
+      }
+    },
+    "Recurring income": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recurring income"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Регулярный доход"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тұрақты кіріс"
           }
         }
       }
@@ -8534,6 +9106,28 @@
         }
       }
     },
+    "Restore": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қалпына келтіру"
+          }
+        }
+      }
+    },
     "Restore Purchases": {
       "localizations": {
         "en": {
@@ -8552,6 +9146,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сатып алуларды қалпына келтіру"
+          }
+        }
+      }
+    },
+    "Restore card": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore card"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить карту"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Картаны қалпына келтіру"
           }
         }
       }
@@ -9147,6 +9763,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pro тарифтерін көру"
+          }
+        }
+      }
+    },
+    "Select": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Таңдау"
           }
         }
       }
@@ -9920,6 +10558,94 @@
           "stringUnit": {
             "state": "translated",
             "value": "Таңба"
+          }
+        }
+      }
+    },
+    "Sync now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync now"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизировать сейчас"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қазір синхрондау"
+          }
+        }
+      }
+    },
+    "Sync paused": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync paused"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизация приостановлена"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхрондау тоқтатылды"
+          }
+        }
+      }
+    },
+    "Sync status": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync status"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Статус синхронизации"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхрондау күйі"
+          }
+        }
+      }
+    },
+    "Syncing…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Syncing…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизация…"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхрондалуда…"
           }
         }
       }
@@ -10849,6 +11575,28 @@
         }
       }
     },
+    "View receipt attachment": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View receipt attachment"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Просмотреть чек"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чекті қарау"
+          }
+        }
+      }
+    },
     "Violet": {
       "localizations": {
         "en": {
@@ -11578,6 +12326,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Бағамы расталмаған шетел валютасындағы төлемдер: %lld."
+          }
+        }
+      }
+    },
+    "iCloud sync": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud sync"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизация iCloud"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud синхрондау"
+          }
+        }
+      }
+    },
+    "iCloud unavailable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud unavailable"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud недоступен"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud қолжетімсіз"
           }
         }
       }

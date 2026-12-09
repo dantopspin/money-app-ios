@@ -94,7 +94,7 @@ struct TodayView: View {
 
         NavigationStack {
             ScrollView {
-                VStack(spacing: Metrics.sectionSpacing) {
+                AdaptiveTwoColumn(spacing: Metrics.sectionSpacing) {
                     // The date sits close to the card it dates.
                     VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
                         Text(dateLine)
@@ -126,7 +126,7 @@ struct TodayView: View {
                     }
                     // Spread cards may overhang the next section while pulled; keep them on top.
                     .zIndex(1)
-
+                } trailing: {
                     if let amount = store.paydayIncomeSuggestion, !isTourShown {
                         paydayPrompt(amount)
                     }
@@ -169,7 +169,6 @@ struct TodayView: View {
                             .padding()
                             .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
                     }
-
 
                     TodayPaymentsSection(payments: store.todaysPayments(for: .all), isMasked: maskBalances)
 

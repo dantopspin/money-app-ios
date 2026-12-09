@@ -66,6 +66,7 @@ struct MainTabView: View {
             }
             .animation(reduceMotion ? nil : .appSmooth, value: isSettingsShown)
             .animation(reduceMotion ? nil : .appSmooth, value: store.lastChange != nil || store.notice != nil)
+            .readableContentWidth(460)
         }
         .task {
             guard !entranceSettled else { return }

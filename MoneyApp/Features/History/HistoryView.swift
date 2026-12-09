@@ -71,6 +71,7 @@ struct HistoryView: View {
                     }
                 }
                 .tabBarScrollClearance()
+                .readableContentWidth(820)
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
                 .background(Palette.ground)

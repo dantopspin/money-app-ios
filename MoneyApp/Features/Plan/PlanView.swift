@@ -23,7 +23,7 @@ struct PlanView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                AdaptiveTwoColumn(spacing: 18) {
                     paydayPill
                         .frame(maxWidth: .infinity, alignment: .trailing)
 
@@ -55,7 +55,7 @@ struct PlanView: View {
                             .foregroundStyle(Palette.iron)
                             .lineHeight(.multiple(factor: Metrics.readingLineHeight))
                     }
-
+                } trailing: {
                     billsSection
 
                     let limits = limitRows
