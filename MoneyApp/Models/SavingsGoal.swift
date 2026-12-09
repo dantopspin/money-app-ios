@@ -18,7 +18,8 @@ struct SavingsGoal: Identifiable, Codable, Hashable, Sendable {
 
     func progress(balance: Money) -> Double? {
         guard target.minorUnits > 0, balance.currencyCode == target.currencyCode else { return nil }
-        return Double(min(max(0, balance.minorUnits), target.minorUnits)) / Double(target.minorUnits)
+        if isComplete(balance: balance) { return 1 }
+        return min(0.99, Double(max(0, balance.minorUnits)) / Double(target.minorUnits))
     }
 
     func isComplete(balance: Money) -> Bool {

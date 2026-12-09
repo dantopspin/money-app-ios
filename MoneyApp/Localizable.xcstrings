@@ -1,6 +1,182 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Inactive goal. Its account or target is unavailable. Edit the goal or remove invalid metadata.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inactive goal. Its account or target is unavailable. Edit the goal or remove invalid metadata."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неактивная цель. Счёт или сумма недоступны. Измените цель или удалите неверные данные."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Белсенді емес мақсат. Шот немесе сома қолжетімсіз. Мақсатты өңдеңіз немесе жарамсыз деректерді жойыңыз."
+          }
+        }
+      }
+    },
+    "Couldn't delete goal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't delete goal"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось удалить цель"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мақсатты жою мүмкін болмады"
+          }
+        }
+      }
+    },
+    "Exchange rate unavailable. Update rates in Settings and try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exchange rate unavailable. Update rates in Settings and try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Курс недоступен. Обновите курсы в настройках и повторите попытку."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Айырбас бағамы қолжетімсіз. Баптауларда бағамдарды жаңартып, қайталаңыз."
+          }
+        }
+      }
+    },
+    "The transfer was not saved. Your balances are unchanged. Try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The transfer was not saved. Your balances are unchanged. Try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевод не сохранён. Балансы не изменились. Повторите попытку."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аударым сақталмады. Қалдықтар өзгерген жоқ. Қайталаңыз."
+          }
+        }
+      }
+    },
+    "Check the accounts and available balance, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the accounts and available balance, then try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте счета и доступный остаток, затем повторите попытку."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шоттар мен қолжетімді қалдықты тексеріп, қайталаңыз."
+          }
+        }
+      }
+    },
+    "This card is linked to a savings goal. The goal will become inactive. Its payments and linked transfers will be deleted. This cannot be undone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This card is linked to a savings goal. The goal will become inactive. Its payments and linked transfers will be deleted. This cannot be undone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта связана с целью накопления. Цель станет неактивной. Платежи и связанные переводы будут удалены. Это необратимо."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта жинақ мақсатына байланысты. Мақсат белсенді болмайды. Төлемдер мен байланысты аударымдар жойылады. Бұл қайтарылмайды."
+          }
+        }
+      }
+    },
+    "Change linked savings account?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change linked savings account?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить связанный накопительный счёт?"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Байланысты жинақ шотын өзгерту керек пе?"
+          }
+        }
+      }
+    },
+    "Changing the account type or currency may make its savings goal inactive. The goal will be kept.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changing the account type or currency may make its savings goal inactive. The goal will be kept."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменение типа или валюты счёта может сделать цель неактивной. Цель будет сохранена."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шот түрін немесе валютасын өзгерту мақсатты белсенді емес етуі мүмкін. Мақсат сақталады."
+          }
+        }
+      }
+    },
     "Add to savings": {
       "localizations": {
         "en": {

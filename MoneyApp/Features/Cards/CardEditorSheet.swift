@@ -11,6 +11,7 @@ struct CardEditorSheet: View {
     @State private var checkingCreation = false
     @State private var saveTask: Task<Void, Never>?
     @State private var isDeleteConfirmationShown = false
+    @State private var confirmGoalChange = false
     @State private var bankBalance: Decimal?
     @State private var isCorrectingBalance = false
     @State private var correctionFailed = false
@@ -114,7 +115,11 @@ struct CardEditorSheet: View {
                         .confirmationDialog("Delete this card?", isPresented: $isDeleteConfirmationShown, titleVisibility: .visible) {
                             Button("Delete card and its payments", role: .destructive, action: delete)
                         } message: {
-                            Text("Its payments and both sides of any linked transfers are deleted too. This can't be undone.")
+                            if let id = model.editingID, store.hasLinkedSavingsGoal(cardID: id) {
+                                Text("This card is linked to a savings goal. The goal will become inactive. Its payments and linked transfers will be deleted. This cannot be undone.")
+                            } else {
+                                Text("Its payments and both sides of any linked transfers are deleted too. This can't be undone.")
+                            }
                         }
                     } footer: {
                         if store.cards.count < 2 {
@@ -139,11 +144,21 @@ struct CardEditorSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(model.isEditing ? "Save" : "Add card", role: .confirm) {
-                        saveTask?.cancel()
-                        saveTask = Task { await save() }
+                        if let id = model.editingID, let old = store.card(id: id),
+                           store.hasLinkedSavingsGoal(cardID: id),
+                           old.isSpendable != model.isSpendable || old.currencyCode != model.currencyCode {
+                            confirmGoalChange = true
+                        } else {
+                            beginSave()
+                        }
                     }
                     .disabled(!model.canSave || checkingCreation)
                 }
+            }
+            .confirmationDialog("Change linked savings account?", isPresented: $confirmGoalChange, titleVisibility: .visible) {
+                Button("Continue", action: beginSave)
+            } message: {
+                Text("Changing the account type or currency may make its savings goal inactive. The goal will be kept.")
             }
             .onDisappear {
                 saveTask?.cancel()
@@ -178,6 +193,11 @@ struct CardEditorSheet: View {
     private var hasPayments: Bool {
         guard let id = model.editingID else { return false }
         return store.payments.contains { $0.touchesCard(id) }
+    }
+
+    private func beginSave() {
+        saveTask?.cancel()
+        saveTask = Task { await save() }
     }
 
     private func save() async {

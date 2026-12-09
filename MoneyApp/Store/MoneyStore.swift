@@ -314,7 +314,11 @@ final class MoneyStore {
     // MARK: Savings goals
 
     func goalAccount(_ goal: SavingsGoal) -> Card? {
-        guard let card = cards.first(where: { $0.id == goal.cardID }),
+        guard goal.target.minorUnits > 0,
+              !goal.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              savingsGoals.filter({ $0.id == goal.id }).count <= 1,
+              savingsGoals.filter({ $0.cardID == goal.cardID && $0.id != goal.id }).isEmpty,
+              let card = cards.first(where: { $0.id == goal.cardID }),
               !card.isSpendable, card.currencyCode == goal.target.currencyCode else { return nil }
         return card
     }
@@ -331,7 +335,8 @@ final class MoneyStore {
         guard !isWriteBlocked, !sharing.isActive,
               !goal.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               goal.target.minorUnits > 0,
-              let card = goalAccount(goal),
+              let card = cards.first(where: { $0.id == goal.cardID && !$0.isSpendable && $0.currencyCode == goal.target.currencyCode }),
+              savingsGoals.filter({ $0.id == goal.id }).count <= 1,
               !savingsGoals.contains(where: { $0.cardID == card.id && $0.id != goal.id })
         else { return false }
         let previous = savingsGoals
@@ -353,6 +358,11 @@ final class MoneyStore {
         return persistGoals(rollback: previous)
     }
 
+    enum GoalMoveProblem: Equatable {
+        case invalid, needsRate, disk
+    }
+    private(set) var goalMoveProblem: GoalMoveProblem?
+
     /// Goal movements are ordinary two-leg transfers; no second balance is stored.
     /// Refresh and validate against the live ledger, not a stale editor selection.
     @discardableResult
@@ -370,9 +380,50 @@ final class MoneyStore {
         let destination = withdrawing ? other : account
         guard balance(of: source).minorUnits >= amount.minorUnits,
               !balance(of: destination).minorUnits.addingReportingOverflow(amount.minorUnits).overflow else { return false }
-        return save(Payment(kind: .move, amount: amount, category: .other,
-                            cardID: source.id, note: goal.name, date: now,
-                            destinationCardID: destination.id, destinationAmount: amount))
+        var sourceMovement = 0
+        var destinationMovement = 0
+        for payment in payments {
+            var legs: [Card.ID: Int] = [:]
+            payment.accumulateMovements(into: &legs)
+            let s = sourceMovement.addingReportingOverflow(legs[source.id] ?? 0)
+            let d = destinationMovement.addingReportingOverflow(legs[destination.id] ?? 0)
+            guard !s.overflow, !d.overflow else { return false }
+            sourceMovement = s.partialValue
+            destinationMovement = d.partialValue
+        }
+        guard !sourceMovement.subtractingReportingOverflow(amount.minorUnits).overflow,
+              !destinationMovement.addingReportingOverflow(amount.minorUnits).overflow else { return false }
+        guard let value = toPlanCurrency(amount), value.minorUnits > 0 else {
+            goalMoveProblem = .needsRate
+            return false
+        }
+        var payment = Payment(kind: .move, amount: amount, category: .other,
+                              cardID: source.id, note: goal.name, date: now,
+                              destinationCardID: destination.id, destinationAmount: amount)
+        payment.planAmount = value
+        payment.destinationPlanAmount = value
+        payment.planRate = amount.currencyCode == currencyCode ? nil : value.decimalValue / amount.decimalValue
+        payment.destinationPlanRate = payment.planRate
+        let priorPayments = payments
+        let priorPlan = plan
+        let priorBills = bills
+        payments.append(payment)
+        syncDerivedLimit()
+        clampSetAsideToAvailable()
+        do {
+            try Task.checkCancellation()
+            if writer != nil { try commitDurably() }
+            offerUndo(.saved(payment))
+            goalMoveProblem = nil
+            return true
+        } catch {
+            payments = priorPayments
+            plan = priorPlan
+            bills = priorBills
+            goalMoveProblem = .disk
+            persist(syncShared: false)
+            return false
+        }
     }
 
     private func persistGoals(rollback: [SavingsGoal]) -> Bool {

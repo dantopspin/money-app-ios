@@ -80,6 +80,14 @@ struct SavingsGoalMoveSheet: View {
             }
             .onAppear { if otherCardID == nil { otherCardID = accounts.first?.id } }
         }
-        .alert("Couldn't save transfer", isPresented: $failed) { Button("OK", role: .cancel) {} }
+        .alert("Couldn't save transfer", isPresented: $failed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            switch store.goalMoveProblem {
+            case .needsRate: Text("Exchange rate unavailable. Update rates in Settings and try again.")
+            case .disk: Text("The transfer was not saved. Your balances are unchanged. Try again.")
+            default: Text("Check the accounts and available balance, then try again.")
+            }
+        }
     }
 }

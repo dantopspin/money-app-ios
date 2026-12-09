@@ -132,7 +132,7 @@ struct FinancialCorrectnessTests {
         #expect(value.allowance.remainingToday == before)
     }
 
-    @Test func versionEightDiskRoundTripAndLegacySevenDecode() throws {
+    @Test func versionNineDiskRoundTripAndLegacySevenDecode() throws {
         let bank = card()
         let value = store(cards: [bank])
         let corrected = value.setBankBalance(cardID: bank.id, balance: gbp(90_000))
@@ -143,10 +143,10 @@ struct FinancialCorrectnessTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         try value.snapshot.save(in: folder)
         guard case .loaded(let restored) = MoneySnapshot.load(from: folder) else {
-            Issue.record("Version 8 snapshot failed to reload")
+            Issue.record("Version 9 snapshot failed to reload")
             return
         }
-        #expect(restored.version == 8)
+        #expect(restored.version == 9)
         #expect(restored.cards == value.cards)
         #expect(restored.plan == value.plan)
         let payment = Payment(amount: gbp(500), category: .groceries, cardID: bank.id, date: now)

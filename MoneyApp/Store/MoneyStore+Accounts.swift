@@ -3,6 +3,10 @@ import Foundation
 extension MoneyStore {
     // MARK: Cards
 
+    func hasLinkedSavingsGoal(cardID: Card.ID) -> Bool {
+        savingsGoals.contains { $0.cardID == cardID }
+    }
+
     /// Until card types exist, a negative tracked account is the payoff candidate.
     var creditCardPayoffPreset: (source: Card, destination: Card)? {
         guard let destination = cards.first(where: { !$0.isSpendable && balance(of: $0).isNegative }),

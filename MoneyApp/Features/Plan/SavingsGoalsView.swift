@@ -21,7 +21,7 @@ struct SavingsGoalsView: View {
                         .foregroundStyle(Palette.iron)
                 }
             }
-            ForEach(store.savingsGoals) { goal in
+            ForEach(Array(store.savingsGoals.enumerated()), id: \.offset) { _, goal in
                 Button {
                     editor = .edit(goal)
                 } label: {
@@ -32,12 +32,13 @@ struct SavingsGoalsView: View {
                         if let card = store.goalAccount(goal),
                            let fraction = goal.progress(balance: store.balance(of: card)) {
                             let balance = store.balance(of: card)
-                            Text(balance.formatted(locale: locale))
+                            Text(Money(minorUnits: max(0, balance.minorUnits), currencyCode: balance.currencyCode).formatted(locale: locale))
                                 .font(.tileValue)
                                 .foregroundStyle(Palette.ink)
                             ProgressView(value: fraction)
                                 .tint(Palette.violetText)
                                 .accessibilityLabel(Text("Goal progress"))
+                                .accessibilityValue(Text(fraction.formatted(.percent.precision(.fractionLength(0)))))
                             Text(goal.target.formatted(locale: locale))
                                 .font(.rowDetail)
                                 .foregroundStyle(Palette.iron)
@@ -47,7 +48,7 @@ struct SavingsGoalsView: View {
                                     .foregroundStyle(Palette.ok)
                             }
                         } else {
-                            Text("Savings account unavailable. Edit the goal to choose another account.")
+                            Text("Inactive goal. Its account or target is unavailable. Edit the goal or remove invalid metadata.")
                                 .font(.rowDetail)
                                 .foregroundStyle(Palette.careText)
                         }
@@ -65,11 +66,14 @@ struct SavingsGoalsView: View {
                 if let account = store.goalAccount(goal) {
                     let canMove = store.cards.contains { $0.isSpendable && $0.currencyCode == account.currencyCode }
                     Button("Add to savings") { editor = .move(goal, withdrawing: false) }
+                        .frame(minHeight: Metrics.minTapTarget)
                         .disabled(!canMove || store.sharing.isActive || store.isWriteBlocked)
                     Button("Withdraw from savings") { editor = .move(goal, withdrawing: true) }
+                        .frame(minHeight: Metrics.minTapTarget)
                         .disabled(!canMove || store.balance(of: account).minorUnits <= 0 || store.sharing.isActive || store.isWriteBlocked)
                 }
             }
+            TabBarPushedListClearance()
         }
         .scrollContentBackground(.hidden)
         .background(Palette.ground)
@@ -116,6 +120,7 @@ private struct SavingsGoalEditor: View {
     @State private var hasDeadline: Bool
     @State private var deadline: Date
     @State private var failed = false
+    @State private var deleteFailed = false
     @State private var confirmDelete = false
     @FocusState private var nameFocused: Bool
     @FocusState private var amountFocused: Bool
@@ -178,7 +183,7 @@ private struct SavingsGoalEditor: View {
                     }
                     .confirmationDialog("Delete goal?", isPresented: $confirmDelete, titleVisibility: .visible) {
                         Button("Delete goal", role: .destructive) {
-                            if store.deleteGoal(id: goal.id) { dismiss() } else { failed = true }
+                            if store.deleteGoal(id: goal.id) { dismiss() } else { deleteFailed = true }
                         }
                     }
                 }
@@ -200,6 +205,7 @@ private struct SavingsGoalEditor: View {
             }
         }
         .alert("Couldn't save goal", isPresented: $failed) { Button("OK", role: .cancel) {} }
+        .alert("Couldn't delete goal", isPresented: $deleteFailed) { Button("OK", role: .cancel) {} }
     }
 
     private func save() {
