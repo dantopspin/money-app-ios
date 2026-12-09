@@ -11,9 +11,10 @@ struct MoneySnapshot: Codable, Sendable {
     /// is too old to understand and refuse to touch it.
     ///
     /// Bump it when a change can't survive that round trip.
-    static let currentVersion = 13
+    static let currentVersion = 14
 
     var version: Int
+    var merchantRules: [MerchantRule]
     var favoritePayments: [FavoritePayment]
     var recurringIncomes: [RecurringIncome]
     var customCategories: [CustomCategory]
@@ -49,9 +50,11 @@ struct MoneySnapshot: Codable, Sendable {
         customCategories: [CustomCategory] = [],
         savingsGoals: [SavingsGoal] = [],
         favoritePayments: [FavoritePayment] = [],
-        recurringIncomes: [RecurringIncome] = []
+        recurringIncomes: [RecurringIncome] = [],
+        merchantRules: [MerchantRule] = []
     ) {
         self.version = version
+        self.merchantRules = merchantRules
         self.favoritePayments = favoritePayments
         self.recurringIncomes = recurringIncomes
         self.customCategories = customCategories
@@ -90,7 +93,7 @@ struct MoneySnapshot: Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, customCategories, favoritePayments, recurringIncomes
+        case version, customCategories, favoritePayments, recurringIncomes, merchantRules
         case cards, payments, bills, plan, checkItems, debts, things
         case archivedCycles, unseenCycleSummary, defaultCardID, savingsGoals
     }
@@ -106,6 +109,7 @@ struct MoneySnapshot: Codable, Sendable {
         // Files written before versioning carry no number and are version 0.
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 0
         guard version <= MoneySnapshot.currentVersion else { throw TooNew(version: version) }
+        merchantRules = try container.decodeIfPresent([MerchantRule].self, forKey: .merchantRules) ?? []
         favoritePayments = try container.decodeIfPresent([FavoritePayment].self, forKey: .favoritePayments) ?? []
         recurringIncomes = try container.decodeIfPresent([RecurringIncome].self, forKey: .recurringIncomes) ?? []
         customCategories = try container.decodeIfPresent([CustomCategory].self, forKey: .customCategories) ?? []

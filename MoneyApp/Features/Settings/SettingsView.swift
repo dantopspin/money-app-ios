@@ -225,6 +225,13 @@ struct SettingsView: View {
                         .labelStyle(.settingsRow)
                         .frame(minHeight: Metrics.minTapTarget)
                 }
+                NavigationLink {
+                    MerchantRulesView().nativeInteractivePop()
+                } label: {
+                    Label { Text("Transaction rules") } icon: { Image.app("list.bullet.rectangle") }
+                        .labelStyle(.settingsRow)
+                        .frame(minHeight: Metrics.minTapTarget)
+                }
             } header: {
                 SettingsHeader("Transaction capture")
             }

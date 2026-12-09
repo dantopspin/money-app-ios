@@ -166,11 +166,16 @@ final class AddPaymentModel {
     }
 
     /// Picks "what for" from the note when it matches a past payment's note.
-    func suggestCategory(from payments: [Payment]) {
+    func suggestCategory(from payments: [Payment], rules: [MerchantRule] = []) {
         let trimmed = note.trimmingCharacters(in: .whitespaces)
         suggestedCategory = nil
         // A move isn't spent on anything, so it has no category to suggest.
         guard !hasManualCategory, !trimmed.isEmpty, !isEditing, kind != .move else { return }
+        if let category = MerchantRule.match(note: note, kind: kind, rules: rules) {
+            if kind == .moneyIn { incomeCategory = category } else { self.category = category }
+            suggestedCategory = category
+            return
+        }
         guard let match = payments.filter({ $0.kind == kind && $0.note.localizedStandardContains(trimmed) }).newest else { return }
         if match.kind == .moneyIn {
             incomeCategory = match.category

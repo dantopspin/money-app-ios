@@ -228,12 +228,12 @@ struct AddPaymentSheet: View {
             updateTransferQuote()
         }
         .onChange(of: model.note) {
-            model.suggestCategory(from: store.payments)
+            model.suggestCategory(from: store.payments, rules: store.merchantRules.filter { store.categories(isIncome: $0.kind == .moneyIn).contains($0.category) })
         }
         .onChange(of: model.kind) {
             selectedBillID = nil
             if model.kind != .move { isReceivedAmountFocused = false }
-            model.suggestCategory(from: store.payments)
+            model.suggestCategory(from: store.payments, rules: store.merchantRules.filter { store.categories(isIncome: $0.kind == .moneyIn).contains($0.category) })
         }
         .onKeyPress { press in
             guard !isTextEntryFocused else { return .ignored }
