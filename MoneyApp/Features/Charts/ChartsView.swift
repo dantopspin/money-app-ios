@@ -6,6 +6,7 @@ import SwiftUI
 /// Averages use tracked days only; comparisons wait for 7 tracked days and 10 payments.
 struct ChartsView: View {
     @Environment(MoneyStore.self) private var store
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("charts.categoryMode") private var mode: CategoryChartMode = .circular
     @State private var selectedCategory: SpendCategory?
@@ -18,6 +19,14 @@ struct ChartsView: View {
     }
 
     var body: some View {
+        if maskBalances {
+            MaskedFinanceView(title: "Charts")
+        } else {
+            unmaskedContent
+        }
+    }
+
+    private var unmaskedContent: some View {
         let model = store.chartsModel(offset: offset, customRange: customRange)
 
         List {

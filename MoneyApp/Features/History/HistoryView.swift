@@ -10,6 +10,7 @@ struct HistoryView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
     @Environment(\.locale) private var locale
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var searchText = ""
     @State private var tokens: [HistoryToken] = []
@@ -56,8 +57,8 @@ struct HistoryView: View {
                                 } else {
                                     HistoryRow(
                                         payment: payment,
-                                        edit: { editingPayment = payment },
-                                        copy: { store.duplicate(payment) },
+                                        edit: { if !maskBalances { editingPayment = payment } },
+                                        copy: { if !maskBalances { store.duplicate(payment) } },
                                         delete: { delete(payment) }
                                     )
                                     .listRowBackground(Palette.paper)
@@ -285,7 +286,7 @@ struct HistoryView: View {
     private func subtitle(for sections: [DaySection]) -> String {
         guard let dateRange else { return "" }
         let rangeText = dateRange.formatted(calendar: store.calendar, now: store.now, locale: locale)
-        guard filter == .all || filter == .moneyOut else { return rangeText }
+        guard !maskBalances, filter == .all || filter == .moneyOut else { return rangeText }
         let out = sections.reduce(0) { $0.addingClamped($1.totalOut.minorUnits) }
         let total = Money(minorUnits: out, currencyCode: store.currencyCode).formatted(locale: locale)
         return String(localized: "\(rangeText) · \(total) out")

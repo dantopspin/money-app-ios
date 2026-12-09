@@ -2,10 +2,19 @@ import SwiftUI
 
 struct SavingsGoalsView: View {
     @Environment(MoneyStore.self) private var store
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.locale) private var locale
     @State private var editor: GoalEditorTarget?
 
     var body: some View {
+        if maskBalances {
+            MaskedFinanceView(title: "Savings goals")
+        } else {
+            unmaskedContent
+        }
+    }
+
+    private var unmaskedContent: some View {
         List {
             if store.sharing.isActive {
                 Text("Savings goals are available for personal plans only.")

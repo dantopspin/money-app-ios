@@ -9,6 +9,7 @@ struct HistoryRow: View {
     let delete: @MainActor () -> Void
 
     @Environment(MoneyStore.self) private var store
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @State private var favoriteEditor: FavoritePayment?
 
     private var canDelete: Bool { payment.addedBy == nil }
@@ -31,7 +32,7 @@ struct HistoryRow: View {
         .contextMenu {
             Button("Edit", systemImage: "pencil", action: edit)
             Button("Copy", systemImage: "plus.square.on.square", action: copy)
-            if FavoritePayment.canSave(payment), !store.sharing.isActive, !store.isWriteBlocked {
+            if !maskBalances, FavoritePayment.canSave(payment), !store.sharing.isActive, !store.isWriteBlocked {
                 Button {
                     favoriteEditor = store.favorite(for: payment) ?? FavoritePayment(note: payment.note, amount: payment.amount, category: payment.category)
                 } label: {

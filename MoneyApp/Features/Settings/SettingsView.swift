@@ -6,6 +6,7 @@ import SwiftUI
 /// then grouped lists as in Settings.app, each row with its icon on a tile.
 struct SettingsView: View {
     @Environment(MoneyStore.self) private var store
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -90,7 +91,7 @@ struct SettingsView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(card.name)
                                     .font(.rowTitle)
-                                Text(store.balance(of: card).formatted(locale: locale))
+                                Text(maskBalances ? "••••••" : store.balance(of: card).formatted(locale: locale))
                                     .font(.rowDetail)
                                     .foregroundStyle(Palette.iron)
                             }
@@ -158,7 +159,7 @@ struct SettingsView: View {
                     )
                 }
                 .buttonStyle(.pressable)
-                SettingsValueRow(icon: "banknote", title: "This cycle", value: store.plan.limit.formatted(locale: locale))
+                SettingsValueRow(icon: "banknote", title: "This cycle", value: maskBalances ? "••••••" : store.plan.limit.formatted(locale: locale))
                 SettingsValueRow(icon: "dollarsign.circle", title: "Main currency", value: locale.localizedString(forCurrencyCode: store.currencyCode) ?? store.currencyCode)
                 if let rates = store.rates {
                     SettingsValueRow(icon: "clock", title: "Rates updated", value: rates.updatedAt.formatted(.relative(presentation: .named)))

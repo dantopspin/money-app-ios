@@ -3,12 +3,21 @@ import SwiftUI
 /// Who owes whom. Pushed from Plan. Lending never changes today's number.
 struct DebtsView: View {
     @Environment(MoneyStore.self) private var store
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.locale) private var locale
     @State private var direction: Debt.Direction = .owedToMe
     @State private var editing: DebtDraft?
     @State private var settledTicks = 0
 
     var body: some View {
+        if maskBalances {
+            MaskedFinanceView(title: "Debts")
+        } else {
+            unmaskedContent
+        }
+    }
+
+    private var unmaskedContent: some View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 6) {

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SubscriptionsView: View {
     @Environment(MoneyStore.self) private var store
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.locale) private var locale
     @State private var editor: SubscriptionEditor?
 
@@ -10,6 +11,14 @@ struct SubscriptionsView: View {
     }
 
     var body: some View {
+        if maskBalances {
+            MaskedFinanceView(title: "Subscriptions")
+        } else {
+            unmaskedContent
+        }
+    }
+
+    private var unmaskedContent: some View {
         let summary = summary
         let priceChanges = SubscriptionPriceChange.changes(for: summary.active, history: store.bills)
         List {

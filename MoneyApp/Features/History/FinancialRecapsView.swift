@@ -3,9 +3,18 @@ import SwiftUI
 struct FinancialRecapsView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @State private var weekly = true
 
     var body: some View {
+        if maskBalances {
+            MaskedFinanceView(title: "Financial recaps")
+        } else {
+            unmaskedContent
+        }
+    }
+
+    private var unmaskedContent: some View {
         let calendar = store.calendar
         let end = calendar.date(byAdding: .day, value: 1, to: store.startOfToday) ?? store.now
         let start = calendar.date(byAdding: .day, value: weekly ? -7 : -30, to: end) ?? end

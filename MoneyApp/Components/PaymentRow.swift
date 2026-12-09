@@ -7,6 +7,8 @@ import SwiftUI
 struct PaymentRow: View {
     let payment: Payment
     var isMasked = false
+    @AppStorage("today.maskBalances") private var globalMask = false
+    private var hidesAmount: Bool { isMasked || globalMask }
     var hidesDuplicateSubtitle = false
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
@@ -40,7 +42,7 @@ struct PaymentRow: View {
                 Spacer(minLength: 8)
             }
 
-            Text(isMasked ? "••••••" : amountText)
+            Text(hidesAmount ? "••••••" : amountText)
                 .font(.rowValue)
                 .foregroundStyle(payment.kind == .moneyIn ? Palette.ok : Palette.ink)
                 .lineLimit(1)
@@ -79,7 +81,7 @@ struct PaymentRow: View {
 
     /// Words, not a minus sign: "spent £4.50", "received £1,200".
     private var spokenAmount: String {
-        if isMasked { return String(localized: "Hidden") }
+        if hidesAmount { return String(localized: "Hidden") }
         switch payment.kind {
         case .moneyIn: return String(localized: "received \(formattedAmount)")
         case .moneyOut: return String(localized: "spent \(formattedAmount)")

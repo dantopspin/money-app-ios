@@ -3,6 +3,7 @@ import SwiftUI
 struct SpendingCalendarView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var offset = 0
     let selectDay: (Date) -> Void
@@ -72,7 +73,7 @@ struct SpendingCalendarView: View {
                             VStack(spacing: Metrics.rowTextSpacing) {
                                 Text(day.formatted(.dateTime.day().locale(locale))).font(.rowTitle)
                                 if total > 0 {
-                                    Text(Money(minorUnits: total, currencyCode: store.currencyCode).compactFormatted(locale: locale))
+                                    Text(maskBalances ? "•••" : Money(minorUnits: total, currencyCode: store.currencyCode).compactFormatted(locale: locale))
                                         .font(.caption)
                                         .lineLimit(1)
                                         .minimumScaleFactor(0.65)
@@ -83,12 +84,12 @@ struct SpendingCalendarView: View {
                             }
                             .foregroundStyle(Palette.ink)
                             .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                            .background(total > 0 ? Palette.lavender.opacity(0.35) : Palette.paper, in: .rect(cornerRadius: 8)) // design-lint: ignore fixed compact calendar cell shape
+                            .background(total > 0 && !maskBalances ? Palette.lavender.opacity(0.35) : Palette.paper, in: .rect(cornerRadius: Metrics.chipRadius))
                         }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel(Text(day.formatted(.dateTime.weekday(.wide).day().month().locale(locale))))
-                        .accessibilityValue(Text(Money(minorUnits: total, currencyCode: store.currencyCode).formatted(locale: locale)))
+                        .accessibilityValue(maskBalances ? Text("Hidden") : Text(Money(minorUnits: total, currencyCode: store.currencyCode).formatted(locale: locale)))
                         .disabled(day > store.startOfToday)
                     } else if !dynamicTypeSize.isAccessibilitySize {
                         Color.clear.frame(minHeight: Metrics.minTapTarget).accessibilityHidden(true)

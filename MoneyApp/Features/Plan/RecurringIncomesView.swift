@@ -4,6 +4,7 @@ import SwiftUI
 /// Expected income never counts as spendable money until explicitly confirmed.
 struct RecurringIncomesView: View {
     @Environment(MoneyStore.self) private var store
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.locale) private var locale
     @State private var sheet: Sheet?
     @State private var confirmedTicks = 0
@@ -21,6 +22,14 @@ struct RecurringIncomesView: View {
     }
 
     var body: some View {
+        if maskBalances {
+            MaskedFinanceView(title: "Recurring income")
+        } else {
+            unmaskedContent
+        }
+    }
+
+    private var unmaskedContent: some View {
         List {
             if store.activeRecurringIncomes.isEmpty {
                 Section {

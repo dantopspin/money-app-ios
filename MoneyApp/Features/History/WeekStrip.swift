@@ -16,6 +16,7 @@ struct WeekStrip: View {
     let onSelect: @MainActor (Date) -> Void
 
     @Environment(\.locale) private var locale
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var visibleWeek: Date?
@@ -122,6 +123,7 @@ struct WeekStrip: View {
     private func accessibilityLabel(for day: Date, spent: Money?, isToday: Bool) -> Text {
         let date = day.formatted(.dateTime.weekday(.wide).day().month(.wide))
         let name = isToday ? String(localized: "Today, \(date)") : date
+        if maskBalances { return Text(name) }
         if let spent {
             return Text("\(name), \(spent.formatted(locale: locale)) spent")
         }

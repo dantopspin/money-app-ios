@@ -6,6 +6,7 @@ import SwiftUI
 /// and the split's drag only redraws what it changes.
 struct PlanView: View {
     @Environment(MoneyStore.self) private var store
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(AppRouter.self) private var router
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -27,6 +28,11 @@ struct PlanView: View {
                     paydayPill
                         .frame(maxWidth: .infinity, alignment: .trailing)
 
+                    if maskBalances {
+                        Button("Reveal amount") { maskBalances = false }
+                            .buttonStyle(.glass)
+                            .frame(minHeight: Metrics.minTapTarget)
+                    } else {
                     VStack(alignment: .leading, spacing: 12) {
                         PlanSplitBar(
                             limit: store.plan.limit.minorUnits,
@@ -55,7 +61,9 @@ struct PlanView: View {
                             .foregroundStyle(Palette.iron)
                             .lineHeight(.multiple(factor: Metrics.readingLineHeight))
                     }
+                    }
                 } trailing: {
+                    if !maskBalances {
                     billsSection
 
                     let limits = limitRows
@@ -70,6 +78,7 @@ struct PlanView: View {
                         }
                     }
 
+                    }
                     moreSection
                 }
                 .containerHorizontalMargins()
@@ -179,6 +188,7 @@ struct PlanView: View {
     }
 
     private var subscriptionCostSummary: String {
+        guard !maskBalances else { return "••••••" }
         let summary = SubscriptionSummary(bills: store.bills, today: store.startOfToday, currencyCode: store.currencyCode, rates: store.rates, calendar: store.calendar)
         guard let monthly = summary.monthly, let annual = summary.annual else { return "—" }
         let month = monthly.formatted(locale: locale)
@@ -214,7 +224,7 @@ struct PlanView: View {
             .buttonStyle(.plain)
             divider
             NavigationLink(value: PlanDestination.netWorth) {
-                moreRowLabel(icon: "sum", tint: Palette.ok, fill: Palette.ok.opacity(0.15), title: "Your total", value: Money(minorUnits: store.netWorth.total, currencyCode: store.currencyCode).formatted(locale: locale, showsFraction: false))
+                moreRowLabel(icon: "sum", tint: Palette.ok, fill: Palette.ok.opacity(0.15), title: "Your total", value: maskBalances ? "••••••" : Money(minorUnits: store.netWorth.total, currencyCode: store.currencyCode).formatted(locale: locale, showsFraction: false))
             }
             .buttonStyle(.plain)
         }
@@ -283,6 +293,7 @@ struct PlanView: View {
 
     /// "+£40 · −£25", or "None" when there are no open debts.
     private var debtSummary: String {
+        guard !maskBalances else { return "••••••" }
         let owed = store.openDebtsTotal(.owedToMe)
         let owe = store.openDebtsTotal(.iOwe)
         var parts: [String] = []
