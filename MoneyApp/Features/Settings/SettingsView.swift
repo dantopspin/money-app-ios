@@ -260,8 +260,6 @@ struct SettingsView: View {
                 SettingsHeader("Preferences")
             }
 
-            DataSyncSettingsSection()
-
             Section {
                 ShareLink(
                     item: PaymentsCSVFile(payments: store.payments, cards: store.cards, customCategories: store.customCategories),

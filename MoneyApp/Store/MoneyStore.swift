@@ -310,11 +310,10 @@ final class MoneyStore {
         isWriteBlocked = false
         lastPersistedRevision = persistenceRevision
         hasUnsyncedWrite = false
-        // The erase is durable at this point. Never clear authentication on failure.
+        // The erase is durable at this point (ancillary stores were removed under the erase marker).
+        // Never clear authentication on failure.
         if let appLock { appLock.resetAfterErase() }
         else if writer === SnapshotWriter.shared { AppLock.shared.resetAfterErase() }
-        AttachmentStore.deleteAll()
-        PendingWidgetQuickAdd.clearQueue()
         Task { await personalSync.handleDeleteAll(clearCloud: false) }
         if writer != nil {
             if resetOnboarding {
@@ -515,7 +514,7 @@ final class MoneyStore {
         if scheduleSharing, SharedPlanService.isFeatureEnabled, sharing.isActive {
             Task { await syncSharedPlan() }
         }
-        if scheduleSharing, personalSync.isEnabled {
+        if scheduleSharing, PersonalSyncService.isFeatureEnabled, personalSync.isEnabled {
             personalSync.scheduleSync(store: self)
         }
     }

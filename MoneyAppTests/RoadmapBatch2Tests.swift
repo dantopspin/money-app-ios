@@ -49,25 +49,76 @@ struct RoadmapBatch2Tests {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let queueURL = folder.appending(path: "queue.json")
+        let queueDir = folder.appending(path: "QuickAddQueue", directoryHint: .isDirectory)
 
-        let presetID = UUID()
-        let first = PendingWidgetQuickAdd(id: UUID(), presetID: presetID, title: "Coffee", amountMinorUnits: 450, currencyCode: "GBP", categoryRaw: SpendCategory.eatingOut.rawValue, requestedAt: now)
-        let dup = PendingWidgetQuickAdd(id: UUID(), presetID: presetID, title: "Coffee", amountMinorUnits: 450, currencyCode: "GBP", categoryRaw: SpendCategory.eatingOut.rawValue, requestedAt: now.addingTimeInterval(2))
-        #expect(PendingWidgetQuickAdd.enqueue(first, at: queueURL))
-        #expect(!PendingWidgetQuickAdd.enqueue(dup, at: queueURL))
-        #expect(PendingWidgetQuickAdd.loadQueue(from: queueURL).count == 1)
+        let fav = FavoritePayment(note: "Coffee", amount: gbp(450), category: .eatingOut)
+        let first = PendingWidgetQuickAdd(id: UUID(), presetID: fav.id, title: "Coffee", amountMinorUnits: 450, currencyCode: "GBP", categoryRaw: SpendCategory.eatingOut.rawValue, requestedAt: now)
+        let dup = PendingWidgetQuickAdd(id: UUID(), presetID: fav.id, title: "Coffee", amountMinorUnits: 450, currencyCode: "GBP", categoryRaw: SpendCategory.eatingOut.rawValue, requestedAt: now.addingTimeInterval(2))
+        #expect(PendingWidgetQuickAdd.enqueue(first, in: queueDir))
+        #expect(!PendingWidgetQuickAdd.enqueue(dup, in: queueDir))
+        #expect(PendingWidgetQuickAdd.loadQueue(in: queueDir).count == 1)
 
         let daily = Card(name: "Daily", currencyCode: "GBP", tint: .violet, openingBalance: 50_000)
         let plan = SpendingPlan(limit: gbp(50_000), start: now, end: now.addingTimeInterval(14 * 86_400), cycleOpeningCash: 50_000)
-        let store = MoneyStore(snapshot: MoneySnapshot(cards: [daily], payments: [], bills: [], plan: plan, checkItems: []), now: now)
+        let store = MoneyStore(snapshot: MoneySnapshot(cards: [daily], payments: [], bills: [], plan: plan, checkItems: [], favoritePayments: [fav]), now: now)
 
-        let drained = store.drainPendingWidgetQuickAdds(from: queueURL)
+        // B05: Enforces biometric lock on drain (retains entry while locked).
+        #expect(store.drainPendingWidgetQuickAdds(in: queueDir, isBiometricLocked: true) == 0)
+        #expect(PendingWidgetQuickAdd.loadQueue(in: queueDir).count == 1)
+
+        // Drains cleanly when unlocked and uses item.id as Payment.id for crash-safe idempotency.
+        let drained = store.drainPendingWidgetQuickAdds(in: queueDir, isBiometricLocked: false)
         #expect(drained == 1)
         #expect(store.payments.count == 1)
+        #expect(store.payments[0].id == first.id)
         #expect(store.payments[0].note == "Coffee")
         #expect(store.payments[0].amount == gbp(450))
-        #expect(PendingWidgetQuickAdd.loadQueue(from: queueURL).isEmpty)
+        #expect(PendingWidgetQuickAdd.loadQueue(in: queueDir).isEmpty)
+
+        // Replaying the same idempotency ID does not duplicate the payment.
+        #expect(PendingWidgetQuickAdd.enqueue(first, in: queueDir))
+        #expect(store.drainPendingWidgetQuickAdds(in: queueDir, isBiometricLocked: false) == 0)
+        #expect(store.payments.count == 1)
+        #expect(PendingWidgetQuickAdd.loadQueue(in: queueDir).isEmpty)
+    }
+
+    @Test func crashSafeEraseRemovesAncillaryStores() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let snapshot = MoneySnapshot.empty(currencyCode: "GBP", now: now, calendar: .current)
+        try snapshot.save(in: folder)
+        let attachDir = folder.appending(path: "Attachments", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: attachDir, withIntermediateDirectories: true)
+        try Data("img".utf8).write(to: attachDir.appending(path: "receipt.jpg"))
+        try Data("{}".utf8).write(to: folder.appending(path: "personal-sync-state.json"))
+
+        try MoneySnapshot.deleteSaved(in: folder)
+        #expect(!FileManager.default.fileExists(atPath: attachDir.path(percentEncoded: false)))
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "personal-sync-state.json").path(percentEncoded: false)))
+        #expect(!FileManager.default.fileExists(atPath: folder.appending(path: "money.json").path(percentEncoded: false)))
+    }
+
+    @Test func bulkEditRollsBackFullPlanAndReportsSkippedRecords() {
+        let gbp1 = Card(name: "GBP 1", currencyCode: "GBP", tint: .violet, openingBalance: 100_000)
+        let gbp2 = Card(name: "GBP 2", currencyCode: "GBP", tint: .ink, openingBalance: 50_000, isSpendable: false)
+        let p1 = Payment(amount: gbp(5_000), category: .eatingOut, cardID: gbp1.id, note: "Lunch", date: now)
+        let move = Payment(kind: .move, amount: gbp(1_000), category: .other, cardID: gbp1.id, date: now, destinationCardID: gbp2.id, destinationAmount: gbp(1_000))
+        var plan = SpendingPlan(limit: gbp(100_000), start: now, end: now.addingTimeInterval(14 * 86_400), cycleOpeningCash: 100_000)
+        plan.setAside = 10_000
+        let failing = MoneyStore(
+            snapshot: MoneySnapshot(cards: [gbp1, gbp2], payments: [p1, move], bills: [], plan: plan, checkItems: []),
+            now: now,
+            writer: SnapshotWriter(save: { _ in throw CocoaError(.fileWriteNoPermission) }, remove: {})
+        )
+        let outcome = failing.bulkReassignCardDetailed(paymentIDs: Set([p1.id, move.id]), to: gbp2.id)
+        #expect(outcome.failed)
+        #expect(outcome.updated == 0)
+        #expect(outcome.skipped == 1)
+        #expect(failing.payments.first(where: { $0.id == p1.id })?.cardID == gbp1.id)
+        #expect(failing.plan == plan)
+        #expect(failing.plan.setAside == 10_000)
     }
 
     // MARK: G. Transaction Attachments

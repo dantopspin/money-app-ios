@@ -97,30 +97,58 @@ extension MoneyStore {
     }
 
     /// Drains any pending interactive quick-add requests through full MoneyStore validation.
+    /// - Enforces biometric lock (refuses to drain while locked).
+    /// - Validates live preset identity against `favoritePayments`.
+    /// - Uses `item.id` as `Payment.id` for crash-safe idempotency.
+    /// - Retains failed entries instead of discarding them.
     @discardableResult
-    func drainPendingWidgetQuickAdds(from url: URL = PendingWidgetQuickAdd.queueURL) -> Int {
+    func drainPendingWidgetQuickAdds(
+        in directory: URL = PendingWidgetQuickAdd.queueDirectory,
+        isBiometricLocked: Bool? = nil
+    ) -> Int {
         guard !isWriteBlocked, !sharing.isActive else { return 0 }
-        let queued = PendingWidgetQuickAdd.loadQueue(from: url)
+        let locked = isBiometricLocked ?? (self === MoneyStore.shared ? AppLock.shared.isLocked : false)
+        guard !locked else { return 0 }
+
+        let queued = PendingWidgetQuickAdd.loadQueue(in: directory)
         guard !queued.isEmpty else { return 0 }
         var logged = 0
         for item in queued {
-            guard item.amountMinorUnits > 0 else { continue }
-            let targetCard = defaultCard.flatMap { $0.currencyCode == item.currencyCode ? $0 : nil }
-                ?? activeCards.first(where: { $0.isSpendable && $0.currencyCode == item.currencyCode })
-                ?? activeCards.first(where: { $0.currencyCode == item.currencyCode })
-            guard let card = targetCard else { continue }
-            let category = SpendCategory(rawValue: item.categoryRaw) ?? .other
+            // Crash-safe idempotency: if this exact request was already saved to the ledger, just remove the queue file.
+            if payments.contains(where: { $0.id == item.id }) {
+                try? PendingWidgetQuickAdd.remove(id: item.id, in: directory)
+                continue
+            }
+            // Validate live preset identity and positive amount.
+            guard item.amountMinorUnits > 0,
+                  let livePreset = favoritePayments.first(where: { $0.id == item.presetID }),
+                  livePreset.amount.currencyCode == item.currencyCode else {
+                // Retain unresolvable/stale entries only if write-blocked; drop permanently deleted presets so they don't loop forever.
+                if !favoritePayments.contains(where: { $0.id == item.presetID }) {
+                    try? PendingWidgetQuickAdd.remove(id: item.id, in: directory)
+                }
+                continue
+            }
+            let targetCard = defaultCard.flatMap { $0.currencyCode == livePreset.amount.currencyCode ? $0 : nil }
+                ?? activeCards.first(where: { $0.isSpendable && $0.currencyCode == livePreset.amount.currencyCode })
+                ?? activeCards.first(where: { $0.currencyCode == livePreset.amount.currencyCode })
+            guard let card = targetCard else { continue } // Retain entry until a matching active card exists.
+
             let payment = Payment(
+                id: item.id,
                 kind: .moneyOut,
-                amount: Money(minorUnits: item.amountMinorUnits, currencyCode: item.currencyCode),
-                category: category,
+                amount: livePreset.amount,
+                category: livePreset.category,
                 cardID: card.id,
-                note: item.title,
+                note: livePreset.note,
                 date: item.requestedAt
             )
-            if save(payment) { logged += 1 }
+            if save(payment) {
+                logged += 1
+                try? PendingWidgetQuickAdd.remove(id: item.id, in: directory)
+            }
+            // If `save(payment)` fails, retain the entry in the queue rather than discarding it.
         }
-        PendingWidgetQuickAdd.clearQueue(at: url)
         if logged > 0 { publishWidgetSnapshot() }
         return logged
     }

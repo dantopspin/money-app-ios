@@ -256,10 +256,16 @@ struct MoneySnapshot: Codable, Sendable {
         }
     }
 
-    /// Removes every saved copy, the main file last, then the marker. Throws with the
-    /// marker still there if any copy couldn't be removed.
+    /// Removes every saved copy and all ancillary local stores, the main file last, then the marker.
+    /// Throws with the marker still there if any copy or ancillary store couldn't be removed.
     private static func finishDeleting(in directory: URL) throws {
         let damaged = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.hasPrefix("money-damaged-") && $0.pathExtension == "json" }
+        // Ancillary local stores inside `directory` (or App Group when erasing the primary store).
+        try removeIfPresent(directory.appending(path: "Attachments", directoryHint: .isDirectory))
+        try removeIfPresent(directory.appending(path: "personal-sync-state.json"))
+        if directory.standardizedFileURL == MoneySnapshot.directory.standardizedFileURL {
+            try PendingWidgetQuickAdd.deleteAll()
+        }
         // The main file last: until it goes, the records are still whole.
         for url in damaged + [directory.appending(path: "money-backup.json"), directory.appending(path: "money.json")] {
             try removeIfPresent(url)

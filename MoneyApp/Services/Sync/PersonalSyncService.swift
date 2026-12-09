@@ -11,6 +11,11 @@ import Observation
 @MainActor
 @Observable
 final class PersonalSyncService {
+    /// Private iCloud sync is deferred for this iPhone-only local-first release.
+    /// Keeping this gate here preserves unit-test coverage of merge/conflict invariants
+    /// while preventing any runtime CloudKit calls, sync triggers, or checkpoint writes.
+    nonisolated static let isFeatureEnabled = false
+
     enum Status: Equatable, Sendable {
         case disabled
         case idle
@@ -25,6 +30,7 @@ final class PersonalSyncService {
     private let transport: any PersonalSyncTransport
     private let stateURL: URL
     private let clock: @Sendable () -> Date
+    private let featureEnabled: Bool
     private var state: PersonalSyncState
     private var syncTask: Task<Void, Never>?
     private var debounceTask: Task<Void, Never>?
@@ -35,17 +41,25 @@ final class PersonalSyncService {
     /// In-memory cache of remote records seen since last full fetch so incremental deltas merge accurately.
     private var remoteCache: [String: PersonalSyncRecord] = [:]
 
-    var isEnabled: Bool { state.isEnabled }
+    var isEnabled: Bool { featureEnabled && state.isEnabled }
     var isSyncing: Bool { status == .syncing }
 
     init(
         transport: any PersonalSyncTransport = CloudKitPersonalSyncTransport(),
         stateURL: URL = PersonalSyncState.fileURL,
-        clock: @escaping @Sendable () -> Date = { .now }
+        clock: @escaping @Sendable () -> Date = { .now },
+        featureEnabled: Bool = PersonalSyncService.isFeatureEnabled
     ) {
         self.transport = transport
         self.stateURL = stateURL
         self.clock = clock
+        self.featureEnabled = featureEnabled
+        if !featureEnabled {
+            self.state = PersonalSyncState()
+            self.lastSyncedAt = nil
+            self.status = .disabled
+            return
+        }
         let loaded = PersonalSyncState.load(from: stateURL)
         self.state = loaded
         self.lastSyncedAt = loaded.lastSyncedAt
@@ -60,6 +74,10 @@ final class PersonalSyncService {
 
     /// Enable or disable private iCloud sync. Disabling keeps all local data intact.
     func setEnabled(_ enabled: Bool, store: MoneyStore) async {
+        guard featureEnabled else {
+            status = .disabled
+            return
+        }
         debounceTask?.cancel()
         if !enabled {
             syncTask?.cancel()
@@ -76,6 +94,7 @@ final class PersonalSyncService {
 
     /// Re-links sync after an iCloud account switch by resetting cloud checkpoints while preserving local data.
     func relinkAccount(store: MoneyStore) async {
+        guard featureEnabled else { return }
         state.accountRecordName = nil
         state.zoneChangeToken = nil
         state.basePayloads = [:]
@@ -88,7 +107,7 @@ final class PersonalSyncService {
 
     /// Debounced background sync triggered after local mutations.
     func scheduleSync(store: MoneyStore) {
-        guard state.isEnabled, !store.isWriteBlocked else { return }
+        guard featureEnabled, state.isEnabled, !store.isWriteBlocked else { return }
         debounceTask?.cancel()
         debounceTask = Task { @MainActor [weak self, weak store] in
             do {
@@ -105,7 +124,7 @@ final class PersonalSyncService {
     func handleDeleteAll(clearCloud: Bool) async {
         debounceTask?.cancel()
         syncTask?.cancel()
-        let wasEnabled = state.isEnabled
+        let wasEnabled = featureEnabled && state.isEnabled
         if clearCloud && wasEnabled {
             try? await transport.deleteZone()
         }
@@ -120,7 +139,7 @@ final class PersonalSyncService {
     /// Performs a full local-first three-way reconciliation cycle with the private CloudKit zone.
     @discardableResult
     func syncNow(store: MoneyStore) async -> Bool {
-        guard state.isEnabled, !store.isWriteBlocked else { return false }
+        guard featureEnabled, state.isEnabled, !store.isWriteBlocked else { return false }
         guard status != .syncing else { return false }
 
         status = .syncing

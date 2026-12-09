@@ -1,12 +1,15 @@
 import Foundation
+import ImageIO
 import UIKit
 
 /// Local-first private storage for transaction receipt/image attachments.
-/// Keeps image payloads out of `money.json`, enforces size limits, and cleans up on delete.
+/// Keeps image payloads out of `money.json`, downsamples safely via ImageIO thumbnailing
+/// (never decoding full raw bitmaps into UIKit memory), stages writes atomically with
+/// temp cleanup, enforces size limits, and cleans up on delete.
 enum AttachmentStore {
     static let maxRawBytes = 10 * 1024 * 1024 // 10 MB input cap
     static let maxStoredBytes = 2 * 1024 * 1024 // 2 MB compressed JPEG cap
-    static let maxDimension: CGFloat = 1600
+    static let maxDimension: Int = 1600
 
     static var directory: URL {
         URL.documentsDirectory.appending(path: "Attachments", directoryHint: .isDirectory)
@@ -26,12 +29,21 @@ enum AttachmentStore {
 
     static func saveImageData(_ data: Data, id: UUID = UUID(), in folder: URL = directory) throws -> String {
         guard data.count <= maxRawBytes else { throw AttachmentError.tooLarge }
-        let compressed = try compressJPEG(from: data)
+        let compressed = try downsampleToJPEG(from: data)
         guard compressed.count <= maxStoredBytes else { throw AttachmentError.tooLarge }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
         let filename = "\(id.uuidString).jpg"
-        let url = folder.appending(path: filename)
-        try compressed.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        let tempURL = folder.appending(path: ".\(id.uuidString)-\(UUID().uuidString).tmp")
+        let targetURL = folder.appending(path: filename)
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+
+        try compressed.write(to: tempURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        if FileManager.default.fileExists(atPath: targetURL.path(percentEncoded: false)) {
+            _ = try FileManager.default.replaceItemAt(targetURL, withItemAt: tempURL)
+        } else {
+            try FileManager.default.moveItem(at: tempURL, to: targetURL)
+        }
         return filename
     }
 
@@ -40,8 +52,16 @@ enum AttachmentStore {
             throw AttachmentError.tooLarge
         }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let url = folder.appending(path: filename)
-        try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        let tempURL = folder.appending(path: ".sync-\(UUID().uuidString).tmp")
+        let targetURL = folder.appending(path: filename)
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+
+        try data.write(to: tempURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        if FileManager.default.fileExists(atPath: targetURL.path(percentEncoded: false)) {
+            _ = try FileManager.default.replaceItemAt(targetURL, withItemAt: tempURL)
+        } else {
+            try FileManager.default.moveItem(at: tempURL, to: targetURL)
+        }
     }
 
     static func loadData(filename: String, in folder: URL = directory) -> Data? {
@@ -54,8 +74,12 @@ enum AttachmentStore {
         try? FileManager.default.removeItem(at: folder.appending(path: filename))
     }
 
-    static func deleteAll(in folder: URL = directory) {
-        try? FileManager.default.removeItem(at: folder)
+    static func deleteAll(in folder: URL = directory) throws {
+        do {
+            try FileManager.default.removeItem(at: folder)
+        } catch CocoaError.fileNoSuchFile {
+            return
+        }
     }
 
     /// Removes orphaned attachment files that are no longer referenced by any payment.
@@ -66,23 +90,24 @@ enum AttachmentStore {
         }
     }
 
-    private static func compressJPEG(from data: Data) throws -> Data {
-        guard let image = UIImage(data: data) else { throw AttachmentError.invalidImage }
-        let size = image.size
-        let longest = max(size.width, size.height)
-        let target: UIImage
-        if longest > maxDimension, longest > 0 {
-            let scale = maxDimension / longest
-            let newSize = CGSize(width: size.width * scale, height: size.height * scale)
-            let renderer = UIGraphicsImageRenderer(size: newSize)
-            target = renderer.image { _ in
-                image.draw(in: CGRect(origin: .zero, size: newSize))
-            }
-        } else {
-            target = image
+    /// Downsamples directly from compressed bytes using ImageIO thumbnailing without
+    /// allocating a full-resolution UIImage bitmap in memory.
+    private static func downsampleToJPEG(from data: Data) throws -> Data {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else {
+            throw AttachmentError.invalidImage
         }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: false,
+            kCGImageSourceThumbnailMaxPixelSize: maxDimension,
+        ]
+        guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            throw AttachmentError.invalidImage
+        }
+        let image = UIImage(cgImage: thumbnail)
         for quality in [CGFloat(0.75), 0.55, 0.35] {
-            if let jpeg = target.jpegData(compressionQuality: quality), jpeg.count <= maxStoredBytes {
+            if let jpeg = image.jpegData(compressionQuality: quality), jpeg.count <= maxStoredBytes {
                 return jpeg
             }
         }

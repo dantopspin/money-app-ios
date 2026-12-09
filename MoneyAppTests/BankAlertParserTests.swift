@@ -13,14 +13,22 @@ struct BankAlertParserTests {
         for message in ["Payment USD 12.50 balance USD 300", "Payment USD 12.50 declined",
                         "Payment USD 12.50 refund", "Payment USD 12.50 OTP 1234",
                         "Payment USD 1,000", "Payment 1 000 USD", "Payment USD 12.345",
-                        "Payment USD 0", "Payment USD -12", "Payment XYZ 12", "USD 12",
+                        "Payment USD 0", "Payment USD -12", "Payment -12 USD", "Payment +12 USD",
+                        "Payment 12 USD-", "Payment 12 USD+", "Payment −12 USD",
+                        "Payment XYZ 12", "USD 12",
                         "Payment USD 12.50 card 1234", "Payment USD 99999999999999999999999999",
                         "Promo: 10% cashback on Payment USD 12.50",
                         "Pending authorization USD 12.50 purchase",
                         "Payment USD 12.50 was not paid",
+                        "Payment USD 12.50 due tomorrow",
+                        "Upcoming payment USD 12.50 scheduled",
                         "Покупка 1500 KZT в обработке",
-                        "Оплата 500 RUB не списано"] {
-            #expect(BankAlertParser.parse(message) == nil)
+                        "Оплата 500 RUB не списано",
+                        "Оплата 1500 KZT завтра",
+                        "Списание 500 RUB будет списано",
+                        "Төлем 1500 KZT ертең",
+                        "Төлем 1500 KZT төлеу керек"] {
+            #expect(BankAlertParser.parse(message) == nil, "Expected nil for: \(message)")
         }
     }
 

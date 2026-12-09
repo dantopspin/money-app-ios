@@ -60,6 +60,9 @@ struct MoneyApp: App {
                     appLock.updateOnboarding(finished)
                     if !finished { router.resetForOnboarding() }
                 }
+                .onChange(of: appLock.isLocked) { _, locked in
+                    if !locked { _ = store.drainPendingWidgetQuickAdds() }
+                }
                 .onOpenURL { url in
                     guard !store.isWriteBlocked else { return }
                     router.open(url)
@@ -81,7 +84,7 @@ struct MoneyApp: App {
                     if SharedPlanService.isFeatureEnabled {
                         await store.syncSharedPlan()
                     }
-                    if store.personalSync.isEnabled {
+                    if PersonalSyncService.isFeatureEnabled, store.personalSync.isEnabled {
                         _ = await store.personalSync.syncNow(store: store)
                     }
                     if UserDefaults.standard.bool(forKey: "hasFinishedOnboarding") {

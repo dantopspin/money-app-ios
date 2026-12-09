@@ -64,11 +64,14 @@ extension MoneyStore {
         }
     }
 
-    /// Explicitly confirms receipt of an expected recurring income.
-    /// Logs a real `moneyIn` payment, advances `nextExpectedDate`, and prevents duplicate confirmation.
+    /// Explicitly confirms receipt of a specific expected recurring income occurrence.
+    /// - Requires `expectedDate` matching the current `nextExpectedDate` (occurrence-idempotent against double-taps/stale sheets).
+    /// - Refuses to log future occurrences before their due date (`startOfDay(nextExpectedDate) <= startOfToday`).
+    /// - Logs a real `moneyIn` payment, advances `nextExpectedDate`, and rolls back atomically on disk error.
     @discardableResult
     func confirmRecurringIncome(
         id: UUID,
+        expectedDate: Date? = nil,
         receivedAmount: Money? = nil,
         receivedDate: Date? = nil
     ) -> Bool {
@@ -79,6 +82,15 @@ extension MoneyStore {
         guard income.isActive,
               let card = card(id: income.cardID),
               card.isActive else { return false }
+
+        // Occurrence-idempotency: if caller specifies expectedDate, it must match the current unconfirmed occurrence.
+        if let expectedDate, !calendar.isDate(income.nextExpectedDate, inSameDayAs: expectedDate) {
+            return false
+        }
+        // Prevent logging a future salary early before its due date arrives.
+        guard calendar.startOfDay(for: income.nextExpectedDate) <= startOfToday else {
+            return false
+        }
 
         let amount = receivedAmount ?? income.amount
         let date = receivedDate ?? now

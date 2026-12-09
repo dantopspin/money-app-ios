@@ -47,7 +47,7 @@ struct RoadmapBatch1Tests {
         #expect(store.payments.isEmpty)
 
         // Explicit confirmation logs real moneyIn, raises balance, and advances nextExpectedDate.
-        #expect(store.confirmRecurringIncome(id: income.id))
+        #expect(store.confirmRecurringIncome(id: income.id, expectedDate: now))
         #expect(store.payments.count == 1)
         #expect(store.payments[0].kind == .moneyIn)
         #expect(store.payments[0].amount == gbp(200_000))
@@ -56,14 +56,41 @@ struct RoadmapBatch1Tests {
         #expect(updated.nextExpectedDate > now)
         #expect(updated.lastConfirmedDate == now)
 
-        // Resetting nextExpectedDate back to already-confirmed date prevents duplicate confirmation.
+        // B09: Double-tap / stale expectedDate is rejected, and confirming future salary early is rejected.
+        #expect(!store.confirmRecurringIncome(id: income.id, expectedDate: now))
+        #expect(!store.confirmRecurringIncome(id: income.id, expectedDate: updated.nextExpectedDate))
+        #expect(store.payments.count == 1)
+
+        // Resetting nextExpectedDate back to already-confirmed date still prevents duplicate confirmation.
         store.recurringIncomes[0].nextExpectedDate = now
-        #expect(!store.confirmRecurringIncome(id: income.id))
+        #expect(!store.confirmRecurringIncome(id: income.id, expectedDate: now))
         #expect(store.payments.count == 1)
 
         // Cancelling removes it from active list.
         #expect(store.cancelRecurringIncome(id: income.id))
         #expect(store.activeRecurringIncomes.isEmpty)
+    }
+
+    @Test func archiveAndRestoreRollbackOnDurableWriteFailure() {
+        let main = Card(name: "Main", currencyCode: "GBP", tint: .violet, openingBalance: 60_000)
+        let old = Card(name: "Old", currencyCode: "GBP", tint: .ink, openingBalance: 40_000)
+        let plan = SpendingPlan(
+            limit: gbp(100_000),
+            start: now.addingTimeInterval(-86_400),
+            end: now.addingTimeInterval(13 * 86_400),
+            rhythm: .monthly,
+            cycleOpeningCash: 100_000
+        )
+        let failing = MoneyStore(
+            snapshot: MoneySnapshot(cards: [main, old], payments: [], bills: [], plan: plan, checkItems: [], defaultCardID: old.id),
+            now: now,
+            calendar: calendar,
+            writer: SnapshotWriter(save: { _ in throw CocoaError(.fileWriteNoPermission) }, remove: {})
+        )
+        #expect(!failing.archiveCard(id: old.id))
+        #expect(failing.card(id: old.id)?.isActive == true)
+        #expect(failing.defaultCardID == old.id)
+        #expect(failing.plan == plan)
     }
 
     // MARK: B. Account archiving

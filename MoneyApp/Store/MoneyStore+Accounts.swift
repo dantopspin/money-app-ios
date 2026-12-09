@@ -11,34 +11,61 @@ extension MoneyStore {
     }
 
     /// Retires an account without deleting its historical transactions, balances, or analytics.
+    /// Durably committed with full rollback if persistence fails.
     @discardableResult
     func archiveCard(id: Card.ID) -> Bool {
         guard !isWriteBlocked, !sharing.isActive,
               canArchiveCard(id: id),
               let index = cards.firstIndex(where: { $0.id == id }) else { return false }
+        let priorCards = cards
+        let priorDefaultCardID = defaultCardID
+        let priorIncomes = recurringIncomes
+        let priorPlan = plan
+
         cards[index].isArchived = true
         if defaultCardID == id { defaultCardID = nil }
-        // Safely pause recurring incomes targeting the archived account.
         for i in recurringIncomes.indices where recurringIncomes[i].cardID == id {
             recurringIncomes[i].isActive = false
         }
         refreshOpeningCash()
         clampSetAsideToAvailable()
-        persist()
-        return true
+        if writer == nil { persist(); return true }
+        do {
+            try commitDurably()
+            return true
+        } catch {
+            cards = priorCards
+            defaultCardID = priorDefaultCardID
+            recurringIncomes = priorIncomes
+            plan = priorPlan
+            persist(syncShared: false)
+            return false
+        }
     }
 
     /// Restores an archived account back to active selection.
+    /// Durably committed with full rollback if persistence fails.
     @discardableResult
     func restoreCard(id: Card.ID) -> Bool {
         guard !isWriteBlocked, !sharing.isActive,
               let index = cards.firstIndex(where: { $0.id == id }),
               !cards[index].isActive else { return false }
+        let priorCards = cards
+        let priorPlan = plan
+
         cards[index].isArchived = nil
         refreshOpeningCash()
         clampSetAsideToAvailable()
-        persist()
-        return true
+        if writer == nil { persist(); return true }
+        do {
+            try commitDurably()
+            return true
+        } catch {
+            cards = priorCards
+            plan = priorPlan
+            persist(syncShared: false)
+            return false
+        }
     }
 
     func hasLinkedSavingsGoal(cardID: Card.ID) -> Bool {

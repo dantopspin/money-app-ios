@@ -23,11 +23,13 @@ enum BankAlertParser {
         let text = input.precomposedStringWithCanonicalMapping
         let lower = text.lowercased()
 
-        let excluded = #"(?iu)\b(otp|verification|code|password|pin|declined|failed|rejected|cancelled|canceled|refund|refunded|reversal|reversed|received|credited|deposit|salary|balance|available|limit|pending|hold|pre-auth|authorization|blocked|promo|promotion|offer|discount|cashback|bonus|win|код|пароль|отказ|отклон\w*|отмен\w*|возврат\w*|поступлен\w*|зачислен\w*|пополнен\w*|баланс|остаток|доступно|в обработке|холд|акция|скидка|кэшбэк|бонус|қалдық|қайтар\w*|қабылданба\w*|құпиясөз|растау|түсім|күтуде|жеңілдік)\b"#
+        let excluded = #"(?iu)\b(otp|verification|code|password|pin|declined|failed|rejected|cancelled|canceled|refund|refunded|reversal|reversed|received|credited|deposit|salary|balance|available|limit|pending|hold|pre-auth|authorization|blocked|promo|promotion|offer|discount|cashback|bonus|win|due|tomorrow|upcoming|scheduled|autopay|reminder|код|пароль|отказ|отклон\w*|отмен\w*|возврат\w*|поступлен\w*|зачислен\w*|пополнен\w*|баланс|остаток|доступно|в обработке|холд|акция|скидка|кэшбэк|бонус|завтра|предстоит|запланирован\w*|автоплат\w*|напоминан\w*|қалдық|қайтар\w*|қабылданба\w*|құпиясөз|растау|түсім|күтуде|жеңілдік|ертең|жоспарлан\w*|алдағы)\b"#
+        let futureObligation = #"(?iu)(will\s+be\s+(?:charged|debited|paid)|next\s+payment|к\s+оплате|будет\s+списан\w*|төлеу\s+керек)"#
         let negated = #"(?iu)\b(not\s+(?:paid|charged|debited|completed)|was\s+not|didn't|did\s+not|не\s+(?:оплачено|списано|прошла|прошел)|төленбеді)\b"#
         let outgoing = #"(?iu)\b(purchase|payment|paid|debited|spent|charged|оплата|покупка|списание|списано|төлем|сатып алу|төленді|есептен шығарылды)\b"#
 
         guard lower.range(of: excluded, options: .regularExpression) == nil,
+              lower.range(of: futureObligation, options: .regularExpression) == nil,
               lower.range(of: negated, options: .regularExpression) == nil,
               lower.range(of: outgoing, options: .regularExpression) != nil else { return nil }
 
@@ -58,7 +60,8 @@ enum BankAlertParser {
         }
 
         // Match either an explicit 3-letter ISO currency code or an unambiguous currency symbol (£, €, ₸, ₽).
-        let amountPattern = #"(?<![\p{L}\p{N}.,])(?:([A-Z]{3}|[£€₸₽])[ \t]*([0-9]+(?:[.,][0-9]+)?)|([0-9]+(?:[.,][0-9]+)?)[ \t]*([A-Z]{3}|[£€₸₽]))(?![\p{L}\p{N}.,])"#
+        // Reject leading/trailing signs (+, -, −) adjacent to the amount or currency token.
+        let amountPattern = #"(?<![\p{L}\p{N}.,+\-−])(?:([A-Z]{3}|[£€₸₽])[ \t]*([0-9]+(?:[.,][0-9]+)?)|([0-9]+(?:[.,][0-9]+)?)[ \t]*([A-Z]{3}|[£€₸₽]))(?![\p{L}\p{N}.,+\-−])"#
         guard let regex = try? NSRegularExpression(pattern: amountPattern) else { return nil }
         let matches = regex.matches(in: working, range: NSRange(working.startIndex..., in: working))
         guard matches.count == 1, let match = matches.first else { return nil }

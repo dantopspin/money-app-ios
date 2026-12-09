@@ -40,11 +40,12 @@ struct RecurringIncomesView: View {
                     Text("Expected income does not raise your daily allowance until you tap Mark received.")
                 }
             }
+
+            TabBarPushedListClearance()
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(Palette.ground)
-        .tabBarScrollClearance()
         .nativeInteractivePop()
         .navigationTitle("Recurring income")
         .toolbarTitleDisplayMode(.inlineLarge)
@@ -73,7 +74,7 @@ struct RecurringIncomesView: View {
     @ViewBuilder
     private func incomeRow(_ income: RecurringIncome) -> some View {
         let cardName = store.card(id: income.cardID)?.name ?? ""
-        let isDue = income.nextExpectedDate <= store.now
+        let isDue = store.calendar.startOfDay(for: income.nextExpectedDate) <= store.startOfToday
         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
             HStack(spacing: Metrics.rowSpacing) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -96,7 +97,7 @@ struct RecurringIncomesView: View {
 
             HStack(spacing: 8) {
                 Button("Mark received") {
-                    if store.confirmRecurringIncome(id: income.id) {
+                    if store.confirmRecurringIncome(id: income.id, expectedDate: income.nextExpectedDate) {
                         confirmedTicks += 1
                     } else {
                         errorShown = true
@@ -106,7 +107,7 @@ struct RecurringIncomesView: View {
                 .tint(Palette.violet)
                 .foregroundStyle(Palette.inkInverse)
                 .frame(minHeight: Metrics.minTapTarget)
-                .disabled(store.isWriteBlocked || store.sharing.isActive)
+                .disabled(!isDue || store.isWriteBlocked || store.sharing.isActive)
 
                 Button("Edit") {
                     sheet = .edit(income)

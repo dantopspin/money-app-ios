@@ -159,6 +159,154 @@ struct ScreenRenderingTests {
         }
     }
 
+    private func allScrollViews(in root: UIView) -> [UIScrollView] {
+        var result: [UIScrollView] = []
+        if let sv = root as? UIScrollView { result.append(sv) }
+        for child in root.subviews {
+            result.append(contentsOf: allScrollViews(in: child))
+        }
+        return result
+    }
+
+    /// Finds the deepest vertical scroll view (UICollectionView / List / ScrollView) with scrollable content.
+    private func primaryVerticalScrollView(in window: UIWindow) -> UIScrollView? {
+        allScrollViews(in: window)
+            .filter { sv in
+                !sv.isHidden && sv.alpha > 0.01 && sv.bounds.height > 200 && sv.contentSize.height > 100
+            }
+            .max(by: { $0.bounds.height * $0.bounds.width < $1.bounds.height * $1.bounds.width })
+    }
+
+    private struct MainShell: View {
+        let store: MoneyStore
+        let router: AppRouter
+        @Namespace private var zoom
+
+        var body: some View {
+            MainTabView()
+                .environment(store)
+                .environment(router)
+                .environment(PurchaseManager())
+                .environment(\.zoomNamespace, zoom)
+        }
+    }
+
+    @Test("ChartsView and pushed Lists settle with bottom content strictly above AppTabBar")
+    func chartsAndPushedListBottomClearance() async throws {
+        UserDefaults.standard.set(true, forKey: "hasSeenTour")
+        let store = MoneyStore.sample()
+        let router = AppRouter()
+        try await show(MainShell(store: store, router: router)) { window in
+            try await Task.sleep(for: .milliseconds(600))
+            // Measure AppTabBar's top edge (minY): tab bar is ~54pt + bottom safe area.
+            let tabBarHeight: CGFloat = 54
+            let tabBarMinY = window.bounds.height - window.safeAreaInsets.bottom - tabBarHeight
+
+            // 1. Open ChartsView via Today's zoom route.
+            router.todayDestination = .charts
+            _ = try await until(6) { hasBackButton(in: window) }
+            try await Task.sleep(for: .milliseconds(500))
+            let chartsScroll = try #require(primaryVerticalScrollView(in: window))
+            let maxOffsetY = max(
+                -chartsScroll.adjustedContentInset.top,
+                chartsScroll.contentSize.height - chartsScroll.bounds.height + chartsScroll.adjustedContentInset.bottom
+            )
+            chartsScroll.setContentOffset(CGPoint(x: 0, y: maxOffsetY), animated: false)
+            chartsScroll.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(300))
+
+            // Verify runtime bottom clearance is non-zero and final resting content sits above AppTabBar.
+            let settledInsetBottom = chartsScroll.adjustedContentInset.bottom
+            let contentBottomInWindow = chartsScroll.convert(
+                CGPoint(x: 0, y: chartsScroll.contentSize.height),
+                to: window
+            ).y
+            // `TabBarPushedListClearance` adds a `clearance`-tall empty spacer section at the end,
+            // so the last visible content cell ends above `contentBottomInWindow - tabBarClearance`.
+            let lastVisibleContentMaxY = contentBottomInWindow - 66
+            print("GEOMETRY Charts(Today): tabBarMinY=\(tabBarMinY), adjustedBottomInset=\(settledInsetBottom), contentBottom=\(contentBottomInWindow), lastVisibleContentMaxY=\(lastVisibleContentMaxY)")
+            #expect(settledInsetBottom > 0, "ChartsView bottom safe-area inset must be > 0")
+            #expect(lastVisibleContentMaxY < tabBarMinY, "ChartsView final content (\(lastVisibleContentMaxY)) overlapped AppTabBar (\(tabBarMinY))")
+
+            // 2. Push ChartsView via History's zoom transition inside the same safeAreaInset tab shell.
+            router.todayDestination = nil
+            router.selectedTab = .history
+            try await Task.sleep(for: .milliseconds(500))
+            // Tap History's Charts button in the navigation bar.
+            @MainActor
+            func findButton(labeled label: String, in view: UIView) -> UIControl? {
+                if let control = view as? UIControl,
+                   control.accessibilityLabel == label || control.accessibilityIdentifier == label {
+                    return control
+                }
+                for sub in view.subviews {
+                    if let found = findButton(labeled: label, in: sub) { return found }
+                }
+                return nil
+            }
+            if let chartsButton = findButton(labeled: "Charts", in: window) {
+                chartsButton.sendActions(for: .touchUpInside)
+                _ = try await until(6) { hasBackButton(in: window) }
+                try await Task.sleep(for: .milliseconds(500))
+                let histChartsScroll = try #require(primaryVerticalScrollView(in: window))
+                let histMaxY = max(
+                    -histChartsScroll.adjustedContentInset.top,
+                    histChartsScroll.contentSize.height - histChartsScroll.bounds.height + histChartsScroll.adjustedContentInset.bottom
+                )
+                histChartsScroll.setContentOffset(CGPoint(x: 0, y: histMaxY), animated: false)
+                histChartsScroll.layoutIfNeeded()
+                try await Task.sleep(for: .milliseconds(300))
+                let histContentBottom = histChartsScroll.convert(
+                    CGPoint(x: 0, y: histChartsScroll.contentSize.height),
+                    to: window
+                ).y - 66
+                print("GEOMETRY Charts(History): tabBarMinY=\(tabBarMinY), adjustedBottomInset=\(histChartsScroll.adjustedContentInset.bottom), lastVisibleContentMaxY=\(histContentBottom)")
+                #expect(histChartsScroll.adjustedContentInset.bottom > 0)
+                #expect(histContentBottom < tabBarMinY, "History ChartsView final content (\(histContentBottom)) overlapped AppTabBar (\(tabBarMinY))")
+            }
+
+            // 3. Push a List destination (DebtsView) inside a NavigationStack with the same AppTabBar safeAreaInset.
+            struct PushedDebtsHost: View {
+                let store: MoneyStore
+                let router: AppRouter
+                @State private var path: [PlanDestination] = [.debts]
+                var body: some View {
+                    NavigationStack(path: $path) {
+                        Color.clear
+                            .navigationDestination(for: PlanDestination.self) { dest in
+                                if dest == .debts { DebtsView() }
+                            }
+                    }
+                    .environment(store)
+                    .environment(router)
+                    .environment(\.tabBarClearance, 66)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        AppTabBar(selection: .constant(.plan), onCapture: { _ in }, saves: 0, entranceSettled: true)
+                    }
+                }
+            }
+            try await show(PushedDebtsHost(store: store, router: router)) { debtsWindow in
+                try await Task.sleep(for: .milliseconds(600))
+                let debtsTabBarMinY = debtsWindow.bounds.height - debtsWindow.safeAreaInsets.bottom - tabBarHeight
+                let debtsScroll = try #require(primaryVerticalScrollView(in: debtsWindow))
+                let debtsMaxOffset = max(
+                    -debtsScroll.adjustedContentInset.top,
+                    debtsScroll.contentSize.height - debtsScroll.bounds.height + debtsScroll.adjustedContentInset.bottom
+                )
+                debtsScroll.setContentOffset(CGPoint(x: 0, y: debtsMaxOffset), animated: false)
+                debtsScroll.layoutIfNeeded()
+                try await Task.sleep(for: .milliseconds(300))
+                let debtsLastMaxY = debtsScroll.convert(
+                    CGPoint(x: 0, y: debtsScroll.contentSize.height),
+                    to: debtsWindow
+                ).y - 16
+                print("GEOMETRY PushedList(Debts): tabBarMinY=\(debtsTabBarMinY), adjustedBottomInset=\(debtsScroll.adjustedContentInset.bottom), lastVisibleContentMaxY=\(debtsLastMaxY)")
+                #expect(debtsScroll.adjustedContentInset.bottom > 0)
+                #expect(debtsLastMaxY < debtsTabBarMinY, "Pushed DebtsView final content (\(debtsLastMaxY)) overlapped AppTabBar (\(debtsTabBarMinY))")
+            }
+        }
+    }
+
     @Test("Words on every card colour clear 4.5:1", arguments: [Card.Tint.violet, .ink, .lavender, .bone, .mint, .ocean, .sun, .berry])
     func cardTextIsReadable(tint: Card.Tint) {
         for trait in ContrastTests.traits {

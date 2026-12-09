@@ -24,6 +24,7 @@ struct HistoryView: View {
     @State private var isSelecting = false
     @State private var selectedIDs: Set<Payment.ID> = []
     @State private var isBulkDeleteConfirmShown = false
+    @State private var bulkFeedbackMessage: String?
 
     var body: some View {
         let sections = store.daySections(matching: searchText, tokens: tokens, filter: filter, range: dateRange)
@@ -178,13 +179,19 @@ struct HistoryView: View {
                     titleVisibility: .visible
                 ) {
                     Button("Delete selected", role: .destructive) {
-                        let count = store.bulkDeletePayments(paymentIDs: selectedIDs)
-                        if count > 0 { deletedCount += 1 }
+                        let outcome = store.bulkDeletePaymentsDetailed(paymentIDs: selectedIDs)
+                        if outcome.updated > 0 { deletedCount += 1 }
+                        reportBulkOutcome(outcome)
                         selectedIDs.removeAll()
                         isSelecting = false
                     }
                 } message: {
                     Text("Selected personal payments will be removed and any paid bills they settled will reopen.")
+                }
+                .alert("Bulk update", isPresented: Binding { bulkFeedbackMessage != nil } set: { if !$0 { bulkFeedbackMessage = nil } }) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text(bulkFeedbackMessage ?? "")
                 }
                 .navigationDestination(item: $destination) { destination in
                     switch destination {
@@ -283,6 +290,18 @@ struct HistoryView: View {
         }
     }
 
+    private func reportBulkOutcome(_ outcome: BulkEditOutcome) {
+        if outcome.failed {
+            bulkFeedbackMessage = String(localized: "Couldn't save changes. Your previous records were kept unchanged.")
+        } else if outcome.skipped > 0 {
+            if outcome.updated > 0 {
+                bulkFeedbackMessage = String(localized: "Updated \(outcome.updated) and skipped \(outcome.skipped) ineligible records (transfers, shared payments, or mismatched currencies).")
+            } else {
+                bulkFeedbackMessage = String(localized: "Skipped \(outcome.skipped) ineligible records (transfers, shared payments, or mismatched currencies).")
+            }
+        }
+    }
+
     private var bulkActionBar: some View {
         HStack(spacing: 12) {
             Text("^[\(selectedIDs.count) selected](inflect: true)")
@@ -292,7 +311,8 @@ struct HistoryView: View {
             Menu {
                 ForEach(store.categories(isIncome: false)) { category in
                     Button {
-                        _ = store.bulkReassignCategory(paymentIDs: selectedIDs, to: category)
+                        let outcome = store.bulkReassignCategoryDetailed(paymentIDs: selectedIDs, to: category)
+                        reportBulkOutcome(outcome)
                         selectedIDs.removeAll()
                         isSelecting = false
                     } label: {
@@ -307,7 +327,8 @@ struct HistoryView: View {
             Menu {
                 ForEach(store.activeCards) { card in
                     Button(card.name) {
-                        _ = store.bulkReassignCard(paymentIDs: selectedIDs, to: card.id)
+                        let outcome = store.bulkReassignCardDetailed(paymentIDs: selectedIDs, to: card.id)
+                        reportBulkOutcome(outcome)
                         selectedIDs.removeAll()
                         isSelecting = false
                     }

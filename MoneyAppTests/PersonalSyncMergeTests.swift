@@ -107,10 +107,10 @@ struct PersonalSyncMergeTests {
         let payment = Payment(amount: Money(minorUnits: 500, currencyCode: "GBP"), category: .eatingOut, cardID: card.id, note: "Latte", date: now)
         let plan = SpendingPlan(limit: Money(minorUnits: 100_000, currencyCode: "GBP"), start: now, end: now.addingTimeInterval(86_400 * 14), cycleOpeningCash: 100_000)
 
-        let syncA = PersonalSyncService(transport: transport, stateURL: folder.appending(path: "syncA.json"), clock: { now })
+        let syncA = PersonalSyncService(transport: transport, stateURL: folder.appending(path: "syncA.json"), clock: { now }, featureEnabled: true)
         let storeA = MoneyStore(snapshot: MoneySnapshot(cards: [card], payments: [payment], bills: [], plan: plan, checkItems: []), now: now, personalSync: syncA)
 
-        let syncB = PersonalSyncService(transport: transport, stateURL: folder.appending(path: "syncB.json"), clock: { now.addingTimeInterval(60) })
+        let syncB = PersonalSyncService(transport: transport, stateURL: folder.appending(path: "syncB.json"), clock: { now.addingTimeInterval(60) }, featureEnabled: true)
         let storeB = MoneyStore(snapshot: .empty(currencyCode: "GBP", now: now, calendar: .current), now: now, personalSync: syncB)
 
         // Device A enables sync and pushes its ledger.
@@ -147,9 +147,9 @@ struct PersonalSyncMergeTests {
         let payment = Payment(amount: Money(minorUnits: 500, currencyCode: "GBP"), category: .eatingOut, cardID: card.id, note: "Original", date: clockA.now)
         let plan = SpendingPlan(limit: Money(minorUnits: 100_000, currencyCode: "GBP"), start: clockA.now, end: clockA.now.addingTimeInterval(86_400 * 14), cycleOpeningCash: 100_000)
 
-        let syncA = PersonalSyncService(transport: transport, stateURL: folder.appending(path: "syncA.json"), clock: { clockA.now })
+        let syncA = PersonalSyncService(transport: transport, stateURL: folder.appending(path: "syncA.json"), clock: { clockA.now }, featureEnabled: true)
         let storeA = MoneyStore(snapshot: MoneySnapshot(cards: [card], payments: [payment], bills: [], plan: plan, checkItems: []), now: clockA.now, personalSync: syncA)
-        let syncB = PersonalSyncService(transport: transport, stateURL: folder.appending(path: "syncB.json"), clock: { clockB.now })
+        let syncB = PersonalSyncService(transport: transport, stateURL: folder.appending(path: "syncB.json"), clock: { clockB.now }, featureEnabled: true)
         let storeB = MoneyStore(snapshot: .empty(currencyCode: "GBP", now: clockB.now, calendar: .current), now: clockB.now, personalSync: syncB)
 
         await syncA.setEnabled(true, store: storeA)
@@ -191,7 +191,7 @@ struct PersonalSyncMergeTests {
         let card = Card(name: "Main", currencyCode: "GBP", tint: .violet, openingBalance: 50_000)
         let plan = SpendingPlan(limit: Money(minorUnits: 50_000, currencyCode: "GBP"), start: now, end: now.addingTimeInterval(86_400 * 14), cycleOpeningCash: 50_000)
 
-        let sync = PersonalSyncService(transport: transport, stateURL: folder.appending(path: "sync.json"), clock: { now })
+        let sync = PersonalSyncService(transport: transport, stateURL: folder.appending(path: "sync.json"), clock: { now }, featureEnabled: true)
         let store = MoneyStore(snapshot: MoneySnapshot(cards: [card], payments: [], bills: [], plan: plan, checkItems: []), now: now, personalSync: sync)
 
         await sync.setEnabled(true, store: store)
