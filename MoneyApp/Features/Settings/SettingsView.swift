@@ -281,6 +281,12 @@ struct SettingsView: View {
                 } label: {
                     Label { Text("Import from a bank or another app") } icon: { Image.app("square.and.arrow.down") }
                 }
+                NavigationLink {
+                    PendingWidgetRequestsView().nativeInteractivePop()
+                } label: {
+                    Label { Text("Pending widget requests") } icon: { Image.app("tray") }
+                        .frame(minHeight: Metrics.minTapTarget)
+                }
             } header: {
                 SettingsHeader("Your data")
             } footer: {
