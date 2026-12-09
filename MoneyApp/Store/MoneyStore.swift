@@ -109,6 +109,9 @@ final class MoneyStore {
     @ObservationIgnored var suggestionsCache: (revision: Int, chosen: [HistoryToken], value: [HistoryToken])?
     @ObservationIgnored var dayTotalsCache: (revision: Int, value: [Date: Money])?
     @ObservationIgnored var earliestPaymentCache: (revision: Int, value: Date?)?
+    @ObservationIgnored var maxSetAsideCache: (revision: Int, value: Int)?
+    @ObservationIgnored var categorySpentCache: (revision: Int, value: [SpendCategory: Int])?
+    @ObservationIgnored var spendingAnomaliesCache: (revision: Int, value: [SpendingAnomalyDetector.Insight])?
     /// The widget's last published data, so saving doesn't read the widget file back each time.
     @ObservationIgnored var lastWidgetSnapshot: WidgetSnapshot?
 
@@ -281,6 +284,7 @@ final class MoneyStore {
         tripBudgets = []
         merchantRules = []
         favoritePayments = []
+        recurringIncomes = []
         customCategories = []
         checkItems = []
         debts = []
@@ -358,7 +362,7 @@ final class MoneyStore {
         guard !isWriteBlocked, !sharing.isActive,
               !goal.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               goal.target.minorUnits > 0,
-              let card = cards.first(where: { $0.id == goal.cardID && !$0.isSpendable && $0.currencyCode == goal.target.currencyCode }),
+              let card = cards.first(where: { $0.id == goal.cardID && $0.isActive && !$0.isSpendable && $0.currencyCode == goal.target.currencyCode }),
               savingsGoals.filter({ $0.id == goal.id }).count <= 1,
               !savingsGoals.contains(where: { $0.cardID == card.id && $0.id != goal.id })
         else { return false }
@@ -397,7 +401,7 @@ final class MoneyStore {
               let goal = savingsGoals.first(where: { $0.id == goalID }),
               let account = goalAccount(goal),
               let other = cards.first(where: { $0.id == otherCardID }),
-              other.isSpendable, other.id != account.id,
+              other.isActive, other.isSpendable, other.id != account.id,
               amount.minorUnits > 0,
               account.currencyCode == amount.currencyCode,
               other.currencyCode == amount.currencyCode else { return false }
@@ -449,6 +453,25 @@ final class MoneyStore {
             persist(syncShared: false)
             return false
         }
+    }
+
+    func removeSavingsGoals(forCardID id: Card.ID) {
+        savingsGoals.removeAll { $0.cardID == id }
+    }
+
+    func restoreSavingsGoals(_ prior: [SavingsGoal]) {
+        savingsGoals = prior
+    }
+
+    func pruneTripBudgetPayments(_ removedPaymentIDs: Set<Payment.ID>) {
+        guard !removedPaymentIDs.isEmpty else { return }
+        for index in tripBudgets.indices {
+            tripBudgets[index].paymentIDs.subtract(removedPaymentIDs)
+        }
+    }
+
+    func restoreTripBudgets(_ prior: [TripBudget]) {
+        tripBudgets = prior
     }
 
     private func persistGoals(rollback: [SavingsGoal]) -> Bool {
@@ -620,6 +643,9 @@ final class MoneyStore {
         guard !isWriteBlocked else { throw CocoaError(.fileWriteUnknown) }
         let prior = snapshot
         payments.append(contentsOf: additions)
+        if additions.contains(where: { $0.date < plan.start }) {
+            refreshOpeningCash()
+        }
         guard writer != nil else { persist(); return }
         do {
             try commitDurably()
@@ -688,8 +714,36 @@ final class MoneyStore {
     }
 
     func clearUndo() {
+        let clearedAttachment = lastChange.flatMap { change -> String? in
+            if case .deleted(let payment, _, _) = change { return payment.attachmentFilename }
+            return nil
+        }
         undoTask?.cancel()
         lastChange = nil
+        if clearedAttachment != nil {
+            scheduleAttachmentOrphanPrune()
+        }
+    }
+
+    /// Removes attachment files no longer referenced by any payment or active undo window.
+    func pruneOrphanedAttachments(in folder: URL = AttachmentStore.directory) {
+        guard !isWriteBlocked else { return }
+        var referenced = Set(payments.compactMap(\.attachmentFilename))
+        if let undoFilename = lastChange?.payment.attachmentFilename {
+            referenced.insert(undoFilename)
+        }
+        AttachmentStore.pruneOrphans(keeping: referenced, in: folder)
+    }
+
+    func scheduleAttachmentOrphanPrune(in folder: URL = AttachmentStore.directory) {
+        guard !isWriteBlocked, writer != nil else { return }
+        var referenced = Set(payments.compactMap(\.attachmentFilename))
+        if let undoFilename = lastChange?.payment.attachmentFilename {
+            referenced.insert(undoFilename)
+        }
+        Task.detached(priority: .utility) {
+            AttachmentStore.pruneOrphans(keeping: referenced, in: folder)
+        }
     }
 
     /// Undo and notices belong to the data they were about.
@@ -704,7 +758,7 @@ final class MoneyStore {
         undoTask = Task { [weak self] in
             try? await Task.sleep(for: window)
             guard !Task.isCancelled else { return }
-            self?.lastChange = nil
+            self?.clearUndo()
         }
     }
 }
@@ -811,6 +865,12 @@ extension MoneyStore {
         favoritePayments = favoritePayments.map { favorite in
             var updated = favorite
             if updated.category == category { updated.category = expenseReplacement }
+            return updated
+        }
+        let incomeReplacement = categories(isIncome: true).contains(replacement) ? replacement : .income
+        recurringIncomes = recurringIncomes.map { income in
+            var updated = income
+            if updated.category == category { updated.category = incomeReplacement }
             return updated
         }
         merchantRules.removeAll { $0.category == category }

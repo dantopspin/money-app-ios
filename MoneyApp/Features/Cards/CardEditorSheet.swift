@@ -134,14 +134,15 @@ struct CardEditorSheet: View {
                         }
                     }
                 }
-                if model.isEditing {
+                if model.isEditing, let editingID = model.editingID {
+                    let canDelete = store.canDeleteCard(id: editingID)
                     Section {
                         Button("Delete card", role: .destructive) {
                             dialog = .delete
                         }
-                        .disabled(store.cards.count < 2)
+                        .disabled(!canDelete)
                     } footer: {
-                        if store.cards.count < 2 {
+                        if !canDelete {
                             Text("You need at least one card.")
                         }
                     }

@@ -78,8 +78,13 @@ extension MoneyStore {
     /// arrived since. Run before every save so no path can leave it stale.
     func syncDerivedLimit() {
         guard let derived = CycleRoller.limit(for: plan, payments: payments, cards: cards) else { return }
-        guard derived != plan.limit else { return }
-        plan.limit = derived
+        if derived != plan.limit {
+            plan.limit = derived
+        }
+        if let setAside = plan.setAside, setAside > plan.limit.minorUnits {
+            let clamped = max(0, plan.limit.minorUnits)
+            plan.setAside = clamped == 0 ? nil : clamped
+        }
     }
 
     /// Changes the pay cycle from Settings: a new payday, a different rhythm, or
@@ -203,12 +208,48 @@ extension MoneyStore {
 
     /// The most Plan's split can put aside: what isn't already billed or spent.
     var maxSetAside: Int {
-        let everyday = payments.filter { plan.contains($0.date) && $0.isSpending && $0.isEveryday }.map { $0.allowanceUnits(in: currencyCode, rates: rates, unresolvedHold: max(0, plan.limit.minorUnits)) }.clampedSum
-        return max(0, plan.limit.minorUnits.subtractingClamped(billsTotalThisPeriod).subtractingClamped(everyday))
+        let rates = self.rates
+        let (plan, payments, bills) = (self.plan, self.payments, self.bills)
+        if let cached = maxSetAsideCache, cached.revision == revision { return cached.value }
+        let billed = bills.filter { $0.dueDate < plan.end && (!$0.isPaid || plan.contains($0.dueDate) || $0.paidOn.map { plan.contains($0) } == true) }
+            .map { $0.reservedUnits(in: plan.currencyCode, rates: rates, unresolvedHold: max(0, plan.spendable)) }
+            .clampedSum
+        let everyday = payments.filter { plan.contains($0.date) && $0.isSpending && $0.isEveryday }
+            .map { $0.allowanceUnits(in: plan.currencyCode, rates: rates, unresolvedHold: max(0, plan.limit.minorUnits)) }
+            .clampedSum
+        let value = max(0, plan.limit.minorUnits.subtractingClamped(billed).subtractingClamped(everyday))
+        maxSetAsideCache = (revision, value)
+        return value
     }
 
     func spent(on category: SpendCategory) -> Int {
-        payments.filter { plan.contains($0.date) && $0.isSpending && $0.category == category }.sum
+        let (plan, payments) = (self.plan, self.payments)
+        if let cached = categorySpentCache, cached.revision == revision {
+            return cached.value[category] ?? 0
+        }
+        var totals: [SpendCategory: Int] = [:]
+        for payment in payments where plan.contains(payment.date) && payment.isSpending {
+            totals[payment.category, default: 0] = totals[payment.category, default: 0].addingClamped(payment.planAmount.minorUnits)
+        }
+        categorySpentCache = (revision, totals)
+        return totals[category] ?? 0
+    }
+
+    var spendingAnomalies: [SpendingAnomalyDetector.Insight] {
+        let rates = self.rates
+        let (plan, payments, bills, now, calendar) = (self.plan, self.payments, self.bills, self.now, self.calendar)
+        _ = rates
+        if let cached = spendingAnomaliesCache, cached.revision == revision { return cached.value }
+        let value = SpendingAnomalyDetector.detect(
+            payments: payments,
+            bills: bills,
+            plan: plan,
+            allowance: allowance,
+            now: now,
+            calendar: calendar
+        )
+        spendingAnomaliesCache = (revision, value)
+        return value
     }
 
     func balance(of card: Card) -> Money {

@@ -114,14 +114,32 @@ extension MoneyStore {
         persist()
     }
 
-    /// Deletes a card and its payments. The last card can't be deleted.
+    func canDeleteCard(id: Card.ID) -> Bool {
+        guard cards.count > 1, let target = card(id: id) else { return false }
+        return !target.isActive || activeCards.count > 1
+    }
+
+    /// Deletes a card and its payments. The last active card can't be deleted.
     /// Transfers touching the deleted card preserve the surviving card's leg as a
     /// dated balance adjustment so surviving balances and `plan.limit` stay exact.
-    func deleteCard(id: Card.ID) {
-        guard !isWriteBlocked, cards.count > 1, cards.contains(where: { $0.id == id }) else { return }
-        if lastChange?.payment.touchesCard(id) == true {
-            clearUndo()
-        }
+    /// Durably committed with full rollback if persistence fails.
+    @discardableResult
+    func deleteCard(id: Card.ID) -> Bool {
+        guard !isWriteBlocked, canDeleteCard(id: id) else { return false }
+        let priorCards = cards
+        let priorPayments = payments
+        let priorCheckItems = checkItems
+        let priorDefaultCardID = defaultCardID
+        let priorSavingsGoals = savingsGoals
+        let priorRecurringIncomes = recurringIncomes
+        let priorTripBudgets = tripBudgets
+        let priorPlan = plan
+        let priorBills = bills
+
+        let removedPayments = payments.filter { $0.touchesCard(id) }
+        let removedPaymentIDs = Set(removedPayments.map(\.id))
+        let removedAttachments = Set(removedPayments.compactMap(\.attachmentFilename))
+
         for payment in payments where payment.kind == .move && payment.touchesCard(id) {
             guard let destinationID = payment.destinationCardID,
                   let destinationAmount = payment.destinationAmount else { continue }
@@ -147,16 +165,46 @@ extension MoneyStore {
         // paid, whatever happens to the card they were paid from.
         payments.removeAll { $0.touchesCard(id) }
         checkItems.removeAll { $0.suggestedCardID == id }
+        removeSavingsGoals(forCardID: id)
+        recurringIncomes.removeAll { $0.cardID == id }
+        pruneTripBudgetPayments(removedPaymentIDs)
         if defaultCardID == id { defaultCardID = nil }
         refreshOpeningCash()
         clampSetAsideToAvailable()
-        persist()
+
+        let survivingAttachments = Set(payments.compactMap(\.attachmentFilename))
+        let attachmentsToDelete = removedAttachments.subtracting(survivingAttachments)
+
+        if writer == nil {
+            if lastChange?.payment.touchesCard(id) == true { clearUndo() }
+            persist()
+            for filename in attachmentsToDelete { AttachmentStore.delete(filename: filename) }
+            return true
+        }
+        do {
+            try commitDurably()
+            if lastChange?.payment.touchesCard(id) == true { clearUndo() }
+            for filename in attachmentsToDelete { AttachmentStore.delete(filename: filename) }
+            return true
+        } catch {
+            cards = priorCards
+            payments = priorPayments
+            checkItems = priorCheckItems
+            defaultCardID = priorDefaultCardID
+            restoreSavingsGoals(priorSavingsGoals)
+            recurringIncomes = priorRecurringIncomes
+            restoreTripBudgets(priorTripBudgets)
+            plan = priorPlan
+            bills = priorBills
+            return false
+        }
     }
 
     func setSpendable(_ isSpendable: Bool, forCardID id: Card.ID) {
         guard !isWriteBlocked else { return }
         guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
         guard cards[index].isSpendable != isSpendable else { return }
+        if isSpendable, hasLinkedSavingsGoal(cardID: id) { return }
         cards[index].isSpendable = isSpendable
         refreshOpeningCash()
         clampSetAsideToAvailable()

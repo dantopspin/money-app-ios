@@ -34,7 +34,28 @@ struct MoneyApp: App {
                 .environment(purchases)
                 // The first thing that happens, before anything is shown: a payday
                 // may have passed while the app was closed.
-                .task { store.refreshLiveClock(force: true) }
+                .task {
+                    store.refreshLiveClock(force: true)
+                    store.scheduleAttachmentOrphanPrune()
+                }
+                .task(id: scenePhase) {
+                    guard scenePhase == .active else { return }
+                    await purchases.refreshEntitlements()
+                    guard !Task.isCancelled else { return }
+                    await store.refreshRates()
+                    guard !Task.isCancelled else { return }
+                    if SharedPlanService.isFeatureEnabled {
+                        await store.syncSharedPlan()
+                    }
+                    guard !Task.isCancelled else { return }
+                    if PersonalSyncService.isFeatureEnabled, store.personalSync.isEnabled {
+                        _ = await store.personalSync.syncNow(store: store)
+                    }
+                    guard !Task.isCancelled else { return }
+                    if UserDefaults.standard.bool(forKey: "hasFinishedOnboarding") {
+                        await Reminders.reschedule(for: store)
+                    }
+                }
                 .task(id: scenePhase) {
                     guard scenePhase == .active else { return }
                     while !Task.isCancelled {
@@ -65,6 +86,9 @@ struct MoneyApp: App {
                 .onChange(of: appLock.isLocked) { _, locked in
                     if !locked { _ = store.drainPendingWidgetQuickAdds() }
                 }
+                .onChange(of: appLock.isEnabled) { _, _ in
+                    store.publishWidgetSnapshot()
+                }
                 .onOpenURL { url in
                     guard !store.isWriteBlocked else { return }
                     router.open(url)
@@ -84,19 +108,6 @@ struct MoneyApp: App {
                 store.retryLoad()
                 store.refreshLiveClock(force: true)
                 _ = store.drainPendingWidgetQuickAdds()
-                Task {
-                    await purchases.refreshEntitlements()
-                    await store.refreshRates()
-                    if SharedPlanService.isFeatureEnabled {
-                        await store.syncSharedPlan()
-                    }
-                    if PersonalSyncService.isFeatureEnabled, store.personalSync.isEnabled {
-                        _ = await store.personalSync.syncNow(store: store)
-                    }
-                    if UserDefaults.standard.bool(forKey: "hasFinishedOnboarding") {
-                        await Reminders.reschedule(for: store)
-                    }
-                }
             case .background:
                 router.sceneDidEnterBackground()
                 store.save()

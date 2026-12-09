@@ -15,6 +15,8 @@ struct PersonalSyncRecord: Codable, Equatable, Sendable {
         case customCategory = "PersonalCustomCategory"
         case favoritePayment = "PersonalFavoritePayment"
         case recurringIncome = "PersonalRecurringIncome"
+        case merchantRule = "PersonalMerchantRule"
+        case tripBudget = "PersonalTripBudget"
     }
 
     var key: String
@@ -146,6 +148,12 @@ enum PersonalSyncCodec {
         for item in snapshot.recurringIncomes {
             try put(key: PersonalSyncRecord.recordKey(kind: .recurringIncome, id: item.id), kind: .recurringIncome, value: item)
         }
+        for item in snapshot.merchantRules {
+            try put(key: PersonalSyncRecord.recordKey(kind: .merchantRule, id: item.id), kind: .merchantRule, value: item)
+        }
+        for item in snapshot.tripBudgets {
+            try put(key: PersonalSyncRecord.recordKey(kind: .tripBudget, id: item.id), kind: .tripBudget, value: item)
+        }
         return out
     }
 
@@ -173,6 +181,8 @@ enum PersonalSyncCodec {
         var customCategories: [CustomCategory] = []
         var favoritePayments: [FavoritePayment] = []
         var recurringIncomes: [RecurringIncome] = []
+        var merchantRules: [MerchantRule] = []
+        var tripBudgets: [TripBudget] = []
 
         for record in records.values.sorted(by: { $0.key < $1.key }) {
             switch record.kind {
@@ -207,6 +217,12 @@ enum PersonalSyncCodec {
             case .recurringIncome:
                 guard let value = try? decoder.decode(RecurringIncome.self, from: record.payload) else { return nil }
                 recurringIncomes.append(value)
+            case .merchantRule:
+                guard let value = try? decoder.decode(MerchantRule.self, from: record.payload) else { return nil }
+                merchantRules.append(value)
+            case .tripBudget:
+                guard let value = try? decoder.decode(TripBudget.self, from: record.payload) else { return nil }
+                tripBudgets.append(value)
             }
         }
 
@@ -231,7 +247,9 @@ enum PersonalSyncCodec {
             customCategories: customCategories,
             savingsGoals: savingsGoals,
             favoritePayments: favoritePayments,
-            recurringIncomes: recurringIncomes
+            recurringIncomes: recurringIncomes,
+            merchantRules: merchantRules,
+            tripBudgets: tripBudgets
         )
     }
 }

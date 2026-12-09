@@ -147,7 +147,11 @@ extension MoneyStore {
 
             let priorPayments = payments
             let priorPlan = plan
-            payments.append(withPlanAmount(validated))
+            let valued = withPlanAmount(validated)
+            payments.append(valued)
+            if valued.date < plan.start {
+                refreshOpeningCash()
+            }
 
             if writer == nil {
                 persist()

@@ -41,10 +41,8 @@ struct AttachmentPreviewSheet: View {
                     }
                 }
             }
-            .task {
-                if let data = AttachmentStore.loadData(filename: filename) {
-                    image = UIImage(data: data)
-                }
+            .task(id: filename) {
+                image = await AttachmentStore.loadImageAsync(filename: filename)
             }
         }
     }

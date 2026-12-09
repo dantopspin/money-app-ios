@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct AppLockSettingsSection: View {
+    @Environment(MoneyStore.self) private var store
     let lock: AppLock
     @State private var failed = false
 
@@ -9,7 +10,11 @@ struct AppLockSettingsSection: View {
             Toggle(isOn: Binding(
                 get: { lock.isEnabled },
                 set: { value in
-                    Task { failed = !(await lock.setEnabled(value)) }
+                    Task {
+                        let ok = await lock.setEnabled(value)
+                        failed = !ok
+                        if ok { store.publishWidgetSnapshot() }
+                    }
                 }
             )) {
                 Label { Text("App lock") } icon: { Image.app("lock") }

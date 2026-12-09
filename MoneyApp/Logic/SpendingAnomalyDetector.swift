@@ -81,26 +81,60 @@ enum SpendingAnomalyDetector {
             insights.append(paceInsight)
         }
 
-        // 2. Unusual individual expense (recent 7 days vs 90-day category median)
+        // 2–4: Single O(N) pass to bucket 90-day non-bill expenses by category and
+        // accumulate 30/60/90-day window totals for spike and drift detection.
         let sevenDaysAgo = calendar.date(byAdding: .day, value: -7, to: tomorrow) ?? today
+        let thirtyDaysAgo = calendar.date(byAdding: .day, value: -30, to: tomorrow) ?? today
+        let sixtyDaysAgo = calendar.date(byAdding: .day, value: -60, to: tomorrow) ?? today
         let ninetyDaysAgo = calendar.date(byAdding: .day, value: -90, to: tomorrow) ?? today
         let minMinorFloor = minorUnitFloor(for: currency)
 
-        let recentExpenses = expenses
-            .filter { $0.payment.date >= sevenDaysAgo && $0.payment.date < tomorrow && $0.payment.billID == nil }
-            .sorted { $0.units > $1.units }
+        struct WindowBucket {
+            var sum: Int = 0
+            var count: Int = 0
+        }
 
+        var recentExpenses: [ValuedExpense] = []
+        var nonBill90ByCategory: [SpendCategory: [ValuedExpense]] = [:]
+        var window3: [SpendCategory: WindowBucket] = [:] // last 30 days
+        var window2: [SpendCategory: WindowBucket] = [:] // 30–60 days ago
+        var window1: [SpendCategory: WindowBucket] = [:] // 60–90 days ago
+
+        for item in expenses where item.payment.billID == nil {
+            let date = item.payment.date
+            guard date >= ninetyDaysAgo && date < tomorrow else { continue }
+            let category = item.payment.category
+            nonBill90ByCategory[category, default: []].append(item)
+            if date >= sevenDaysAgo {
+                recentExpenses.append(item)
+            }
+            if date >= thirtyDaysAgo {
+                var bucket = window3[category] ?? WindowBucket()
+                bucket.sum = bucket.sum.addingClamped(item.units)
+                bucket.count += 1
+                window3[category] = bucket
+            } else if date >= sixtyDaysAgo {
+                var bucket = window2[category] ?? WindowBucket()
+                bucket.sum = bucket.sum.addingClamped(item.units)
+                bucket.count += 1
+                window2[category] = bucket
+            } else {
+                var bucket = window1[category] ?? WindowBucket()
+                bucket.sum = bucket.sum.addingClamped(item.units)
+                bucket.count += 1
+                window1[category] = bucket
+            }
+        }
+
+        // 2. Unusual individual expense (recent 7 days vs 90-day category median)
+        recentExpenses.sort { $0.units > $1.units }
         var flaggedUnusualCategories = Set<SpendCategory>()
         for candidate in recentExpenses {
-            guard !flaggedUnusualCategories.contains(candidate.payment.category) else { continue }
-            let baselineUnits = expenses
-                .filter {
-                    $0.payment.id != candidate.payment.id
-                        && $0.payment.category == candidate.payment.category
-                        && $0.payment.billID == nil
-                        && $0.payment.date >= ninetyDaysAgo
-                        && $0.payment.date < candidate.payment.date
-                }
+            let category = candidate.payment.category
+            guard !flaggedUnusualCategories.contains(category),
+                  let categoryHistory = nonBill90ByCategory[category] else { continue }
+            let baselineUnits = categoryHistory
+                .filter { $0.payment.id != candidate.payment.id && $0.payment.date < candidate.payment.date }
                 .map(\.units)
                 .sorted()
 
@@ -116,32 +150,27 @@ enum SpendingAnomalyDetector {
                     kind: .unusualExpense,
                     severity: .caution,
                     systemImage: "exclamationmark.triangle",
-                    category: candidate.payment.category,
+                    category: category,
                     paymentID: candidate.payment.id,
                     primaryAmount: candidate.units,
                     baselineAmount: median,
                     percentChange: pct,
                     projectedShortfallDays: nil
                 ))
-                flaggedUnusualCategories.insert(candidate.payment.category)
+                flaggedUnusualCategories.insert(category)
                 if flaggedUnusualCategories.count >= 2 { break }
             }
         }
 
         // 3. Category spending spike (last 30 days vs previous 30 days)
-        let thirtyDaysAgo = calendar.date(byAdding: .day, value: -30, to: tomorrow) ?? today
-        let sixtyDaysAgo = calendar.date(byAdding: .day, value: -60, to: tomorrow) ?? today
         var spikedCategories = Set<SpendCategory>()
 
         if earliestDate <= sixtyDaysAgo {
-            let current30 = Dictionary(grouping: expenses.filter { $0.payment.date >= thirtyDaysAgo && $0.payment.date < tomorrow && $0.payment.billID == nil }, by: \.payment.category)
-            let prev30 = Dictionary(grouping: expenses.filter { $0.payment.date >= sixtyDaysAgo && $0.payment.date < thirtyDaysAgo && $0.payment.billID == nil }, by: \.payment.category)
-
             var spikeCandidates: [(SpendCategory, Int, Int, Int)] = []
-            for (category, curItems) in current30 {
-                guard let prevItems = prev30[category], prevItems.count >= minCategoryCountForSpike else { continue }
-                let curSum = curItems.reduce(0) { $0.addingClamped($1.units) }
-                let prevSum = prevItems.reduce(0) { $0.addingClamped($1.units) }
+            for (category, curBucket) in window3 {
+                guard let prevBucket = window2[category], prevBucket.count >= minCategoryCountForSpike else { continue }
+                let curSum = curBucket.sum
+                let prevSum = prevBucket.sum
                 guard prevSum > 0 else { continue }
                 if curSum >= Int((Double(prevSum) * 1.5).rounded()) && (curSum - prevSum) >= minMinorFloor {
                     let pct = Int((Double(curSum - prevSum) / Double(prevSum) * 100).rounded())
@@ -167,16 +196,12 @@ enum SpendingAnomalyDetector {
 
         // 4. Category drift (3 consecutive 30-day windows rising monotonically >= 25%)
         if earliestDate <= ninetyDaysAgo {
-            let w3 = Dictionary(grouping: expenses.filter { $0.payment.date >= thirtyDaysAgo && $0.payment.date < tomorrow && $0.payment.billID == nil }, by: \.payment.category)
-            let w2 = Dictionary(grouping: expenses.filter { $0.payment.date >= sixtyDaysAgo && $0.payment.date < thirtyDaysAgo && $0.payment.billID == nil }, by: \.payment.category)
-            let w1 = Dictionary(grouping: expenses.filter { $0.payment.date >= ninetyDaysAgo && $0.payment.date < sixtyDaysAgo && $0.payment.billID == nil }, by: \.payment.category)
-
-            for (category, items3) in w3 where !spikedCategories.contains(category) {
-                guard let items2 = w2[category], let items1 = w1[category],
-                      !items1.isEmpty, !items2.isEmpty else { continue }
-                let s3 = items3.reduce(0) { $0.addingClamped($1.units) }
-                let s2 = items2.reduce(0) { $0.addingClamped($1.units) }
-                let s1 = items1.reduce(0) { $0.addingClamped($1.units) }
+            for (category, b3) in window3 where !spikedCategories.contains(category) {
+                guard let b2 = window2[category], let b1 = window1[category],
+                      b1.count > 0, b2.count > 0 else { continue }
+                let s3 = b3.sum
+                let s2 = b2.sum
+                let s1 = b1.sum
                 guard s1 > 0, s3 > s2, s2 > s1,
                       s3 >= Int((Double(s1) * 1.25).rounded()),
                       (s3 - s1) >= minMinorFloor else { continue }

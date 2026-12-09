@@ -22,14 +22,7 @@ struct FinancialRecapsView: View {
         let previousStart = calendar.date(byAdding: .day, value: weekly ? -7 : -30, to: start) ?? start
         let current = EverydayInsights.totals(store.payments, in: DateInterval(start: start, end: end), currency: store.currencyCode)
         let previous = EverydayInsights.totals(store.payments, in: DateInterval(start: previousStart, end: start), currency: store.currencyCode)
-        let anomalies = SpendingAnomalyDetector.detect(
-            payments: store.payments,
-            bills: store.bills,
-            plan: store.plan,
-            allowance: store.allowance,
-            now: store.now,
-            calendar: calendar
-        )
+        let anomalies = store.spendingAnomalies
         List {
             Section {
                 Picker("Period", selection: $weekly) {
