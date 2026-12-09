@@ -9,6 +9,7 @@ struct RemindersSection: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(Reminders.billsKey) private var remindBills = true
     @AppStorage(Reminders.morningKey) private var remindMorning = true
+    @AppStorage(Reminders.limitsKey) private var remindLimits = false
     @State private var isAllowed: Bool?
 
     var body: some View {
@@ -31,6 +32,11 @@ struct RemindersSection: View {
                     .labelStyle(.settingsRow)
             }
             .disabled(isAllowed != true)
+            Toggle(isOn: $remindLimits) {
+                Label { Text("Spending limit alerts") } icon: { Image.app("bell.badge") }
+                    .labelStyle(.settingsRow)
+            }
+            .disabled(isAllowed != true)
         } header: {
             SettingsHeader("Reminders")
         } footer: {
@@ -39,6 +45,7 @@ struct RemindersSection: View {
         .disabled(isAllowed == nil)
         .onChange(of: remindBills) { reschedule() }
         .onChange(of: remindMorning) { reschedule() }
+        .onChange(of: remindLimits) { reschedule() }
         // Back from the system's Settings with notifications turned on.
         .task(id: scenePhase) { isAllowed = await Reminders.isAllowed() }
     }
@@ -47,7 +54,7 @@ struct RemindersSection: View {
         if isAllowed == false {
             "Notifications are off for Koppi, so these won't arrive."
         } else {
-            "The evening before a bill, and your number at 8 in the morning. Never ads."
+            "Bill reminders, morning numbers and optional alerts at 80% and 100% of category limits. Never ads."
         }
     }
 
