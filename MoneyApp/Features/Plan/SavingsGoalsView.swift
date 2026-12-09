@@ -46,6 +46,20 @@ struct SavingsGoalsView: View {
                                 Text("Goal reached")
                                     .font(.rowDetail)
                                     .foregroundStyle(Palette.ok)
+                            } else if let deadline = goal.deadline, let contribution = SavingsGoalForecast.requiredMonthlyContribution(target: goal.target, balance: balance, today: store.startOfToday, deadline: deadline, calendar: store.calendar) {
+                                Text("Save about \(contribution.formatted(locale: locale)) per month to reach your goal.")
+                                    .font(.rowDetail)
+                                    .foregroundStyle(Palette.iron)
+                            }
+                            if !goal.isComplete(balance: balance),
+                               let net = SavingsGoalForecast.recentContributions(card: card, payments: store.payments, today: store.startOfToday, calendar: store.calendar),
+                               let forecast = SavingsGoalForecast.completionDate(target: goal.target, balance: balance, netContributions: net, observedDays: 90, today: store.startOfToday, calendar: store.calendar) {
+                                Text("Estimated completion: \(forecast.formatted(.dateTime.day().month(.abbreviated).year().locale(locale)))")
+                                    .font(.rowDetail)
+                                    .foregroundStyle(Palette.iron)
+                                Text("Based on net transfers over the last 90 days.")
+                                    .font(.rowDetail)
+                                    .foregroundStyle(Palette.iron)
                             }
                         } else {
                             Text("Inactive goal. Its account or target is unavailable. Edit the goal or remove invalid metadata.")

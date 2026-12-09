@@ -1,6 +1,72 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Save about %@ per month to reach your goal.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save about %@ per month to reach your goal."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откладывайте около %@ в месяц, чтобы достичь цели."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мақсатқа жету үшін айына шамамен %@ жинаңыз."
+          }
+        }
+      }
+    },
+    "Estimated completion: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated completion: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ожидаемая дата достижения: %@"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Болжамды аяқталу күні: %@"
+          }
+        }
+      }
+    },
+    "Based on net transfers over the last 90 days.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Based on net transfers over the last 90 days."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На основе чистых переводов за последние 90 дней."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Соңғы 90 күндегі таза аударымдарға негізделген."
+          }
+        }
+      }
+    },
     "Inactive goal. Its account or target is unavailable. Edit the goal or remove invalid metadata.": {
       "localizations": {
         "en": {
