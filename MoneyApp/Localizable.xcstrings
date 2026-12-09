@@ -6241,6 +6241,28 @@
         }
       }
     },
+    "Month": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Month"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Месяц"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ай"
+          }
+        }
+      }
+    },
     "Monthly": {
       "localizations": {
         "en": {
@@ -6857,6 +6879,28 @@
         }
       }
     },
+    "No unpaid bills this month.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No unpaid bills this month."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В этом месяце нет неоплаченных счетов."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бұл айда төленбеген шоттар жоқ."
+          }
+        }
+      }
+    },
     "None": {
       "localizations": {
         "en": {
@@ -7360,6 +7404,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Бүгін лимиттен %@ асты"
+          }
+        }
+      }
+    },
+    "Overdue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overdue"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Просрочено"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мерзімі өткен"
           }
         }
       }
@@ -7868,6 +7934,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pro белсенді"
+          }
+        }
+      }
+    },
+    "Projected renewal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projected renewal"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ожидаемое продление"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Болжамды жаңарту"
+          }
+        }
+      }
+    },
+    "Projected renewals are estimates. Viewing this calendar does not create bills.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projected renewals are estimates. Viewing this calendar does not create bills."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Будущие продления рассчитаны приблизительно. Просмотр календаря не создаёт счета."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Алдағы жаңартулар болжамды. Күнтізбені қарау шоттарды жасамайды."
           }
         }
       }
@@ -8861,6 +8971,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Өз нұсқаңызды айтыңыз"
+          }
+        }
+      }
+    },
+    "Scheduled bill": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scheduled bill"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запланированный счёт"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жоспарланған шот"
           }
         }
       }
@@ -10404,6 +10536,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Чек сканерлеуді Pro арқылы ашу"
+          }
+        }
+      }
+    },
+    "Upcoming bills": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upcoming bills"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предстоящие счета"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Алдағы шоттар"
           }
         }
       }
