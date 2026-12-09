@@ -104,13 +104,15 @@ struct PlanView: View {
                 }
             }
             .sheet(item: $sheet) { sheet in
-                switch sheet {
-                case .addBill: AddBillSheet()
-                case .editBill(let bill):
-                    AddBillSheet(editing: bill, nextDue: store.nextEditableDue(for: bill))
-                case .payday:
-                    EditPlanSheet(plan: store.plan)
-                        .navigationTransition(.zoom(sourceID: ZoomSource.payday, in: paydayZoom))
+                FinanceRevealGate {
+                    switch sheet {
+                    case .addBill: AddBillSheet()
+                    case .editBill(let bill):
+                        AddBillSheet(editing: bill, nextDue: store.nextEditableDue(for: bill))
+                    case .payday:
+                        EditPlanSheet(plan: store.plan)
+                            .navigationTransition(.zoom(sourceID: ZoomSource.payday, in: paydayZoom))
+                    }
                 }
             }
             .onChange(of: router.tabRetapEvent) { _, event in

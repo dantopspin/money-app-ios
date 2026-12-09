@@ -371,13 +371,15 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .toolbarTitleDisplayMode(.inlineLarge)
         .sheet(item: $sheet) { sheet in
-            switch sheet {
-            case .card(let target):
-                CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode)
-            case .importFile:
-                ImportSheet()
-            case .plan:
-                EditPlanSheet(plan: store.plan)
+            FinanceRevealGate {
+                switch sheet {
+                case .card(let target):
+                    CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode)
+                case .importFile:
+                    ImportSheet()
+                case .plan:
+                    EditPlanSheet(plan: store.plan)
+                }
             }
         }
     }

@@ -236,10 +236,10 @@ struct HistoryView: View {
                     }
                 }
                 .sheet(isPresented: $isImportPresented) {
-                    ImportSheet()
+                    FinanceRevealGate { ImportSheet() }
                 }
                 .sheet(item: $editingPayment) { payment in
-                    AddPaymentSheet(editing: payment)
+                    FinanceRevealGate { AddPaymentSheet(editing: payment) }
                 }
                 .haptic(.impact(weight: .medium), trigger: deletedCount)
                 .haptic(.selection, trigger: jumpedDay)

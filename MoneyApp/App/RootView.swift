@@ -60,21 +60,23 @@ struct RootView: View {
             guard router.sheet == nil, hasFinishedOnboarding, !store.isWriteBlocked else { return }
             router.reviewSavedPaymentID = reviewSavedPaymentID
         }) { sheet in
-            switch sheet {
-            case .add:
-                AddPaymentSheet(onNewPaymentSaved: { reviewSavedPaymentID = $0 })
-                    .navigationTransition(.zoom(sourceID: ZoomSource.add, in: zoom))
-            case .voice:
-                VoiceEntrySheet { }
-                    .navigationTransition(.zoom(sourceID: ZoomSource.add, in: zoom))
-            case .snap:
-                SnapReceiptSheet { }
-                    .navigationTransition(.zoom(sourceID: ZoomSource.add, in: zoom))
-            case .importFile:
-                ImportSheet()
-            case .checkList:
-                CheckListSheet()
-                    .navigationTransition(.zoom(sourceID: ZoomSource.checkList, in: zoom))
+            FinanceRevealGate {
+                switch sheet {
+                case .add:
+                    AddPaymentSheet(onNewPaymentSaved: { reviewSavedPaymentID = $0 })
+                        .navigationTransition(.zoom(sourceID: ZoomSource.add, in: zoom))
+                case .voice:
+                    VoiceEntrySheet { }
+                        .navigationTransition(.zoom(sourceID: ZoomSource.add, in: zoom))
+                case .snap:
+                    SnapReceiptSheet { }
+                        .navigationTransition(.zoom(sourceID: ZoomSource.add, in: zoom))
+                case .importFile:
+                    ImportSheet()
+                case .checkList:
+                    CheckListSheet()
+                        .navigationTransition(.zoom(sourceID: ZoomSource.checkList, in: zoom))
+                }
             }
         }
         .confirmationDialog("Permanently delete your saved data?", isPresented: $confirmReset, titleVisibility: .visible) {
