@@ -491,6 +491,50 @@
         }
       }
     },
+    "A category has reached its spending limit. Open Koppi to review.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A category has reached its spending limit. Open Koppi to review."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Достигнут лимит расходов по категории. Откройте Koppi для просмотра."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Санат бойынша шығыс лимитіне жеттіңіз. Тексеру үшін Koppi қолданбасын ашыңыз."
+          }
+        }
+      }
+    },
+    "A category is approaching its spending limit. Open Koppi to review.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A category is approaching its spending limit. Open Koppi to review."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расходы по категории приближаются к лимиту. Откройте Koppi для просмотра."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Санат бойынша шығыс лимитіне жақындадыңыз. Тексеру үшін Koppi қолданбасын ашыңыз."
+          }
+        }
+      }
+    },
     "A category with that name already exists.": {
       "localizations": {
         "en": {
@@ -1658,6 +1702,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Шот"
+          }
+        }
+      }
+    },
+    "Bill reminders, morning numbers and optional alerts at 80% and 100% of category limits. Never ads.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bill reminders, morning numbers and optional alerts at 80% and 100% of category limits. Never ads."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Напоминания о счетах, утренний бюджет и уведомления при достижении 80% и 100% лимита категории. Без рекламы."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шот еске салғыштары, таңғы бюджет және санат лимитінің 80% және 100%-ына жеткендегі хабарландырулар. Жарнамасыз."
           }
         }
       }
@@ -9017,6 +9083,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Санаттар бойынша шығыстар"
+          }
+        }
+      }
+    },
+    "Spending limit alerts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spending limit alerts"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уведомления о лимитах расходов"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шығыс лимиті туралы хабарландырулар"
+          }
+        }
+      }
+    },
+    "Spending limit update": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spending limit update"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимит расходов"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шығыс лимиті"
           }
         }
       }
