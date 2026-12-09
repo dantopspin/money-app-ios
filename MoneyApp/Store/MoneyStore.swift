@@ -117,6 +117,8 @@ final class MoneyStore {
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     /// The shared plan, when there is one. Observable on its own.
     @ObservationIgnored let sharing: SharedPlanService
+    /// Private personal iCloud sync, completely isolated from `SharedPlanService`.
+    @ObservationIgnored let personalSync: PersonalSyncService
 
     /// Why the last `save` refused, so the sheet that asked can say so: a notice
     /// would show behind it.
@@ -124,7 +126,7 @@ final class MoneyStore {
     /// A queued change was replaced by a durable write before it could ask for a sync.
     @ObservationIgnored var hasUnsyncedWrite = false
 
-    init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current, writer: SnapshotWriter? = nil, sharing: SharedPlanService? = nil, snapshotIsPersisted: Bool = false, loadFailure: LoadFailure? = nil) {
+    init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current, writer: SnapshotWriter? = nil, sharing: SharedPlanService? = nil, personalSync: PersonalSyncService? = nil, snapshotIsPersisted: Bool = false, loadFailure: LoadFailure? = nil) {
         self.writer = writer
         self.loadFailure = loadFailure
         self.isWriteBlocked = loadFailure != nil
@@ -143,6 +145,7 @@ final class MoneyStore {
         defaultCardID = snapshot.defaultCardID
         rates = ExchangeRateService.cached()
         self.sharing = sharing ?? SharedPlanService()
+        self.personalSync = personalSync ?? PersonalSyncService()
         self.now = now
         self.calendar = calendar
         valueBills()
@@ -308,6 +311,7 @@ final class MoneyStore {
         // The erase is durable at this point. Never clear authentication on failure.
         if let appLock { appLock.resetAfterErase() }
         else if writer === SnapshotWriter.shared { AppLock.shared.resetAfterErase() }
+        Task { await personalSync.handleDeleteAll(clearCloud: false) }
         if writer != nil {
             if resetOnboarding {
                 UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
@@ -505,6 +509,36 @@ final class MoneyStore {
         }
         if scheduleSharing, SharedPlanService.isFeatureEnabled, sharing.isActive {
             Task { await syncSharedPlan() }
+        }
+        if scheduleSharing, personalSync.isEnabled {
+            personalSync.scheduleSync(store: self)
+        }
+    }
+
+    /// Applies a validated snapshot merged from private iCloud sync without scheduling a feedback push.
+    @discardableResult
+    func applySyncedSnapshot(_ synced: MoneySnapshot) -> Bool {
+        guard !isWriteBlocked else { return false }
+        let prior = snapshot
+        apply(synced)
+        syncDerivedLimit()
+        guard writer != nil else {
+            publishWidgetSnapshot()
+            return true
+        }
+        do {
+            let sequence = allocateWriteSequence()
+            pendingWrite?.cancel()
+            try writer?.write(snapshot, sequence: sequence)
+            lastPersistedRevision = persistenceRevision
+            saveError = nil
+            didPersist(scheduleSharing: false)
+            return true
+        } catch {
+            apply(prior)
+            syncDerivedLimit()
+            saveError = error.localizedDescription
+            return false
         }
     }
 

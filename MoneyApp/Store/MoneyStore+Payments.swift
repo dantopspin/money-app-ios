@@ -301,34 +301,68 @@ extension MoneyStore {
         CycleRoller.nextDueDate(after: date, repeats: repeats, calendar: calendar)
     }
 
-    /// Siri / Shortcuts: a payment caught from Apple Pay waits in the Check list.
+    /// Siri / Shortcuts: a payment caught from Apple Pay or a bank alert waits in the Check list.
     @discardableResult
-    func catchPayment(amount: Money, merchant: String, source: CheckItem.Source = .applePay) -> Bool {
+    func catchPayment(amount: Money, merchant: String, source: CheckItem.Source = .applePay, cardLastFour: String? = nil) -> Bool {
         refreshTransactionClock()
         guard !isWriteBlocked, amount.minorUnits > 0 else { return false }
+        let matchingCurrencyCards = cards.filter { $0.currencyCode == amount.currencyCode }
+        let lastFourMatches = cardLastFour.map { suffix in
+            matchingCurrencyCards.filter { $0.lastFour == suffix }
+        } ?? []
         let matchingDefault = defaultCard.flatMap { $0.currencyCode == amount.currencyCode ? $0 : nil }
-        guard let cardID = (
-            matchingDefault
-            ?? cards.first(where: { $0.isSpendable && $0.currencyCode == amount.currencyCode })
-            ?? cards.first(where: { $0.currencyCode == amount.currencyCode })
-            ?? (source == .applePay ? defaultCard : nil)
-        )?.id else { return false }
+
+        let resolvedCard: Card?
+        var needsCardSelection = false
+        if lastFourMatches.count == 1 {
+            resolvedCard = lastFourMatches[0]
+        } else if source == .bankAlert {
+            if let matchingDefault, matchingCurrencyCards.count == 1 {
+                resolvedCard = matchingDefault
+            } else if matchingCurrencyCards.count == 1 {
+                resolvedCard = matchingCurrencyCards[0]
+            } else if let candidate = matchingDefault ?? matchingCurrencyCards.first(where: \.isSpendable) ?? matchingCurrencyCards.first {
+                // Multiple accounts share this currency and no unique last-4 matched:
+                // require explicit account confirmation instead of silently guessing.
+                resolvedCard = candidate
+                needsCardSelection = true
+            } else {
+                resolvedCard = nil
+            }
+        } else {
+            resolvedCard = matchingDefault
+                ?? matchingCurrencyCards.first(where: \.isSpendable)
+                ?? matchingCurrencyCards.first
+                ?? defaultCard
+        }
+        guard let cardID = resolvedCard?.id else { return false }
+
         let merchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Wallet automations can deliver the same event twice in quick succession.
+        // Wallet and Shortcuts automations can deliver the same event twice in quick succession.
+        let dedupWindow: TimeInterval = source == .bankAlert ? 120 : 5
         if checkItems.contains(where: {
-            $0.source == source && source == .applePay && $0.amount == amount &&
+            $0.source == source && $0.amount == amount &&
             $0.merchant.caseInsensitiveCompare(merchant) == .orderedSame &&
-            abs(now.timeIntervalSince($0.date)) <= 5
+            abs(now.timeIntervalSince($0.date)) <= dedupWindow
         }) { return true }
         let category = SpokenPaymentParser.guessCategory(for: merchant.lowercased())
         let duplicate = checkItems.contains {
-            $0.amount == amount && ($0.merchant == merchant || source == .bankAlert || $0.source == .bankAlert)
+            $0.amount == amount && ($0.merchant.caseInsensitiveCompare(merchant) == .orderedSame || source == .bankAlert || $0.source == .bankAlert)
                 && calendar.isDate($0.date, inSameDayAs: now)
         } || payments.contains {
-            $0.amount == amount && ($0.note == merchant || source == .bankAlert)
+            $0.amount == amount && ($0.note.caseInsensitiveCompare(merchant) == .orderedSame || source == .bankAlert)
                 && calendar.isDate($0.date, inSameDayAs: now)
         }
-        checkItems.append(CheckItem(amount: amount, merchant: merchant, source: source, suggestedCategory: category, suggestedCardID: cardID, date: now, isMaybeDuplicate: duplicate))
+        checkItems.append(CheckItem(
+            amount: amount,
+            merchant: merchant,
+            source: source,
+            suggestedCategory: category,
+            suggestedCardID: cardID,
+            date: now,
+            isMaybeDuplicate: duplicate,
+            needsCardSelection: needsCardSelection ? true : nil
+        ))
         persist()
         return true
     }

@@ -34,9 +34,14 @@ struct CheckItemRow: View {
             }
 
             if item.isMaybeDuplicate {
-                Label("Maybe a copy", systemImage: "exclamationmark.triangle.fill")
+                Label { Text("Maybe a copy") } icon: { Image.app("exclamationmark.triangle.fill") }
                     .font(.caption)
                     .foregroundStyle(Palette.careText)
+            }
+            if item.needsCardSelection == true {
+                Label { Text("Choose account before keeping") } icon: { Image.app("creditcard") }
+                    .font(.caption)
+                    .foregroundStyle(Palette.violetText)
             }
 
             let actionsLayout = dynamicTypeSize.isAccessibilitySize

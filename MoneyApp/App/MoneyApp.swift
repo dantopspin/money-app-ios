@@ -80,6 +80,9 @@ struct MoneyApp: App {
                     if SharedPlanService.isFeatureEnabled {
                         await store.syncSharedPlan()
                     }
+                    if store.personalSync.isEnabled {
+                        _ = await store.personalSync.syncNow(store: store)
+                    }
                     if UserDefaults.standard.bool(forKey: "hasFinishedOnboarding") {
                         await Reminders.reschedule(for: store)
                     }

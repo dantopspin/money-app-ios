@@ -66,6 +66,10 @@ struct CheckListSheet: View {
     }
 
     private func confirm(_ item: CheckItem) {
+        if item.needsCardSelection == true {
+            fixingItem = item
+            return
+        }
         withAnimation(.appSmooth) { store.confirm(item) }
         if !store.checkItems.contains(where: { $0.id == item.id }) { confirmedTicks += 1 }
     }

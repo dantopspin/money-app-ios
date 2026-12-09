@@ -17,7 +17,12 @@ struct CatchBankAlertIntent: AppIntent {
               let capture = BankAlertParser.parse(message) else {
             throw CocoaError(.validationMissingMandatoryProperty)
         }
-        guard store.catchPayment(amount: capture.amount, merchant: String(localized: "Bank alert"), source: .bankAlert) else {
+        guard store.catchPayment(
+            amount: capture.amount,
+            merchant: capture.merchant ?? String(localized: "Bank alert"),
+            source: .bankAlert,
+            cardLastFour: capture.cardLastFour
+        ) else {
             throw CocoaError(.validationMissingMandatoryProperty)
         }
         try await store.commitInBackground(scheduleSharing: true)

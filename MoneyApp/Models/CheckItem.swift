@@ -36,6 +36,8 @@ struct CheckItem: Identifiable, Hashable, Codable, Sendable {
     var suggestedCardID: Card.ID
     var date: Date
     var isMaybeDuplicate: Bool
+    /// True when multiple accounts matched the currency and the user must pick one explicitly.
+    var needsCardSelection: Bool? = nil
 
     init(
         id: UUID = UUID(),
@@ -45,7 +47,8 @@ struct CheckItem: Identifiable, Hashable, Codable, Sendable {
         suggestedCategory: SpendCategory,
         suggestedCardID: Card.ID,
         date: Date,
-        isMaybeDuplicate: Bool = false
+        isMaybeDuplicate: Bool = false,
+        needsCardSelection: Bool? = nil
     ) {
         self.id = id
         self.amount = amount
@@ -55,6 +58,7 @@ struct CheckItem: Identifiable, Hashable, Codable, Sendable {
         self.suggestedCardID = suggestedCardID
         self.date = date
         self.isMaybeDuplicate = isMaybeDuplicate
+        self.needsCardSelection = needsCardSelection
     }
 
     var asPayment: Payment {
