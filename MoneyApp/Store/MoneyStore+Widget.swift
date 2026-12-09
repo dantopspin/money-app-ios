@@ -143,11 +143,27 @@ extension MoneyStore {
                 note: livePreset.note,
                 date: item.requestedAt
             )
-            if save(payment) {
+            guard let validated = validatedPayment(payment) else { continue }
+
+            let priorPayments = payments
+            let priorPlan = plan
+            payments.append(withPlanAmount(validated))
+
+            if writer == nil {
+                persist()
                 logged += 1
                 try? PendingWidgetQuickAdd.remove(id: item.id, in: directory)
+            } else {
+                do {
+                    try commitDurably()
+                    logged += 1
+                    try? PendingWidgetQuickAdd.remove(id: item.id, in: directory)
+                } catch {
+                    // Roll back in-memory ledger and retain the queue file intact for retry.
+                    payments = priorPayments
+                    plan = priorPlan
+                }
             }
-            // If `save(payment)` fails, retain the entry in the queue rather than discarding it.
         }
         if logged > 0 { publishWidgetSnapshot() }
         return logged

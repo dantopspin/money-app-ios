@@ -71,7 +71,7 @@ extension MoneyStore {
     @discardableResult
     func confirmRecurringIncome(
         id: UUID,
-        expectedDate: Date? = nil,
+        expectedDate: Date,
         receivedAmount: Money? = nil,
         receivedDate: Date? = nil
     ) -> Bool {
@@ -83,8 +83,8 @@ extension MoneyStore {
               let card = card(id: income.cardID),
               card.isActive else { return false }
 
-        // Occurrence-idempotency: if caller specifies expectedDate, it must match the current unconfirmed occurrence.
-        if let expectedDate, !calendar.isDate(income.nextExpectedDate, inSameDayAs: expectedDate) {
+        // Mandatory occurrence-idempotency: caller's expectedDate must match the current unconfirmed occurrence.
+        guard calendar.isDate(income.nextExpectedDate, inSameDayAs: expectedDate) else {
             return false
         }
         // Prevent logging a future salary early before its due date arrives.

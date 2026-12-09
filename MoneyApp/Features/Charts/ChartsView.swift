@@ -74,6 +74,11 @@ struct ChartsView: View {
 
                 Section("Highlights") {
                     InsightGrid(model: model, currencyCode: store.currencyCode)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                            #if DEBUG
+                            LayoutGeometryProbe.chartsFinalCardFrame = frame
+                            #endif
+                        }
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                 }
@@ -82,6 +87,7 @@ struct ChartsView: View {
             TabBarPushedListClearance()
         }
         .listStyle(.insetGrouped)
+        .accessibilityIdentifier("charts.list")
         .softTopEdge()
         .navigationTitle("Charts")
         .toolbarTitleDisplayMode(.inlineLarge)

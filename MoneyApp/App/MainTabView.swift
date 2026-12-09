@@ -54,7 +54,12 @@ struct MainTabView: View {
                 .allowsHitTesting(!router.isTouring)
                 .accessibilityHidden(router.isTouring)
                 .animation(reduceMotion ? nil : .appSmooth, value: router.isTouring)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                    barHeight = frame.height
+                    #if DEBUG
+                    LayoutGeometryProbe.appTabBarFrame = frame
+                    #endif
+                }
             }
         }
         .overlay(alignment: .bottom) {

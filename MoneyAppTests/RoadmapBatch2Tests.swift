@@ -80,6 +80,35 @@ struct RoadmapBatch2Tests {
         #expect(store.drainPendingWidgetQuickAdds(in: queueDir, isBiometricLocked: false) == 0)
         #expect(store.payments.count == 1)
         #expect(PendingWidgetQuickAdd.loadQueue(in: queueDir).isEmpty)
+
+        // B05 durable acknowledgement: a failing disk write rolls back and keeps the queue file intact;
+        // retrying with a succeeding writer commits once and removes the queue file.
+        let second = PendingWidgetQuickAdd(id: UUID(), presetID: fav.id, title: "Coffee", amountMinorUnits: 450, currencyCode: "GBP", categoryRaw: SpendCategory.eatingOut.rawValue, requestedAt: now.addingTimeInterval(60))
+        #expect(PendingWidgetQuickAdd.enqueue(second, in: queueDir))
+        let failingStore = MoneyStore(
+            snapshot: MoneySnapshot(cards: [daily], payments: [], bills: [], plan: plan, checkItems: [], favoritePayments: [fav]),
+            now: now,
+            writer: SnapshotWriter(save: { _ in throw CocoaError(.fileWriteNoPermission) }, remove: {})
+        )
+        #expect(failingStore.drainPendingWidgetQuickAdds(in: queueDir, isBiometricLocked: false) == 0)
+        #expect(failingStore.payments.isEmpty)
+        #expect(PendingWidgetQuickAdd.loadQueue(in: queueDir).map(\.id) == [second.id])
+
+        // Retry with a succeeding durable writer commits once and acknowledges (removes) the queue file.
+        let succeedingStore = MoneyStore(
+            snapshot: MoneySnapshot(cards: [daily], payments: [], bills: [], plan: plan, checkItems: [], favoritePayments: [fav]),
+            now: now,
+            writer: SnapshotWriter(save: { _ in }, remove: {})
+        )
+        #expect(succeedingStore.drainPendingWidgetQuickAdds(in: queueDir, isBiometricLocked: false) == 1)
+        #expect(succeedingStore.payments.map(\.id) == [second.id])
+        #expect(PendingWidgetQuickAdd.loadQueue(in: queueDir).isEmpty)
+
+        // Re-enqueuing the same idempotency ID does not duplicate the expense on retry.
+        #expect(PendingWidgetQuickAdd.enqueue(second, in: queueDir))
+        #expect(succeedingStore.drainPendingWidgetQuickAdds(in: queueDir, isBiometricLocked: false) == 0)
+        #expect(succeedingStore.payments.count == 1)
+        #expect(PendingWidgetQuickAdd.loadQueue(in: queueDir).isEmpty)
     }
 
     @Test func crashSafeEraseRemovesAncillaryStores() throws {

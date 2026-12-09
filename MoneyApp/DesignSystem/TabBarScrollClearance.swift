@@ -40,3 +40,16 @@ extension View {
         modifier(TabBarScrollClearance())
     }
 }
+
+#if DEBUG
+@MainActor
+enum LayoutGeometryProbe {
+    static var appTabBarFrame: CGRect = .zero
+    static var chartsFinalCardFrame: CGRect = .zero
+
+    static func reset() {
+        appTabBarFrame = .zero
+        chartsFinalCardFrame = .zero
+    }
+}
+#endif

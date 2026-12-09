@@ -20,7 +20,6 @@ struct HistoryView: View {
     @State private var jumpedDay: Date?
     @State private var dateRange: HistoryDateRange?
     @Namespace private var chartsZoom
-    @State private var destination: HistoryDestination?
     @State private var isSelecting = false
     @State private var selectedIDs: Set<Payment.ID> = []
     @State private var isBulkDeleteConfirmShown = false
@@ -160,11 +159,12 @@ struct HistoryView: View {
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
-                            destination = .charts
+                            router.historyDestination = .charts
                         } label: {
                             Label { Text("Charts") } icon: { Image.app("chart.bar") }
                         }
                         .accessibilityLabel(Text("Charts"))
+                        .accessibilityIdentifier("history.charts.button")
                     }
                     .matchedTransitionSource(id: "history.charts", in: chartsZoom)
                 }
@@ -193,7 +193,7 @@ struct HistoryView: View {
                 } message: {
                     Text(bulkFeedbackMessage ?? "")
                 }
-                .navigationDestination(item: $destination) { destination in
+                .navigationDestination(item: Binding(get: { router.historyDestination }, set: { router.historyDestination = $0 })) { destination in
                     switch destination {
                     case .charts:
                         ChartsView(initialCustomRange: dateRange)
@@ -210,8 +210,8 @@ struct HistoryView: View {
                 .haptic(.selection, trigger: jumpedDay)
                 .onChange(of: router.tabRetapEvent) { _, event in
                     guard event?.tab == .history else { return }
-                    if destination != nil {
-                        destination = nil
+                    if router.historyDestination != nil {
+                        router.historyDestination = nil
                     } else if let top = sections.first?.day {
                         withAnimation(reduceMotion ? nil : .appSmooth) {
                             proxy.scrollTo(top, anchor: .top)

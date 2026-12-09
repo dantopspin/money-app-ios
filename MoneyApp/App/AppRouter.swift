@@ -35,6 +35,7 @@ final class AppRouter {
     func clearForLock() {
         sheet = nil
         todayDestination = nil
+        historyDestination = nil
         isAddMenuOpen = false
         isTouring = false
         reviewSavedPaymentID = nil
@@ -53,6 +54,7 @@ final class AppRouter {
     }
 
     var selectedTab: AppTab = .today
+    var historyDestination: HistoryDestination?
     /// Emitted whenever the user taps the already-active tab so that tab can pop
     /// to root (if drilled down) or smoothly scroll to the top (if already at root).
     struct TabRetapEvent: Equatable {
