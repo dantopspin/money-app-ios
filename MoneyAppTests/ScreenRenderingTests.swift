@@ -128,6 +128,9 @@ struct ScreenRenderingTests {
         try await show(Today(router: router)) { window in
             try await Task.sleep(for: .seconds(1.5))
             router.todayDestination = destination
+            // Let the push transition complete so `hasBackButton` measures the destination's
+            // Back chevron rather than Today's outgoing leading Settings icon.
+            try await Task.sleep(for: .milliseconds(700))
             _ = try await until(10) { hasBackButton(in: window) }
             #expect(hasBackButton(in: window), "\(destination) has no way back")
         }

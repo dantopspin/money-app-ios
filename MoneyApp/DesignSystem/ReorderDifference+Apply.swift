@@ -2,6 +2,7 @@ import SwiftUI
 
 /// SwiftUI reports a reorder but doesn't change the data; this applies it.
 /// Moved items land in the order the person picked them up.
+@available(iOS 27.0, *)
 extension ReorderDifference where CollectionID == ReorderableSingleCollectionIdentifier {
     func apply<Items>(to items: inout Items)
     where Items: RangeReplaceableCollection,

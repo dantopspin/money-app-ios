@@ -160,11 +160,20 @@ final class SpeechCapture {
     private func observeAudioChanges(id: UUID) {
         let center = NotificationCenter.default
         let session = AVAudioSession.sharedInstance()
-        audioObservers = [AVAudioSession.didBecomeInactiveNotification, AVAudioSession.routeChangeNotification].map { name in
+        let inactiveNotification: Notification.Name
+        if #available(iOS 27.0, *) {
+            inactiveNotification = AVAudioSession.didBecomeInactiveNotification
+        } else {
+            inactiveNotification = AVAudioSession.interruptionNotification
+        }
+        audioObservers = [inactiveNotification, AVAudioSession.routeChangeNotification].map { name in
             center.addObserver(forName: name, object: session, queue: nil) { [weak self] notification in
                 if name == AVAudioSession.routeChangeNotification {
                     guard let reason = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
                           reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue || reason == AVAudioSession.RouteChangeReason.newDeviceAvailable.rawValue else { return }
+                } else if name == AVAudioSession.interruptionNotification {
+                    guard let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                          type == AVAudioSession.InterruptionType.began.rawValue else { return }
                 }
                 Task { @MainActor in
                     guard let self, self.sessionID == id else { return }
@@ -218,11 +227,18 @@ final class SpeechCapture {
         let frames = AVAudioFrameCount(max(4_800, format.sampleRate * 0.1))
         // The request is only appended to from the audio thread while it's live.
         nonisolated(unsafe) let request = request
-        try input.installAudioTap(onBus: 0, bufferSize: frames, format: format) { buffer, _ in
-            // The tap hands over a read-only buffer; the recogniser takes a mutable copy.
-            let copy = AVAudioPCMBuffer(copying: buffer)
-            request.append(copy)
-            onLevel(SpeechCapture.rmsLevel(of: copy))
+        if #available(iOS 27.0, *) {
+            try input.installAudioTap(onBus: 0, bufferSize: frames, format: format) { buffer, _ in
+                // The tap hands over a read-only buffer; the recogniser takes a mutable copy.
+                let copy = AVAudioPCMBuffer(copying: buffer)
+                request.append(copy)
+                onLevel(SpeechCapture.rmsLevel(of: copy))
+            }
+        } else {
+            input.installTap(onBus: 0, bufferSize: frames, format: format) { buffer, _ in
+                request.append(buffer)
+                onLevel(SpeechCapture.rmsLevel(of: buffer))
+            }
         }
     }
 

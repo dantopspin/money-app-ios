@@ -67,15 +67,26 @@ struct SettingsView: View {
                         .accessibilityLabel(Text(ProFeature.additionalCards.allows(isPro: purchases.isPro, cardCount: store.cards.count) ? "New card" : "New card · Pro"))
                     }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 8) {
-                        ForEach(store.activeCards) { card in
-                            Button {
-                                sheet = .card(.edit(card))
-                            } label: {
-                                SettingsCardTile(card: card, balance: store.balance(of: card))
+                        if #available(iOS 27.0, *) {
+                            ForEach(store.activeCards) { card in
+                                Button {
+                                    sheet = .card(.edit(card))
+                                } label: {
+                                    SettingsCardTile(card: card, balance: store.balance(of: card))
+                                }
+                                .buttonStyle(.cardPressable)
                             }
-                            .buttonStyle(.cardPressable)
+                            .reorderable()
+                        } else {
+                            ForEach(store.activeCards) { card in
+                                Button {
+                                    sheet = .card(.edit(card))
+                                } label: {
+                                    SettingsCardTile(card: card, balance: store.balance(of: card))
+                                }
+                                .buttonStyle(.cardPressable)
+                            }
                         }
-                        .reorderable()
                     }
                     .textCase(nil)
                 }
@@ -372,10 +383,7 @@ struct SettingsView: View {
                 }
             }
         }
-        .reorderContainer(for: Card.self) { change in
-            change.apply(to: &store.cards)
-            store.save()
-        }
+        .modifier(SettingsCardsReorderModifier(store: store))
         .labelStyle(.settingsRow)
         .scrollContentBackground(.hidden)
         .background(Palette.ground)
@@ -438,6 +446,22 @@ private extension HoldToConfirm {
         failureMessage: "Couldn't finish deleting. Please try again.",
         caution: "This can't be undone."
     ) }
+}
+
+private struct SettingsCardsReorderModifier: ViewModifier {
+    let store: MoneyStore
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 27.0, *) {
+            content.reorderContainer(for: Card.self) { change in
+                change.apply(to: &store.cards)
+                store.save()
+            }
+        } else {
+            content
+        }
+    }
 }
 
 #Preview {
