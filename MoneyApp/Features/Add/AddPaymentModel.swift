@@ -58,6 +58,7 @@ final class AddPaymentModel {
     }
     var note: String
     var date: Date
+    var attachmentFilename: String?
     private(set) var followsToday = true
 
     func selectDate(_ value: Date) {
@@ -96,6 +97,7 @@ final class AddPaymentModel {
         receivedIsManual = payment?.destinationAmount != nil
         note = payment?.note ?? ""
         date = payment?.date ?? .now
+        attachmentFilename = payment?.attachmentFilename
         editingID = payment?.id
         billID = payment?.billID
         original = payment
@@ -252,7 +254,7 @@ final class AddPaymentModel {
                 destinationAmount = received
             }
         }
-        return Payment(
+        var payment = Payment(
             id: editingID ?? UUID(),
             kind: kind,
             amount: amount,
@@ -264,5 +266,7 @@ final class AddPaymentModel {
             destinationCardID: kind == .move ? destinationCardID : nil,
             destinationAmount: destinationAmount
         )
+        payment.attachmentFilename = attachmentFilename
+        return payment
     }
 }

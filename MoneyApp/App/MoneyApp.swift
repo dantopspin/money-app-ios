@@ -74,6 +74,7 @@ struct MoneyApp: App {
                 // while the app was shut means a new cycle.
                 store.retryLoad()
                 store.refreshLiveClock(force: true)
+                _ = store.drainPendingWidgetQuickAdds()
                 Task {
                     await purchases.refreshEntitlements()
                     await store.refreshRates()

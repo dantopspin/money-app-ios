@@ -113,7 +113,17 @@ enum PersonalSyncCodec {
             try put(key: PersonalSyncRecord.recordKey(kind: .card, id: item.id), kind: .card, value: item)
         }
         for item in snapshot.payments {
-            try put(key: PersonalSyncRecord.recordKey(kind: .payment, id: item.id), kind: .payment, value: item)
+            let key = PersonalSyncRecord.recordKey(kind: .payment, id: item.id)
+            let data = try encoder.encode(item)
+            let attach = item.attachmentFilename.flatMap { AttachmentStore.loadData(filename: $0) }
+            out[key] = PersonalSyncRecord(
+                key: key,
+                kind: .payment,
+                payload: data,
+                updatedAt: timestamps[key] ?? now,
+                schemaVersion: version,
+                attachmentData: attach
+            )
         }
         for item in snapshot.bills {
             try put(key: PersonalSyncRecord.recordKey(kind: .bill, id: item.id), kind: .bill, value: item)
@@ -172,6 +182,9 @@ enum PersonalSyncCodec {
                 cards.append(value)
             case .payment:
                 guard let value = try? decoder.decode(Payment.self, from: record.payload) else { return nil }
+                if let filename = value.attachmentFilename, let attachData = record.attachmentData {
+                    try? AttachmentStore.saveRawSyncedData(attachData, filename: filename)
+                }
                 payments.append(value)
             case .bill:
                 guard let value = try? decoder.decode(Bill.self, from: record.payload) else { return nil }

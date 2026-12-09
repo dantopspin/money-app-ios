@@ -6,6 +6,42 @@ import Foundation
 struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// The widget's `kind`, shared so the app reloads only this timeline.
     static let widgetKind = "SpendToday"
+    static let goalsWidgetKind = "SavingsGoals"
+    static let subscriptionsWidgetKind = "UpcomingSubscriptions"
+    static let quickAddWidgetKind = "QuickAddWidget"
+
+    struct GoalSummary: Codable, Equatable, Sendable, Identifiable {
+        let id: UUID
+        var name: String
+        var savedMinorUnits: Int
+        var targetMinorUnits: Int
+        var currencyCode: String
+        var fractionDigits: Int
+        var targetDate: Date?
+
+        var progress: Double {
+            guard targetMinorUnits > 0 else { return 0 }
+            return min(1, max(0, Double(savedMinorUnits) / Double(targetMinorUnits)))
+        }
+    }
+
+    struct SubscriptionRenewal: Codable, Equatable, Sendable, Identifiable {
+        let id: UUID
+        var name: String
+        var amountMinorUnits: Int
+        var currencyCode: String
+        var fractionDigits: Int
+        var dueDate: Date
+    }
+
+    struct QuickAddPreset: Codable, Equatable, Sendable, Identifiable {
+        let id: UUID
+        var title: String
+        var amountMinorUnits: Int
+        var currencyCode: String
+        var fractionDigits: Int
+        var categoryRaw: String
+    }
 
     /// Start of the day these numbers are for.
     var day: Date
@@ -33,6 +69,11 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var isEstimate: Bool? = nil
     /// Optional so widgets can still decode older app-group snapshots.
     var hasPlan: Bool? = nil
+    /// Optional summaries for savings goals, upcoming subscriptions, and quick-add widgets.
+    var goals: [GoalSummary]? = nil
+    var upcomingSubscriptions: [SubscriptionRenewal]? = nil
+    var quickAddPresets: [QuickAddPreset]? = nil
+    var isBiometricLockEnabled: Bool? = nil
 
     static let fileName = "widget.json"
 
@@ -111,6 +152,10 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     }
 
     func format(_ minorUnits: Int, showsFraction: Bool = true, locale: Locale = .current) -> String {
+        Self.format(minorUnits, currencyCode: currencyCode, fractionDigits: fractionDigits, showsFraction: showsFraction, locale: locale)
+    }
+
+    static func format(_ minorUnits: Int, currencyCode: String, fractionDigits: Int, showsFraction: Bool = true, locale: Locale = .current) -> String {
         var scale = Decimal(1)
         for _ in 0..<fractionDigits { scale *= 10 }
         let value = Decimal(minorUnits) / scale

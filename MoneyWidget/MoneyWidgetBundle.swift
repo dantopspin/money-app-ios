@@ -5,5 +5,8 @@ import WidgetKit
 struct MoneyWidgetBundle: WidgetBundle {
     var body: some Widget {
         SpendTodayWidget()
+        SavingsGoalsWidget()
+        SubscriptionsWidget()
+        QuickAddWidget()
     }
 }

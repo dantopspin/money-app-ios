@@ -313,6 +313,8 @@ final class MoneyStore {
         // The erase is durable at this point. Never clear authentication on failure.
         if let appLock { appLock.resetAfterErase() }
         else if writer === SnapshotWriter.shared { AppLock.shared.resetAfterErase() }
+        AttachmentStore.deleteAll()
+        PendingWidgetQuickAdd.clearQueue()
         Task { await personalSync.handleDeleteAll(clearCloud: false) }
         if writer != nil {
             if resetOnboarding {

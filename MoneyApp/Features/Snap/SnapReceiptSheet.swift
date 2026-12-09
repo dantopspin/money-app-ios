@@ -33,6 +33,7 @@ struct SnapReceiptSheet: View {
     @State private var saveFailure: String?
     @State private var reviewedAmount = false
     @State private var reviewedDate = false
+    @State private var scannedImageData: Data?
     @State private var duplicateConfirmed = false
 
     @FocusState private var isMerchantFocused: Bool
@@ -299,6 +300,7 @@ struct SnapReceiptSheet: View {
                 return
             }
             withAnimation(.appSmooth) {
+                scannedImageData = data
                 scanState.finish(token: token, result: .ready(result))
                 merchant = result.merchant ?? ""
                 total = result.currencyIsAmbiguous || result.currencyCode.map({ $0 != code }) == true || currencyCode != code
@@ -339,14 +341,19 @@ struct SnapReceiptSheet: View {
             duplicateConfirmed = false
         }
         guard canSaveReceipt, let amount = checkedTotal, let cardID = selectedCard?.id else { return }
-        let payment = Payment(
+        var payment = Payment(
             amount: amount,
             category: category,
             cardID: cardID,
             note: merchant.trimmingCharacters(in: .whitespaces),
             date: hasSelectedDate ? date : instant
         )
+        if let imageData = scannedImageData,
+           let filename = try? AttachmentStore.saveImageData(imageData) {
+            payment.attachmentFilename = filename
+        }
         guard store.save(payment) else {
+            if let file = payment.attachmentFilename { AttachmentStore.delete(filename: file) }
             saveFailure = store.saveProblem.map { String(localized: $0.message) } ?? String(localized: "Check the card and amount, then try again.")
             return
         }

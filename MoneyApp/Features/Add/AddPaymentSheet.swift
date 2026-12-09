@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// Add in seconds. "The card is the form": in order of importance, expense or
@@ -13,6 +14,8 @@ struct AddPaymentSheet: View {
     @State private var model: AddPaymentModel
     /// Say, Snap or New card while its sheet is up. One value, so only one can be open.
     @State private var sheet: AddSheet?
+    @State private var selectedPhotoItem: PhotosPickerItem?
+    @State private var attachmentError: String?
     @State private var problem: PaymentProblem?
     @State private var selectedBillID: Bill.ID?
     @FocusState private var isReceivedAmountFocused: Bool
@@ -160,7 +163,36 @@ struct AddPaymentSheet: View {
                     CardEditorSheet(defaultCurrency: store.currencyCode) { card in
                         model.cardID = card.id
                     }
+                case .attachmentPreview:
+                    if let filename = model.attachmentFilename {
+                        AttachmentPreviewSheet(filename: filename) {
+                            AttachmentStore.delete(filename: filename)
+                            model.attachmentFilename = nil
+                            self.sheet = nil
+                        }
+                    }
                 }
+            }
+            .onChange(of: selectedPhotoItem) { _, item in
+                guard let item else { return }
+                Task {
+                    defer { selectedPhotoItem = nil }
+                    do {
+                        guard let data = try await item.loadTransferable(type: Data.self) else { return }
+                        let filename = try AttachmentStore.saveImageData(data)
+                        if let old = model.attachmentFilename, old != original?.attachmentFilename {
+                            AttachmentStore.delete(filename: old)
+                        }
+                        model.attachmentFilename = filename
+                    } catch {
+                        attachmentError = error.localizedDescription
+                    }
+                }
+            }
+            .alert("Attachment error", isPresented: Binding { attachmentError != nil } set: { if !$0 { attachmentError = nil } }) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(attachmentError ?? "")
             }
         }
         .alert("Payment not saved", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, presenting: problem) { _ in
@@ -270,6 +302,27 @@ struct AddPaymentSheet: View {
             .padding(.horizontal, PillLabel.textInset(height: Metrics.minTapTarget))
             .frame(minHeight: Metrics.minTapTarget)
             .background(Palette.paper, in: .capsule)
+
+            if model.attachmentFilename != nil {
+                Button {
+                    sheet = .attachmentPreview
+                } label: {
+                    Image.app("paperclip")
+                        .foregroundStyle(Palette.violetText)
+                        .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                        .background(Palette.lavender, in: .circle)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(Text("View receipt attachment"))
+            } else {
+                PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                    Image.app("paperclip")
+                        .foregroundStyle(Palette.iron)
+                        .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                        .background(Palette.paper, in: .circle)
+                }
+                .accessibilityLabel(Text("Attach receipt photo"))
+            }
         }
     }
 
@@ -549,7 +602,7 @@ private struct MeterLine {
 /// The one sheet Add can show on top of itself.
 /// `date` is the calendar for days before yesterday.
 private enum AddSheet: String, Identifiable {
-    case say, snap, newCard, date
+    case say, snap, newCard, date, attachmentPreview
 
     var id: Self { self }
 }
