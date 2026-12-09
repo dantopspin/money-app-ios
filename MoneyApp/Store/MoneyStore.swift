@@ -6,6 +6,7 @@ import Observation
 @Observable
 final class MoneyStore {
     private(set) var customCategories: [CustomCategory] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
+    private(set) var savingsGoals: [SavingsGoal] { didSet { persistenceRevision &+= 1 } }
     var cards: [Card] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     var payments: [Payment] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     var bills: [Bill] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
@@ -127,6 +128,7 @@ final class MoneyStore {
         self.loadFailure = loadFailure
         self.isWriteBlocked = loadFailure != nil
         customCategories = snapshot.customCategories
+        savingsGoals = snapshot.savingsGoals
         cards = snapshot.cards
         payments = snapshot.payments
         bills = CycleRoller.materialize(snapshot.bills, before: snapshot.plan.end, calendar: calendar)
@@ -261,6 +263,7 @@ final class MoneyStore {
         }
         self.plan = plan
         self.bills = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
+        savingsGoals = []
         cards = [card]
         defaultCardID = card.id
         payments = []
@@ -308,6 +311,60 @@ final class MoneyStore {
         }
     }
 
+    // MARK: Savings goals
+
+    func goalAccount(_ goal: SavingsGoal) -> Card? {
+        guard let card = cards.first(where: { $0.id == goal.cardID }),
+              !card.isSpendable, card.currencyCode == goal.target.currencyCode else { return nil }
+        return card
+    }
+
+    func availableGoalAccounts(excluding goalID: UUID? = nil) -> [Card] {
+        cards.filter { card in
+            !card.isSpendable && balance(of: card).minorUnits >= 0 &&
+                !savingsGoals.contains { $0.cardID == card.id && $0.id != goalID }
+        }
+    }
+
+    @discardableResult
+    func saveGoal(_ goal: SavingsGoal) -> Bool {
+        guard !isWriteBlocked, !sharing.isActive,
+              !goal.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              goal.target.minorUnits > 0,
+              let card = goalAccount(goal),
+              !savingsGoals.contains(where: { $0.cardID == card.id && $0.id != goal.id })
+        else { return false }
+        let previous = savingsGoals
+        if let index = savingsGoals.firstIndex(where: { $0.id == goal.id }) {
+            guard savingsGoals[index].cardID == card.id || balance(of: card).minorUnits >= 0 else { return false }
+            savingsGoals[index] = goal
+        } else {
+            guard balance(of: card).minorUnits >= 0 else { return false }
+            savingsGoals.append(goal)
+        }
+        return persistGoals(rollback: previous)
+    }
+
+    @discardableResult
+    func deleteGoal(id: UUID) -> Bool {
+        guard !isWriteBlocked, !sharing.isActive, savingsGoals.contains(where: { $0.id == id }) else { return false }
+        let previous = savingsGoals
+        savingsGoals.removeAll { $0.id == id }
+        return persistGoals(rollback: previous)
+    }
+
+    private func persistGoals(rollback: [SavingsGoal]) -> Bool {
+        guard writer != nil else { return true }
+        do {
+            try commitDurably()
+            return true
+        } catch {
+            savingsGoals = rollback
+            persist(syncShared: false)
+            return false
+        }
+    }
+
     // MARK: Persistence
 
     var snapshot: MoneySnapshot {
@@ -322,7 +379,8 @@ final class MoneyStore {
             archivedCycles: archivedCycles,
             unseenCycleSummary: unseenCycleSummary,
             defaultCardID: defaultCardID,
-            customCategories: customCategories
+            customCategories: customCategories,
+            savingsGoals: savingsGoals
         )
     }
 
@@ -465,6 +523,7 @@ final class MoneyStore {
     private func apply(_ snapshot: MoneySnapshot) {
         clearTransientState()
         customCategories = snapshot.customCategories
+        savingsGoals = snapshot.savingsGoals
         cards = snapshot.cards
         payments = snapshot.payments
         bills = CycleRoller.materialize(snapshot.bills, before: snapshot.plan.end, calendar: calendar)

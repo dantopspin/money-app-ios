@@ -1,0 +1,204 @@
+import SwiftUI
+
+struct SavingsGoalsView: View {
+    @Environment(MoneyStore.self) private var store
+    @Environment(\.locale) private var locale
+    @State private var editor: GoalEditorTarget?
+
+    var body: some View {
+        List {
+            if store.sharing.isActive {
+                Text("Savings goals are available for personal plans only.")
+                    .font(.rowDetail)
+            }
+            if store.savingsGoals.isEmpty {
+                Section {
+                    Text("Set a target for a savings account and track its actual balance.")
+                        .font(.rowDetail)
+                        .foregroundStyle(Palette.iron)
+                    Text("Create a non-spendable card in Settings to track savings. Move money using your existing transfer flow.")
+                        .font(.rowDetail)
+                        .foregroundStyle(Palette.iron)
+                }
+            }
+            ForEach(store.savingsGoals) { goal in
+                Button {
+                    editor = .edit(goal)
+                } label: {
+                    VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
+                        Text(goal.name)
+                            .font(.rowTitle)
+                            .foregroundStyle(Palette.ink)
+                        if let card = store.goalAccount(goal),
+                           let fraction = goal.progress(balance: store.balance(of: card)) {
+                            let balance = store.balance(of: card)
+                            Text(balance.formatted(locale: locale))
+                                .font(.tileValue)
+                                .foregroundStyle(Palette.ink)
+                            ProgressView(value: fraction)
+                                .tint(Palette.violetText)
+                                .accessibilityLabel(Text("Goal progress"))
+                            Text(goal.target.formatted(locale: locale))
+                                .font(.rowDetail)
+                                .foregroundStyle(Palette.iron)
+                            if goal.isComplete(balance: balance) {
+                                Text("Goal reached")
+                                    .font(.rowDetail)
+                                    .foregroundStyle(Palette.ok)
+                            }
+                        } else {
+                            Text("Savings account unavailable. Edit the goal to choose another account.")
+                                .font(.rowDetail)
+                                .foregroundStyle(Palette.careText)
+                        }
+                        if let deadline = goal.deadline {
+                            Text(deadline.formatted(date: .abbreviated, time: .omitted))
+                                .font(.rowDetail)
+                                .foregroundStyle(Palette.iron)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                }
+                .buttonStyle(.pressable)
+                .disabled(store.sharing.isActive || store.isWriteBlocked)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Palette.ground)
+        .nativeInteractivePop()
+        .navigationTitle("Savings goals")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    editor = .new
+                } label: {
+                    Image.app("plus")
+                }
+                .accessibilityLabel(Text("Add savings goal"))
+                .disabled(store.isWriteBlocked || store.sharing.isActive || store.availableGoalAccounts().isEmpty)
+            }
+        }
+        .sheet(item: $editor) { target in
+            SavingsGoalEditor(goal: target.goal)
+        }
+    }
+}
+
+private enum GoalEditorTarget: Identifiable {
+    case new, edit(SavingsGoal)
+    var id: String {
+        switch self {
+        case .new: "new"
+        case .edit(let goal): goal.id.uuidString
+        }
+    }
+    var goal: SavingsGoal? {
+        if case .edit(let goal) = self { return goal }
+        return nil
+    }
+}
+
+private struct SavingsGoalEditor: View {
+    @Environment(MoneyStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+    @State private var cardID: Card.ID?
+    @State private var amount: Decimal?
+    @State private var hasDeadline: Bool
+    @State private var deadline: Date
+    @State private var failed = false
+    @State private var confirmDelete = false
+    @FocusState private var nameFocused: Bool
+    @FocusState private var amountFocused: Bool
+    let goal: SavingsGoal?
+
+    init(goal: SavingsGoal?) {
+        self.goal = goal
+        _name = State(initialValue: goal?.name ?? "")
+        _cardID = State(initialValue: goal?.cardID)
+        _amount = State(initialValue: goal?.target.decimalValue)
+        _hasDeadline = State(initialValue: goal?.deadline != nil)
+        _deadline = State(initialValue: goal?.deadline ?? .now)
+    }
+
+    private var accounts: [Card] {
+        var result = store.availableGoalAccounts(excluding: goal?.id)
+        if let goal, let existing = store.goalAccount(goal), !result.contains(where: { $0.id == existing.id }) {
+            result.append(existing)
+        }
+        return result
+    }
+
+    private var target: Money? {
+        guard let card = accounts.first(where: { $0.id == cardID }), let amount,
+              let value = Money.checked(major: amount, currencyCode: card.currencyCode), value.minorUnits > 0 else { return nil }
+        return value
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Goal name", text: $name)
+                    .limitLength($name, to: TextLimit.name)
+                    .focused($nameFocused)
+                Picker("Savings account", selection: $cardID) {
+                    Text("Choose an account").tag(nil as Card.ID?)
+                    ForEach(accounts) { card in
+                        Text(card.name + " · " + card.currencyCode).tag(Optional(card.id))
+                    }
+                }
+                .frame(minHeight: Metrics.minTapTarget)
+                .onChange(of: cardID) { old, new in
+                    guard old != nil, old != new else { return }
+                    if accounts.first(where: { $0.id == old })?.currencyCode != accounts.first(where: { $0.id == new })?.currencyCode {
+                        amount = nil
+                    }
+                }
+                TextField("Target amount", value: $amount, format: .number)
+                    .keyboardType(.decimalPad)
+                    .focused($amountFocused)
+                Toggle("Set a deadline", isOn: $hasDeadline)
+                if hasDeadline {
+                    DatePicker("Deadline", selection: $deadline, displayedComponents: .date)
+                }
+                if let goal {
+                    Section {
+                        Button("Delete goal", role: .destructive) { confirmDelete = true }
+                    } footer: {
+                        Text("Deleting a goal keeps your account and all its money.")
+                    }
+                    .confirmationDialog("Delete goal?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button("Delete goal", role: .destructive) {
+                            if store.deleteGoal(id: goal.id) { dismiss() } else { failed = true }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(goal == nil ? "New savings goal" : "Edit savings goal")
+            .toolbarTitleDisplayMode(.inline)
+            .keyboardDoneButton { nameFocused = false; amountFocused = false }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", role: .cancel) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", role: .confirm, action: save)
+                        .disabled(target == nil || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .onAppear {
+                if goal == nil, cardID == nil { cardID = accounts.first?.id }
+            }
+        }
+        .alert("Couldn't save goal", isPresented: $failed) { Button("OK", role: .cancel) {} }
+    }
+
+    private func save() {
+        guard let cardID, let target else { return }
+        let value = SavingsGoal(id: goal?.id ?? UUID(), cardID: cardID,
+                                name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                                target: target, deadline: hasDeadline ? deadline : nil)
+        if store.saveGoal(value) { dismiss() } else { failed = true }
+    }
+}
