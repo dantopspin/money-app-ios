@@ -195,12 +195,18 @@ struct MoneySnapshot: Codable, Sendable {
             }
             do {
                 let snapshot = try JSONDecoder().decode(MoneySnapshot.self, from: data)
+                struct VersionProbe: Decodable { let version: Int? }
+                var shouldWriteBackup = true
                 if let existing = try read(backup) {
-                    do { _ = try JSONDecoder().decode(MoneySnapshot.self, from: existing) }
-                    catch let error as TooNew { return .tooNew(version: error.version) }
-                    catch { /* A valid main file can replace a corrupt backup. */ }
+                    if let probe = try? JSONDecoder().decode(VersionProbe.self, from: existing),
+                       let backupVersion = probe.version, backupVersion > currentVersion {
+                        return .tooNew(version: backupVersion)
+                    }
+                    shouldWriteBackup = existing != data
                 }
-                try? data.write(to: backup, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                if shouldWriteBackup {
+                    try? data.write(to: backup, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                }
                 return .loaded(snapshot)
             } catch let error as TooNew {
                 return .tooNew(version: error.version)

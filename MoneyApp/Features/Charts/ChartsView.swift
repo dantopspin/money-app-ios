@@ -155,7 +155,7 @@ struct ChartsView: View {
     }
 
     private func hasEarlierPayments(before date: Date) -> Bool {
-        store.payments.contains { $0.date < date }
+        store.earliestPaymentDate.map { $0 < date } ?? false
     }
 }
 

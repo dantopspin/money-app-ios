@@ -307,9 +307,7 @@ private struct PlanSplitSection: View {
 
     private func previewDaily(maxSetAside: Int) -> Int {
         guard let liveSetAside else { return store.allowance.dailyAmount }
-        var preview = store.plan
-        preview.setAside = min(max(0, liveSetAside), maxSetAside)
-        return AllowanceCalculator.compute(plan: preview, payments: store.payments, bills: store.bills, now: store.now, calendar: store.calendar, rates: store.rates).dailyAmount
+        return store.previewDailyAmount(setAside: min(max(0, liveSetAside), maxSetAside))
     }
 
     private var splitHint: LocalizedStringResource {

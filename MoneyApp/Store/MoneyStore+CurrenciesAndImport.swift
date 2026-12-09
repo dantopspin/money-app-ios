@@ -82,7 +82,11 @@ extension MoneyStore {
     }
 
     var pendingConversionCount: Int {
-        payments.count { $0.isConversionPending(planCurrency: currencyCode) }
+        let (payments, plan) = (self.payments, self.plan)
+        if let cached = pendingConversionCountCache, cached.revision == revision { return cached.value }
+        let count = payments.count { $0.isConversionPending(planCurrency: plan.currencyCode) }
+        pendingConversionCountCache = (revision, count)
+        return count
     }
 
     /// Gets fresh rates (at most every 12 hours) and converts any payments that were waiting.

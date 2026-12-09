@@ -171,8 +171,21 @@ extension MoneyStore {
     var historySpendingByDay: [Date: Money] {
         let (payments, calendar, currencyCode) = (self.payments, self.calendar, self.currencyCode)
         if let cached = dayTotalsCache, cached.revision == revision { return cached.value }
-        let grouped = Dictionary(grouping: payments.filter(\.isSpending)) { calendar.startOfDay(for: $0.date) }
-        let value = grouped.mapValues { Money(minorUnits: $0.sum, currencyCode: currencyCode) }
+        var sums: [Date: Int] = [:]
+        var lastDay: DateInterval?
+        for payment in payments where payment.isSpending {
+            let dayStart: Date
+            if let cached = lastDay, payment.date >= cached.start && payment.date < cached.end {
+                dayStart = cached.start
+            } else {
+                dayStart = calendar.startOfDay(for: payment.date)
+                if let nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart) {
+                    lastDay = DateInterval(start: dayStart, end: nextDay)
+                }
+            }
+            sums[dayStart, default: 0] = sums[dayStart, default: 0].addingClamped(payment.planAmount.minorUnits)
+        }
+        let value = sums.mapValues { Money(minorUnits: $0, currencyCode: currencyCode) }
         dayTotalsCache = (revision, value)
         return value
     }

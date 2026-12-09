@@ -100,7 +100,11 @@ final class MoneyStore {
     @ObservationIgnored var todaySummariesCache: (revision: Int, locale: Locale, value: [CardSummary], ids: [CardFilter])?
     @ObservationIgnored var quickLogCache: (revision: Int, values: [String: [Int: [QuickLogItem]]])?
     @ObservationIgnored var recentPaymentsCache: (revision: Int, values: [CardFilter: [Payment]])?
+    @ObservationIgnored var todaysPaymentsCache: (revision: Int, values: [CardFilter: [Payment]])?
+    @ObservationIgnored var billsThisPeriodCache: (revision: Int, value: [Bill])?
+    @ObservationIgnored var pendingConversionCountCache: (revision: Int, value: Int)?
     @ObservationIgnored var allowanceCache: (revision: Int, value: DailyAllowance)?
+    @ObservationIgnored var allowancePreviewBasisCache: (revision: Int, value: AllowancePreviewBasis?)?
     @ObservationIgnored var forecastCache: (revision: Int, value: PaydayForecast)?
     @ObservationIgnored var cardCycleFlowsCache: (revision: Int, value: [UUID: CardCycleFlow])?
     @ObservationIgnored var balancesCache: (revision: Int, value: [Card.ID: Int])?

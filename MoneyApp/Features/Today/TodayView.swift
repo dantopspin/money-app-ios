@@ -19,7 +19,6 @@ struct TodayView: View {
     @State private var sheet: TodaySheet?
     /// How far the page is pulled down past its top; only the card stack reads it.
     @State private var stretch = StackStretch()
-    @State private var isScrolling = false
     @State private var scrollPosition = ScrollPosition(edge: .top)
     @Environment(\.zoomNamespace) private var rootZoom
     @Namespace private var localZoom
@@ -196,7 +195,7 @@ struct TodayView: View {
             }
             .onScrollPhaseChange { _, phase in
                 stretch.isInteracting = phase == .interacting
-                isScrolling = phase != .idle
+                tilt.setScrolling(phase != .idle)
             }
             // Pull down: fresh exchange rates and the shared plan. The system
             // refresh control, not a custom one (see README › Not adopted).
@@ -326,7 +325,6 @@ struct TodayView: View {
             && router.sheet == nil
             && sheet == nil
             && raisedCard == nil
-            && !isScrolling
     }
 
     /// A payment that just landed on today, while its Undo is offered: the stack

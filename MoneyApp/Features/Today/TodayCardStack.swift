@@ -138,7 +138,7 @@ struct TodayCardStack<Hero: View>: View {
             ) {
                 ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                     let position = placement(of: card, index: index)
-                    cardButton(card, index: index)
+                    cardButton(card, index: index, position: position)
                         .layoutValue(key: StackDeckTop.self, value: position.top)
                         .layoutValue(key: StackDeckTucked.self, value: raised != nil && raised != card.id)
                 }
@@ -233,8 +233,7 @@ struct TodayCardStack<Hero: View>: View {
         }
     }
 
-    private func cardButton(_ card: CardSummary, index: Int) -> some View {
-        let position = placement(of: card, index: index)
+    private func cardButton(_ card: CardSummary, index: Int, position: (top: CGFloat, scale: CGFloat, z: Double)) -> some View {
         return Button {
             select(raised == card.id ? nil : card.id)
         } label: {
@@ -643,6 +642,7 @@ struct StackCardFace: View {
                         .minimumScaleFactor(0.6)
                         .layoutPriority(1)
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { measured in
+                            guard abs(measured - amountWidth) > 0.5 else { return }
                             // The first measure places it; later ones (a balance rolling to
                             // more or fewer digits) slide it along with the roll.
                             if amountWidth == 0 || reduceMotion {

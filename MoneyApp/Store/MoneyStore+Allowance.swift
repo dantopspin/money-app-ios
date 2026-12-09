@@ -192,13 +192,46 @@ extension MoneyStore {
     }
 
     var billsThisPeriod: [Bill] {
-        bills.filter { $0.dueDate < plan.end && (!$0.isPaid || plan.contains($0.dueDate) || $0.paidOn.map { plan.contains($0) } == true) }.sorted { $0.dueDate < $1.dueDate }
+        let (bills, plan) = (self.bills, self.plan)
+        if let cached = billsThisPeriodCache, cached.revision == revision { return cached.value }
+        let value = bills.filter { $0.dueDate < plan.end && (!$0.isPaid || plan.contains($0.dueDate) || $0.paidOn.map { plan.contains($0) } == true) }.sorted { $0.dueDate < $1.dueDate }
+        billsThisPeriodCache = (revision, value)
+        return value
     }
 
     func todaysPayments(for filter: CardFilter) -> [Payment] {
-        payments
-            .filter { calendar.isDate($0.date, inSameDayAs: now) && filter.includes($0) }
+        let (payments, now, calendar) = (self.payments, self.now, self.calendar)
+        if let cached = todaysPaymentsCache, cached.revision == revision,
+           let value = cached.values[filter] { return value }
+        let today = calendar.startOfDay(for: now)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? now
+        let value = payments
+            .filter { $0.date >= today && $0.date < tomorrow && filter.includes($0) }
             .newestFirst()
+        if todaysPaymentsCache?.revision != revision { todaysPaymentsCache = (revision, [:]) }
+        todaysPaymentsCache?.values[filter] = value
+        return value
+    }
+
+    /// O(1) daily allowance preview during 120 Hz Plan split drags.
+    func previewDailyAmount(setAside: Int) -> Int {
+        let rates = self.rates
+        let (plan, payments, bills, now, calendar) = (self.plan, self.payments, self.bills, self.now, self.calendar)
+        let clamped = min(max(0, setAside), maxSetAside)
+        let basis: AllowancePreviewBasis?
+        if let cached = allowancePreviewBasisCache, cached.revision == revision {
+            basis = cached.value
+        } else {
+            let computed = AllowanceCalculator.previewBasis(plan: plan, payments: payments, bills: bills, now: now, calendar: calendar, rates: rates)
+            allowancePreviewBasisCache = (revision, computed)
+            basis = computed
+        }
+        if let basis {
+            return basis.dailyAmount(setAside: clamped)
+        }
+        var preview = plan
+        preview.setAside = clamped
+        return AllowanceCalculator.compute(plan: preview, payments: payments, bills: bills, now: now, calendar: calendar, rates: rates).dailyAmount
     }
 
     /// Bills due this period, in plan-currency minor units.
