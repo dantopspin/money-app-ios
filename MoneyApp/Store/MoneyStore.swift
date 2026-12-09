@@ -6,6 +6,7 @@ import Observation
 @Observable
 final class MoneyStore {
     private(set) var customCategories: [CustomCategory] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
+    private(set) var savingsGoals: [SavingsGoal] { didSet { persistenceRevision &+= 1 } }
     var cards: [Card] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     var payments: [Payment] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     var bills: [Bill] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
@@ -127,6 +128,7 @@ final class MoneyStore {
         self.loadFailure = loadFailure
         self.isWriteBlocked = loadFailure != nil
         customCategories = snapshot.customCategories
+        savingsGoals = snapshot.savingsGoals
         cards = snapshot.cards
         payments = snapshot.payments
         bills = CycleRoller.materialize(snapshot.bills, before: snapshot.plan.end, calendar: calendar)
@@ -261,6 +263,7 @@ final class MoneyStore {
         }
         self.plan = plan
         self.bills = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
+        savingsGoals = []
         cards = [card]
         defaultCardID = card.id
         payments = []
@@ -315,6 +318,135 @@ final class MoneyStore {
         }
     }
 
+    // MARK: Savings goals
+
+    func goalAccount(_ goal: SavingsGoal) -> Card? {
+        guard goal.target.minorUnits > 0,
+              !goal.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              savingsGoals.filter({ $0.id == goal.id }).count <= 1,
+              savingsGoals.filter({ $0.cardID == goal.cardID && $0.id != goal.id }).isEmpty,
+              let card = cards.first(where: { $0.id == goal.cardID }),
+              !card.isSpendable, card.currencyCode == goal.target.currencyCode else { return nil }
+        return card
+    }
+
+    func availableGoalAccounts(excluding goalID: UUID? = nil) -> [Card] {
+        cards.filter { card in
+            !card.isSpendable && balance(of: card).minorUnits >= 0 &&
+                !savingsGoals.contains { $0.cardID == card.id && $0.id != goalID }
+        }
+    }
+
+    @discardableResult
+    func saveGoal(_ goal: SavingsGoal) -> Bool {
+        guard !isWriteBlocked, !sharing.isActive,
+              !goal.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              goal.target.minorUnits > 0,
+              let card = cards.first(where: { $0.id == goal.cardID && !$0.isSpendable && $0.currencyCode == goal.target.currencyCode }),
+              savingsGoals.filter({ $0.id == goal.id }).count <= 1,
+              !savingsGoals.contains(where: { $0.cardID == card.id && $0.id != goal.id })
+        else { return false }
+        let previous = savingsGoals
+        if let index = savingsGoals.firstIndex(where: { $0.id == goal.id }) {
+            guard savingsGoals[index].cardID == card.id || balance(of: card).minorUnits >= 0 else { return false }
+            savingsGoals[index] = goal
+        } else {
+            guard balance(of: card).minorUnits >= 0 else { return false }
+            savingsGoals.append(goal)
+        }
+        return persistGoals(rollback: previous)
+    }
+
+    @discardableResult
+    func deleteGoal(id: UUID) -> Bool {
+        guard !isWriteBlocked, !sharing.isActive, savingsGoals.contains(where: { $0.id == id }) else { return false }
+        let previous = savingsGoals
+        savingsGoals.removeAll { $0.id == id }
+        return persistGoals(rollback: previous)
+    }
+
+    enum GoalMoveProblem: Equatable {
+        case invalid, needsRate, disk
+    }
+    private(set) var goalMoveProblem: GoalMoveProblem?
+
+    /// Goal movements are ordinary two-leg transfers; no second balance is stored.
+    /// Refresh and validate against the live ledger, not a stale editor selection.
+    @discardableResult
+    func moveGoalMoney(goalID: UUID, otherCardID: Card.ID, amount: Money, withdrawing: Bool) -> Bool {
+        goalMoveProblem = .invalid
+        guard !Task.isCancelled else { return false }
+        refreshTransactionClock()
+        guard !isWriteBlocked, !sharing.isActive,
+              let goal = savingsGoals.first(where: { $0.id == goalID }),
+              let account = goalAccount(goal),
+              let other = cards.first(where: { $0.id == otherCardID }),
+              other.isSpendable, other.id != account.id,
+              amount.minorUnits > 0,
+              account.currencyCode == amount.currencyCode,
+              other.currencyCode == amount.currencyCode else { return false }
+        let source = withdrawing ? account : other
+        let destination = withdrawing ? other : account
+        guard balance(of: source).minorUnits >= amount.minorUnits,
+              !balance(of: destination).minorUnits.addingReportingOverflow(amount.minorUnits).overflow else { return false }
+        var sourceMovement = 0
+        var destinationMovement = 0
+        for payment in payments {
+            var legs: [Card.ID: Int] = [:]
+            payment.accumulateMovements(into: &legs)
+            let s = sourceMovement.addingReportingOverflow(legs[source.id] ?? 0)
+            let d = destinationMovement.addingReportingOverflow(legs[destination.id] ?? 0)
+            guard !s.overflow, !d.overflow else { return false }
+            sourceMovement = s.partialValue
+            destinationMovement = d.partialValue
+        }
+        guard !sourceMovement.subtractingReportingOverflow(amount.minorUnits).overflow,
+              !destinationMovement.addingReportingOverflow(amount.minorUnits).overflow else { return false }
+        guard let value = toPlanCurrency(amount), value.minorUnits > 0 else {
+            goalMoveProblem = .needsRate
+            return false
+        }
+        var payment = Payment(kind: .move, amount: amount, category: .other,
+                              cardID: source.id, note: goal.name, date: now,
+                              destinationCardID: destination.id, destinationAmount: amount)
+        payment.planAmount = value
+        payment.destinationPlanAmount = value
+        payment.planRate = amount.currencyCode == currencyCode ? nil : value.decimalValue / amount.decimalValue
+        payment.destinationPlanRate = payment.planRate
+        let priorPayments = payments
+        let priorPlan = plan
+        let priorBills = bills
+        payments.append(payment)
+        syncDerivedLimit()
+        clampSetAsideToAvailable()
+        do {
+            try Task.checkCancellation()
+            if writer != nil { try commitDurably() }
+            offerUndo(.saved(payment))
+            goalMoveProblem = nil
+            return true
+        } catch {
+            payments = priorPayments
+            plan = priorPlan
+            bills = priorBills
+            goalMoveProblem = .disk
+            persist(syncShared: false)
+            return false
+        }
+    }
+
+    private func persistGoals(rollback: [SavingsGoal]) -> Bool {
+        guard writer != nil else { return true }
+        do {
+            try commitDurably()
+            return true
+        } catch {
+            savingsGoals = rollback
+            persist(syncShared: false)
+            return false
+        }
+    }
+
     // MARK: Persistence
 
     var snapshot: MoneySnapshot {
@@ -329,7 +461,8 @@ final class MoneyStore {
             archivedCycles: archivedCycles,
             unseenCycleSummary: unseenCycleSummary,
             defaultCardID: defaultCardID,
-            customCategories: customCategories
+            customCategories: customCategories,
+            savingsGoals: savingsGoals
         )
     }
 
@@ -472,6 +605,7 @@ final class MoneyStore {
     private func apply(_ snapshot: MoneySnapshot) {
         clearTransientState()
         customCategories = snapshot.customCategories
+        savingsGoals = snapshot.savingsGoals
         cards = snapshot.cards
         payments = snapshot.payments
         bills = CycleRoller.materialize(snapshot.bills, before: snapshot.plan.end, calendar: calendar)

@@ -11,7 +11,7 @@ struct MoneySnapshot: Codable, Sendable {
     /// is too old to understand and refuse to touch it.
     ///
     /// Bump it when a change can't survive that round trip.
-    static let currentVersion = 8
+    static let currentVersion = 9
 
     var version: Int
     var customCategories: [CustomCategory]
@@ -22,6 +22,7 @@ struct MoneySnapshot: Codable, Sendable {
     var checkItems: [CheckItem]
     var debts: [Debt]
     var things: [OwnedThing]
+    var savingsGoals: [SavingsGoal]
     /// Pay cycles that have closed, oldest first.
     var archivedCycles: [CycleSummary]
     /// The cycle that closed and has not been shown to anyone yet. Today shows it
@@ -43,7 +44,8 @@ struct MoneySnapshot: Codable, Sendable {
         archivedCycles: [CycleSummary] = [],
         unseenCycleSummary: CycleSummary? = nil,
         defaultCardID: Card.ID? = nil,
-        customCategories: [CustomCategory] = []
+        customCategories: [CustomCategory] = [],
+        savingsGoals: [SavingsGoal] = []
     ) {
         self.version = version
         self.customCategories = customCategories
@@ -54,6 +56,7 @@ struct MoneySnapshot: Codable, Sendable {
         self.checkItems = checkItems
         self.debts = debts
         self.things = things
+        self.savingsGoals = savingsGoals
         self.archivedCycles = archivedCycles
         self.unseenCycleSummary = unseenCycleSummary
         self.defaultCardID = defaultCardID
@@ -83,7 +86,7 @@ struct MoneySnapshot: Codable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case version, customCategories
         case cards, payments, bills, plan, checkItems, debts, things
-        case archivedCycles, unseenCycleSummary, defaultCardID
+        case archivedCycles, unseenCycleSummary, defaultCardID, savingsGoals
     }
 
     /// A file from a build that is newer than this one.
@@ -105,6 +108,7 @@ struct MoneySnapshot: Codable, Sendable {
         checkItems = try container.decodeIfPresent([CheckItem].self, forKey: .checkItems) ?? []
         debts = try container.decodeIfPresent([Debt].self, forKey: .debts) ?? []
         things = try container.decodeIfPresent([OwnedThing].self, forKey: .things) ?? []
+        savingsGoals = try container.decodeIfPresent([SavingsGoal].self, forKey: .savingsGoals) ?? []
         archivedCycles = try container.decodeIfPresent([CycleSummary].self, forKey: .archivedCycles) ?? []
         unseenCycleSummary = try container.decodeIfPresent(CycleSummary.self, forKey: .unseenCycleSummary)
         defaultCardID = try container.decodeIfPresent(Card.ID.self, forKey: .defaultCardID)
