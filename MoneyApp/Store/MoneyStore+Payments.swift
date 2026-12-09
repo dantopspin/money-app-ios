@@ -360,6 +360,8 @@ extension MoneyStore {
     /// still to come, else the next one that is. Never the date of a bill already
     /// paid or overdue: those stay, so it would be charged twice.
     func nextEditableDue(for bill: Bill) -> Date {
+        // An explicitly selected upcoming occurrence defines the edit boundary.
+        if isOpenAndUpcoming(bill) { return bill.dueDate }
         let series = bills.filter { $0.recurringID == bill.recurringID }
         if let next = series.filter(isOpenAndUpcoming).map(\.dueDate).min() { return next }
         let horizon = calendar.date(byAdding: .day, value: 1, to: max(startOfToday, series.map(\.dueDate).max() ?? bill.dueDate)) ?? startOfToday
