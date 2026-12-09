@@ -1,6 +1,72 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Recurring suggestions": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recurring suggestions"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предложения повторных платежей"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қайталанатын төлем ұсыныстары"
+          }
+        }
+      }
+    },
+    "No recurring patterns found yet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recurring patterns found yet."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторяющиеся платежи пока не найдены."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қайталанатын төлемдер әлі табылмады."
+          }
+        }
+      }
+    },
+    "Suggestions use repeated recorded expenses. Review the next due date before saving a new bill. Past payments stay unchanged.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestions use repeated recorded expenses. Review the next due date before saving a new bill. Past payments stay unchanged."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предложения основаны на повторяющихся расходах. Проверьте дату следующего платежа перед сохранением. Прошлые операции не изменятся."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ұсыныстар қайталанатын тіркелген шығыстарға негізделген. Жаңа шотты сақтамас бұрын келесі төлем күнін тексеріңіз. Бұрынғы төлемдер өзгермейді."
+          }
+        }
+      }
+    },
     "Transaction rules": {
       "localizations": {
         "en": {

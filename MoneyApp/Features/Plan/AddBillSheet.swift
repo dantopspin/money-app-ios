@@ -12,20 +12,22 @@ struct AddBillSheet: View {
     @State private var category: SpendCategory = .bills
 
     private let editing: Bill?
+    private let suggestion: RecurringSuggestions.Candidate?
     @State private var isSubscription: Bool
     @State private var errorShown = false
     @State private var stopConfirmation = false
 
     /// `nextDue` is where the edited schedule picks up: `MoneyStore.nextEditableDue`.
-    init(editing: Bill? = nil, nextDue: Date? = nil, subscription: Bool = false) {
+    init(editing: Bill? = nil, nextDue: Date? = nil, subscription: Bool = false, suggestion: RecurringSuggestions.Candidate? = nil) {
         self.editing = editing
+        self.suggestion = suggestion
         _isSubscription = State(initialValue: editing?.isSubscription ?? subscription)
-        _name = State(initialValue: editing?.name ?? "")
-        _amount = State(initialValue: editing?.amount.decimalValue)
-        _billCurrency = State(initialValue: editing?.amount.currencyCode ?? "")
-        _dueDate = State(initialValue: max(nextDue ?? editing?.dueDate ?? .now, Calendar.current.startOfDay(for: .now)))
-        _repeats = State(initialValue: editing?.repeats ?? .monthly)
-        _category = State(initialValue: editing?.category ?? .bills)
+        _name = State(initialValue: editing?.name ?? suggestion?.name ?? "")
+        _amount = State(initialValue: editing?.amount.decimalValue ?? suggestion?.amount.decimalValue)
+        _billCurrency = State(initialValue: editing?.amount.currencyCode ?? suggestion?.amount.currencyCode ?? "")
+        _dueDate = State(initialValue: max(nextDue ?? editing?.dueDate ?? suggestion?.nextDue ?? .now, Calendar.current.startOfDay(for: .now)))
+        _repeats = State(initialValue: editing?.repeats ?? suggestion?.repeats ?? .monthly)
+        _category = State(initialValue: editing?.category ?? suggestion?.category ?? .bills)
     }
 
     @FocusState private var isNameFocused: Bool
@@ -116,7 +118,12 @@ struct AddBillSheet: View {
         )
         if let editing {
             guard store.replaceBillSeries(editing, with: bill) else { errorShown = true; return }
-        } else { guard store.addBill(bill) else { errorShown = true; return } }
+        } else {
+            if let suggestion, !RecurringSuggestions.candidates(payments: store.payments, bills: store.bills, today: store.startOfToday, calendar: store.calendar).contains(where: { $0.id == suggestion.id }) {
+                errorShown = true; return
+            }
+            guard store.addBill(bill) else { errorShown = true; return }
+        }
         dismiss()
     }
 }
