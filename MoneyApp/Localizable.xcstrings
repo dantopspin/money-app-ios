@@ -469,6 +469,28 @@
         }
       }
     },
+    "1. Open Shortcuts, then Automation, and create a personal automation.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. Open Shortcuts, then Automation, and create a personal automation."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. Откройте Команды, затем Автоматизация и создайте личную автоматизацию."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. Shortcuts қолданбасын ашып, Automation бөлімінде жеке автоматтандыру жасаңыз."
+          }
+        }
+      }
+    },
     "100% on-device. No bank logins.": {
       "localizations": {
         "en": {
@@ -487,6 +509,116 @@
           "stringUnit": {
             "state": "translated",
             "value": "Барлығы құрылғыда. Банкке кіру қажет емес."
+          }
+        }
+      }
+    },
+    "2. Choose Message for SMS or Email for email.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2. Choose Message for SMS or Email for email."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2. Выберите Сообщение для SMS или Электронная почта для писем."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2. SMS үшін Message, хаттар үшін Email таңдаңыз."
+          }
+        }
+      }
+    },
+    "3. Select your bank's sender. Do not use an unrestricted sender filter.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3. Select your bank's sender. Do not use an unrestricted sender filter."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3. Выберите отправителя вашего банка. Не оставляйте фильтр отправителя пустым."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3. Банкіңіздің жіберушісін таңдаңыз. Шектеусіз сүзгіні пайдаланбаңыз."
+          }
+        }
+      }
+    },
+    "4. Choose Run Immediately if available, then create a blank automation.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4. Choose Run Immediately if available, then create a blank automation."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4. Выберите немедленный запуск, если доступен, затем создайте пустую автоматизацию."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4. Қолжетімді болса Run Immediately таңдаңыз, содан кейін бос автоматтандыру жасаңыз."
+          }
+        }
+      }
+    },
+    "5. Add Koppi's Catch a bank alert action. Set Message text to the incoming message or email body if Shortcuts provides it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5. Add Koppi's Catch a bank alert action. Set Message text to the incoming message or email body if Shortcuts provides it."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5. Добавьте действие Koppi для перехвата банковского сообщения. Передайте текст входящего сообщения или письма, если Команды его предоставляют."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5. Koppi банк хабарламасын қабылдау әрекетін қосыңыз. Shortcuts ұсынса, кіріс хабарламасының немесе хаттың мәтінін беріңіз."
+          }
+        }
+      }
+    },
+    "6. Test with a supported message, then open Koppi and review the Check list.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "6. Test with a supported message, then open Koppi and review the Check list."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "6. Проверьте на поддерживаемом сообщении, затем откройте Koppi и список проверки."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "6. Қолдау көрсетілетін хабарламамен тексеріп, Koppi ішіндегі тексеру тізімін ашыңыз."
           }
         }
       }
@@ -1574,6 +1706,50 @@
         }
       }
     },
+    "Bank alert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bank alert"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Банковское сообщение"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Банк хабарламасы"
+          }
+        }
+      }
+    },
+    "Bank alerts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bank alerts"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Банковские сообщения"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Банк хабарламалары"
+          }
+        }
+      }
+    },
     "Based on income recorded in your previous cycle.": {
       "localizations": {
         "en": {
@@ -2103,6 +2279,28 @@
         }
       }
     },
+    "Catch a bank alert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Catch a bank alert"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перехватить банковское сообщение"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Банк хабарламасын қабылдау"
+          }
+        }
+      }
+    },
     "Catch payments as they happen.": {
       "localizations": {
         "en": {
@@ -2563,6 +2761,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Түс"
+          }
+        }
+      }
+    },
+    "Confirm captured payments to count them in your daily number. Review bank alerts and possible duplicates individually.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm captured payments to count them in your daily number. Review bank alerts and possible duplicates individually."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтвердите платежи для учёта в дневном лимите. Банковские сообщения и возможные дубликаты проверяйте отдельно."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Төлемдерді күндік лимитке қосу үшін растаңыз. Банк хабарламалары мен ықтимал көшірмелерді жеке тексеріңіз."
           }
         }
       }
@@ -3981,6 +4201,28 @@
         }
       }
     },
+    "Example: Purchase USD 12.50": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Example: Purchase USD 12.50"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пример: Purchase USD 12.50"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мысал: Purchase USD 12.50"
+          }
+        }
+      }
+    },
     "Exchange rate unavailable. Update rates in Settings and try again.": {
       "localizations": {
         "en": {
@@ -4958,6 +5200,28 @@
         }
       }
     },
+    "If your automation cannot provide the message body, use manual entry or bank statement import instead.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If your automation cannot provide the message body, use manual entry or bank statement import instead."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если автоматизация не передаёт текст, используйте ручной ввод или импорт выписки."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоматтандыру мәтінді бере алмаса, қолмен енгізіңіз немесе банк көшірмесін импорттаңыз."
+          }
+        }
+      }
+    },
     "Import from a bank or another app": {
       "localizations": {
         "en": {
@@ -5197,6 +5461,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Koppi Pro: карта төлемін кейін растау үшін тексеру тізіміне қосады. Wallet транзакциясын автоматтандыруды реттеңіз."
+          }
+        }
+      }
+    },
+    "Koppi Pro: reviews a supported outgoing bank message on this device and adds a payment to your Check list.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi Pro: reviews a supported outgoing bank message on this device and adds a payment to your Check list."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi Pro: обрабатывает поддерживаемое сообщение о расходе на устройстве и добавляет платёж на проверку."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi Pro: қолдау көрсетілетін шығыс хабарламасын құрылғыда өңдеп, төлемді тексеруге қосады."
+          }
+        }
+      }
+    },
+    "Koppi cannot read notifications from other apps. You can choose to pass bank messages through a personal Shortcuts automation.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi cannot read notifications from other apps. You can choose to pass bank messages through a personal Shortcuts automation."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi не читает уведомления других приложений. Передавайте банковские сообщения через личную автоматизацию в Командах."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi басқа қолданбалардың хабарландыруларын оқымайды. Банк хабарламаларын жеке Shortcuts автоматтандыруы арқылы жіберуге болады."
           }
         }
       }
@@ -5819,6 +6127,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Төленді деп белгілеу"
+          }
+        }
+      }
+    },
+    "Message text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message text"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текст сообщения"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хабарлама мәтіні"
           }
         }
       }
@@ -6787,6 +7117,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Тек «Бүгін» экранындағы сомаларға қатысты."
+          }
+        }
+      }
+    },
+    "Only supported outgoing payments are captured. Raw message text is not saved by Koppi.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only supported outgoing payments are captured. Raw message text is not saved by Koppi."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обрабатываются только поддерживаемые расходы. Koppi не сохраняет исходный текст."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тек қолдау көрсетілетін шығыс төлемдер қабылданады. Koppi бастапқы мәтінді сақтамайды."
           }
         }
       }
@@ -8711,6 +9063,28 @@
         }
       }
     },
+    "Setup guide": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setup guide"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Инструкция по настройке"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Баптау нұсқаулығы"
+          }
+        }
+      }
+    },
     "Shared plans are disabled in this release. If you export data, choose a file provider, share a file or enable device backups, copies may be stored by the services or people you choose. Their handling is outside Koppi's control.": {
       "extractionState": "manual",
       "localizations": {
@@ -9660,6 +10034,28 @@
         }
       }
     },
+    "To stop capture, disable or delete the automation in Shortcuts.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To stop capture, disable or delete the automation in Shortcuts."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы остановить перехват, отключите или удалите автоматизацию в Командах."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қабылдауды тоқтату үшін Shortcuts автоматтандыруын өшіріңіз немесе жойыңыз."
+          }
+        }
+      }
+    },
     "Today": {
       "localizations": {
         "en": {
@@ -9744,6 +10140,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ертең •••••• жұмсауға болады."
+          }
+        }
+      }
+    },
+    "Transaction capture": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transaction capture"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перехват операций"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Операцияларды қабылдау"
+          }
+        }
+      }
+    },
+    "Troubleshooting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Troubleshooting"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Устранение неполадок"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ақауларды жою"
           }
         }
       }
@@ -10075,6 +10515,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Бағамдар ескірсе, баптаулардағы «Бағамдарды жаңарту» пәрменін пайдаланыңыз. Қаржылық жазбаларды да баптаулардан экспорттауға болады. «Барлық деректерді жою» жергілікті қаржылық жазбалар мен қалпына келтіру көшірмелерін жояды, бірақ экспортталған көшірмелерді жоймайды және жазылымдарды тоқтатпайды."
+          }
+        }
+      }
+    },
+    "Use a single explicit currency code and amount. Messages with balances, additional numbers, refunds or verification codes are rejected.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a single explicit currency code and amount. Messages with balances, additional numbers, refunds or verification codes are rejected."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Используйте один код валюты и сумму. Сообщения с остатком, дополнительными числами, возвратами и кодами отклоняются."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бір валюта коды мен соманы пайдаланыңыз. Қалдық, қосымша сандар, қайтарым немесе растау кодтары бар хабарламалар қабылданбайды."
           }
         }
       }
