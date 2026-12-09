@@ -6,6 +6,7 @@ import SwiftUI
 /// then grouped lists as in Settings.app, each row with its icon on a tile.
 struct SettingsView: View {
     @Environment(MoneyStore.self) private var store
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -17,6 +18,7 @@ struct SettingsView: View {
     @State private var sheet: SettingsSheet?
     @State private var isRefreshingRates = false
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .auto
+    @AppStorage(AppLanguage.storageKey) private var appLanguage: AppLanguage = .system
     @Environment(\.openURL) private var openURL
     @Environment(PurchaseManager.self) private var purchases
     @Environment(AppLock.self) private var appLock: AppLock?
@@ -90,7 +92,7 @@ struct SettingsView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(card.name)
                                     .font(.rowTitle)
-                                Text(store.balance(of: card).formatted(locale: locale))
+                                Text(maskBalances ? "••••••" : store.balance(of: card).formatted(locale: locale))
                                     .font(.rowDetail)
                                     .foregroundStyle(Palette.iron)
                             }
@@ -158,7 +160,7 @@ struct SettingsView: View {
                     )
                 }
                 .buttonStyle(.pressable)
-                SettingsValueRow(icon: "banknote", title: "This cycle", value: store.plan.limit.formatted(locale: locale))
+                SettingsValueRow(icon: "banknote", title: "This cycle", value: maskBalances ? "••••••" : store.plan.limit.formatted(locale: locale))
                 SettingsValueRow(icon: "dollarsign.circle", title: "Main currency", value: locale.localizedString(forCurrencyCode: store.currencyCode) ?? store.currencyCode)
                 if let rates = store.rates {
                     SettingsValueRow(icon: "clock", title: "Rates updated", value: rates.updatedAt.formatted(.relative(presentation: .named)))
@@ -225,6 +227,13 @@ struct SettingsView: View {
                         .labelStyle(.settingsRow)
                         .frame(minHeight: Metrics.minTapTarget)
                 }
+                NavigationLink {
+                    MerchantRulesView().nativeInteractivePop()
+                } label: {
+                    Label { Text("Transaction rules") } icon: { Image.app("list.bullet.rectangle") }
+                        .labelStyle(.settingsRow)
+                        .frame(minHeight: Metrics.minTapTarget)
+                }
             } header: {
                 SettingsHeader("Transaction capture")
             }
@@ -255,9 +264,20 @@ struct SettingsView: View {
                     Label { Text("Haptics") } icon: { Image.app("waveform.path") }
                         .labelStyle(.settingsRow)
                 }
+                Picker(selection: $appLanguage) {
+                    ForEach(AppLanguage.allCases) { option in
+                        Text(option.title).tag(option)
+                    }
+                } label: {
+                    Label { Text("Language") } icon: { Image.app("globe") }
+                        .labelStyle(.settingsRow)
+                }
+                .frame(minHeight: Metrics.minTapTarget)
                 VoiceLanguagePicker()
             } header: {
                 SettingsHeader("Preferences")
+            } footer: {
+                Text("App language does not change your currency or regional number format. Widgets and Siri shortcuts follow the system language in iOS Settings.")
             }
 
             Section {

@@ -4,6 +4,7 @@ import SwiftUI
 /// Always live; no monthly snapshot chore.
 struct NetWorthView: View {
     @Environment(MoneyStore.self) private var store
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.locale) private var locale
     @State private var editing: Editor?
 
@@ -18,6 +19,15 @@ struct NetWorthView: View {
     }
 
     var body: some View {
+        if maskBalances {
+            MaskedFinanceView(title: "Your total")
+        } else {
+            unmaskedContent
+        }
+    }
+
+    @ViewBuilder
+    private var unmaskedContent: some View {
         let worth = store.netWorth
 
         List {

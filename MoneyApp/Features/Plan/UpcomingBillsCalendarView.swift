@@ -3,11 +3,21 @@ import SwiftUI
 /// A month-by-month agenda, separate from the current cycle's actual obligations.
 struct UpcomingBillsCalendarView: View {
     @Environment(MoneyStore.self) private var store
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var monthOffset = 0
 
     var body: some View {
+        if maskBalances {
+            MaskedFinanceView(title: "Upcoming bills")
+        } else {
+            unmaskedContent
+        }
+    }
+
+    @ViewBuilder
+    private var unmaskedContent: some View {
         let month = UpcomingBillsCalendar.month(offset: monthOffset, today: store.startOfToday, calendar: store.calendar)
         let days = month.map {
             UpcomingBillsCalendar.days(bills: store.bills, month: $0, today: store.startOfToday, calendar: store.calendar)

@@ -25,6 +25,7 @@ extension MoneyStore {
         var tokens: [HistoryToken]
         var filter: HistoryFilter
         var range: HistoryDateRange?
+        var naturalFilter: NaturalLanguageSearchParser.NaturalSearchFilter? = nil
     }
 
     /// The search index, rebuilt when the data changes rather than when someone
@@ -81,17 +82,23 @@ extension MoneyStore {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
     }
 
-    /// History grouped by day, newest first, filtered by search text and kind.
-    func daySections(matching search: String, tokens: [HistoryToken] = [], filter: HistoryFilter, range: HistoryDateRange? = nil) -> [DaySection] {
+    /// History grouped by day, newest first, filtered by search text, tokens, kind, and optional natural-language conditions.
+    func daySections(
+        matching search: String,
+        tokens: [HistoryToken] = [],
+        filter: HistoryFilter,
+        range: HistoryDateRange? = nil,
+        naturalFilter: NaturalLanguageSearchParser.NaturalSearchFilter? = nil
+    ) -> [DaySection] {
         let query = search.trimmingCharacters(in: .whitespaces)
         let payments = self.payments
         _ = (cards, customCategories, calendar, plan)
-        let key = DaySectionsKey(revision: revision, query: query, tokens: tokens, filter: filter, range: range)
+        let key = DaySectionsKey(revision: revision, query: query, tokens: tokens, filter: filter, range: range, naturalFilter: naturalFilter)
         // The body runs this again on every pass, with the same arguments.
         if let cached = daySectionsCache, cached.key == key { return cached.value }
 
         // Compile the token sets and calendar bounds once, not once per payment.
-        var categories: Set<SpendCategory> = []
+        var categories: Set<SpendCategory> = naturalFilter?.categories ?? []
         var cardIDs: Set<Card.ID> = []
         for token in tokens {
             switch token {
@@ -99,18 +106,25 @@ extension MoneyStore {
             case .card(let id, _): cardIDs.insert(id)
             }
         }
+        let effectiveFilter = filter != .all ? filter : (naturalFilter?.kind ?? .all)
+        let effectiveRange = range ?? naturalFilter?.range
+        let effectiveCurrency = naturalFilter?.currencyCode
+        let effectiveAmount = naturalFilter?.amountCondition
+
         let calendar = self.calendar
-        let bounds = range.map {
+        let bounds = effectiveRange.map {
             calendar.startOfDay(for: min($0.start, $0.end))...calendar.startOfDay(for: max($0.start, $0.end))
         }
-        let unrestricted = filter == .all && tokens.isEmpty
+        let unrestricted = effectiveFilter == .all && categories.isEmpty && cardIDs.isEmpty && effectiveCurrency == nil && effectiveAmount == nil
         let currency = currencyCode
 
         func passesFilters(_ payment: Payment) -> Bool {
-            unrestricted || (filter.includes(payment)
+            unrestricted || (effectiveFilter.includes(payment)
                 && (categories.isEmpty || categories.contains(payment.category))
                 && (cardIDs.isEmpty || cardIDs.contains(payment.cardID)
-                    || (payment.kind == .move && payment.destinationCardID.map { cardIDs.contains($0) } == true)))
+                    || (payment.kind == .move && payment.destinationCardID.map { cardIDs.contains($0) } == true))
+                && (effectiveCurrency == nil || payment.amount.currencyCode == effectiveCurrency)
+                && (effectiveAmount == nil || effectiveAmount?.matches(payment.amount) == true))
         }
 
         // Keep store order within each bucket. Calendar day intervals handle DST

@@ -8,6 +8,7 @@ struct DayHeader: View {
     var today: Date = .now
     var calendar: Calendar = .current
     @Environment(\.locale) private var locale
+    @AppStorage("today.maskBalances") private var maskBalances = false
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -39,8 +40,9 @@ struct DayHeader: View {
     }
 
     private var amount: some View {
-        Text(total.formatted(locale: locale))
+        Text(maskBalances ? "••••••" : total.formatted(locale: locale))
+            .accessibilityLabel(maskBalances ? Text("Hidden") : Text(total.formatted(locale: locale)))
             .monospacedDigit()
-            .rollingNumber(total.minorUnits)
+            .rollingNumber(maskBalances ? 0 : total.minorUnits)
     }
 }

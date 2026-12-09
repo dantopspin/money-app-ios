@@ -10,7 +10,9 @@ struct MoneyApp: App {
     @State private var purchases = PurchaseManager()
     @State private var appLock = AppLock.shared
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var systemLocale
     @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
+    @AppStorage(AppLanguage.storageKey) private var appLanguage: AppLanguage = .system
 
     init() {
         try? Tips.configure([.displayFrequency(.immediate)])
@@ -67,6 +69,10 @@ struct MoneyApp: App {
                     guard !store.isWriteBlocked else { return }
                     router.open(url)
                 }
+                .onChange(of: appLanguage) { _, newValue in
+                    newValue.applySystemDefaults()
+                }
+                .environment(\.locale, appLanguage.effectiveLocale(systemLocale: systemLocale))
                 .tint(Palette.violetText)
         }
         .onChange(of: scenePhase) { _, phase in

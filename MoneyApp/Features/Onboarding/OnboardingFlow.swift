@@ -11,6 +11,7 @@ struct OnboardingFlow: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
+    @AppStorage(AppLanguage.storageKey) private var appLanguage: AppLanguage = .system
     @State private var model = OnboardingModel()
     @Namespace private var heroes
 
@@ -35,6 +36,20 @@ struct OnboardingFlow: View {
                 if let index = model.step.setupIndex {
                     ToolbarItem(placement: .principal) {
                         SetupDots(index: index, count: OnboardingStep.setupCount)
+                    }
+                }
+                if model.step == .welcome {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Picker("Language", selection: $appLanguage) {
+                                ForEach(AppLanguage.allCases) { option in
+                                    Text(option.title).tag(option)
+                                }
+                            }
+                        } label: {
+                            Label { Text("App language") } icon: { Image.app("globe") }
+                        }
+                        .accessibilityLabel(Text("App language"))
                     }
                 }
             }

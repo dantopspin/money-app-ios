@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum HistoryDestination: Hashable {
-    case charts
+    case charts, spendingCalendar, recaps, recurringSuggestions, tripBudgets
 }
 
 /// Every payment, grouped by day with day totals. Native List: inset grouped
@@ -10,6 +10,7 @@ struct HistoryView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
     @Environment(\.locale) private var locale
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var searchText = ""
     @State private var tokens: [HistoryToken] = []
@@ -24,9 +25,25 @@ struct HistoryView: View {
     @State private var selectedIDs: Set<Payment.ID> = []
     @State private var isBulkDeleteConfirmShown = false
     @State private var bulkFeedbackMessage: String?
+    @State private var dismissedSearchConditionIDs: Set<String> = []
 
     var body: some View {
-        let sections = store.daySections(matching: searchText, tokens: tokens, filter: filter, range: dateRange)
+        let parsedSearch = NaturalLanguageSearchParser.parse(
+            searchText,
+            now: store.now,
+            calendar: store.calendar,
+            customCategories: store.customCategories
+        )
+        let activeSearchConditions = parsedSearch.conditions.filter { !dismissedSearchConditionIDs.contains($0.id) }
+        let naturalFilter = parsedSearch.filter(excluding: dismissedSearchConditionIDs)
+        let effectiveQuery = activeSearchConditions.isEmpty ? searchText : parsedSearch.remainingText
+        let sections = store.daySections(
+            matching: effectiveQuery,
+            tokens: tokens,
+            filter: filter,
+            range: dateRange,
+            naturalFilter: naturalFilter
+        )
 
         NavigationStack {
             ScrollViewReader { proxy in
@@ -56,8 +73,8 @@ struct HistoryView: View {
                                 } else {
                                     HistoryRow(
                                         payment: payment,
-                                        edit: { editingPayment = payment },
-                                        copy: { store.duplicate(payment) },
+                                        edit: { if !maskBalances { editingPayment = payment } },
+                                        copy: { if !maskBalances { store.duplicate(payment) } },
                                         delete: { delete(payment) }
                                     )
                                     .listRowBackground(Palette.paper)
@@ -79,6 +96,9 @@ struct HistoryView: View {
                 .safeAreaBar(edge: .top) {
                     VStack(spacing: 8) {
                         filterChips
+                        if !activeSearchConditions.isEmpty {
+                            interpretedSearchChips(activeSearchConditions)
+                        }
                         if showsWeekStrip {
                             WeekStrip(
                                 spentByDay: spentByDay,
@@ -132,6 +152,9 @@ struct HistoryView: View {
                 ) { token in
                     Label { Text(store.historyTokenTitle(token)) } icon: { Image.app(store.historyTokenSymbol(token)) }
                 }
+                .onChange(of: searchText) {
+                    dismissedSearchConditionIDs.removeAll()
+                }
                 .onChange(of: store.customCategories) {
                     tokens.removeAll { token in
                         if case .category(.custom(let id)) = token { return !store.customCategories.contains { $0.id == id } }
@@ -167,6 +190,25 @@ struct HistoryView: View {
                         .accessibilityIdentifier("history.charts.button")
                     }
                     .matchedTransitionSource(id: "history.charts", in: chartsZoom)
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button { router.historyDestination = .spendingCalendar } label: {
+                                Label { Text("Spending calendar") } icon: { Image.app("calendar") }
+                            }
+                            Button { router.historyDestination = .recurringSuggestions } label: {
+                                Label { Text("Recurring suggestions") } icon: { Image.app("repeat") }
+                            }
+                            Button { router.historyDestination = .tripBudgets } label: {
+                                Label { Text("Tags & trip budgets") } icon: { Image.app("tag") }
+                            }
+                            Button { router.historyDestination = .recaps } label: {
+                                Label { Text("Financial recaps") } icon: { Image.app("chart.bar") }
+                            }
+                        } label: {
+                            Image.app("ellipsis.circle")
+                                .accessibilityLabel(Text("More history views"))
+                        }
+                    }
                 }
                 .safeAreaInset(edge: .bottom) {
                     if isSelecting {
@@ -198,6 +240,21 @@ struct HistoryView: View {
                     case .charts:
                         ChartsView(initialCustomRange: dateRange)
                             .navigationTransition(.zoom(sourceID: "history.charts", in: chartsZoom))
+                    case .spendingCalendar:
+                        SpendingCalendarView { day in
+                            dateRange = HistoryDateRange(start: day, end: day)
+                            searchText = ""
+                            tokens = []
+                            filter = .all
+                            jumpedDay = nil
+                            router.historyDestination = nil
+                        }
+                    case .recaps:
+                        FinancialRecapsView()
+                    case .recurringSuggestions:
+                        RecurringSuggestionsView()
+                    case .tripBudgets:
+                        TripBudgetsView()
                     }
                 }
                 .sheet(isPresented: $isImportPresented) {
@@ -248,10 +305,62 @@ struct HistoryView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    private func interpretedSearchChips(_ conditions: [NaturalLanguageSearchParser.Condition]) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(conditions) { condition in
+                    Button {
+                        withAnimation(reduceMotion ? nil : .appSnappy) {
+                            _ = dismissedSearchConditionIDs.insert(condition.id)
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(conditionLabel(condition))
+                                .font(.medeo(13, weight: .semibold, relativeTo: .caption))
+                            Image.app("xmark")
+                                .font(.caption2.weight(.bold))
+                        }
+                        .foregroundStyle(Palette.violetText)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Palette.lavender, in: .capsule)
+                        .frame(minHeight: Metrics.minTapTarget)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(Text("Remove filter \(conditionLabel(condition))"))
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .scrollEdgeFade()
+        .containerScrollMargins()
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func conditionLabel(_ condition: NaturalLanguageSearchParser.Condition) -> String {
+        switch condition {
+        case .category(let cat):
+            return store.categoryName(cat)
+        case .kind(let kind):
+            return String(localized: kind.title)
+        case .dateRange(_, let label):
+            return label
+        case .currency(let code):
+            return code
+        case .amount(let amt):
+            switch amt {
+            case .greaterThan(let v): return String(localized: "≥ \(v.description)")
+            case .lessThan(let v): return String(localized: "≤ \(v.description)")
+            case .between(let a, let b): return "\(a.description)–\(b.description)"
+            }
+        }
+    }
+
     private func subtitle(for sections: [DaySection]) -> String {
         guard let dateRange else { return "" }
         let rangeText = dateRange.formatted(calendar: store.calendar, now: store.now, locale: locale)
-        guard filter == .all || filter == .moneyOut else { return rangeText }
+        guard !maskBalances, filter == .all || filter == .moneyOut else { return rangeText }
         let out = sections.reduce(0) { $0.addingClamped($1.totalOut.minorUnits) }
         let total = Money(minorUnits: out, currencyCode: store.currencyCode).formatted(locale: locale)
         return String(localized: "\(rangeText) · \(total) out")
