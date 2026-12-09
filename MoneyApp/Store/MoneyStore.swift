@@ -5,6 +5,7 @@ import Observation
 @MainActor
 @Observable
 final class MoneyStore {
+    private(set) var favoritePayments: [FavoritePayment] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     private(set) var customCategories: [CustomCategory] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     var cards: [Card] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     var payments: [Payment] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
@@ -126,6 +127,7 @@ final class MoneyStore {
         self.writer = writer
         self.loadFailure = loadFailure
         self.isWriteBlocked = loadFailure != nil
+        favoritePayments = snapshot.favoritePayments
         customCategories = snapshot.customCategories
         cards = snapshot.cards
         payments = snapshot.payments
@@ -264,6 +266,7 @@ final class MoneyStore {
         cards = [card]
         defaultCardID = card.id
         payments = []
+        favoritePayments = []
         customCategories = []
         checkItems = []
         debts = []
@@ -322,7 +325,8 @@ final class MoneyStore {
             archivedCycles: archivedCycles,
             unseenCycleSummary: unseenCycleSummary,
             defaultCardID: defaultCardID,
-            customCategories: customCategories
+            customCategories: customCategories,
+            favoritePayments: favoritePayments
         )
     }
 
@@ -464,6 +468,7 @@ final class MoneyStore {
 
     private func apply(_ snapshot: MoneySnapshot) {
         clearTransientState()
+        favoritePayments = snapshot.favoritePayments
         customCategories = snapshot.customCategories
         cards = snapshot.cards
         payments = snapshot.payments
@@ -599,7 +604,70 @@ extension MoneyStore {
         bills = nextBills
         plan = nextPlan
         checkItems = nextCheckItems
+        favoritePayments = favoritePayments.map { favorite in
+            var updated = favorite
+            if updated.category == category { updated.category = expenseReplacement }
+            return updated
+        }
         customCategories.removeAll { $0.id == id }
         persist()
+    }
+}
+
+
+// MARK: Favorites (personal metadata, never shared-plan transactions)
+extension MoneyStore {
+    func favorite(for payment: Payment) -> FavoritePayment? {
+        favoritePayments.first { $0.matches(payment) }
+    }
+
+    @discardableResult
+    func saveFavorite(_ favorite: FavoritePayment) -> Bool {
+        guard !isWriteBlocked, !sharing.isActive, favorite.amount.minorUnits > 0,
+              categories(isIncome: false).contains(favorite.category),
+              cards.contains(where: { $0.currencyCode == favorite.amount.currencyCode }),
+              !favoritePayments.contains(where: { other in
+                  other.id != favorite.id && other.matches(favorite.payment(cardID: other.id, date: now))
+              }) else { return false }
+        let previous = favoritePayments
+        if let index = favoritePayments.firstIndex(where: { $0.id == favorite.id }) {
+            favoritePayments[index] = favorite
+        } else {
+            guard favoritePayments.count < 30 else { return false }
+            favoritePayments.append(favorite)
+        }
+        return commitFavorites(previous: previous)
+    }
+
+    @discardableResult
+    func removeFavorite(id: UUID) -> Bool {
+        guard !isWriteBlocked, !sharing.isActive, favoritePayments.contains(where: { $0.id == id }) else { return false }
+        let previous = favoritePayments
+        favoritePayments.removeAll { $0.id == id }
+        return commitFavorites(previous: previous)
+    }
+
+    private func commitFavorites(previous: [FavoritePayment]) -> Bool {
+        guard writer != nil else { persist(syncShared: false); return true }
+        do {
+            try commitDurably()
+            return true
+        } catch {
+            favoritePayments = previous
+            persist(syncShared: false)
+            return false
+        }
+    }
+
+    func favoriteQuickLogItems(for card: Card) -> [QuickLogItem] {
+        guard !sharing.isActive else { return [] }
+        var seen = Set<QuickLogRanking.Key>()
+        return favoritePayments.compactMap { favorite in
+            guard favorite.amount.currencyCode == card.currencyCode, favorite.amount.minorUnits > 0,
+                  categories(isIncome: false).contains(favorite.category) else { return nil }
+            let payment = favorite.payment(cardID: card.id, date: now)
+            guard seen.insert(QuickLogRanking.Key(payment)).inserted else { return nil }
+            return QuickLogItem(template: payment, count: 0)
+        }
     }
 }
