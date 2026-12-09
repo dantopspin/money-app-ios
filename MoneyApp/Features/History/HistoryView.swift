@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum HistoryDestination: Hashable {
-    case charts
+    case charts, spendingCalendar, recaps
 }
 
 /// Every payment, grouped by day with day totals. Native List: inset grouped
@@ -167,6 +167,19 @@ struct HistoryView: View {
                         .accessibilityIdentifier("history.charts.button")
                     }
                     .matchedTransitionSource(id: "history.charts", in: chartsZoom)
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button { router.historyDestination = .spendingCalendar } label: {
+                                Label { Text("Spending calendar") } icon: { Image.app("calendar") }
+                            }
+                            Button { router.historyDestination = .recaps } label: {
+                                Label { Text("Financial recaps") } icon: { Image.app("chart.bar") }
+                            }
+                        } label: {
+                            Image.app("ellipsis.circle")
+                                .accessibilityLabel(Text("More history views"))
+                        }
+                    }
                 }
                 .safeAreaInset(edge: .bottom) {
                     if isSelecting {
@@ -198,6 +211,17 @@ struct HistoryView: View {
                     case .charts:
                         ChartsView(initialCustomRange: dateRange)
                             .navigationTransition(.zoom(sourceID: "history.charts", in: chartsZoom))
+                    case .spendingCalendar:
+                        SpendingCalendarView { day in
+                            dateRange = HistoryDateRange(start: day, end: day)
+                            searchText = ""
+                            tokens = []
+                            filter = .all
+                            jumpedDay = nil
+                            router.historyDestination = nil
+                        }
+                    case .recaps:
+                        FinancialRecapsView()
                     }
                 }
                 .sheet(isPresented: $isImportPresented) {
