@@ -18,9 +18,30 @@ struct SnapReceiptSheet: View {
     private var reading: ReceiptReading? { scanState.reading }
     private var failed: Bool { scanState == .failed }
     @State private var scanTask: Task<Void, Never>?
+    private enum SnapAlert: Identifiable {
+        case cameraDenied
+        case cameraRestricted
+        case saveFailed(String)
+
+        var id: String {
+            switch self {
+            case .cameraDenied: "cameraDenied"
+            case .cameraRestricted: "cameraRestricted"
+            case .saveFailed(let msg): "saveFailed.\(msg)"
+            }
+        }
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .cameraDenied: "Camera access is off"
+            case .cameraRestricted: "Camera unavailable"
+            case .saveFailed: "Couldn't save payment"
+            }
+        }
+    }
+
     @State private var scanGeneration = UUID()
-    @State private var cameraDenied = false
-    @State private var cameraRestricted = false
+    @State private var alert: SnapAlert?
     @Environment(\.openURL) private var openURL
     @State private var merchant = ""
     @State private var total: Decimal?
@@ -30,7 +51,6 @@ struct SnapReceiptSheet: View {
     @State private var savedTicks = 0
     @State private var cardID: Card.ID?
     @State private var isSaving = false
-    @State private var saveFailure: String?
     @State private var reviewedAmount = false
     @State private var reviewedDate = false
     @State private var scannedImageData: Data?
@@ -151,10 +171,29 @@ struct SnapReceiptSheet: View {
                 await purchases.refreshEntitlements()
                 if cardID == nil { cardID = store.defaultCard?.id }
             }
-            .alert("Couldn't save payment", isPresented: Binding(get: { saveFailure != nil }, set: { if !$0 { saveFailure = nil } })) {
-                Button("OK", role: .cancel) { saveFailure = nil }
-            } message: {
-                Text(saveFailure ?? "")
+            .alert(
+                alert?.title ?? "",
+                isPresented: Binding(get: { alert != nil }, set: { if !$0 { alert = nil } }),
+                presenting: alert
+            ) { current in
+                switch current {
+                case .cameraDenied:
+                    Button("Open Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                case .cameraRestricted, .saveFailed:
+                    Button("OK", role: .cancel) {}
+                }
+            } message: { current in
+                switch current {
+                case .cameraDenied:
+                    Text("Turn on camera access in Settings, or choose a receipt photo from your library instead.")
+                case .cameraRestricted:
+                    Text("Camera access is restricted on this device. You can still choose a receipt photo from your library.")
+                case .saveFailed(let message):
+                    Text(message)
+                }
             }
             .onChange(of: store.startOfToday) {
                 if !hasSelectedDate { date = store.now }
@@ -173,19 +212,6 @@ struct SnapReceiptSheet: View {
                 guard let item else { return }
                 photoItem = nil
                 beginScan { try await item.loadTransferable(type: Data.self) }
-            }
-            .alert("Camera access is off", isPresented: $cameraDenied) {
-                Button("Open Settings") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Turn on camera access in Settings, or choose a receipt photo from your library instead.")
-            }
-            .alert("Camera unavailable", isPresented: $cameraRestricted) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("Camera access is restricted on this device. You can still choose a receipt photo from your library.")
             }
             .haptic(.success, trigger: savedTicks)
             .haptic(.impact(weight: .light), trigger: reading)
@@ -251,11 +277,11 @@ struct SnapReceiptSheet: View {
                 if await AVCaptureDevice.requestAccess(for: .video) {
                     guard purchases.isPro else { return }
                     isCameraPresented = UIImagePickerController.isSourceTypeAvailable(.camera)
-                } else { cameraDenied = true }
+                } else { alert = .cameraDenied }
             }
         case .restricted:
-            cameraRestricted = true
-        default: cameraDenied = true
+            alert = .cameraRestricted
+        default: alert = .cameraDenied
         }
     }
 
@@ -354,7 +380,7 @@ struct SnapReceiptSheet: View {
         }
         guard store.save(payment) else {
             if let file = payment.attachmentFilename { AttachmentStore.delete(filename: file) }
-            saveFailure = store.saveProblem.map { String(localized: $0.message) } ?? String(localized: "Check the card and amount, then try again.")
+            alert = .saveFailed(store.saveProblem.map { String(localized: $0.message) } ?? String(localized: "Check the card and amount, then try again."))
             return
         }
         savedTicks += 1

@@ -40,7 +40,11 @@ The app's state machines, so you can find them:
 - `AppRouter.isArrivingFromOnboarding`: set when onboarding finishes; Today's card stack plays its arrival once and clears it.
 - Onboarding heroes: `OnboardingHero` ids in `\.heroNamespace` (nil with Reduce Motion). Exactly one view per id per step, or the flight is undefined.
 - `HoldToConfirmSheet.Phase`: idle → holding → working → done | failed. The action throws on failure; `onFinish` runs only after success, once the sheet is gone.
-- `AddPaymentSheet.sheet: AddSheet?` (Say, Snap, New card), `PlanView.sheet`, `SettingsView.sheet`: one sheet each.
+- `AddPaymentSheet.sheet: AddSheet?` (Say, Snap, New card, Date, Attachment preview) and `AddPaymentSheet.alert: AddAlert?` (Payment failed, Attachment failed); `PlanView.sheet`, `SettingsView.sheet`: one sheet each.
+- `CardEditorSheet.saveGate: SaveGate` (idle → checkingEntitlement → blocked | idle), `CardEditorSheet.sheet: SubSheet?` (Reconcile), and `CardEditorSheet.dialog: Dialog?` (Archive, Delete, Goal change).
+- `HistoryView.sheet: HistorySheet?` (Import, Edit payment) and `HistoryView.selectionMode: SelectionMode` (browsing | selecting(Set<Payment.ID>)).
+- `SnapReceiptSheet.alert: SnapAlert?` (Camera denied, Camera restricted, Save failed); `SavingsGoalEditorSheet.alert: GoalAlert?` (Save failed, Delete failed).
+- `WelcomeStep.phase: Phase` (initial → shown → counted → settled); `TourOverlay.phase: OverlayPhase` (hidden → visible → finishing).
 - `PlanView.liveSetAside: Int?`: the split handle's value while dragging; the store saves once, on release. The drag is relative to where the handle was grabbed (`PlanSplitBar.dragStart`), and the − / + stepper under the bar commits one step at a time.
 - `PurchaseManager.LoadState`, `SpeechCapture.Status`: loading and listening.
 

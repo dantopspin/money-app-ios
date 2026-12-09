@@ -30,11 +30,16 @@ extension View {
 /// card is ours (not a system popover), app tokens, Reduce Motion, VoiceOver focus
 /// per stop, and the order may have gaps.
 private struct TourOverlay: View {
+    private enum OverlayPhase: Equatable {
+        case hidden
+        case visible
+        case finishing
+    }
+
     let model: TourModel
     let onClose: @MainActor () -> Void
     @State private var index = 0
-    @State private var isShown = false
-    @State private var isFinishing = false
+    @State private var phase: OverlayPhase = .hidden
     /// The safe area's frame in window coordinates: the card stays inside it.
     @State private var safeFrame: CGRect = .zero
     @AccessibilityFocusState private var focusedStop: Int?
@@ -55,13 +60,13 @@ private struct TourOverlay: View {
             cardLayer
         }
         .accessibilityAddTraits(.isModal)
-        .opacity(isShown ? 1 : 0)
+        .opacity(phase == .visible ? 1 : 0)
         .task {
             if stops.isEmpty {
                 onClose()
                 return
             }
-            withAnimation(reduceMotion ? nil : .appSmooth) { isShown = true }
+            withAnimation(reduceMotion ? nil : .appSmooth) { phase = .visible }
         }
         // Moves VoiceOver to each new stop's title once its card is in place.
         .task(id: current) {
@@ -216,26 +221,25 @@ private struct TourOverlay: View {
                 .font(.buttonLabel)
                 .tint(Palette.violetText)
         }
-        .disabled(isFinishing)
+        .disabled(phase == .finishing)
     }
 
     // MARK: Actions
 
     private func next() {
-        guard !isFinishing else { return }
+        guard phase == .visible else { return }
         guard current < stops.count - 1 else { return finish() }
         withAnimation(reduceMotion ? nil : .appSmooth) { index = current + 1 }
     }
 
     /// Safe to call twice (a double tap, or Escape during the fade).
     private func finish() {
-        guard !isFinishing else { return }
-        isFinishing = true
+        guard phase != .finishing else { return }
         if reduceMotion {
-            isShown = false
+            phase = .finishing
             onClose()
         } else {
-            withAnimation(.appSmooth) { isShown = false } completion: {
+            withAnimation(.appSmooth) { phase = .finishing } completion: {
                 onClose()
             }
         }

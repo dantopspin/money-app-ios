@@ -12,20 +12,48 @@ struct HistoryView: View {
     @Environment(\.locale) private var locale
     @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private enum HistorySheet: Identifiable {
+        case importFile
+        case edit(Payment)
+
+        var id: String {
+            switch self {
+            case .importFile: "import"
+            case .edit(let payment): "edit.\(payment.id)"
+            }
+        }
+    }
+
+    private enum SelectionMode: Equatable {
+        case browsing
+        case selecting(Set<Payment.ID>)
+
+        var isSelecting: Bool {
+            if case .selecting = self { return true }
+            return false
+        }
+
+        var selectedIDs: Set<Payment.ID> {
+            if case .selecting(let ids) = self { return ids }
+            return []
+        }
+    }
+
     @State private var searchText = ""
     @State private var tokens: [HistoryToken] = []
     @State private var filter: HistoryFilter = .all
-    @State private var editingPayment: Payment?
+    @State private var sheet: HistorySheet?
     @State private var deletedCount = 0
-    @State private var isImportPresented = false
     @State private var jumpedDay: Date?
     @State private var dateRange: HistoryDateRange?
     @Namespace private var chartsZoom
-    @State private var isSelecting = false
-    @State private var selectedIDs: Set<Payment.ID> = []
+    @State private var selectionMode: SelectionMode = .browsing
     @State private var isBulkDeleteConfirmShown = false
     @State private var bulkFeedbackMessage: String?
     @State private var dismissedSearchConditionIDs: Set<String> = []
+
+    private var isSelecting: Bool { selectionMode.isSelecting }
+    private var selectedIDs: Set<Payment.ID> { selectionMode.selectedIDs }
 
     var body: some View {
         let parsedSearch = NaturalLanguageSearchParser.parse(
@@ -73,7 +101,7 @@ struct HistoryView: View {
                                 } else {
                                     HistoryRow(
                                         payment: payment,
-                                        edit: { if !maskBalances { editingPayment = payment } },
+                                        edit: { if !maskBalances { sheet = .edit(payment) } },
                                         copy: { if !maskBalances { store.duplicate(payment) } },
                                         delete: { delete(payment) }
                                     )
@@ -124,7 +152,7 @@ struct HistoryView: View {
                             } actions: {
                                 Button("Add payment", action: router.presentAdd)
                                     .buttonStyle(.glass)
-                                Button("Import from a bank or another app") { isImportPresented = true }
+                                Button("Import from a bank or another app") { sheet = .importFile }
                             }
                         } else {
                             ContentUnavailableView {
@@ -171,8 +199,7 @@ struct HistoryView: View {
                         ToolbarItem(placement: .topBarLeading) {
                             Button(isSelecting ? "Done" : "Select") {
                                 withAnimation(reduceMotion ? nil : .appSnappy) {
-                                    isSelecting.toggle()
-                                    if !isSelecting { selectedIDs.removeAll() }
+                                    selectionMode = isSelecting ? .browsing : .selecting([])
                                 }
                             }
                         }
@@ -224,8 +251,7 @@ struct HistoryView: View {
                         let outcome = store.bulkDeletePaymentsDetailed(paymentIDs: selectedIDs)
                         if outcome.updated > 0 { deletedCount += 1 }
                         reportBulkOutcome(outcome)
-                        selectedIDs.removeAll()
-                        isSelecting = false
+                        selectionMode = .browsing
                     }
                 } message: {
                     Text("Selected personal payments will be removed and any paid bills they settled will reopen.")
@@ -257,11 +283,13 @@ struct HistoryView: View {
                         TripBudgetsView()
                     }
                 }
-                .sheet(isPresented: $isImportPresented) {
-                    ImportSheet()
-                }
-                .sheet(item: $editingPayment) { payment in
-                    AddPaymentSheet(editing: payment)
+                .sheet(item: $sheet) { current in
+                    switch current {
+                    case .importFile:
+                        ImportSheet()
+                    case .edit(let payment):
+                        AddPaymentSheet(editing: payment)
+                    }
                 }
                 .haptic(.impact(weight: .medium), trigger: deletedCount)
                 .haptic(.selection, trigger: jumpedDay)
@@ -392,11 +420,13 @@ struct HistoryView: View {
     }
 
     private func toggleSelection(_ id: Payment.ID) {
-        if selectedIDs.contains(id) {
-            selectedIDs.remove(id)
+        var ids = selectedIDs
+        if ids.contains(id) {
+            ids.remove(id)
         } else {
-            selectedIDs.insert(id)
+            ids.insert(id)
         }
+        selectionMode = .selecting(ids)
     }
 
     private func reportBulkOutcome(_ outcome: BulkEditOutcome) {
@@ -422,8 +452,7 @@ struct HistoryView: View {
                     Button {
                         let outcome = store.bulkReassignCategoryDetailed(paymentIDs: selectedIDs, to: category)
                         reportBulkOutcome(outcome)
-                        selectedIDs.removeAll()
-                        isSelecting = false
+                        selectionMode = .browsing
                     } label: {
                         Label { Text(store.categoryName(category)) } icon: { Image.app(store.categorySymbol(category)) }
                     }
@@ -438,8 +467,7 @@ struct HistoryView: View {
                     Button(card.name) {
                         let outcome = store.bulkReassignCardDetailed(paymentIDs: selectedIDs, to: card.id)
                         reportBulkOutcome(outcome)
-                        selectedIDs.removeAll()
-                        isSelecting = false
+                        selectionMode = .browsing
                     }
                 }
             } label: {

@@ -14,9 +14,27 @@ struct AddPaymentSheet: View {
     @State private var model: AddPaymentModel
     /// Say, Snap or New card while its sheet is up. One value, so only one can be open.
     @State private var sheet: AddSheet?
+    private enum AddAlert: Identifiable {
+        case paymentFailed(PaymentProblem)
+        case attachmentFailed(String)
+
+        var id: String {
+            switch self {
+            case .paymentFailed(let p): "payment.\(p)"
+            case .attachmentFailed(let m): "attachment.\(m)"
+            }
+        }
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .paymentFailed: "Payment not saved"
+            case .attachmentFailed: "Attachment error"
+            }
+        }
+    }
+
     @State private var selectedPhotoItem: PhotosPickerItem?
-    @State private var attachmentError: String?
-    @State private var problem: PaymentProblem?
+    @State private var alert: AddAlert?
     @State private var selectedBillID: Bill.ID?
     @FocusState private var isReceivedAmountFocused: Bool
     @FocusState private var isNoteFocused: Bool
@@ -185,20 +203,22 @@ struct AddPaymentSheet: View {
                         }
                         model.attachmentFilename = filename
                     } catch {
-                        attachmentError = error.localizedDescription
+                        alert = .attachmentFailed(error.localizedDescription)
                     }
                 }
             }
-            .alert("Attachment error", isPresented: Binding { attachmentError != nil } set: { if !$0 { attachmentError = nil } }) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(attachmentError ?? "")
-            }
         }
-        .alert("Payment not saved", isPresented: Binding { problem != nil } set: { if !$0 { problem = nil } }, presenting: problem) { _ in
+        .alert(
+            alert?.title ?? "",
+            isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } },
+            presenting: alert
+        ) { _ in
             Button("OK", role: .cancel) {}
-        } message: { problem in
-            Text(problem.message)
+        } message: { current in
+            switch current {
+            case .paymentFailed(let problem): Text(problem.message)
+            case .attachmentFailed(let message): Text(message)
+            }
         }
         .horizontalBarsOnly()
         .presentationDetents([.large])
@@ -582,7 +602,7 @@ struct AddPaymentSheet: View {
         if saved {
             if original == nil, payment.kind != .move { onNewPaymentSaved(payment.id) }
             dismiss()
-        } else { problem = store.saveProblem }
+        } else if let saveProblem = store.saveProblem { alert = .paymentFailed(saveProblem) }
     }
 }
 

@@ -8,12 +8,16 @@ import SwiftUI
 /// so the first screen shows the app as it is. It is the hero that becomes your card
 /// on the next step.
 struct WelcomeStep: View {
+    private enum Phase: Int, Comparable {
+        case initial, shown, counted, settled
+        static func < (lhs: Phase, rhs: Phase) -> Bool { lhs.rawValue < rhs.rawValue }
+    }
+
     let model: OnboardingModel
-    @State private var isShown = false
-    /// The example number has rolled up.
-    @State private var isCounted = false
-    /// The loose cards have squared up behind it.
-    @State private var isSettled = false
+    @State private var phase: Phase = .initial
+    private var isShown: Bool { phase >= .shown }
+    private var isCounted: Bool { phase >= .counted }
+    private var isSettled: Bool { phase >= .settled }
     @Environment(\.heroNamespace) private var heroes
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
@@ -53,17 +57,16 @@ struct WelcomeStep: View {
     }
 
     private func play() async {
-        guard !isSettled else { return }
-        isShown = true
+        guard phase == .initial else { return }
+        phase = .shown
         if reduceMotion {
-            isCounted = true
-            isSettled = true
+            phase = .settled
             return
         }
         // The number starts as the top card lands (its fly-in is 0.18 s late, 0.35 s long).
-        await Animation.appHero.delay(0.45).run { isCounted = true }
+        await Animation.appHero.delay(0.45).run { phase = .counted }
         guard !Task.isCancelled else { return }
-        await Animation.appCard.run { isSettled = true }
+        await Animation.appCard.run { phase = .settled }
     }
 
     private var cardFan: some View {

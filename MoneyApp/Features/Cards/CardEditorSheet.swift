@@ -3,20 +3,42 @@ import SwiftUI
 /// Create or edit a card in one screen, with the card itself updating live on top.
 /// (Traty walks you through 6 coach marks for the same thing.)
 struct CardEditorSheet: View {
+    private enum SaveGate: Equatable {
+        case idle
+        case checkingEntitlement
+        case blocked
+    }
+
+    private enum SubSheet: Identifiable {
+        case reconcile(Card.ID)
+        var id: String {
+            switch self {
+            case .reconcile(let cardID): "reconcile.\(cardID)"
+            }
+        }
+    }
+
+    private enum Dialog: Identifiable {
+        case archive(Card.ID)
+        case delete
+        case goalChange
+        var id: String {
+            switch self {
+            case .archive(let cardID): "archive.\(cardID)"
+            case .delete: "delete"
+            case .goalChange: "goalChange"
+            }
+        }
+    }
+
     @Environment(MoneyStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(PurchaseManager.self) private var purchases
     @State private var model: CardEditorModel
-    @State private var creationBlocked = false
-    @State private var checkingCreation = false
+    @State private var saveGate: SaveGate = .idle
     @State private var saveTask: Task<Void, Never>?
-    @State private var isDeleteConfirmationShown = false
-    @State private var confirmGoalChange = false
-    @State private var bankBalance: Decimal?
-    @State private var isCorrectingBalance = false
-    @State private var correctionFailed = false
-    @State private var isReconciling = false
-    @State private var isArchiveConfirmationShown = false
+    @State private var sheet: SubSheet?
+    @State private var dialog: Dialog?
     @FocusState private var isNameFocused: Bool
     private let onSaved: (@MainActor (Card) -> Void)?
 
@@ -36,7 +58,7 @@ struct CardEditorSheet: View {
 
         NavigationStack {
             ProFeatureGate(feature: .additionalCards, requiresPro: !model.isEditing,
-                           forceLocked: creationBlocked, onUnlocked: { creationBlocked = false }) {
+                           forceLocked: saveGate == .blocked, onUnlocked: { saveGate = .idle }) {
             ScrollViewReader { proxy in
             Form {
                 Section {
@@ -85,7 +107,7 @@ struct CardEditorSheet: View {
                 if model.isEditing, !store.sharing.isActive, let editingID = model.editingID {
                     Section {
                         Button("Reconcile balance") {
-                            isReconciling = true
+                            sheet = .reconcile(editingID)
                         }
                         .frame(minHeight: Metrics.minTapTarget)
                     } footer: {
@@ -94,17 +116,10 @@ struct CardEditorSheet: View {
                     Section {
                         if store.card(id: editingID)?.isActive == true {
                             Button("Archive card") {
-                                isArchiveConfirmationShown = true
+                                dialog = .archive(editingID)
                             }
                             .disabled(!store.canArchiveCard(id: editingID))
                             .frame(minHeight: Metrics.minTapTarget)
-                            .confirmationDialog("Archive this card?", isPresented: $isArchiveConfirmationShown, titleVisibility: .visible) {
-                                Button("Archive card") {
-                                    if store.archiveCard(id: editingID) { dismiss() }
-                                }
-                            } message: {
-                                Text("Retires this card from new transactions, Quick Log, and spendable daily cash. All historical transactions, balances, and net worth stay intact. You can restore it anytime in Settings.")
-                            }
                         } else {
                             Button("Restore card") {
                                 if store.restoreCard(id: editingID) { dismiss() }
@@ -122,18 +137,9 @@ struct CardEditorSheet: View {
                 if model.isEditing {
                     Section {
                         Button("Delete card", role: .destructive) {
-                            isDeleteConfirmationShown = true
+                            dialog = .delete
                         }
                         .disabled(store.cards.count < 2)
-                        .confirmationDialog("Delete this card?", isPresented: $isDeleteConfirmationShown, titleVisibility: .visible) {
-                            Button("Delete card and its payments", role: .destructive, action: delete)
-                        } message: {
-                            if let id = model.editingID, store.hasLinkedSavingsGoal(cardID: id) {
-                                Text("This card is linked to a savings goal. The goal will become inactive. Its payments and linked transfers will be deleted. This cannot be undone.")
-                            } else {
-                                Text("Its payments and both sides of any linked transfers are deleted too. This can't be undone.")
-                            }
-                        }
                     } footer: {
                         if store.cards.count < 2 {
                             Text("You need at least one card.")
@@ -160,18 +166,43 @@ struct CardEditorSheet: View {
                         if let id = model.editingID, let old = store.card(id: id),
                            store.hasLinkedSavingsGoal(cardID: id),
                            old.isSpendable != model.isSpendable || old.currencyCode != model.currencyCode {
-                            confirmGoalChange = true
+                            dialog = .goalChange
                         } else {
                             beginSave()
                         }
                     }
-                    .disabled(!model.canSave || checkingCreation)
+                    .disabled(!model.canSave || saveGate == .checkingEntitlement)
                 }
             }
-            .confirmationDialog("Change linked savings account?", isPresented: $confirmGoalChange, titleVisibility: .visible) {
-                Button("Continue", action: beginSave)
-            } message: {
-                Text("Changing the account type or currency may make its savings goal inactive. The goal will be kept.")
+            .confirmationDialog(
+                dialogTitle,
+                isPresented: Binding(get: { dialog != nil }, set: { if !$0 { dialog = nil } }),
+                titleVisibility: .visible,
+                presenting: dialog
+            ) { current in
+                switch current {
+                case .archive(let editingID):
+                    Button("Archive card") {
+                        if store.archiveCard(id: editingID) { dismiss() }
+                    }
+                case .delete:
+                    Button("Delete card and its payments", role: .destructive, action: delete)
+                case .goalChange:
+                    Button("Continue", action: beginSave)
+                }
+            } message: { current in
+                switch current {
+                case .archive:
+                    Text("Retires this card from new transactions, Quick Log, and spendable daily cash. All historical transactions, balances, and net worth stay intact. You can restore it anytime in Settings.")
+                case .delete:
+                    if let id = model.editingID, store.hasLinkedSavingsGoal(cardID: id) {
+                        Text("This card is linked to a savings goal. The goal will become inactive. Its payments and linked transfers will be deleted. This cannot be undone.")
+                    } else {
+                        Text("Its payments and both sides of any linked transfers are deleted too. This can't be undone.")
+                    }
+                case .goalChange:
+                    Text("Changing the account type or currency may make its savings goal inactive. The goal will be kept.")
+                }
             }
             .onDisappear {
                 saveTask?.cancel()
@@ -180,8 +211,9 @@ struct CardEditorSheet: View {
             .task {
                 if !model.isEditing { isNameFocused = true }
             }
-            .sheet(isPresented: $isReconciling) {
-                if let editingID = model.editingID {
+            .sheet(item: $sheet) { current in
+                switch current {
+                case .reconcile(let editingID):
                     AccountReconciliationSheet(cardID: editingID)
                 }
             }
@@ -190,22 +222,18 @@ struct CardEditorSheet: View {
         .presentationDetents([.large])
     }
 
+    private var dialogTitle: LocalizedStringKey {
+        switch dialog {
+        case .archive: "Archive this card?"
+        case .delete: "Delete this card?"
+        case .goalChange: "Change linked savings account?"
+        case nil: ""
+        }
+    }
+
     private var hasAdjustments: Bool {
         guard let id = model.editingID, let card = store.card(id: id) else { return false }
         return !(card.balanceAdjustments ?? []).isEmpty
-    }
-
-    private func correctBalance() {
-        guard let id = model.editingID, let card = store.card(id: id),
-              let bankBalance, let target = Money.checked(major: bankBalance, currencyCode: card.currencyCode) else {
-            correctionFailed = true
-            return
-        }
-        correctionFailed = !store.setBankBalance(cardID: id, balance: target)
-        if !correctionFailed {
-            isCorrectingBalance = false
-            isBalanceFocused = false
-        }
     }
 
     private var hasPayments: Bool {
@@ -220,9 +248,8 @@ struct CardEditorSheet: View {
 
     private func save() async {
         guard model.canSave, !store.isWriteBlocked else { return }
-        guard !checkingCreation else { return }
-        checkingCreation = true
-        defer { checkingCreation = false }
+        guard saveGate != .checkingEntitlement else { return }
+        saveGate = .checkingEntitlement
         var card = model.makeCard()
         if let id = model.editingID, let existing = store.card(id: id) {
             card.openingBalance = existing.openingBalance
@@ -232,12 +259,14 @@ struct CardEditorSheet: View {
             try await store.saveCardWithEntitlement(card)
         } catch ProAccessError.subscriptionRequired {
             await purchases.refreshEntitlements()
-            guard !Task.isCancelled else { return }
-            creationBlocked = true
+            guard !Task.isCancelled else { saveGate = .idle; return }
+            saveGate = .blocked
             return
         } catch {
+            saveGate = .idle
             return
         }
+        saveGate = .idle
         saveTask = nil
         onSaved?(card)
         dismiss()
