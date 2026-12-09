@@ -47,7 +47,7 @@ final class MoneyStore {
     @ObservationIgnored private var persistenceRevision = 0
     @ObservationIgnored private var lastPersistedRevision: Int?
     @ObservationIgnored private var pendingWrite: Task<Void, Never>?
-    @ObservationIgnored private let writer: SnapshotWriter?
+    @ObservationIgnored let writer: SnapshotWriter?
     /// Set when the saved file was written by a newer version of the app. Nothing
     /// is written while it is on, so a downgrade can't truncate newer records.
     private(set) var isWriteBlocked = false
@@ -641,7 +641,7 @@ final class MoneyStore {
         }
     }
 
-    private func commitDurably() throws {
+    func commitDurably() throws {
         guard !isWriteBlocked, let writer else { throw CocoaError(.fileWriteUnknown) }
         let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
         if expanded != bills { bills = expanded }

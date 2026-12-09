@@ -60,6 +60,11 @@ private actor InMemoryPersonalSyncTransport: PersonalSyncTransport {
     }
 }
 
+private final class TestClock: @unchecked Sendable {
+    var now: Date
+    init(_ now: Date) { self.now = now }
+}
+
 struct PersonalSyncMergeTests {
     @Test func independentChangesAndDeletes() {
         #expect(PersonalSyncMerge.resolve(base: 1, local: 1, remote: 2) == .merged(2))
@@ -99,7 +104,7 @@ struct PersonalSyncMergeTests {
 
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let card = Card(name: "Main", currencyCode: "GBP", tint: .violet, openingBalance: 100_000)
-        let payment = Payment(amount: Money(minorUnits: 500, currencyCode: "GBP"), category: .coffee, cardID: card.id, note: "Latte", date: now)
+        let payment = Payment(amount: Money(minorUnits: 500, currencyCode: "GBP"), category: .eatingOut, cardID: card.id, note: "Latte", date: now)
         let plan = SpendingPlan(limit: Money(minorUnits: 100_000, currencyCode: "GBP"), start: now, end: now.addingTimeInterval(86_400 * 14), cycleOpeningCash: 100_000)
 
         let syncA = PersonalSyncService(transport: transport, stateURL: folder.appending(path: "syncA.json"), clock: { now })
@@ -136,23 +141,23 @@ struct PersonalSyncMergeTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
 
-        var timeA = Date(timeIntervalSince1970: 1_800_000_000)
-        var timeB = Date(timeIntervalSince1970: 1_800_000_000)
+        let clockA = TestClock(Date(timeIntervalSince1970: 1_800_000_000))
+        let clockB = TestClock(Date(timeIntervalSince1970: 1_800_000_000))
         let card = Card(name: "Main", currencyCode: "GBP", tint: .violet, openingBalance: 100_000)
-        let payment = Payment(amount: Money(minorUnits: 500, currencyCode: "GBP"), category: .coffee, cardID: card.id, note: "Original", date: timeA)
-        let plan = SpendingPlan(limit: Money(minorUnits: 100_000, currencyCode: "GBP"), start: timeA, end: timeA.addingTimeInterval(86_400 * 14), cycleOpeningCash: 100_000)
+        let payment = Payment(amount: Money(minorUnits: 500, currencyCode: "GBP"), category: .eatingOut, cardID: card.id, note: "Original", date: clockA.now)
+        let plan = SpendingPlan(limit: Money(minorUnits: 100_000, currencyCode: "GBP"), start: clockA.now, end: clockA.now.addingTimeInterval(86_400 * 14), cycleOpeningCash: 100_000)
 
-        let syncA = PersonalSyncService(transport: transport, stateURL: folder.appending(path: "syncA.json"), clock: { timeA })
-        let storeA = MoneyStore(snapshot: MoneySnapshot(cards: [card], payments: [payment], bills: [], plan: plan, checkItems: []), now: timeA, personalSync: syncA)
-        let syncB = PersonalSyncService(transport: transport, stateURL: folder.appending(path: "syncB.json"), clock: { timeB })
-        let storeB = MoneyStore(snapshot: .empty(currencyCode: "GBP", now: timeB, calendar: .current), now: timeB, personalSync: syncB)
+        let syncA = PersonalSyncService(transport: transport, stateURL: folder.appending(path: "syncA.json"), clock: { clockA.now })
+        let storeA = MoneyStore(snapshot: MoneySnapshot(cards: [card], payments: [payment], bills: [], plan: plan, checkItems: []), now: clockA.now, personalSync: syncA)
+        let syncB = PersonalSyncService(transport: transport, stateURL: folder.appending(path: "syncB.json"), clock: { clockB.now })
+        let storeB = MoneyStore(snapshot: .empty(currencyCode: "GBP", now: clockB.now, calendar: .current), now: clockB.now, personalSync: syncB)
 
         await syncA.setEnabled(true, store: storeA)
         await syncB.setEnabled(true, store: storeB)
 
         // Offline: Device A deletes payment; Device B edits its note.
-        timeA = timeA.addingTimeInterval(100)
-        timeB = timeB.addingTimeInterval(200)
+        clockA.now = clockA.now.addingTimeInterval(100)
+        clockB.now = clockB.now.addingTimeInterval(200)
         storeA.payments.removeAll()
         storeB.payments[0].note = "Edited offline"
 
@@ -167,8 +172,8 @@ struct PersonalSyncMergeTests {
         #expect(storeA.payments.first?.note == "Edited offline")
 
         // Concurrent edits: newer timestamp wins, older snapshot never overwrites newer data.
-        timeA = timeA.addingTimeInterval(500)
-        timeB = timeB.addingTimeInterval(100)
+        clockA.now = clockA.now.addingTimeInterval(500)
+        clockB.now = clockB.now.addingTimeInterval(100)
         storeA.payments[0].note = "Newer edit"
         storeB.payments[0].note = "Older edit"
         #expect(await syncA.syncNow(store: storeA))

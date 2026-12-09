@@ -117,7 +117,7 @@ extension MoneyStore {
     /// may be denominated in any currency, and `withPlanAmount` converts its
     /// payments into the plan's currency, holding `planRate` so the figure
     /// stays fixed at what it was worth on the day.
-    private func validatedPayment(_ payment: Payment) -> Payment? {
+    func validatedPayment(_ payment: Payment) -> Payment? {
         guard !isWriteBlocked, payment.amount.minorUnits > 0,
               let card = card(id: payment.cardID), card.currencyCode == payment.amount.currencyCode else {
             post(.paymentNeedsMatchingCard)

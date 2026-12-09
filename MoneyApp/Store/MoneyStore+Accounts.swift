@@ -178,9 +178,7 @@ extension MoneyStore {
             return true
         }
         do {
-            syncDerivedLimit()
-            try writer?.write(snapshot, sequence: 0)
-            publishWidgetSnapshot()
+            try commitDurably()
             return true
         } catch {
             cards = priorCards

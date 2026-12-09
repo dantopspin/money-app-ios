@@ -16,7 +16,7 @@ struct RoadmapBatch2Tests {
         let plan = SpendingPlan(limit: gbp(100_000), start: now, end: now.addingTimeInterval(14 * 86_400), cycleOpeningCash: 100_000)
         let goal = SavingsGoal(cardID: savings.id, name: "Holiday", target: gbp(50_000))
         let sub = Bill(name: "Music", amount: gbp(1_099), dueDate: now.addingTimeInterval(3 * 86_400), repeats: .monthly, isSubscription: true)
-        let fav = FavoritePayment(note: "Coffee", amount: gbp(450), category: .coffee)
+        let fav = FavoritePayment(note: "Coffee", amount: gbp(450), category: .eatingOut)
         let store = MoneyStore(
             snapshot: MoneySnapshot(
                 cards: [daily, savings],
@@ -52,8 +52,8 @@ struct RoadmapBatch2Tests {
         let queueURL = folder.appending(path: "queue.json")
 
         let presetID = UUID()
-        let first = PendingWidgetQuickAdd(id: UUID(), presetID: presetID, title: "Coffee", amountMinorUnits: 450, currencyCode: "GBP", categoryRaw: SpendCategory.coffee.rawValue, requestedAt: now)
-        let dup = PendingWidgetQuickAdd(id: UUID(), presetID: presetID, title: "Coffee", amountMinorUnits: 450, currencyCode: "GBP", categoryRaw: SpendCategory.coffee.rawValue, requestedAt: now.addingTimeInterval(2))
+        let first = PendingWidgetQuickAdd(id: UUID(), presetID: presetID, title: "Coffee", amountMinorUnits: 450, currencyCode: "GBP", categoryRaw: SpendCategory.eatingOut.rawValue, requestedAt: now)
+        let dup = PendingWidgetQuickAdd(id: UUID(), presetID: presetID, title: "Coffee", amountMinorUnits: 450, currencyCode: "GBP", categoryRaw: SpendCategory.eatingOut.rawValue, requestedAt: now.addingTimeInterval(2))
         #expect(PendingWidgetQuickAdd.enqueue(first, at: queueURL))
         #expect(!PendingWidgetQuickAdd.enqueue(dup, at: queueURL))
         #expect(PendingWidgetQuickAdd.loadQueue(from: queueURL).count == 1)
@@ -108,7 +108,7 @@ struct RoadmapBatch2Tests {
         let eurCard = Card(name: "EUR", currencyCode: "EUR", tint: .ocean, openingBalance: 20_000)
         let bill = Bill(name: "Gym", amount: gbp(3_000), dueDate: now, paidOn: now)
 
-        let p1 = Payment(amount: gbp(500), category: .coffee, cardID: gbp1.id, note: "Coffee", date: now)
+        let p1 = Payment(amount: gbp(500), category: .eatingOut, cardID: gbp1.id, note: "Coffee", date: now)
         let p2 = Payment(amount: gbp(3_000), category: .bills, cardID: gbp1.id, note: "Gym", date: now, billID: bill.id)
         let move = Payment(kind: .move, amount: gbp(1_000), category: .other, cardID: gbp1.id, date: now, destinationCardID: gbp2.id, destinationAmount: gbp(1_000))
         var shared = Payment(amount: gbp(800), category: .groceries, cardID: gbp1.id, note: "Partner", date: now)

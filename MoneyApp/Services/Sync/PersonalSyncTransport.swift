@@ -46,12 +46,13 @@ protocol PersonalSyncTransport: Sendable {
 /// Production private CloudKit transport using a dedicated `PersonalLedger` zone
 /// in the user's private database. Never shared and completely isolated from `SharedPlan`.
 final class CloudKitPersonalSyncTransport: PersonalSyncTransport, @unchecked Sendable {
+    static let defaultContainerID = "iCloud.com.dantopspin.moneyapp"
     static let zoneName = "PersonalLedger"
     static let maxBatchSize = 200
 
     private let containerID: String
 
-    init(containerID: String = SharedPlanService.containerID) {
+    init(containerID: String = CloudKitPersonalSyncTransport.defaultContainerID) {
         self.containerID = containerID
     }
 

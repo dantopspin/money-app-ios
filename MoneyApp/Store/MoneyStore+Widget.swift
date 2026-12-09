@@ -12,7 +12,7 @@ extension MoneyStore {
             ? AllowanceCalculator.remainingPool(plan: plan, payments: payments, bills: bills, now: tomorrowStart, calendar: calendar, rates: rates)
             : nil
         let nextBill = upcomingBills.first
-        let goalSummaries: [WidgetSnapshot.GoalSummary] = savingsGoals.compactMap { goal in
+        let goalSummaries: [WidgetSnapshot.GoalSummary] = savingsGoals.compactMap { goal -> WidgetSnapshot.GoalSummary? in
             guard let account = goalAccount(goal) else { return nil }
             let saved = max(0, balance(of: account).minorUnits)
             return WidgetSnapshot.GoalSummary(
@@ -22,12 +22,14 @@ extension MoneyStore {
                 targetMinorUnits: goal.target.minorUnits,
                 currencyCode: goal.target.currencyCode,
                 fractionDigits: CurrencyInfo.fractionDigits(for: goal.target.currencyCode),
-                targetDate: goal.targetDate
+                targetDate: goal.deadline
             )
         }
+        var seenSeries = Set<UUID>()
         let subscriptionRenewals: [WidgetSnapshot.SubscriptionRenewal] = bills
             .filter { $0.isSubscription == true && !$0.isPaid && $0.seriesClosed != true }
             .sorted { $0.dueDate < $1.dueDate }
+            .filter { seenSeries.insert($0.recurringID).inserted }
             .prefix(4)
             .map { bill in
                 WidgetSnapshot.SubscriptionRenewal(

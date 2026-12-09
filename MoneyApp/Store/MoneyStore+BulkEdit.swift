@@ -25,9 +25,7 @@ extension MoneyStore {
         guard changed > 0 else { return 0 }
         if writer == nil { persist(); return changed }
         do {
-            syncDerivedLimit()
-            try writer?.write(snapshot, sequence: 0)
-            publishWidgetSnapshot()
+            try commitDurably()
             return changed
         } catch {
             payments = prior
@@ -59,9 +57,7 @@ extension MoneyStore {
         clampSetAsideToAvailable()
         if writer == nil { persist(); return changed }
         do {
-            syncDerivedLimit()
-            try writer?.write(snapshot, sequence: 0)
-            publishWidgetSnapshot()
+            try commitDurably()
             return changed
         } catch {
             payments = prior
@@ -105,12 +101,10 @@ extension MoneyStore {
             return targets.count
         }
         do {
-            syncDerivedLimit()
-            try writer?.write(snapshot, sequence: 0)
+            try commitDurably()
             for target in targets {
                 if let file = target.attachmentFilename { AttachmentStore.delete(filename: file) }
             }
-            publishWidgetSnapshot()
             return targets.count
         } catch {
             payments = priorPayments

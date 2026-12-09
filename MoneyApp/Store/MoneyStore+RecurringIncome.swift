@@ -125,9 +125,6 @@ extension MoneyStore {
     }
 
     private func saveRecurringIncomesDurably() throws {
-        guard let writer else { return }
-        syncDerivedLimit()
-        try writer.write(snapshot, sequence: 0)
-        publishWidgetSnapshot()
+        try commitDurably()
     }
 }
