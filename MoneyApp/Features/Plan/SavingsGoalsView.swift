@@ -137,13 +137,25 @@ private enum GoalEditorTarget: Identifiable {
 private struct SavingsGoalEditor: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    private enum GoalAlert: Identifiable {
+        case saveFailed
+        case deleteFailed
+
+        var id: Self { self }
+        var title: LocalizedStringKey {
+            switch self {
+            case .saveFailed: "Couldn't save goal"
+            case .deleteFailed: "Couldn't delete goal"
+            }
+        }
+    }
+
     @State private var name: String
     @State private var cardID: Card.ID?
     @State private var amount: Decimal?
     @State private var hasDeadline: Bool
     @State private var deadline: Date
-    @State private var failed = false
-    @State private var deleteFailed = false
+    @State private var alert: GoalAlert?
     @State private var confirmDelete = false
     @FocusState private var nameFocused: Bool
     @FocusState private var amountFocused: Bool
@@ -206,7 +218,7 @@ private struct SavingsGoalEditor: View {
                     }
                     .confirmationDialog("Delete goal?", isPresented: $confirmDelete, titleVisibility: .visible) {
                         Button("Delete goal", role: .destructive) {
-                            if store.deleteGoal(id: goal.id) { dismiss() } else { deleteFailed = true }
+                            if store.deleteGoal(id: goal.id) { dismiss() } else { alert = .deleteFailed }
                         }
                     }
                 }
@@ -227,8 +239,10 @@ private struct SavingsGoalEditor: View {
                 if goal == nil, cardID == nil { cardID = accounts.first?.id }
             }
         }
-        .alert("Couldn't save goal", isPresented: $failed) { Button("OK", role: .cancel) {} }
-        .alert("Couldn't delete goal", isPresented: $deleteFailed) { Button("OK", role: .cancel) {} }
+        .alert(
+            alert?.title ?? "",
+            isPresented: Binding(get: { alert != nil }, set: { if !$0 { alert = nil } })
+        ) { Button("OK", role: .cancel) {} }
     }
 
     private func save() {
@@ -236,6 +250,6 @@ private struct SavingsGoalEditor: View {
         let value = SavingsGoal(id: goal?.id ?? UUID(), cardID: cardID,
                                 name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                                 target: target, deadline: hasDeadline ? deadline : nil)
-        if store.saveGoal(value) { dismiss() } else { failed = true }
+        if store.saveGoal(value) { dismiss() } else { alert = .saveFailed }
     }
 }
