@@ -188,6 +188,20 @@ struct SettingsView: View {
                 }
             }
 
+            Section {
+                NavigationLink {
+                    ProFeatureGate(feature: .applePayCapture) {
+                        BankAlertSetupGuide()
+                    }
+                } label: {
+                    Label { Text("Bank alerts") } icon: { Image.app("bell") }
+                        .labelStyle(.settingsRow)
+                        .frame(minHeight: Metrics.minTapTarget)
+                }
+            } header: {
+                SettingsHeader("Transaction capture")
+            }
+
             RemindersSection()
 
             Section {

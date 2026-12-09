@@ -303,7 +303,7 @@ extension MoneyStore {
 
     /// Siri / Shortcuts: a payment caught from Apple Pay waits in the Check list.
     @discardableResult
-    func catchPayment(amount: Money, merchant: String) -> Bool {
+    func catchPayment(amount: Money, merchant: String, source: CheckItem.Source = .applePay) -> Bool {
         refreshTransactionClock()
         guard !isWriteBlocked, amount.minorUnits > 0 else { return false }
         let matchingDefault = defaultCard.flatMap { $0.currencyCode == amount.currencyCode ? $0 : nil }
@@ -311,19 +311,24 @@ extension MoneyStore {
             matchingDefault
             ?? cards.first(where: { $0.isSpendable && $0.currencyCode == amount.currencyCode })
             ?? cards.first(where: { $0.currencyCode == amount.currencyCode })
-            ?? defaultCard
+            ?? (source == .applePay ? defaultCard : nil)
         )?.id else { return false }
         let merchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
         // Wallet automations can deliver the same event twice in quick succession.
         if checkItems.contains(where: {
-            $0.source == .applePay && $0.amount == amount &&
+            $0.source == source && source == .applePay && $0.amount == amount &&
             $0.merchant.caseInsensitiveCompare(merchant) == .orderedSame &&
             abs(now.timeIntervalSince($0.date)) <= 5
         }) { return true }
         let category = SpokenPaymentParser.guessCategory(for: merchant.lowercased())
-        let duplicate = checkItems.contains { $0.amount == amount && $0.merchant == merchant }
-            || payments.contains { $0.amount == amount && $0.note == merchant && calendar.isDate($0.date, inSameDayAs: now) }
-        checkItems.append(CheckItem(amount: amount, merchant: merchant, source: .applePay, suggestedCategory: category, suggestedCardID: cardID, date: now, isMaybeDuplicate: duplicate))
+        let duplicate = checkItems.contains {
+            $0.amount == amount && ($0.merchant == merchant || source == .bankAlert || $0.source == .bankAlert)
+                && calendar.isDate($0.date, inSameDayAs: now)
+        } || payments.contains {
+            $0.amount == amount && ($0.note == merchant || source == .bankAlert)
+                && calendar.isDate($0.date, inSameDayAs: now)
+        }
+        checkItems.append(CheckItem(amount: amount, merchant: merchant, source: source, suggestedCategory: category, suggestedCardID: cardID, date: now, isMaybeDuplicate: duplicate))
         persist()
         return true
     }
@@ -425,7 +430,7 @@ extension MoneyStore {
 
     func confirmAll() {
         guard !isWriteBlocked else { return }
-        let items = checkItems
+        let items = checkItems.filter { $0.source != .bankAlert && !$0.isMaybeDuplicate }
         var confirmed = Set<UUID>()
         for item in items {
             guard let payment = validatedPayment(item.asPayment) else { continue }

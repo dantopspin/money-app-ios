@@ -21,7 +21,7 @@ struct CheckListSheet: View {
                     }
                 } header: {
                     if !store.checkItems.isEmpty {
-                        Text("Caught from Apple Pay. Confirm payments to count them in your daily number, or remove anything that isn't yours.")
+                        Text("Confirm captured payments to count them in your daily number. Review bank alerts and possible duplicates individually.")
                             .font(.rowDetail)
                             .foregroundStyle(Palette.iron)
                             .textCase(nil)
@@ -53,8 +53,8 @@ struct CheckListSheet: View {
                     Button("Close", role: .close) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Keep all \(store.checkItems.count)", role: .confirm, action: confirmAll)
-                        .disabled(store.checkItems.isEmpty)
+                    Button("Keep all \(store.checkItems.filter { $0.source != .bankAlert && !$0.isMaybeDuplicate }.count)", role: .confirm, action: confirmAll)
+                        .disabled(!store.checkItems.contains { $0.source != .bankAlert && !$0.isMaybeDuplicate })
                 }
             }
             .sheet(item: $fixingItem, onDismiss: resolveFixed) { item in
