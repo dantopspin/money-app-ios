@@ -32,6 +32,10 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
     var occurrenceIndex: Int?
     /// A closed series retains its historical obligations but generates no more.
     var seriesClosed: Bool?
+    /// Explicit opt-in; ordinary and legacy bills remain ordinary bills.
+    var isSubscription: Bool?
+    /// Stable identity across prospective schedule edits. Nil for legacy records.
+    var subscriptionLineageID: UUID?
 
     init(
         id: UUID = UUID(),
@@ -41,7 +45,8 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
         repeats: Repeat = .monthly,
         paidOn: Date? = nil,
         systemImage: String = "doc.text",
-        category: SpendCategory? = nil
+        category: SpendCategory? = nil,
+        isSubscription: Bool? = nil
     ) {
         self.id = id
         self.name = name
@@ -51,6 +56,7 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
         self.paidOn = paidOn
         self.systemImage = systemImage
         self.category = category
+        self.isSubscription = isSubscription
     }
 
     /// Frozen estimate for the obligation, in the plan currency.
@@ -72,4 +78,5 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
 
     var isPaid: Bool { paidOn != nil }
     var recurringID: UUID { seriesID ?? id }
+    var subscriptionIdentity: UUID { subscriptionLineageID ?? recurringID }
 }

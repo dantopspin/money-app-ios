@@ -65,7 +65,7 @@ enum Reminders {
         // all data". There's no number or bill to remind anyone about, and none shown
         // may still carry old amounts: this runs after any rebuild that was already
         // going, so it also catches one that fired while that rebuild finished.
-        guard hasPlan(store) else {
+        guard hasPlan(store), !store.isWriteBlocked else {
             notifications.removeDelivered(await notifications.deliveredIdentifiers().filter(isFinancial))
             return
         }
@@ -110,7 +110,7 @@ enum Reminders {
         let unpaid = store.bills
             .filter { !$0.isPaid && $0.dueDate >= store.startOfToday }
             .sorted { $0.dueDate < $1.dueDate }
-        return unpaid.prefix(maxBills).compactMap { bill in
+        let schedulable: [UNNotificationRequest] = unpaid.compactMap { bill in
             guard let dayBefore = store.calendar.date(byAdding: .day, value: -1, to: store.calendar.startOfDay(for: bill.dueDate)),
                   let fireDate = store.calendar.date(bySettingHour: billEveningHour, minute: 0, second: 0, of: dayBefore),
                   fireDate > store.now
@@ -127,6 +127,7 @@ enum Reminders {
             content.targetContentIdentifier = "today"
             return request(id: billPrefix + bill.id.uuidString, content: content, at: fireDate, calendar: store.calendar)
         }
+        return Array(schedulable.prefix(maxBills))
     }
 
     /// "Good morning. You can spend £53 today." Quiet: no sound, doesn't light the screen.

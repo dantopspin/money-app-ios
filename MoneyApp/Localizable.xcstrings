@@ -323,6 +323,28 @@
         }
       }
     },
+    "%@/month · %@/year": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@/month · %@/year"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@/мес. · %@/год"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@/ай · %@/жыл"
+          }
+        }
+      }
+    },
     "%@/month · Auto-renews until canceled": {
       "localizations": {
         "en": {
@@ -513,6 +535,28 @@
         }
       }
     },
+    "A total is unavailable until all amounts can be valued.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A total is unavailable until all amounts can be valued."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Итог недоступен, пока не определена стоимость всех платежей."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Барлық төлемдер бағаланғанша жиынтық сома қолжетімсіз."
+          }
+        }
+      }
+    },
     "A welcome price for you": {
       "localizations": {
         "en": {
@@ -646,6 +690,28 @@
         }
       }
     },
+    "Add a subscription to track upcoming renewals.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a subscription to track upcoming renewals."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавьте подписку, чтобы отслеживать продления."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Алдағы жаңартуларды бақылау үшін жазылым қосыңыз."
+          }
+        }
+      }
+    },
     "Add another account to move money.": {
       "localizations": {
         "en": {
@@ -752,6 +818,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Жинақ мақсатын қосу"
+          }
+        }
+      }
+    },
+    "Add subscription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add subscription"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить подписку"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жазылым қосу"
           }
         }
       }
@@ -995,6 +1083,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Жылдық"
+          }
+        }
+      }
+    },
+    "Annual equivalent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual equivalent"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В среднем за год"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жылдық баламасы"
           }
         }
       }
@@ -1839,6 +1949,28 @@
         }
       }
     },
+    "Cancel subscription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel subscription"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отменить подписку"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жазылымнан бас тарту"
+          }
+        }
+      }
+    },
     "Card": {
       "localizations": {
         "en": {
@@ -2479,6 +2611,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Тегін жалғастыру"
+          }
+        }
+      }
+    },
+    "Converted totals are estimates based on exchange rates.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Converted totals are estimates based on exchange rates."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пересчитанные суммы приблизительны и зависят от обменных курсов."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Айырбасталған сомалар валюта бағамдарына негізделген болжамдар."
           }
         }
       }
@@ -3320,6 +3474,28 @@
         }
       }
     },
+    "Edit subscription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit subscription"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить подписку"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жазылымды өңдеу"
+          }
+        }
+      }
+    },
     "Email 3762663087@qq.com for help with Koppi. Include your app version, iOS version, a short description and steps to reproduce the problem. Do not send passwords, complete card numbers or sensitive financial records.": {
       "extractionState": "manual",
       "localizations": {
@@ -3453,6 +3629,28 @@
         }
       }
     },
+    "Est. %@/month · %@/year": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Est. %@/month · %@/year"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прим. %@/мес. · %@/год"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шамамен %@/ай · %@/жыл"
+          }
+        }
+      }
+    },
     "Estimate": {
       "localizations": {
         "en": {
@@ -3537,6 +3735,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Болжамды аяқталу күні: %@"
+          }
+        }
+      }
+    },
+    "Estimated recurring costs, not additional spending. Renewals are included in your bills and use your existing bill reminders.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated recurring costs, not additional spending. Renewals are included in your bills and use your existing bill reminders."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оценка регулярных расходов, а не дополнительные траты. Продления учитываются в счетах и используют существующие напоминания."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бұл қосымша шығын емес, тұрақты төлемдердің бағасы. Жаңартулар шоттарға қосылады және қолданыстағы еске салуларды пайдаланады."
           }
         }
       }
@@ -5647,6 +5867,28 @@
         }
       }
     },
+    "Monthly equivalent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly equivalent"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В среднем за месяц"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Айлық баламасы"
+          }
+        }
+      }
+    },
     "More soon": {
       "localizations": {
         "en": {
@@ -5885,6 +6127,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Жаңа жинақ мақсаты"
+          }
+        }
+      }
+    },
+    "New subscription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New subscription"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новая подписка"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жаңа жазылым"
           }
         }
       }
@@ -7057,6 +7321,28 @@
         }
       }
     },
+    "Previous paid bill: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous paid bill: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предыдущий оплаченный счёт: %@"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Алдыңғы төленген шот: %@"
+          }
+        }
+      }
+    },
     "Privacy": {
       "localizations": {
         "en": {
@@ -7522,6 +7808,50 @@
         }
       }
     },
+    "Renewal price decreased": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renewal price decreased"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цена продления снизилась"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жаңарту бағасы төмендеді"
+          }
+        }
+      }
+    },
+    "Renewal price increased": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renewal price increased"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цена продления выросла"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жаңарту бағасы өсті"
+          }
+        }
+      }
+    },
     "Renews automatically · Cancel anytime": {
       "localizations": {
         "en": {
@@ -7871,6 +8201,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ кірісті сақтау"
+          }
+        }
+      }
+    },
+    "Save subscription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save subscription"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить подписку"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жазылымды сақтау"
           }
         }
       }
@@ -8669,6 +9021,50 @@
         }
       }
     },
+    "Stop tracking subscription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop tracking subscription"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прекратить отслеживание подписки"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жазылымды бақылауды тоқтату"
+          }
+        }
+      }
+    },
+    "Stop tracking subscription?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop tracking subscription?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прекратить отслеживание подписки?"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жазылымды бақылауды тоқтату керек пе?"
+          }
+        }
+      }
+    },
     "Streaming": {
       "localizations": {
         "en": {
@@ -8709,6 +9105,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Жазылым"
+          }
+        }
+      }
+    },
+    "Subscription name": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subscription name"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Название подписки"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жазылым атауы"
+          }
+        }
+      }
+    },
+    "Subscriptions": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subscriptions"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подписки"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жазылымдар"
           }
         }
       }
@@ -9018,6 +9458,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Бұл Koppi ішіндегі аударым жазбасы, банктік аударым емес."
+          }
+        }
+      }
+    },
+    "This stops tracking in Koppi only. It does not cancel your subscription with the provider. Paid and overdue bills will be kept.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This stops tracking in Koppi only. It does not cancel your subscription with the provider. Paid and overdue bills will be kept."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это прекращает отслеживание только в Koppi, но не отменяет подписку у поставщика. Оплаченные и просроченные счета сохранятся."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бұл тек Koppi қолданбасындағы бақылауды тоқтатады. Қызмет көрсетушідегі жазылым жойылмайды. Төленген және мерзімі өткен шоттар сақталады."
           }
         }
       }
@@ -9392,6 +9854,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Чек сканерлеуді Pro арқылы ашу"
+          }
+        }
+      }
+    },
+    "Upcoming renewals": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upcoming renewals"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предстоящие продления"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Алдағы жаңартулар"
           }
         }
       }

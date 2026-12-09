@@ -333,21 +333,23 @@ extension MoneyStore {
         guard !isWriteBlocked, bill.amount.minorUnits > 0, let value = toPlanCurrency(bill.amount) else { return false }
         var bill = bill
         bill.planValuation = value
+        let prior = bills
+        let priorPlan = plan
         bills.append(bill)
-        persist()
-        return true
+        return commitBillMutation(prior: prior, priorPlan: priorPlan)
     }
 
     /// Close only future unpaid occurrences. Overdue and paid records survive.
     func stopBillSeries(_ bill: Bill) -> Bool {
         guard !isWriteBlocked, bills.contains(where: { $0.recurringID == bill.recurringID && $0.seriesClosed != true }) else { return false }
+        let prior = bills
+        let priorPlan = plan
         let series = bill.recurringID
         bills.removeAll { $0.recurringID == series && !$0.isPaid && $0.dueDate >= startOfToday }
         for index in bills.indices where bills[index].recurringID == series {
             bills[index].seriesClosed = true
         }
-        persist()
-        return true
+        return commitBillMutation(prior: prior, priorPlan: priorPlan)
     }
 
     private func isOpenAndUpcoming(_ bill: Bill) -> Bool {
@@ -358,16 +360,13 @@ extension MoneyStore {
     /// still to come, else the next one that is. Never the date of a bill already
     /// paid or overdue: those stay, so it would be charged twice.
     func nextEditableDue(for bill: Bill) -> Date {
+        // An explicitly selected upcoming occurrence defines the edit boundary.
         if isOpenAndUpcoming(bill) { return bill.dueDate }
         let series = bills.filter { $0.recurringID == bill.recurringID }
         if let next = series.filter(isOpenAndUpcoming).map(\.dueDate).min() { return next }
-        var due = series.map(\.dueDate).max() ?? bill.dueDate
-        repeat {
-            let next = nextDueDate(after: due, repeats: bill.repeats)
-            guard next > due else { return startOfToday }
-            due = next
-        } while due < startOfToday
-        return due
+        let horizon = calendar.date(byAdding: .day, value: 1, to: max(startOfToday, series.map(\.dueDate).max() ?? bill.dueDate)) ?? startOfToday
+        let expanded = CycleRoller.materialize(series.isEmpty ? [bill] : series, before: horizon, calendar: calendar)
+        return expanded.filter(isOpenAndUpcoming).map(\.dueDate).min() ?? startOfToday
     }
 
     /// Schedule changes take effect prospectively, never editing historical debt.
@@ -377,6 +376,8 @@ extension MoneyStore {
               let value = toPlanCurrency(replacement.amount),
               replacement.dueDate >= startOfToday,
               bills.contains(where: { $0.recurringID == old.recurringID && $0.seriesClosed != true }) else { return false }
+        let prior = bills
+        let priorPlan = plan
         let series = old.recurringID
         let editedDue = nextEditableDue(for: old)
         let edited = bills.first { $0.recurringID == series && $0.dueDate == editedDue }
@@ -398,13 +399,19 @@ extension MoneyStore {
             replacement.scheduleAnchor = edited.scheduleAnchor
             replacement.occurrenceIndex = edited.occurrenceIndex
         }
-        bills.append(replacement)
-        // A later bill already paid early must not be asked for again.
-        bills = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
-        let paidDays = Set(bills.filter { $0.recurringID == series && $0.isPaid }.map { calendar.startOfDay(for: $0.dueDate) })
-        bills.removeAll { $0.recurringID == replacement.recurringID && $0.dueDate < plan.end && paidDays.contains(calendar.startOfDay(for: $0.dueDate)) }
-        persist()
-        return true
+        let paidDays = Set(prior.filter { $0.recurringID == series && $0.isPaid }.map { calendar.startOfDay(for: $0.dueDate) })
+        if old.isSubscription == true, replacement.isSubscription == true {
+            replacement.subscriptionLineageID = old.subscriptionIdentity
+        }
+        replacement.seriesID = replacement.recurringID
+        replacement.scheduleAnchor = replacement.scheduleAnchor ?? replacement.dueDate
+        replacement.occurrenceIndex = replacement.occurrenceIndex ?? 0
+        let horizon = max(plan.end, paidDays.max() ?? plan.end)
+        let generated = CycleRoller.materialize([replacement], before: horizon, calendar: calendar, skippingPaidDays: [replacement.recurringID: paidDays])
+        let remaining = generated.filter { !paidDays.contains(calendar.startOfDay(for: $0.dueDate)) }
+        guard !remaining.isEmpty else { bills = prior; return false }
+        bills.append(contentsOf: remaining)
+        return commitBillMutation(prior: prior, priorPlan: priorPlan)
     }
 
     // MARK: Check list

@@ -87,6 +87,7 @@ struct PlanView: View {
             .navigationDestination(for: PlanDestination.self) { destination in
                 switch destination {
                 case .savingsGoals: SavingsGoalsView()
+                case .subscriptions: SubscriptionsView()
                 case .debts: DebtsView()
                 case .netWorth: NetWorthView()
                 }
@@ -175,10 +176,23 @@ struct PlanView: View {
         }
     }
 
+    private var subscriptionCostSummary: String {
+        let summary = SubscriptionSummary(bills: store.bills, today: store.startOfToday, currencyCode: store.currencyCode, rates: store.rates, calendar: store.calendar)
+        guard let monthly = summary.monthly, let annual = summary.annual else { return "—" }
+        let month = monthly.formatted(locale: locale)
+        let year = annual.formatted(locale: locale)
+        return summary.isEstimate ? String(localized: "Est. \(month)/month · \(year)/year") : String(localized: "\(month)/month · \(year)/year")
+    }
+
     private var moreSection: some View {
         card {
             NavigationLink(value: PlanDestination.savingsGoals) {
                 moreRowLabel(icon: "target", tint: Palette.violetText, fill: Palette.lavender, title: "Savings goals", value: "")
+            }
+            .buttonStyle(.plain)
+            divider
+            NavigationLink(value: PlanDestination.subscriptions) {
+                moreRowLabel(icon: "repeat", tint: Palette.violetText, fill: Palette.lavender, title: "Subscriptions", value: subscriptionCostSummary)
             }
             .buttonStyle(.plain)
             divider

@@ -584,6 +584,20 @@ final class MoneyStore {
         }
     }
 
+    func commitBillMutation(prior: [Bill], priorPlan: SpendingPlan) -> Bool {
+        guard !isWriteBlocked else { return false }
+        if writer == nil { persist(); return true }
+        do {
+            try commitDurably()
+            return true
+        } catch {
+            bills = prior
+            plan = priorPlan
+            persist(syncShared: false)
+            return false
+        }
+    }
+
     private func commitDurably() throws {
         guard !isWriteBlocked, let writer else { throw CocoaError(.fileWriteUnknown) }
         let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)

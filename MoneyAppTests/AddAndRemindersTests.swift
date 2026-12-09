@@ -297,6 +297,14 @@ struct ReminderRequestTests {
         #expect(Reminders.billRequests(for: makeStore(now: date(5, 5, 9), bills: bills)).count == 20)
     }
 
+    @Test func missedSlotsDoNotStarveFutureRenewals() {
+        let missed = (0..<30).map { Bill(name: "Missed \($0)", amount: Money(minorUnits: 100, currencyCode: "GBP"), dueDate: date(5, 6, 9), isSubscription: true) }
+        let future = (0..<25).map { Bill(name: "Future \($0)", amount: Money(minorUnits: 100, currencyCode: "GBP"), dueDate: date(5, 8, 9), isSubscription: true) }
+        let requests = Reminders.billRequests(for: makeStore(now: date(5, 5, 19), bills: missed + future))
+        #expect(requests.count == 20)
+        #expect(requests.allSatisfy { $0.content.title.hasPrefix("Future") })
+    }
+
     @Test("The morning number is today's before eight, tomorrow's after")
     func morning() {
         let early = Reminders.morningRequest(for: makeStore(now: date(5, 5, 7), bills: []))
