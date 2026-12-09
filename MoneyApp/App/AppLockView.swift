@@ -21,7 +21,7 @@ struct AppLockView: View {
                     .font(.rowDetail)
                     .multilineTextAlignment(.center)
                 PrimaryActionButton("Unlock Koppi", isEnabled: !lock.isBusy) {
-                    Task { await lock.unlock() }
+                    Task { _ = await lock.unlock() }
                 }
                 if let failure = lock.failure {
                     Text(failure.message)

@@ -46,6 +46,7 @@ final class LockLifecycle {
     private weak var marker: LockRootFrameProbe.Marker?
     private var markerLocked = false
     private var markerEpoch = 0
+    private var layoutEpoch: Int?
     private var frames = 0
 
     func coverInactiveScenes() {
@@ -58,6 +59,7 @@ final class LockLifecycle {
     func cover(_ scene: UIWindowScene) {
         guard AppLock.shared.isEnabled || AppLock.shared.isBusy else { return }
         epoch &+= 1
+        layoutEpoch = nil
         stopWaiting()
         for window in scene.windows where !window.isHidden {
             if let existing = covers.first(where: { $0.superview === window }) {
@@ -75,12 +77,14 @@ final class LockLifecycle {
 
     func activate() {
         AppLock.shared.foreground()
-        if let marker { acknowledge(marker, locked: markerLocked) }
+        // Require a fresh layout after activation, never reuse a previous frame.
+        marker?.setNeedsLayout()
     }
 
     func background() {
         guard AppLock.shared.isForeground else { return }
         epoch &+= 1
+        layoutEpoch = nil
         stopWaiting()
         AppLock.shared.background()
         if AppLock.shared.isLocked { AppRouter.shared.clearForLock() }
@@ -89,6 +93,7 @@ final class LockLifecycle {
     func acknowledge(_ view: LockRootFrameProbe.Marker, locked: Bool) {
         marker = view
         markerLocked = locked
+        layoutEpoch = epoch
         guard view.window?.windowScene?.activationState == .foregroundActive,
               locked == AppLock.shared.isLocked else { return }
         stopWaiting()
@@ -100,7 +105,7 @@ final class LockLifecycle {
     }
 
     @objc private func frameTick() {
-        guard markerEpoch == epoch, let marker,
+        guard markerEpoch == epoch, layoutEpoch == epoch, let marker,
               marker.window?.windowScene?.activationState == .foregroundActive,
               !marker.bounds.isEmpty, markerLocked == AppLock.shared.isLocked else {
             stopWaiting()

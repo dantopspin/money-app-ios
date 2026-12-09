@@ -187,10 +187,10 @@ extension AppLockTests {
     }
 
     @Test func typedAuthenticationFailures() {
-        #expect(AppLock.Failure.map(LAError(.userCancel)) == .userCancel)
-        #expect(AppLock.Failure.map(LAError(.biometryLockout)) == .biometryLockout)
-        #expect(AppLock.Failure.map(LAError(.passcodeNotSet)) == .passcodeNotSet)
-        #expect(AppLock.Failure.map(LAError(.systemCancel)) == .systemCancel)
+        #expect(AppLock.Failure.map(NSError(domain: LAError.errorDomain, code: LAError.Code.userCancel.rawValue)) == .userCancel)
+        #expect(AppLock.Failure.map(NSError(domain: LAError.errorDomain, code: LAError.Code.biometryLockout.rawValue)) == .biometryLockout)
+        #expect(AppLock.Failure.map(NSError(domain: LAError.errorDomain, code: LAError.Code.passcodeNotSet.rawValue)) == .passcodeNotSet)
+        #expect(AppLock.Failure.map(NSError(domain: LAError.errorDomain, code: LAError.Code.systemCancel.rawValue)) == .systemCancel)
         #expect(AppLock.Failure.map(nil) == .other)
     }
 }

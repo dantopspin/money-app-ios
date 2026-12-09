@@ -85,13 +85,6 @@ struct MoneyApp: App {
                     }
                 }
             case .background:
-                appLock.background()
-                if appLock.isLocked {
-                    router.sheet = nil
-                    router.todayDestination = nil
-                    router.isAddMenuOpen = false
-                    router.isTouring = false
-                }
                 router.sceneDidEnterBackground()
                 store.save()
                 QuickAction.install(isReady: UserDefaults.standard.bool(forKey: "hasFinishedOnboarding"))

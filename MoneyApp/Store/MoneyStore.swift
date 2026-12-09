@@ -301,11 +301,14 @@ final class MoneyStore {
         hasUnsyncedWrite = false
         // The erase is durable at this point. Never clear authentication on failure.
         if let appLock { appLock.resetAfterErase() }
-        else if self === MoneyStore.shared { AppLock.shared.resetAfterErase() }
+        else if writer === SnapshotWriter.shared { AppLock.shared.resetAfterErase() }
         if writer != nil {
             if resetOnboarding {
                 UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
-                if self === MoneyStore.shared { AppLock.shared.updateOnboarding(false); AppRouter.shared.resetForOnboarding() }
+                if writer === SnapshotWriter.shared {
+                    AppLock.shared.updateOnboarding(false)
+                    AppRouter.shared.resetForOnboarding()
+                }
             }
             publishWidgetSnapshot()
             Task { await Reminders.forgetFinancialReminders(for: self) }
