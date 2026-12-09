@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum HistoryDestination: Hashable {
-    case charts, spendingCalendar, recaps, recurringSuggestions
+    case charts, spendingCalendar, recaps, recurringSuggestions, tripBudgets
 }
 
 /// Every payment, grouped by day with day totals. Native List: inset grouped
@@ -175,6 +175,9 @@ struct HistoryView: View {
                             Button { router.historyDestination = .recurringSuggestions } label: {
                                 Label { Text("Recurring suggestions") } icon: { Image.app("repeat") }
                             }
+                            Button { router.historyDestination = .tripBudgets } label: {
+                                Label { Text("Tags & trip budgets") } icon: { Image.app("tag") }
+                            }
                             Button { router.historyDestination = .recaps } label: {
                                 Label { Text("Financial recaps") } icon: { Image.app("chart.bar") }
                             }
@@ -227,6 +230,8 @@ struct HistoryView: View {
                         FinancialRecapsView()
                     case .recurringSuggestions:
                         RecurringSuggestionsView()
+                    case .tripBudgets:
+                        TripBudgetsView()
                     }
                 }
                 .sheet(isPresented: $isImportPresented) {

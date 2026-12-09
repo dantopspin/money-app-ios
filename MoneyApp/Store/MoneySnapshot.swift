@@ -14,6 +14,7 @@ struct MoneySnapshot: Codable, Sendable {
     static let currentVersion = 14
 
     var version: Int
+    var tripBudgets: [TripBudget]
     var merchantRules: [MerchantRule]
     var favoritePayments: [FavoritePayment]
     var recurringIncomes: [RecurringIncome]
@@ -51,10 +52,12 @@ struct MoneySnapshot: Codable, Sendable {
         savingsGoals: [SavingsGoal] = [],
         favoritePayments: [FavoritePayment] = [],
         recurringIncomes: [RecurringIncome] = [],
-        merchantRules: [MerchantRule] = []
+        merchantRules: [MerchantRule] = [],
+        tripBudgets: [TripBudget] = []
     ) {
         self.version = version
         self.merchantRules = merchantRules
+        self.tripBudgets = tripBudgets
         self.favoritePayments = favoritePayments
         self.recurringIncomes = recurringIncomes
         self.customCategories = customCategories
@@ -93,7 +96,7 @@ struct MoneySnapshot: Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, customCategories, favoritePayments, recurringIncomes, merchantRules
+        case version, customCategories, favoritePayments, recurringIncomes, merchantRules, tripBudgets
         case cards, payments, bills, plan, checkItems, debts, things
         case archivedCycles, unseenCycleSummary, defaultCardID, savingsGoals
     }
@@ -109,6 +112,7 @@ struct MoneySnapshot: Codable, Sendable {
         // Files written before versioning carry no number and are version 0.
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 0
         guard version <= MoneySnapshot.currentVersion else { throw TooNew(version: version) }
+        tripBudgets = try container.decodeIfPresent([TripBudget].self, forKey: .tripBudgets) ?? []
         merchantRules = try container.decodeIfPresent([MerchantRule].self, forKey: .merchantRules) ?? []
         favoritePayments = try container.decodeIfPresent([FavoritePayment].self, forKey: .favoritePayments) ?? []
         recurringIncomes = try container.decodeIfPresent([RecurringIncome].self, forKey: .recurringIncomes) ?? []

@@ -5,6 +5,7 @@ import Observation
 @MainActor
 @Observable
 final class MoneyStore {
+    private(set) var tripBudgets: [TripBudget] { didSet { persistenceRevision &+= 1 } }
     private(set) var merchantRules: [MerchantRule] { didSet { persistenceRevision &+= 1 } }
     private(set) var favoritePayments: [FavoritePayment] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     var recurringIncomes: [RecurringIncome] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
@@ -132,6 +133,7 @@ final class MoneyStore {
         self.writer = writer
         self.loadFailure = loadFailure
         self.isWriteBlocked = loadFailure != nil
+        tripBudgets = snapshot.tripBudgets
         merchantRules = snapshot.merchantRules
         favoritePayments = snapshot.favoritePayments
         recurringIncomes = snapshot.recurringIncomes
@@ -276,6 +278,7 @@ final class MoneyStore {
         cards = [card]
         defaultCardID = card.id
         payments = []
+        tripBudgets = []
         merchantRules = []
         favoritePayments = []
         customCategories = []
@@ -478,7 +481,8 @@ final class MoneyStore {
             savingsGoals: savingsGoals,
             favoritePayments: favoritePayments,
             recurringIncomes: recurringIncomes,
-            merchantRules: merchantRules
+            merchantRules: merchantRules,
+            tripBudgets: tripBudgets
         )
     }
 
@@ -664,6 +668,7 @@ final class MoneyStore {
 
     private func apply(_ snapshot: MoneySnapshot) {
         clearTransientState()
+        tripBudgets = snapshot.tripBudgets
         merchantRules = snapshot.merchantRules
         favoritePayments = snapshot.favoritePayments
         recurringIncomes = snapshot.recurringIncomes
@@ -909,6 +914,51 @@ extension MoneyStore {
             return true
         } catch {
             merchantRules = previous
+            plan = priorPlan
+            bills = priorBills
+            return false
+        }
+    }
+}
+
+
+extension MoneyStore {
+    @discardableResult
+    func saveTripBudget(_ draft: TripBudget) -> Bool {
+        let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !isWriteBlocked, !sharing.isActive, !name.isEmpty,
+              draft.limit.map({ $0.minorUnits > 0 && Locale.commonISOCurrencyCodes.contains($0.currencyCode) }) ?? true else { return false }
+        var value = draft
+        value.name = String(name.prefix(TextLimit.name))
+        let eligible = Set(payments.filter { $0.isSpending && $0.addedBy == nil }.map(\.id))
+        value.paymentIDs = value.paymentIDs.intersection(eligible)
+        let prior = tripBudgets
+        if let index = tripBudgets.firstIndex(where: { $0.id == value.id }) {
+            tripBudgets[index] = value
+        } else {
+            guard tripBudgets.count < 100 else { return false }
+            tripBudgets.append(value)
+        }
+        return commitTripBudgets(prior)
+    }
+
+    @discardableResult
+    func removeTripBudget(_ id: UUID) -> Bool {
+        guard !isWriteBlocked, !sharing.isActive, tripBudgets.contains(where: { $0.id == id }) else { return false }
+        let prior = tripBudgets
+        tripBudgets.removeAll { $0.id == id }
+        return commitTripBudgets(prior)
+    }
+
+    private func commitTripBudgets(_ prior: [TripBudget]) -> Bool {
+        guard writer != nil else { persist(syncShared: false); return true }
+        let priorPlan = plan
+        let priorBills = bills
+        do {
+            try commitDurably()
+            return true
+        } catch {
+            tripBudgets = prior
             plan = priorPlan
             bills = priorBills
             return false
