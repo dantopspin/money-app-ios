@@ -135,8 +135,8 @@ extension MoneyStore {
     /// The card bills and caught payments come out of: the chosen one, else the
     /// first card that is actually lived on, else the first card there is.
     var defaultCard: Card? {
-        if let defaultCardID, let chosen = card(id: defaultCardID) { return chosen }
-        return cards.first(where: \.isSpendable) ?? cards.first
+        if let defaultCardID, let chosen = card(id: defaultCardID), chosen.isActive { return chosen }
+        return activeCards.first(where: \.isSpendable) ?? activeCards.first ?? cards.first
     }
 
     /// Money that can be spent right now, across the cards that are lived on,
@@ -147,7 +147,7 @@ extension MoneyStore {
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? now
         let value = CycleRoller.spendableCash(
             at: tomorrow,
-            cards: cards,
+            cards: activeCards,
             payments: payments,
             currencyCode: currencyCode,
             convert: { rates?.convert($0, to: currencyCode) }
@@ -244,7 +244,7 @@ extension MoneyStore {
         var total = 0
         var convertedAny = false
         var missing = 0
-        for card in cards where card.isSpendable {
+        for card in activeCards where card.isSpendable {
             let balance = balance(of: card)
             if card.currencyCode == currencyCode {
                 total = total.addingClamped(max(0, balance.minorUnits))
@@ -255,8 +255,8 @@ extension MoneyStore {
                 missing += 1
             }
         }
-        let trackedCount = cards.count { !$0.isSpendable }
-        let owingCount = cards.count { $0.isSpendable && balance(of: $0).isNegative }
+        let trackedCount = activeCards.count { !$0.isSpendable }
+        let owingCount = activeCards.count { $0.isSpendable && balance(of: $0).isNegative }
         let caption: String? = if missing > 0 {
             inflected("^[\(missing) card](inflect: true) waiting for rates")
         } else if owingCount > 0 {

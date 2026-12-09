@@ -6,6 +6,7 @@ import Observation
 @Observable
 final class MoneyStore {
     private(set) var favoritePayments: [FavoritePayment] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
+    var recurringIncomes: [RecurringIncome] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     private(set) var customCategories: [CustomCategory] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     private(set) var savingsGoals: [SavingsGoal] { didSet { persistenceRevision &+= 1 } }
     var cards: [Card] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
@@ -131,6 +132,7 @@ final class MoneyStore {
         self.loadFailure = loadFailure
         self.isWriteBlocked = loadFailure != nil
         favoritePayments = snapshot.favoritePayments
+        recurringIncomes = snapshot.recurringIncomes
         customCategories = snapshot.customCategories
         savingsGoals = snapshot.savingsGoals
         cards = snapshot.cards
@@ -333,13 +335,13 @@ final class MoneyStore {
               savingsGoals.filter({ $0.id == goal.id }).count <= 1,
               savingsGoals.filter({ $0.cardID == goal.cardID && $0.id != goal.id }).isEmpty,
               let card = cards.first(where: { $0.id == goal.cardID }),
-              !card.isSpendable, card.currencyCode == goal.target.currencyCode else { return nil }
+              card.isActive, !card.isSpendable, card.currencyCode == goal.target.currencyCode else { return nil }
         return card
     }
 
     func availableGoalAccounts(excluding goalID: UUID? = nil) -> [Card] {
         cards.filter { card in
-            !card.isSpendable && balance(of: card).minorUnits >= 0 &&
+            card.isActive && !card.isSpendable && balance(of: card).minorUnits >= 0 &&
                 !savingsGoals.contains { $0.cardID == card.id && $0.id != goalID }
         }
     }
@@ -470,7 +472,8 @@ final class MoneyStore {
             defaultCardID: defaultCardID,
             customCategories: customCategories,
             savingsGoals: savingsGoals,
-            favoritePayments: favoritePayments
+            favoritePayments: favoritePayments,
+            recurringIncomes: recurringIncomes
         )
     }
 
@@ -657,6 +660,7 @@ final class MoneyStore {
     private func apply(_ snapshot: MoneySnapshot) {
         clearTransientState()
         favoritePayments = snapshot.favoritePayments
+        recurringIncomes = snapshot.recurringIncomes
         customCategories = snapshot.customCategories
         savingsGoals = snapshot.savingsGoals
         cards = snapshot.cards

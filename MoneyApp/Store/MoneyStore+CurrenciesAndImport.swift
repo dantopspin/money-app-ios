@@ -8,8 +8,9 @@ extension MoneyStore {
         money.currencyCode == currencyCode ? money : rates?.convert(money, to: currencyCode)
     }
 
-    /// Fixes the plan-currency amount at the rate on the day it's saved, so past
-    /// months never change. Keeps an existing rate when only the note changes.
+    /// Fixes the plan-currency amount at the rate appropriate to the payment's date.
+    /// Preserves any already-frozen `planRate` so historical valuations are never silently revalued.
+    /// For past dates without a frozen rate, checks cached historical rates before falling back to current rates.
     func withPlanAmount(_ payment: Payment) -> Payment {
         var payment = payment
         guard payment.amount.currencyCode != currencyCode else {
@@ -17,7 +18,22 @@ extension MoneyStore {
             payment.planRate = nil
             return payment
         }
-        if let rate = payment.planRate ?? rates?.rate(from: payment.amount.currencyCode, to: currencyCode),
+        let isPastDay = !calendar.isDate(payment.date, inSameDayAs: now) && payment.date < now
+        let resolvedRate: Decimal?
+        if let frozen = payment.planRate {
+            resolvedRate = frozen
+        } else if isPastDay,
+                  let historical = ExchangeRateService.cachedHistoricalRate(
+                    for: payment.date,
+                    from: payment.amount.currencyCode,
+                    to: currencyCode,
+                    calendar: calendar
+                  ) {
+            resolvedRate = historical
+        } else {
+            resolvedRate = rates?.rate(from: payment.amount.currencyCode, to: currencyCode)
+        }
+        if let rate = resolvedRate,
            !rate.isNaN, rate > 0,
            let converted = Money.checked(major: payment.amount.decimalValue * rate, currencyCode: currencyCode) {
             payment.planRate = rate
@@ -27,6 +43,20 @@ extension MoneyStore {
             payment.planAmount = .zero(currencyCode)
         }
         return payment
+    }
+
+    /// Resolves a date-appropriate historical rate asynchronously (cache first, then ECB Frankfurter)
+    /// without fabricating rates or modifying existing payments.
+    func resolveHistoricalRate(for date: Date, from: String, to: String) async -> Decimal? {
+        if from == to { return 1 }
+        if let cached = ExchangeRateService.cachedHistoricalRate(for: date, from: from, to: to, calendar: calendar) {
+            return cached
+        }
+        if let fetched = await ExchangeRateService.fetchHistorical(for: date, calendar: calendar),
+           let rate = fetched.rate(from: from, to: to) {
+            return rate
+        }
+        return rates?.rate(from: from, to: to)
     }
 
     /// Rates matter only when some money isn't in the plan's currency.

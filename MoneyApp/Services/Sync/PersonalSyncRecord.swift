@@ -14,6 +14,7 @@ struct PersonalSyncRecord: Codable, Equatable, Sendable {
         case ownedThing = "PersonalOwnedThing"
         case customCategory = "PersonalCustomCategory"
         case favoritePayment = "PersonalFavoritePayment"
+        case recurringIncome = "PersonalRecurringIncome"
     }
 
     var key: String
@@ -132,6 +133,9 @@ enum PersonalSyncCodec {
         for item in snapshot.favoritePayments {
             try put(key: PersonalSyncRecord.recordKey(kind: .favoritePayment, id: item.id), kind: .favoritePayment, value: item)
         }
+        for item in snapshot.recurringIncomes {
+            try put(key: PersonalSyncRecord.recordKey(kind: .recurringIncome, id: item.id), kind: .recurringIncome, value: item)
+        }
         return out
     }
 
@@ -158,6 +162,7 @@ enum PersonalSyncCodec {
         var things: [OwnedThing] = []
         var customCategories: [CustomCategory] = []
         var favoritePayments: [FavoritePayment] = []
+        var recurringIncomes: [RecurringIncome] = []
 
         for record in records.values.sorted(by: { $0.key < $1.key }) {
             switch record.kind {
@@ -186,6 +191,9 @@ enum PersonalSyncCodec {
             case .favoritePayment:
                 guard let value = try? decoder.decode(FavoritePayment.self, from: record.payload) else { return nil }
                 favoritePayments.append(value)
+            case .recurringIncome:
+                guard let value = try? decoder.decode(RecurringIncome.self, from: record.payload) else { return nil }
+                recurringIncomes.append(value)
             }
         }
 
@@ -209,7 +217,8 @@ enum PersonalSyncCodec {
             defaultCardID: validDefaultCardID,
             customCategories: customCategories,
             savingsGoals: savingsGoals,
-            favoritePayments: favoritePayments
+            favoritePayments: favoritePayments,
+            recurringIncomes: recurringIncomes
         )
     }
 }

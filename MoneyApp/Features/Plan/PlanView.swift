@@ -89,6 +89,7 @@ struct PlanView: View {
                 case .savingsGoals: SavingsGoalsView()
                 case .subscriptions: SubscriptionsView()
                 case .upcomingBills: UpcomingBillsCalendarView()
+                case .recurringIncome: RecurringIncomesView()
                 case .debts: DebtsView()
                 case .netWorth: NetWorthView()
                 }
@@ -199,6 +200,11 @@ struct PlanView: View {
             divider
             NavigationLink(value: PlanDestination.upcomingBills) {
                 moreRowLabel(icon: "calendar", tint: Palette.violetText, fill: Palette.lavender, title: "Upcoming bills", value: "")
+            }
+            .buttonStyle(.plain)
+            divider
+            NavigationLink(value: PlanDestination.recurringIncome) {
+                moreRowLabel(icon: "arrow.down.circle", tint: Palette.ok, fill: Palette.ok.opacity(0.15), title: "Recurring income", value: store.activeRecurringIncomes.isEmpty ? "" : "\(store.activeRecurringIncomes.count)")
             }
             .buttonStyle(.plain)
             divider

@@ -11,10 +11,11 @@ struct MoneySnapshot: Codable, Sendable {
     /// is too old to understand and refuse to touch it.
     ///
     /// Bump it when a change can't survive that round trip.
-    static let currentVersion = 12
+    static let currentVersion = 13
 
     var version: Int
     var favoritePayments: [FavoritePayment]
+    var recurringIncomes: [RecurringIncome]
     var customCategories: [CustomCategory]
     var cards: [Card]
     var payments: [Payment]
@@ -47,10 +48,12 @@ struct MoneySnapshot: Codable, Sendable {
         defaultCardID: Card.ID? = nil,
         customCategories: [CustomCategory] = [],
         savingsGoals: [SavingsGoal] = [],
-        favoritePayments: [FavoritePayment] = []
+        favoritePayments: [FavoritePayment] = [],
+        recurringIncomes: [RecurringIncome] = []
     ) {
         self.version = version
         self.favoritePayments = favoritePayments
+        self.recurringIncomes = recurringIncomes
         self.customCategories = customCategories
         self.cards = cards
         self.payments = payments
@@ -87,7 +90,7 @@ struct MoneySnapshot: Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, customCategories, favoritePayments
+        case version, customCategories, favoritePayments, recurringIncomes
         case cards, payments, bills, plan, checkItems, debts, things
         case archivedCycles, unseenCycleSummary, defaultCardID, savingsGoals
     }
@@ -104,6 +107,7 @@ struct MoneySnapshot: Codable, Sendable {
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 0
         guard version <= MoneySnapshot.currentVersion else { throw TooNew(version: version) }
         favoritePayments = try container.decodeIfPresent([FavoritePayment].self, forKey: .favoritePayments) ?? []
+        recurringIncomes = try container.decodeIfPresent([RecurringIncome].self, forKey: .recurringIncomes) ?? []
         customCategories = try container.decodeIfPresent([CustomCategory].self, forKey: .customCategories) ?? []
         cards = try container.decode([Card].self, forKey: .cards)
         payments = try container.decode([Payment].self, forKey: .payments)

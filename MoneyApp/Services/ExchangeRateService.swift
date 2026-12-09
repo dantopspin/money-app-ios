@@ -25,6 +25,87 @@ enum ExchangeRateService {
         SharedContainer.url.appending(path: "rates.json")
     }
 
+    private static var historicalCacheURL: URL {
+        SharedContainer.url.appending(path: "historical-rates.json")
+    }
+
+    static func dayKey(for date: Date, calendar: Calendar = .current) -> String {
+        let comps = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", comps.year ?? 1970, comps.month ?? 1, comps.day ?? 1)
+    }
+
+    static func loadHistoricalCache(from url: URL = historicalCacheURL) -> [String: RateTable] {
+        guard let data = try? Data(contentsOf: url),
+              let cache = try? JSONDecoder().decode([String: RateTable].self, from: data) else { return [:] }
+        return cache
+    }
+
+    static func saveHistoricalTable(_ table: RateTable, for date: Date, calendar: Calendar = .current, to url: URL = historicalCacheURL) {
+        guard table.isValid(at: max(.now, date)) else { return }
+        var cache = loadHistoricalCache(from: url)
+        cache[dayKey(for: date, calendar: calendar)] = table
+        // Keep up to 365 days of historical rate tables cached locally.
+        if cache.count > 365 {
+            let sortedKeys = cache.keys.sorted()
+            for key in sortedKeys.prefix(cache.count - 365) {
+                cache.removeValue(forKey: key)
+            }
+        }
+        try? JSONEncoder().encode(cache).write(to: url, options: .atomic)
+    }
+
+    /// Resolves a cached historical rate for a past date (exact day, or nearest cached day within ±3 days).
+    /// Never fabricates rates when unavailable.
+    static func cachedHistoricalRate(
+        for date: Date,
+        from: String,
+        to: String,
+        calendar: Calendar = .current,
+        cacheURL: URL = historicalCacheURL
+    ) -> Decimal? {
+        if from == to { return 1 }
+        let cache = loadHistoricalCache(from: cacheURL)
+        guard !cache.isEmpty else { return nil }
+        for offset in [0, -1, 1, -2, 2, -3, 3] {
+            guard let candidate = calendar.date(byAdding: .day, value: offset, to: date) else { continue }
+            if let table = cache[dayKey(for: candidate, calendar: calendar)],
+               let rate = table.rate(from: from, to: to) {
+                return rate
+            }
+        }
+        return nil
+    }
+
+    /// Fetches a historical daily rate table from the free ECB Frankfurter API (no backend, no key)
+    /// and caches it locally. Returns nil if offline or unsupported currency without fabricating a rate.
+    static func fetchHistorical(for date: Date, calendar: Calendar = .current, cacheURL: URL = historicalCacheURL) async -> RateTable? {
+        let key = dayKey(for: date, calendar: calendar)
+        if let existing = loadHistoricalCache(from: cacheURL)[key] { return existing }
+        guard let url = URL(string: "https://api.frankfurter.app/\(key)?from=USD") else { return nil }
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 6
+        config.timeoutIntervalForResource = 8
+        let session = URLSession(configuration: config)
+        defer { session.finishTasksAndInvalidate() }
+        struct FrankfurterResponse: Decodable {
+            let base: String
+            let rates: [String: Decimal]
+        }
+        do {
+            let (data, response) = try await session.data(from: url)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            let decoded = try JSONDecoder().decode(FrankfurterResponse.self, from: data)
+            var rates = decoded.rates
+            rates[decoded.base] = 1
+            let table = RateTable(base: decoded.base, rates: rates, updatedAt: date)
+            guard table.isValid(at: max(.now, date)) else { return nil }
+            saveHistoricalTable(table, for: date, calendar: calendar, to: cacheURL)
+            return table
+        } catch {
+            return nil
+        }
+    }
+
     static func cached() -> RateTable? {
         guard let data = try? Data(contentsOf: cacheURL),
               let table = try? JSONDecoder().decode(RateTable.self, from: data),
@@ -66,6 +147,7 @@ enum ExchangeRateService {
                 if let old = cached(), old.updatedAt > table.updatedAt { throw URLError(.cannotParseResponse) }
                 do {
                     try JSONEncoder().encode(table).write(to: cacheURL, options: .atomic)
+                    saveHistoricalTable(table, for: table.updatedAt)
                 } catch {
                     logger.error("Exchange-rate cache write failed; using in-memory rates")
                 }

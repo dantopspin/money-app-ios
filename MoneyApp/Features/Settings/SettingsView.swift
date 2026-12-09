@@ -65,7 +65,7 @@ struct SettingsView: View {
                         .accessibilityLabel(Text(ProFeature.additionalCards.allows(isPro: purchases.isPro, cardCount: store.cards.count) ? "New card" : "New card · Pro"))
                     }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 8) {
-                        ForEach(store.cards) { card in
+                        ForEach(store.activeCards) { card in
                             Button {
                                 sheet = .card(.edit(card))
                             } label: {
@@ -82,6 +82,32 @@ struct SettingsView: View {
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
+
+            if !store.archivedCards.isEmpty {
+                Section {
+                    ForEach(store.archivedCards) { card in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(card.name)
+                                    .font(.rowTitle)
+                                Text(store.balance(of: card).formatted(locale: locale))
+                                    .font(.rowDetail)
+                                    .foregroundStyle(Palette.iron)
+                            }
+                            Spacer()
+                            Button("Restore") {
+                                _ = store.restoreCard(id: card.id)
+                            }
+                            .buttonStyle(.bordered)
+                            .frame(minHeight: Metrics.minTapTarget)
+                        }
+                    }
+                } header: {
+                    SettingsHeader("Archived cards")
+                } footer: {
+                    Text("Archived cards keep their historical transactions and balances but are excluded from new transactions.")
+                }
+            }
 
             Section {
                 if ProFeature.applePayCapture.allows(isPro: purchases.isPro) {

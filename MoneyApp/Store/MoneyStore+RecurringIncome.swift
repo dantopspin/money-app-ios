@@ -1,0 +1,133 @@
+import Foundation
+
+extension MoneyStore {
+    /// Active scheduled recurring incomes, earliest expected date first.
+    var activeRecurringIncomes: [RecurringIncome] {
+        recurringIncomes
+            .filter { income in
+                income.isActive && (card(id: income.cardID)?.isActive == true)
+            }
+            .sorted {
+                $0.nextExpectedDate < $1.nextExpectedDate
+                    || ($0.nextExpectedDate == $1.nextExpectedDate && $0.id.uuidString < $1.id.uuidString)
+            }
+    }
+
+    /// Expected recurring incomes whose expected date has arrived (due today or earlier).
+    var dueRecurringIncomes: [RecurringIncome] {
+        let endOfToday = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? now
+        return activeRecurringIncomes.filter { $0.nextExpectedDate < endOfToday }
+    }
+
+    @discardableResult
+    func saveRecurringIncome(_ income: RecurringIncome) -> Bool {
+        guard !isWriteBlocked, !sharing.isActive else { return false }
+        let name = income.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty,
+              income.amount.minorUnits > 0,
+              let card = card(id: income.cardID),
+              card.isActive,
+              card.currencyCode == income.amount.currencyCode else { return false }
+        var normalized = income
+        normalized.name = String(name.prefix(TextLimit.name))
+        let prior = recurringIncomes
+        if let index = recurringIncomes.firstIndex(where: { $0.id == normalized.id }) {
+            recurringIncomes[index] = normalized
+        } else {
+            recurringIncomes.append(normalized)
+        }
+        if writer == nil { persist(); return true }
+        do {
+            try saveRecurringIncomesDurably()
+            return true
+        } catch {
+            recurringIncomes = prior
+            persist(syncShared: false)
+            return false
+        }
+    }
+
+    @discardableResult
+    func cancelRecurringIncome(id: UUID) -> Bool {
+        guard !isWriteBlocked, !sharing.isActive,
+              let index = recurringIncomes.firstIndex(where: { $0.id == id }) else { return false }
+        let prior = recurringIncomes
+        recurringIncomes[index].isActive = false
+        if writer == nil { persist(); return true }
+        do {
+            try saveRecurringIncomesDurably()
+            return true
+        } catch {
+            recurringIncomes = prior
+            persist(syncShared: false)
+            return false
+        }
+    }
+
+    /// Explicitly confirms receipt of an expected recurring income.
+    /// Logs a real `moneyIn` payment, advances `nextExpectedDate`, and prevents duplicate confirmation.
+    @discardableResult
+    func confirmRecurringIncome(
+        id: UUID,
+        receivedAmount: Money? = nil,
+        receivedDate: Date? = nil
+    ) -> Bool {
+        refreshTransactionClock()
+        guard !isWriteBlocked, !sharing.isActive,
+              let index = recurringIncomes.firstIndex(where: { $0.id == id }) else { return false }
+        let income = recurringIncomes[index]
+        guard income.isActive,
+              let card = card(id: income.cardID),
+              card.isActive else { return false }
+
+        let amount = receivedAmount ?? income.amount
+        let date = receivedDate ?? now
+        guard amount.minorUnits > 0, amount.currencyCode == card.currencyCode else { return false }
+
+        // Prevent duplicate confirmation for the same scheduled occurrence.
+        if let lastConfirmed = income.lastConfirmedDate,
+           calendar.isDate(lastConfirmed, inSameDayAs: income.nextExpectedDate) || lastConfirmed >= income.nextExpectedDate {
+            return false
+        }
+
+        let payment = Payment(
+            kind: .moneyIn,
+            amount: amount,
+            category: income.category,
+            cardID: card.id,
+            note: income.name,
+            date: date
+        )
+        guard validatedPayment(payment) != nil else { return false }
+
+        let priorIncomes = recurringIncomes
+        let priorPayments = payments
+        let priorPlan = plan
+
+        payments.append(withPlanAmount(payment))
+        recurringIncomes[index].lastConfirmedDate = income.nextExpectedDate
+        recurringIncomes[index].nextExpectedDate = income.nextDate(after: income.nextExpectedDate, calendar: calendar)
+
+        if writer == nil {
+            persist()
+            return true
+        }
+        do {
+            try saveRecurringIncomesDurably()
+            return true
+        } catch {
+            recurringIncomes = priorIncomes
+            payments = priorPayments
+            plan = priorPlan
+            persist(syncShared: false)
+            return false
+        }
+    }
+
+    private func saveRecurringIncomesDurably() throws {
+        guard let writer else { return }
+        syncDerivedLimit()
+        try writer.write(snapshot, sequence: 0)
+        publishWidgetSnapshot()
+    }
+}

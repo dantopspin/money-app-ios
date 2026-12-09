@@ -15,6 +15,8 @@ struct CardEditorSheet: View {
     @State private var bankBalance: Decimal?
     @State private var isCorrectingBalance = false
     @State private var correctionFailed = false
+    @State private var isReconciling = false
+    @State private var isArchiveConfirmationShown = false
     @FocusState private var isNameFocused: Bool
     private let onSaved: (@MainActor (Card) -> Void)?
 
@@ -80,30 +82,41 @@ struct CardEditorSheet: View {
                     Text("Your daily number is shared out from the cards you live on. Turn this off for a credit card or a savings pot: it still shows here and in History, it just isn't money to spend.")
                 }
 
-                if model.isEditing, !store.sharing.isActive {
+                if model.isEditing, !store.sharing.isActive, let editingID = model.editingID {
                     Section {
-                        Button("Set balance to what my bank says") {
-                            bankBalance = model.editingID.flatMap { store.card(id: $0) }.map { store.balance(of: $0).decimalValue }
-                            isCorrectingBalance = true
+                        Button("Reconcile balance") {
+                            isReconciling = true
                         }
                         .frame(minHeight: Metrics.minTapTarget)
-                        if isCorrectingBalance {
-                            TextField("Actual bank balance", value: $bankBalance, format: .number)
-                                .keyboardType(.numbersAndPunctuation)
-                                .focused($isBalanceFocused)
-                                .id("openingBalance")
-                            Button("Save balance correction", action: correctBalance)
-                                .disabled(bankBalance == nil)
-                                .frame(minHeight: Metrics.minTapTarget)
-                            Button("Cancel correction") { isCorrectingBalance = false; correctionFailed = false }
-                                .frame(minHeight: Metrics.minTapTarget)
-                            if correctionFailed {
-                                Text("Couldn't correct the balance. Check the amount and currency rates.")
-                                    .foregroundStyle(Palette.careText)
+                    } footer: {
+                        Text("Compare recorded balance with your bank statement and log a dated correction outside income and expense totals.")
+                    }
+                    Section {
+                        if store.card(id: editingID)?.isActive == true {
+                            Button("Archive card") {
+                                isArchiveConfirmationShown = true
                             }
+                            .disabled(!store.canArchiveCard(id: editingID))
+                            .frame(minHeight: Metrics.minTapTarget)
+                            .confirmationDialog("Archive this card?", isPresented: $isArchiveConfirmationShown, titleVisibility: .visible) {
+                                Button("Archive card") {
+                                    if store.archiveCard(id: editingID) { dismiss() }
+                                }
+                            } message: {
+                                Text("Retires this card from new transactions, Quick Log, and spendable daily cash. All historical transactions, balances, and net worth stay intact. You can restore it anytime in Settings.")
+                            }
+                        } else {
+                            Button("Restore card") {
+                                if store.restoreCard(id: editingID) { dismiss() }
+                            }
+                            .frame(minHeight: Metrics.minTapTarget)
                         }
                     } footer: {
-                        Text("Corrects your balance without logging an expense or income. Your earlier payments stay unchanged.")
+                        if store.card(id: editingID)?.isActive == true {
+                            Text("Archiving hides the card from new transactions while preserving your full history.")
+                        } else {
+                            Text("Restoring makes this card available for new transactions again.")
+                        }
                     }
                 }
                 if model.isEditing {
@@ -166,6 +179,11 @@ struct CardEditorSheet: View {
             }
             .task {
                 if !model.isEditing { isNameFocused = true }
+            }
+            .sheet(isPresented: $isReconciling) {
+                if let editingID = model.editingID {
+                    AccountReconciliationSheet(cardID: editingID)
+                }
             }
             }
         }

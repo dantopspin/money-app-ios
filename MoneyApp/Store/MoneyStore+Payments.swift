@@ -261,8 +261,8 @@ extension MoneyStore {
         let matchingDefault = defaultCard.flatMap { $0.currencyCode == current.amount.currencyCode ? $0 : nil }
         guard let cardID = (
             matchingDefault
-            ?? cards.first(where: { $0.isSpendable && $0.currencyCode == current.amount.currencyCode })
-            ?? cards.first(where: { $0.currencyCode == current.amount.currencyCode })
+            ?? activeCards.first(where: { $0.isSpendable && $0.currencyCode == current.amount.currencyCode })
+            ?? activeCards.first(where: { $0.currencyCode == current.amount.currencyCode })
         )?.id else { post(.paymentNeedsMatchingCard); return false }
         let payment = Payment(amount: current.amount, category: current.category ?? .bills, cardID: cardID, note: current.name, date: now, billID: current.id)
         guard validatedPayment(payment) != nil else { return false }
@@ -306,7 +306,7 @@ extension MoneyStore {
     func catchPayment(amount: Money, merchant: String, source: CheckItem.Source = .applePay, cardLastFour: String? = nil) -> Bool {
         refreshTransactionClock()
         guard !isWriteBlocked, amount.minorUnits > 0 else { return false }
-        let matchingCurrencyCards = cards.filter { $0.currencyCode == amount.currencyCode }
+        let matchingCurrencyCards = activeCards.filter { $0.currencyCode == amount.currencyCode }
         let lastFourMatches = cardLastFour.map { suffix in
             matchingCurrencyCards.filter { $0.lastFour == suffix }
         } ?? []

@@ -4,7 +4,7 @@ import Foundation
 extension MoneyStore {
     /// The cards money can be logged to from Today: the ones you live on.
     var quickLogCards: [Card] {
-        cards.filter(\.isSpendable)
+        activeCards.filter(\.isSpendable)
     }
 
     /// The card Log again saves to. The stored choice while it is still a card you
@@ -40,7 +40,7 @@ extension MoneyStore {
     @discardableResult
     func quickLog(_ template: Payment, to cardID: Card.ID, allowTracked: Bool = false) -> Bool {
         refreshTransactionClock()
-        guard let target = card(id: cardID), (allowTracked || target.isSpendable),
+        guard let target = card(id: cardID), target.isActive, (allowTracked || target.isSpendable),
               target.currencyCode == template.amount.currencyCode else {
             post(.paymentNeedsMatchingCard)
             return false
@@ -70,8 +70,11 @@ extension MoneyStore {
         if let cached = todaySummariesCache, cached.revision == revision, cached.locale == locale {
             return cached.value
         }
-        let summaries = cardSummaries
-        let value = cards.count(where: \.isSpendable) < 2 ? summaries.filter { $0.id != .all } : summaries
+        let summaries = cardSummaries.filter { summary in
+            guard case .card(let id) = summary.id else { return true }
+            return card(id: id)?.isActive ?? true
+        }
+        let value = activeCards.count(where: \.isSpendable) < 2 ? summaries.filter { $0.id != .all } : summaries
         todaySummariesCache = (revision, locale, value, value.map(\.id))
         return value
     }

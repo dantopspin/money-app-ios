@@ -18,6 +18,11 @@ struct Card: Identifiable, Hashable, Codable, Sendable {
     /// Whether this card's money is part of the daily number. A credit card or a
     /// savings pot is usually tracked but not lived on.
     var isSpendable: Bool
+    /// Retired accounts keep all historical transactions and balances but are excluded
+    /// from new transactions, Quick Log, capture, and default-account selection.
+    var isArchived: Bool?
+
+    var isActive: Bool { isArchived != true }
 
     init(
         id: UUID = UUID(),
@@ -26,7 +31,8 @@ struct Card: Identifiable, Hashable, Codable, Sendable {
         tint: Tint,
         lastFour: String? = nil,
         openingBalance: Int,
-        isSpendable: Bool = true
+        isSpendable: Bool = true,
+        isArchived: Bool? = nil
     ) {
         self.id = id
         self.name = name
@@ -35,10 +41,11 @@ struct Card: Identifiable, Hashable, Codable, Sendable {
         self.lastFour = lastFour
         self.openingBalance = openingBalance
         self.isSpendable = isSpendable
+        self.isArchived = isArchived
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, currencyCode, tint, lastFour, openingBalance, isSpendable, balanceAdjustments
+        case id, name, currencyCode, tint, lastFour, openingBalance, isSpendable, balanceAdjustments, isArchived
     }
 
     /// Cards saved before spendable existed were all lived on, so they stay that way.
@@ -52,6 +59,7 @@ struct Card: Identifiable, Hashable, Codable, Sendable {
         openingBalance = try container.decode(Int.self, forKey: .openingBalance)
         balanceAdjustments = try container.decodeIfPresent([BalanceAdjustment].self, forKey: .balanceAdjustments)
         isSpendable = try container.decodeIfPresent(Bool.self, forKey: .isSpendable) ?? true
+        isArchived = try container.decodeIfPresent(Bool.self, forKey: .isArchived)
     }
 }
 
@@ -59,4 +67,7 @@ struct BalanceAdjustment: Hashable, Codable, Sendable {
     let date: Date
     let delta: Money
     let planDelta: Money?
+    var recordedBalance: Money? = nil
+    var actualBalance: Money? = nil
+    var note: String? = nil
 }
