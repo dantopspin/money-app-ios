@@ -86,6 +86,7 @@ struct PlanView: View {
             .softTopEdge()
             .navigationDestination(for: PlanDestination.self) { destination in
                 switch destination {
+                case .upcomingBills: UpcomingBillsCalendarView()
                 case .debts: DebtsView()
                 case .netWorth: NetWorthView()
                 }
@@ -176,6 +177,11 @@ struct PlanView: View {
 
     private var moreSection: some View {
         card {
+            NavigationLink(value: PlanDestination.upcomingBills) {
+                moreRowLabel(icon: "calendar", tint: Palette.violetText, fill: Palette.lavender, title: "Upcoming bills", value: "")
+            }
+            .buttonStyle(.plain)
+            divider
             NavigationLink(value: PlanDestination.debts) {
                 moreRowLabel(icon: "arrow.left.arrow.right", tint: Palette.careText, fill: Palette.care.opacity(0.18), title: "Debts", value: debtSummary)
             }
