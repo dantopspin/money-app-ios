@@ -157,6 +157,20 @@ struct RoadmapBatch1Tests {
         #expect(store.cards.map(\.id) == [main.id])
     }
 
+    @Test func archivedAccountRejectsNewPaymentButKeepsHistoricalEdits() {
+        let main = Card(name: "Main", currencyCode: "GBP", tint: .violet, openingBalance: 60_000)
+        var old = Card(name: "Archived", currencyCode: "GBP", tint: .ink, openingBalance: 40_000)
+        old.isArchived = true
+        let existing = Payment(amount: gbp(100), category: .groceries, cardID: old.id, date: now)
+        let store = makeStore(cards: [main, old], payments: [existing])
+        #expect(!store.save(Payment(amount: gbp(200), category: .groceries, cardID: old.id, date: now)))
+        var edited = existing
+        edited.note = "Corrected note"
+        #expect(store.save(edited))
+        #expect(store.payments.count == 1)
+        #expect(store.payments.first?.note == "Corrected note")
+    }
+
     // MARK: C. Account reconciliation
 
     @Test func reconciliationLogsDatedAdjustmentOutsideSpendingTotals() throws {
