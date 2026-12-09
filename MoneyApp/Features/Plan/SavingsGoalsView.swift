@@ -16,7 +16,7 @@ struct SavingsGoalsView: View {
                     Text("Set a target for a savings account and track its actual balance.")
                         .font(.rowDetail)
                         .foregroundStyle(Palette.iron)
-                    Text("Create a non-spendable card in Settings to track savings. Move money using your existing transfer flow.")
+                    Text("Create a non-spendable card in Settings to track savings.")
                         .font(.rowDetail)
                         .foregroundStyle(Palette.iron)
                 }
@@ -62,6 +62,13 @@ struct SavingsGoalsView: View {
                 }
                 .buttonStyle(.pressable)
                 .disabled(store.sharing.isActive || store.isWriteBlocked)
+                if let account = store.goalAccount(goal) {
+                    let canMove = store.cards.contains { $0.isSpendable && $0.currencyCode == account.currencyCode }
+                    Button("Add to savings") { editor = .move(goal, withdrawing: false) }
+                        .disabled(!canMove || store.sharing.isActive || store.isWriteBlocked)
+                    Button("Withdraw from savings") { editor = .move(goal, withdrawing: true) }
+                        .disabled(!canMove || store.balance(of: account).minorUnits <= 0 || store.sharing.isActive || store.isWriteBlocked)
+                }
             }
         }
         .scrollContentBackground(.hidden)
@@ -80,22 +87,23 @@ struct SavingsGoalsView: View {
             }
         }
         .sheet(item: $editor) { target in
-            SavingsGoalEditor(goal: target.goal)
+            switch target {
+            case .new: SavingsGoalEditor(goal: nil)
+            case .edit(let goal): SavingsGoalEditor(goal: goal)
+            case .move(let goal, let withdrawing): SavingsGoalMoveSheet(goal: goal, withdrawing: withdrawing)
+            }
         }
     }
 }
 
 private enum GoalEditorTarget: Identifiable {
-    case new, edit(SavingsGoal)
+    case new, edit(SavingsGoal), move(SavingsGoal, withdrawing: Bool)
     var id: String {
         switch self {
         case .new: "new"
         case .edit(let goal): goal.id.uuidString
+        case .move(let goal, let withdrawing): goal.id.uuidString + (withdrawing ? "withdraw" : "contribute")
         }
-    }
-    var goal: SavingsGoal? {
-        if case .edit(let goal) = self { return goal }
-        return nil
     }
 }
 

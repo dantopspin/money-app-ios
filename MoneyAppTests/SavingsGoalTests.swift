@@ -68,3 +68,30 @@ struct SavingsGoalTests {
         #expect(store.balance(of: card).minorUnits == 2500)
     }
 }
+
+extension SavingsGoalTests {
+    @Test func goalMovesConserveBalancesAndUndo() throws {
+        let (store, card) = fixture()
+        let daily = try #require(store.cards.first(where: { $0.isSpendable }))
+        let goal = SavingsGoal(cardID: card.id, name: "Trip", target: Money(minorUnits: 5000, currencyCode: "GBP"))
+        #expect(store.saveGoal(goal))
+        let amount = Money(minorUnits: 1000, currencyCode: "GBP")
+        let netBefore = store.netWorth.total
+        #expect(store.moveGoalMoney(goalID: goal.id, otherCardID: daily.id, amount: amount, withdrawing: false))
+        #expect(store.balance(of: card).minorUnits == 3500)
+        #expect(store.balance(of: daily).minorUnits == 9000)
+        #expect(store.netWorth.total == netBefore)
+        #expect(store.payments.last?.kind == .move)
+        #expect(store.payments.allSatisfy { !$0.isSpending })
+        store.undoLastChange()
+        #expect(store.balance(of: card).minorUnits == 2500)
+        #expect(store.moveGoalMoney(goalID: goal.id, otherCardID: daily.id, amount: amount, withdrawing: true))
+        #expect(store.balance(of: card).minorUnits == 1500)
+        #expect(store.balance(of: daily).minorUnits == 11000)
+        #expect(store.netWorth.total == netBefore)
+        #expect(!store.moveGoalMoney(goalID: goal.id, otherCardID: daily.id, amount: Money(minorUnits: 1501, currencyCode: "GBP"), withdrawing: true))
+        #expect(!store.moveGoalMoney(goalID: goal.id, otherCardID: daily.id, amount: Money(minorUnits: 100, currencyCode: "USD"), withdrawing: false))
+        #expect(!store.moveGoalMoney(goalID: goal.id, otherCardID: card.id, amount: amount, withdrawing: false))
+        #expect(store.payments.count == 1)
+    }
+}

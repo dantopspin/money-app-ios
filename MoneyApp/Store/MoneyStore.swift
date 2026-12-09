@@ -353,6 +353,28 @@ final class MoneyStore {
         return persistGoals(rollback: previous)
     }
 
+    /// Goal movements are ordinary two-leg transfers; no second balance is stored.
+    /// Refresh and validate against the live ledger, not a stale editor selection.
+    @discardableResult
+    func moveGoalMoney(goalID: UUID, otherCardID: Card.ID, amount: Money, withdrawing: Bool) -> Bool {
+        refreshTransactionClock()
+        guard !isWriteBlocked, !sharing.isActive,
+              let goal = savingsGoals.first(where: { $0.id == goalID }),
+              let account = goalAccount(goal),
+              let other = cards.first(where: { $0.id == otherCardID }),
+              other.isSpendable, other.id != account.id,
+              amount.minorUnits > 0,
+              account.currencyCode == amount.currencyCode,
+              other.currencyCode == amount.currencyCode else { return false }
+        let source = withdrawing ? account : other
+        let destination = withdrawing ? other : account
+        guard balance(of: source).minorUnits >= amount.minorUnits,
+              !balance(of: destination).minorUnits.addingReportingOverflow(amount.minorUnits).overflow else { return false }
+        return save(Payment(kind: .move, amount: amount, category: .other,
+                            cardID: source.id, note: goal.name, date: now,
+                            destinationCardID: destination.id, destinationAmount: amount))
+    }
+
     private func persistGoals(rollback: [SavingsGoal]) -> Bool {
         guard writer != nil else { return true }
         do {
