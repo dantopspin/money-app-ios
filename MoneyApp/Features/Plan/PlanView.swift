@@ -175,10 +175,18 @@ struct PlanView: View {
         }
     }
 
+    private var subscriptionCostSummary: String {
+        let summary = SubscriptionSummary(bills: store.bills, today: store.startOfToday, currencyCode: store.currencyCode, rates: store.rates, calendar: store.calendar)
+        guard let monthly = summary.monthly, let annual = summary.annual else { return "—" }
+        let month = monthly.formatted(locale: locale)
+        let year = annual.formatted(locale: locale)
+        return summary.isEstimate ? String(localized: "Est. \(month)/month · \(year)/year") : String(localized: "\(month)/month · \(year)/year")
+    }
+
     private var moreSection: some View {
         card {
             NavigationLink(value: PlanDestination.subscriptions) {
-                moreRowLabel(icon: "repeat", tint: Palette.violetText, fill: Palette.lavender, title: "Subscriptions", value: SubscriptionSummary(bills: store.bills, today: store.startOfToday, currencyCode: store.currencyCode, rates: store.rates).monthly?.formatted(locale: locale) ?? "—")
+                moreRowLabel(icon: "repeat", tint: Palette.violetText, fill: Palette.lavender, title: "Subscriptions", value: subscriptionCostSummary)
             }
             .buttonStyle(.plain)
             divider

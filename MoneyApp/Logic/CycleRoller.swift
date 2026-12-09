@@ -101,7 +101,7 @@ enum CycleRoller {
     /// Materialize independent obligations, retaining paid and overdue history.
     /// Generate from the original anchor rather than repeatedly adding a month
     /// to a shortened February date. Keep one upcoming occurrence beyond the horizon.
-    static func materialize(_ bills: [Bill], before end: Date, calendar: Calendar) -> [Bill] {
+    static func materialize(_ bills: [Bill], before end: Date, calendar: Calendar, skippingPaidDays: [UUID: Set<Date>] = [:]) -> [Bill] {
         var result = bills
         for group in Dictionary(grouping: bills, by: \.recurringID).values {
             guard !group.contains(where: { $0.seriesClosed == true }), var latest = group.max(by: { $0.dueDate < $1.dueDate }) else { continue }
@@ -109,7 +109,8 @@ enum CycleRoller {
             var index = latest.occurrenceIndex ?? 0
             let series = latest.recurringID
             for _ in 0..<maxCyclesPerRoll {
-                guard latest.dueDate < end, index < Int.max / 14 - 1 else { break }
+                let skipped = skippingPaidDays[series]?.contains(calendar.startOfDay(for: latest.dueDate)) == true
+                guard (latest.dueDate < end || skipped), index < Int.max / 14 - 1 else { break }
                 index += 1
                 let components: DateComponents = switch latest.repeats {
                 case .weekly: DateComponents(day: index * 7)

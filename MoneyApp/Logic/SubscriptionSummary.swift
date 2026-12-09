@@ -5,17 +5,22 @@ struct SubscriptionSummary {
     let active: [Bill]
     let monthly: Money?
     let annual: Money?
+    let isEstimate: Bool
 
-    init(bills: [Bill], today: Date, currencyCode: String, rates: RateTable?) {
+    init(bills: [Bill], today: Date, currencyCode: String, rates: RateTable?, calendar: Calendar = .current) {
         active = Dictionary(grouping: bills, by: \.recurringID).values.compactMap { group in
             guard !group.contains(where: { $0.seriesClosed == true }),
                   let latest = group.max(by: { $0.dueDate < $1.dueDate }),
                   latest.isSubscription == true else { return nil }
-            return group.filter { !$0.isPaid && $0.dueDate >= today }.min(by: { $0.dueDate < $1.dueDate }) ?? latest
+            if let next = group.filter({ !$0.isPaid && $0.dueDate >= today }).min(by: { $0.dueDate < $1.dueDate }) { return next }
+            let horizon = calendar.date(byAdding: .day, value: 1, to: max(today, latest.dueDate)) ?? today
+            return CycleRoller.materialize(group, before: horizon, calendar: calendar)
+                .filter { !$0.isPaid && $0.dueDate >= today }.min(by: { $0.dueDate < $1.dueDate })
         }.sorted {
             if $0.dueDate == $1.dueDate { return $0.id.uuidString < $1.id.uuidString }
             return $0.dueDate < $1.dueDate
         }
+        isEstimate = active.contains { $0.amount.currencyCode != currencyCode }
         var total = Decimal.zero
         for bill in active {
             let value: Money?

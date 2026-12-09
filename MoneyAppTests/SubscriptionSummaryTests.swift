@@ -63,3 +63,90 @@ struct SubscriptionSummaryTests {
         }
     }
 }
+
+extension SubscriptionSummaryTests {
+    @Test func monthEndAndLeapYearAnchors() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        for year in [2027, 2028] {
+            let jan = try #require(calendar.date(from: DateComponents(year: year, month: 1, day: 31)))
+            let end = try #require(calendar.date(from: DateComponents(year: year, month: 4, day: 1)))
+            let bill = Bill(name: "Monthly", amount: Money(minorUnits: 1000, currencyCode: "GBP"), dueDate: jan, isSubscription: true)
+            let occurrences = CycleRoller.materialize([bill], before: end, calendar: calendar)
+            #expect(occurrences.prefix(3).map { calendar.component(.day, from: $0.dueDate) } == [31, year == 2028 ? 29 : 28, 31])
+        }
+    }
+
+    @Test func earlyPaidBeyondHorizonIsNotRecreated() throws {
+        let today = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 31)))
+        let feb = try #require(calendar.date(from: DateComponents(year: 2027, month: 2, day: 28)))
+        let march = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 31)))
+        let original = Bill(name: "Monthly", amount: Money(minorUnits: 1000, currencyCode: "GBP"), dueDate: today, isSubscription: true)
+        var paid = Bill(name: original.name, amount: original.amount, dueDate: feb, paidOn: today, isSubscription: true)
+        paid.seriesID = original.id
+        paid.scheduleAnchor = today
+        paid.occurrenceIndex = 1
+        var snapshot = MoneySnapshot.empty(currencyCode: "GBP", now: today, calendar: calendar)
+        snapshot.plan.end = feb
+        snapshot.bills = [original, paid]
+        let store = MoneyStore(snapshot: snapshot, now: today, calendar: calendar)
+        let replacement = Bill(name: original.name, amount: Money(minorUnits: 2000, currencyCode: "GBP"), dueDate: today, isSubscription: true)
+        #expect(store.replaceBillSeries(original, with: replacement))
+        #expect(store.bills.filter { calendar.isDate($0.dueDate, inSameDayAs: feb) }.count == 1)
+        #expect(store.bills.contains { !$0.isPaid && $0.dueDate == march })
+    }
+
+    @Test func fxSummaryIsEstimateAndMissingRateIsNil() {
+        let today = Date.now
+        let bill = Bill(name: "Foreign", amount: Money(minorUnits: 1000, currencyCode: "USD"), dueDate: today, isSubscription: true)
+        let rates = RateTable(base: "GBP", rates: ["USD": 2], updatedAt: today)
+        let summary = SubscriptionSummary(bills: [bill], today: today, currencyCode: "GBP", rates: rates)
+        #expect(summary.isEstimate)
+        #expect(summary.monthly?.minorUnits == 500)
+        #expect(SubscriptionSummary(bills: [bill], today: today, currencyCode: "GBP", rates: nil).annual == nil)
+    }
+
+    @Test func schemaTenAndLegacySubscriptionMarkers() throws {
+        let today = Date.now
+        var snapshot = MoneySnapshot.empty(currencyCode: "GBP", now: today, calendar: calendar)
+        snapshot.bills = [Bill(name: "Subscription", amount: Money(minorUnits: 1000, currencyCode: "GBP"), dueDate: today, isSubscription: true)]
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(snapshot)
+        let decoded = try JSONDecoder().decode(MoneySnapshot.self, from: data)
+        #expect(decoded.version == 10)
+        #expect(try encoder.encode(decoded) == data)
+        var json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        for version in [0, 7, 8, 9] {
+            if version == 0 { json.removeValue(forKey: "version") } else { json["version"] = version }
+            for marker in [true, false] {
+                var bills = try #require(json["bills"] as? [[String: Any]])
+                if marker { bills[0]["isSubscription"] = true } else { bills[0].removeValue(forKey: "isSubscription") }
+                json["bills"] = bills
+                let legacy = try JSONDecoder().decode(MoneySnapshot.self, from: JSONSerialization.data(withJSONObject: json))
+                #expect(legacy.version == version)
+                #expect(legacy.bills.first?.isSubscription == (marker ? true : nil))
+                #expect(legacy.bills.first?.id == snapshot.bills.first?.id)
+            }
+        }
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try data.write(to: folder.appending(path: "money-backup.json"))
+        try Data("bad".utf8).write(to: folder.appending(path: "money.json"))
+        guard case .loaded(let recovered) = MoneySnapshot.load(from: folder) else {
+            Issue.record("Backup did not recover")
+            return
+        }
+        #expect(recovered.bills == snapshot.bills)
+        json["version"] = 11
+        let newer = try JSONSerialization.data(withJSONObject: json)
+        try newer.write(to: folder.appending(path: "money.json"))
+        guard case .tooNew(let version) = MoneySnapshot.load(from: folder) else {
+            Issue.record("Newer file was not refused")
+            return
+        }
+        #expect(version == 11)
+        #expect(try Data(contentsOf: folder.appending(path: "money.json")) == newer)
+    }
+}

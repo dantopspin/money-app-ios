@@ -1,6 +1,138 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Stop tracking subscription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop tracking subscription"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прекратить отслеживание подписки"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жазылымды бақылауды тоқтату"
+          }
+        }
+      }
+    },
+    "Stop tracking subscription?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop tracking subscription?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прекратить отслеживание подписки?"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жазылымды бақылауды тоқтату керек пе?"
+          }
+        }
+      }
+    },
+    "This stops tracking in Koppi only. It does not cancel your subscription with the provider. Paid and overdue bills will be kept.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This stops tracking in Koppi only. It does not cancel your subscription with the provider. Paid and overdue bills will be kept."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это прекращает отслеживание только в Koppi, но не отменяет подписку у поставщика. Оплаченные и просроченные счета сохранятся."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бұл тек Koppi қолданбасындағы бақылауды тоқтатады. Қызмет көрсетушідегі жазылым жойылмайды. Төленген және мерзімі өткен шоттар сақталады."
+          }
+        }
+      }
+    },
+    "Converted totals are estimates based on exchange rates.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Converted totals are estimates based on exchange rates."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пересчитанные суммы приблизительны и зависят от обменных курсов."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Айырбасталған сомалар валюта бағамдарына негізделген болжамдар."
+          }
+        }
+      }
+    },
+    "%@/month · %@/year": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@/month · %@/year"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@/мес. · %@/год"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@/ай · %@/жыл"
+          }
+        }
+      }
+    },
+    "Est. %@/month · %@/year": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Est. %@/month · %@/year"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прим. %@/мес. · %@/год"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шамамен %@/ай · %@/жыл"
+          }
+        }
+      }
+    },
     "Subscriptions": {
       "localizations": {
         "en": {

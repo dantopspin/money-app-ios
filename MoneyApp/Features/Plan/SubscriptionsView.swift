@@ -6,7 +6,7 @@ struct SubscriptionsView: View {
     @State private var editor: SubscriptionEditor?
 
     private var summary: SubscriptionSummary {
-        SubscriptionSummary(bills: store.bills, today: store.startOfToday, currencyCode: store.currencyCode, rates: store.rates)
+        SubscriptionSummary(bills: store.bills, today: store.startOfToday, currencyCode: store.currencyCode, rates: store.rates, calendar: store.calendar)
     }
 
     var body: some View {
@@ -26,6 +26,11 @@ struct SubscriptionsView: View {
                     Text(summary.annual?.formatted(locale: locale) ?? "—")
                         .font(.rowTitle)
                         .foregroundStyle(Palette.ink)
+                    if summary.isEstimate {
+                        Text("Converted totals are estimates based on exchange rates.")
+                            .font(.rowDetail)
+                            .foregroundStyle(Palette.iron)
+                    }
                     if summary.monthly == nil || summary.annual == nil {
                         Text("A total is unavailable until all amounts can be valued.")
                             .font(.rowDetail)
@@ -74,6 +79,7 @@ struct SubscriptionsView: View {
                     .font(.sectionTitle)
                     .accessibilityAddTraits(.isHeader)
             }
+            TabBarPushedListClearance()
         }
         .scrollContentBackground(.hidden)
         .background(Palette.ground)
