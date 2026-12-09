@@ -1,6 +1,116 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Authentication cancelled. Tap Unlock to try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authentication cancelled. Tap Unlock to try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аутентификация отменена. Нажмите «Разблокировать», чтобы повторить."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аутентификация тоқтатылды. Қайталау үшін құлыпты ашыңыз."
+          }
+        }
+      }
+    },
+    "Biometrics are locked. Try again with your device passcode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biometrics are locked. Try again with your device passcode."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Биометрия заблокирована. Повторите попытку с код-паролем устройства."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Биометрия бұғатталған. Құрылғы құпия кодымен қайталаңыз."
+          }
+        }
+      }
+    },
+    "No device passcode is set. Set one in Settings and retry, or permanently erase Koppi's local data.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No device passcode is set. Set one in Settings and retry, or permanently erase Koppi's local data."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код-пароль устройства не установлен. Установите его в настройках и повторите попытку или безвозвратно удалите локальные данные Koppi."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Құрылғының құпия коды орнатылмаған. Баптауларда орнатып қайталаңыз немесе Koppi жергілікті деректерін біржола өшіріңіз."
+          }
+        }
+      }
+    },
+    "Authentication was interrupted. Tap Unlock to try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authentication was interrupted. Tap Unlock to try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аутентификация прервана. Нажмите «Разблокировать», чтобы повторить."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аутентификация үзілді. Қайталау үшін құлыпты ашыңыз."
+          }
+        }
+      }
+    },
+    "Could not erase data. Koppi remains locked.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not erase data. Koppi remains locked."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось удалить данные. Koppi остаётся заблокированным."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Деректер өшірілмеді. Koppi құлыптаулы күйде қалды."
+          }
+        }
+      }
+    },
     "App lock": {
       "localizations": {
         "en": {

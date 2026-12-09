@@ -289,7 +289,7 @@ final class MoneyStore {
     ///
     /// `leavingShare` is for a file that can't be opened: Settings is out of reach
     /// then, so this phone also forgets the shared plan, once the files are gone.
-    func deleteAll(leavingShare: Bool = false, resetOnboarding: Bool = true) throws {
+    func deleteAll(leavingShare: Bool = false, resetOnboarding: Bool = true, appLock: AppLock? = nil) throws {
         guard leavingShare || !sharing.isActive else { throw SharedPlanService.SharingError.leaveBeforeDeleting }
         pendingWrite?.cancel()
         try writer?.delete(sequence: allocateWriteSequence())
@@ -299,9 +299,13 @@ final class MoneyStore {
         isWriteBlocked = false
         lastPersistedRevision = persistenceRevision
         hasUnsyncedWrite = false
+        // The erase is durable at this point. Never clear authentication on failure.
+        if let appLock { appLock.resetAfterErase() }
+        else if self === MoneyStore.shared { AppLock.shared.resetAfterErase() }
         if writer != nil {
             if resetOnboarding {
                 UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
+                if self === MoneyStore.shared { AppLock.shared.updateOnboarding(false); AppRouter.shared.resetForOnboarding() }
             }
             publishWidgetSnapshot()
             Task { await Reminders.forgetFinancialReminders(for: self) }

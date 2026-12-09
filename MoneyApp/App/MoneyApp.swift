@@ -10,6 +10,7 @@ struct MoneyApp: App {
     @State private var purchases = PurchaseManager()
     @State private var appLock = AppLock.shared
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
 
     init() {
         try? Tips.configure([.displayFrequency(.immediate)])
@@ -18,12 +19,13 @@ struct MoneyApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if appLock.isLocked {
+                if hasFinishedOnboarding && appLock.isLocked {
                     AppLockView(lock: appLock)
                 } else {
                     RootView()
                 }
             }
+                .background(LockRootFrameProbe(locked: hasFinishedOnboarding && appLock.isLocked))
                 .environment(appLock)
                 .environment(store)
                 .environment(router)
@@ -54,8 +56,12 @@ struct MoneyApp: App {
                 }
                 .task { await purchases.load() }
                 .task { ScreenshotMode.apply(to: router) }
+                .onChange(of: hasFinishedOnboarding, initial: true) { _, finished in
+                    appLock.updateOnboarding(finished)
+                    if !finished { router.resetForOnboarding() }
+                }
                 .onOpenURL { url in
-                    guard appLock.isLocked, !store.isWriteBlocked else { return }
+                    guard !store.isWriteBlocked else { return }
                     router.open(url)
                 }
                 .tint(Palette.violetText)
@@ -63,7 +69,6 @@ struct MoneyApp: App {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
-                appLock.foreground()
                 router.sceneDidBecomeActive()
                 // A new day means a new daily number, and a payday that passed
                 // while the app was shut means a new cycle.
@@ -90,7 +95,9 @@ struct MoneyApp: App {
                 router.sceneDidEnterBackground()
                 store.save()
                 QuickAction.install(isReady: UserDefaults.standard.bool(forKey: "hasFinishedOnboarding"))
-            default:
+            case .inactive:
+                LockLifecycle.shared.coverInactiveScenes()
+            @unknown default:
                 break
             }
         }

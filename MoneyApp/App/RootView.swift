@@ -55,7 +55,7 @@ struct RootView: View {
         .environment(\.zoomNamespace, zoom)
         // Each sheet grows out of the control that asked for it and shrinks back into it
         // on dismiss, including an interactive swipe down. No source on screen: a plain sheet.
-        .sheet(item: store.isWriteBlocked ? .constant(nil) : $router.sheet, onDismiss: {
+        .sheet(item: store.isWriteBlocked || !hasFinishedOnboarding ? .constant(nil) : $router.sheet, onDismiss: {
             defer { reviewSavedPaymentID = nil }
             guard router.sheet == nil, hasFinishedOnboarding, !store.isWriteBlocked else { return }
             router.reviewSavedPaymentID = reviewSavedPaymentID
@@ -99,10 +99,6 @@ struct RootView: View {
             if !finished {
                 router.resetForOnboarding()
             }
-        }
-        .onOpenURL { url in
-            guard !store.isWriteBlocked else { return }
-            router.open(url)
         }
         .environment(\.hapticsEnabled, hapticsEnabled)
         .preferredColorScheme(appearance.colorScheme)
