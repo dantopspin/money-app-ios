@@ -367,6 +367,8 @@ final class MoneyStore {
     /// Refresh and validate against the live ledger, not a stale editor selection.
     @discardableResult
     func moveGoalMoney(goalID: UUID, otherCardID: Card.ID, amount: Money, withdrawing: Bool) -> Bool {
+        goalMoveProblem = .invalid
+        guard !Task.isCancelled else { return false }
         refreshTransactionClock()
         guard !isWriteBlocked, !sharing.isActive,
               let goal = savingsGoals.first(where: { $0.id == goalID }),

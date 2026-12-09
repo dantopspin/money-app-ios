@@ -182,3 +182,75 @@ extension SavingsGoalTests {
         #expect(foreign.payments.isEmpty)
     }
 }
+
+extension SavingsGoalTests {
+    @Test func cancelledGoalTransferDoesNotWriteOrDuplicate() async throws {
+        let (store, card) = fixture()
+        let daily = try #require(store.cards.first(where: { $0.isSpendable }))
+        let goal = SavingsGoal(cardID: card.id, name: "Trip", target: Money(minorUnits: 5000, currencyCode: "GBP"))
+        #expect(store.saveGoal(goal))
+        let before = store.snapshot
+        let amount = Money(minorUnits: 1000, currencyCode: "GBP")
+        let task = Task { @MainActor in
+            store.moveGoalMoney(goalID: goal.id, otherCardID: daily.id, amount: amount, withdrawing: false)
+        }
+        task.cancel()
+        let accepted = await task.value
+        #expect(!accepted)
+        #expect(store.payments == before.payments)
+        #expect(store.plan == before.plan)
+        #expect(store.moveGoalMoney(goalID: goal.id, otherCardID: daily.id, amount: amount, withdrawing: false))
+        #expect(store.payments.count == before.payments.count + 1)
+    }
+
+    @Test func undoAndRestoreDeletedGoalMove() throws {
+        let (store, card) = fixture()
+        let daily = try #require(store.cards.first(where: { $0.isSpendable }))
+        let goal = SavingsGoal(cardID: card.id, name: "Trip", target: Money(minorUnits: 5000, currencyCode: "GBP"))
+        #expect(store.saveGoal(goal))
+        let amount = Money(minorUnits: 1000, currencyCode: "GBP")
+        #expect(store.moveGoalMoney(goalID: goal.id, otherCardID: daily.id, amount: amount, withdrawing: false))
+        let payment = try #require(store.payments.last)
+        store.delete(payment)
+        #expect(store.balance(of: card).minorUnits == 2500)
+        store.undoLastChange()
+        #expect(store.payments == [payment])
+        #expect(store.balance(of: card).minorUnits == 3500)
+        #expect(store.balance(of: daily).minorUnits == 9000)
+        store.delete(payment)
+        #expect(store.payments.isEmpty)
+        #expect(store.balance(of: card).minorUnits == 2500)
+    }
+
+    @Test func legacyPlanRetainsManualLimitAfterGoalMove() throws {
+        let (store, card) = fixture()
+        var snapshot = store.snapshot
+        snapshot.plan.cycleOpeningCash = nil
+        snapshot.plan.limit = Money(minorUnits: 10000, currencyCode: "GBP")
+        snapshot.plan.setAside = 10000
+        let legacy = MoneyStore(snapshot: snapshot)
+        let daily = try #require(legacy.cards.first(where: { $0.isSpendable }))
+        let goal = SavingsGoal(cardID: card.id, name: "Trip", target: Money(minorUnits: 5000, currencyCode: "GBP"))
+        #expect(legacy.saveGoal(goal))
+        #expect(legacy.moveGoalMoney(goalID: goal.id, otherCardID: daily.id, amount: Money(minorUnits: 1000, currencyCode: "GBP"), withdrawing: false))
+        #expect(legacy.plan.cycleOpeningCash == nil)
+        #expect(legacy.plan.limit == snapshot.plan.limit)
+        #expect((legacy.plan.setAside ?? 0) <= legacy.maxSetAside)
+        #expect(legacy.balance(of: card).minorUnits == 3500)
+    }
+
+    @Test func accumulatedMovementOverflowIsRejectedEvenWithOpeningOffset() throws {
+        let (store, _) = fixture()
+        var snapshot = store.snapshot
+        let source = Card(name: "Daily", currencyCode: "GBP", tint: .ink, openingBalance: 10000)
+        let target = Card(name: "Savings", currencyCode: "GBP", tint: .violet, openingBalance: -10000, isSpendable: false)
+        snapshot.cards = [source, target]
+        snapshot.payments = [Payment(kind: .moneyIn, amount: Money(minorUnits: Int.max - 1, currencyCode: "GBP"), category: .other, cardID: target.id, note: "Existing", date: .now)]
+        let goal = SavingsGoal(cardID: target.id, name: "Large", target: Money(minorUnits: Int.max, currencyCode: "GBP"))
+        snapshot.savingsGoals = [goal]
+        let value = MoneyStore(snapshot: snapshot)
+        let before = value.payments
+        #expect(!value.moveGoalMoney(goalID: goal.id, otherCardID: source.id, amount: Money(minorUnits: 2, currencyCode: "GBP"), withdrawing: false))
+        #expect(value.payments == before)
+    }
+}
