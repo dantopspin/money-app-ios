@@ -19,6 +19,8 @@ struct AppLockTests {
         lock.background()
         #expect(lock.isLocked)
         #expect(!(await lock.setEnabled(false)))
+        #expect(!(await lock.unlock()))
+        lock.foreground()
         #expect(await lock.unlock())
         #expect(await lock.setEnabled(false))
         #expect(!defaults.bool(forKey: AppLock.storageKey))
@@ -48,10 +50,76 @@ struct AppLockTests {
             await withCheckedContinuation { continuation = $0 }
         })
         let task = Task { await lock.unlock() }
-        while continuation == nil { await Task.yield() }
+        for _ in 0..<1_000 {
+            if continuation != nil { break }
+            await Task.yield()
+        }
+        guard let pending = continuation else {
+            task.cancel()
+            Issue.record("Authentication did not start")
+            return
+        }
         lock.background()
-        continuation?.resume(returning: true)
+        pending.resume(returning: true)
         #expect(!(await task.value))
+        #expect(lock.isLocked)
+    }
+}
+
+extension AppLockTests {
+    @Test func repeatedLifecycleAndAuthenticationStress() async {
+        let name = "AppLockStress." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        var accepted = true
+        var attempts = 0
+        let lock = AppLock(defaults: defaults, authenticate: {
+            attempts += 1
+            return accepted
+        })
+        #expect(await lock.setEnabled(true))
+        for cycle in 0..<500 {
+            lock.background()
+            lock.background()
+            #expect(lock.isLocked)
+            let before = attempts
+            #expect(!(await lock.unlock()))
+            await lock.automaticUnlock()
+            #expect(attempts == before)
+            lock.foreground()
+            accepted = cycle.isMultiple(of: 2)
+            await lock.automaticUnlock()
+            await lock.automaticUnlock()
+            #expect(attempts == before + 1)
+            #expect(lock.isLocked == !accepted)
+            if !accepted {
+                accepted = true
+                #expect(await lock.unlock())
+            }
+            #expect(lock.phase == .unlocked)
+            #expect(defaults.bool(forKey: AppLock.storageKey))
+        }
+        accepted = false
+        #expect(!(await lock.setEnabled(false)))
+        #expect(lock.isEnabled)
+        accepted = true
+        #expect(await lock.setEnabled(false))
+        #expect(!lock.isEnabled)
+    }
+
+    @Test func manualAttemptDoesNotTriggerAutomaticRetry() async {
+        let name = "AppLockManual." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(true, forKey: AppLock.storageKey)
+        var attempts = 0
+        let lock = AppLock(defaults: defaults, authenticate: {
+            attempts += 1
+            return false
+        })
+        #expect(!(await lock.unlock()))
+        await lock.automaticUnlock()
+        #expect(attempts == 1)
         #expect(lock.isLocked)
     }
 }

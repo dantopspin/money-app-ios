@@ -24,6 +24,7 @@ final class AppLock {
     var isLocked: Bool { phase == .locked || phase == .unlocking }
     var isBusy: Bool { phase == .enabling || phase == .disabling || phase == .unlocking }
     private(set) var autoAttempted = false
+    private(set) var isForeground = true
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var context: LAContext?
@@ -35,7 +36,12 @@ final class AppLock {
         phase = defaults.bool(forKey: Self.storageKey) ? .locked : .disabled
     }
 
+    func foreground() {
+        isForeground = true
+    }
+
     func background() {
+        isForeground = false
         generation += 1
         context?.invalidate()
         context = nil
@@ -44,19 +50,21 @@ final class AppLock {
     }
 
     func automaticUnlock() async {
-        guard phase == .locked, !autoAttempted else { return }
+        guard isForeground, phase == .locked, !autoAttempted else { return }
         autoAttempted = true
         _ = await unlock()
     }
 
     @discardableResult
     func unlock() async -> Bool {
-        guard phase == .locked else { return false }
+        guard isForeground, phase == .locked else { return false }
+        autoAttempted = true
         return await perform(pending: .unlocking, success: .unlocked, failure: .locked)
     }
 
     @discardableResult
     func setEnabled(_ enabled: Bool) async -> Bool {
+        guard isForeground else { return false }
         if enabled, phase == .disabled {
             return await perform(pending: .enabling, success: .unlocked, failure: .disabled)
         }
@@ -86,7 +94,7 @@ final class AppLock {
                 accepted = false
             }
         }
-        guard ticket == generation else { return false }
+        guard ticket == generation, isForeground else { return false }
         context = nil
         phase = accepted ? success : failure
         if accepted, pending == .enabling || pending == .disabling {

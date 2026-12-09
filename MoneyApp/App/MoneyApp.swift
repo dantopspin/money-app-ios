@@ -54,11 +54,16 @@ struct MoneyApp: App {
                 }
                 .task { await purchases.load() }
                 .task { ScreenshotMode.apply(to: router) }
+                .onOpenURL { url in
+                    guard appLock.isLocked, !store.isWriteBlocked else { return }
+                    router.open(url)
+                }
                 .tint(Palette.violetText)
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
+                appLock.foreground()
                 router.sceneDidBecomeActive()
                 // A new day means a new daily number, and a payday that passed
                 // while the app was shut means a new cycle.
@@ -76,6 +81,12 @@ struct MoneyApp: App {
                 }
             case .background:
                 appLock.background()
+                if appLock.isLocked {
+                    router.sheet = nil
+                    router.todayDestination = nil
+                    router.isAddMenuOpen = false
+                    router.isTouring = false
+                }
                 router.sceneDidEnterBackground()
                 store.save()
                 QuickAction.install(isReady: UserDefaults.standard.bool(forKey: "hasFinishedOnboarding"))

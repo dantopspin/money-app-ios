@@ -4,6 +4,7 @@ struct AppLockView: View {
     let lock: AppLock
     @Environment(\.scenePhase) private var scenePhase
     @State private var failed = false
+    @AppStorage(Appearance.storageKey) private var appearance: Appearance = .auto
 
     var body: some View {
         ScrollView {
@@ -36,9 +37,11 @@ struct AppLockView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.ground.ignoresSafeArea())
         .foregroundStyle(Palette.ink)
-        .onChange(of: scenePhase, initial: true) { _, phase in
-            guard phase == .active else { return }
-            Task { await lock.automaticUnlock() }
+        .preferredColorScheme(appearance.colorScheme)
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            lock.foreground()
+            await lock.automaticUnlock()
         }
     }
 }

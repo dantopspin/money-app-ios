@@ -6,7 +6,7 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
     private var privacyCovers: [UIView] = []
 
     func sceneWillResignActive(_ scene: UIScene) {
-        guard AppLock.shared.isEnabled, let windowScene = scene as? UIWindowScene else { return }
+        guard (AppLock.shared.isEnabled || AppLock.shared.isBusy), let windowScene = scene as? UIWindowScene else { return }
         clearPrivacyCovers()
         for window in windowScene.windows where !window.isHidden {
             let cover = UIView(frame: window.bounds)
@@ -18,11 +18,18 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
+        AppLock.shared.foreground()
         clearPrivacyCovers()
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
         AppLock.shared.background()
+        if AppLock.shared.isLocked {
+            AppRouter.shared.sheet = nil
+            AppRouter.shared.todayDestination = nil
+            AppRouter.shared.isAddMenuOpen = false
+            AppRouter.shared.isTouring = false
+        }
     }
 
     private func clearPrivacyCovers() {

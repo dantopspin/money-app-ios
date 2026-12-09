@@ -18,7 +18,7 @@ struct AppLockSettingsSection: View {
             }
             .disabled(lock.isBusy)
         } header: {
-            Text("Security")
+            SettingsHeader("Security")
         } footer: {
             Text("Require Face ID, Touch ID or your device passcode when opening Koppi. Widgets and Shortcuts are not locked.")
             if failed {
