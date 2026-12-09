@@ -94,7 +94,8 @@ extension MoneyStore {
 
         let amount = receivedAmount ?? income.amount
         let date = receivedDate ?? now
-        guard amount.minorUnits > 0, amount.currencyCode == card.currencyCode else { return false }
+        guard amount.minorUnits > 0, amount.currencyCode == card.currencyCode,
+              date <= now else { return false }
 
         // Prevent duplicate confirmation for the same scheduled occurrence.
         if let lastConfirmed = income.lastConfirmedDate,
@@ -115,6 +116,7 @@ extension MoneyStore {
         let priorIncomes = recurringIncomes
         let priorPayments = payments
         let priorPlan = plan
+        let priorBills = bills
 
         payments.append(withPlanAmount(payment))
         recurringIncomes[index].lastConfirmedDate = income.nextExpectedDate
@@ -131,6 +133,7 @@ extension MoneyStore {
             recurringIncomes = priorIncomes
             payments = priorPayments
             plan = priorPlan
+            bills = priorBills
             persist(syncShared: false)
             return false
         }

@@ -93,6 +93,29 @@ struct RoadmapBatch1Tests {
         #expect(failing.plan == plan)
     }
 
+    @Test func futureReceiptDateDoesNotAdvanceRecurringIncome() {
+        let main = Card(name: "Main", currencyCode: "GBP", tint: .violet, openingBalance: 100_000)
+        let store = makeStore(cards: [main])
+        let income = RecurringIncome(name: "Salary", amount: gbp(20_000), cardID: main.id, repeats: .monthly, nextExpectedDate: now)
+        #expect(store.saveRecurringIncome(income))
+        #expect(!store.confirmRecurringIncome(id: income.id, expectedDate: now, receivedDate: now.addingTimeInterval(86_400)))
+        #expect(store.payments.isEmpty)
+        #expect(store.recurringIncomes.first?.nextExpectedDate == now)
+        #expect(store.recurringIncomes.first?.lastConfirmedDate == nil)
+    }
+
+    @Test func payoffPresetExcludesArchivedSourceAndDestination() {
+        var oldSource = Card(name: "Old source", currencyCode: "GBP", tint: .violet, openingBalance: 20_000)
+        oldSource.isArchived = true
+        var oldDebt = Card(name: "Old debt", currencyCode: "GBP", tint: .ink, openingBalance: -10_000, isSpendable: false)
+        oldDebt.isArchived = true
+        let source = Card(name: "Main", currencyCode: "GBP", tint: .violet, openingBalance: 40_000)
+        let debt = Card(name: "Debt", currencyCode: "GBP", tint: .ink, openingBalance: -5_000, isSpendable: false)
+        let store = makeStore(cards: [oldSource, oldDebt, source, debt])
+        #expect(store.creditCardPayoffPreset?.source.id == source.id)
+        #expect(store.creditCardPayoffPreset?.destination.id == debt.id)
+    }
+
     // MARK: B. Account archiving
 
     @Test func archivingPreservesHistoryAndExcludesFromSelection() {

@@ -111,6 +111,25 @@ struct RoadmapBatch2Tests {
         #expect(PendingWidgetQuickAdd.loadQueue(in: queueDir).isEmpty)
     }
 
+    @Test func staleWidgetRequestsRemainQueuedWithoutRecordingDifferentExpense() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let queue = folder.appending(path: "QuickAddQueue", directoryHint: .isDirectory)
+        let original = FavoritePayment(note: "Coffee", amount: gbp(450), category: .eatingOut)
+        let edited = FavoritePayment(id: original.id, note: "Coffee", amount: gbp(900), category: .eatingOut)
+        let request = PendingWidgetQuickAdd(id: UUID(), presetID: original.id, title: original.note, amountMinorUnits: 450, currencyCode: "GBP", categoryRaw: original.category.rawValue, requestedAt: now)
+        let deleted = PendingWidgetQuickAdd(id: UUID(), presetID: UUID(), title: "Deleted", amountMinorUnits: 100, currencyCode: "GBP", categoryRaw: original.category.rawValue, requestedAt: now)
+        #expect(PendingWidgetQuickAdd.enqueue(request, in: queue))
+        #expect(PendingWidgetQuickAdd.enqueue(deleted, in: queue))
+        let daily = Card(name: "Main", currencyCode: "GBP", tint: .violet, openingBalance: 50_000)
+        let plan = SpendingPlan(limit: gbp(50_000), start: now, end: now.addingTimeInterval(14 * 86_400), cycleOpeningCash: 50_000)
+        let store = MoneyStore(snapshot: MoneySnapshot(cards: [daily], payments: [], bills: [], plan: plan, checkItems: [], favoritePayments: [edited]), now: now)
+        #expect(store.drainPendingWidgetQuickAdds(in: queue, isBiometricLocked: false) == 0)
+        #expect(store.payments.isEmpty)
+        #expect(Set(PendingWidgetQuickAdd.loadQueue(in: queue).map(\.id)) == Set([request.id, deleted.id]))
+    }
+
     @Test func crashSafeEraseRemovesAncillaryStores() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

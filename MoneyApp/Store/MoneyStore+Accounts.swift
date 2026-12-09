@@ -74,8 +74,8 @@ extension MoneyStore {
 
     /// Until card types exist, a negative tracked account is the payoff candidate.
     var creditCardPayoffPreset: (source: Card, destination: Card)? {
-        guard let destination = cards.first(where: { !$0.isSpendable && balance(of: $0).isNegative }),
-              let source = cards.first(where: { $0.isSpendable && $0.id != destination.id }) else { return nil }
+        guard let destination = activeCards.first(where: { !$0.isSpendable && balance(of: $0).isNegative }),
+              let source = activeCards.first(where: { $0.isSpendable && $0.id != destination.id }) else { return nil }
         return (source, destination)
     }
 

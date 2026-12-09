@@ -332,6 +332,7 @@ struct TodayView: View {
     /// A payment that just landed on today, while its Undo is offered: the stack
     /// dips the card it came from and shows the amount on it.
     private var impact: StackImpact? {
+        guard !maskBalances else { return nil }
         let payment: Payment
         switch store.lastChange {
         case .saved(let saved)?, .quickLogged(let saved)?: payment = saved
