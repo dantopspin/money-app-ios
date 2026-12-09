@@ -114,10 +114,10 @@ extension SubscriptionSummaryTests {
         encoder.outputFormatting = [.sortedKeys]
         let data = try encoder.encode(snapshot)
         let decoded = try JSONDecoder().decode(MoneySnapshot.self, from: data)
-        #expect(decoded.version == 11)
+        #expect(decoded.version == MoneySnapshot.currentVersion)
         #expect(try encoder.encode(decoded) == data)
         var json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        for version in [0, 7, 8, 9, 10] {
+        for version in [0, 7, 8, 9, 10, 11] {
             if version == 0 { json.removeValue(forKey: "version") } else { json["version"] = version }
             for marker in [true, false] {
                 var bills = try #require(json["bills"] as? [[String: Any]])
@@ -139,14 +139,15 @@ extension SubscriptionSummaryTests {
             return
         }
         #expect(recovered.bills == snapshot.bills)
-        json["version"] = 12
+        let futureVersion = MoneySnapshot.currentVersion + 1
+        json["version"] = futureVersion
         let newer = try JSONSerialization.data(withJSONObject: json)
         try newer.write(to: folder.appending(path: "money.json"))
         guard case .tooNew(let version) = MoneySnapshot.load(from: folder) else {
             Issue.record("Newer file was not refused")
             return
         }
-        #expect(version == 12)
+        #expect(version == futureVersion)
         #expect(try Data(contentsOf: folder.appending(path: "money.json")) == newer)
     }
 }

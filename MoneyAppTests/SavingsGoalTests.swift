@@ -106,7 +106,7 @@ extension SavingsGoalTests {
         let original = try encoder.encode(store.snapshot)
         let current = try JSONDecoder().decode(MoneySnapshot.self, from: original)
         #expect(try encoder.encode(current) == original)
-        #expect(current.version == 9)
+        #expect(current.version == MoneySnapshot.currentVersion)
         var json = try #require(JSONSerialization.jsonObject(with: original) as? [String: Any])
         json.removeValue(forKey: "savingsGoals")
         for version in [0, 7, 8] {
@@ -127,14 +127,15 @@ extension SavingsGoalTests {
             return
         }
         #expect(try encoder.encode(recovered) == original)
-        json["version"] = 10
+        let futureVersion = MoneySnapshot.currentVersion + 1
+        json["version"] = futureVersion
         let newer = try JSONSerialization.data(withJSONObject: json)
         try newer.write(to: folder.appending(path: "money.json"))
         guard case .tooNew(let version) = MoneySnapshot.load(from: folder) else {
             Issue.record("Newer snapshot was not refused")
             return
         }
-        #expect(version == 10)
+        #expect(version == futureVersion)
         #expect(try Data(contentsOf: folder.appending(path: "money.json")) == newer)
     }
 
