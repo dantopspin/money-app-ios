@@ -34,6 +34,8 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
     var seriesClosed: Bool?
     /// Explicit opt-in; ordinary and legacy bills remain ordinary bills.
     var isSubscription: Bool?
+    /// Stable identity across prospective schedule edits. Nil for legacy records.
+    var subscriptionLineageID: UUID?
 
     init(
         id: UUID = UUID(),
@@ -76,4 +78,5 @@ struct Bill: Identifiable, Hashable, Codable, Sendable {
 
     var isPaid: Bool { paidOn != nil }
     var recurringID: UUID { seriesID ?? id }
+    var subscriptionIdentity: UUID { subscriptionLineageID ?? recurringID }
 }

@@ -400,6 +400,9 @@ extension MoneyStore {
             replacement.occurrenceIndex = edited.occurrenceIndex
         }
         let paidDays = Set(prior.filter { $0.recurringID == series && $0.isPaid }.map { calendar.startOfDay(for: $0.dueDate) })
+        if old.isSubscription == true, replacement.isSubscription == true {
+            replacement.subscriptionLineageID = old.subscriptionIdentity
+        }
         replacement.seriesID = replacement.recurringID
         replacement.scheduleAnchor = replacement.scheduleAnchor ?? replacement.dueDate
         replacement.occurrenceIndex = replacement.occurrenceIndex ?? 0

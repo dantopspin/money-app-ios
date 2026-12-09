@@ -143,10 +143,10 @@ struct FinancialCorrectnessTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         try value.snapshot.save(in: folder)
         guard case .loaded(let restored) = MoneySnapshot.load(from: folder) else {
-            Issue.record("Version 10 snapshot failed to reload")
+            Issue.record("Version 11 snapshot failed to reload")
             return
         }
-        #expect(restored.version == 10)
+        #expect(restored.version == 11)
         #expect(restored.cards == value.cards)
         #expect(restored.plan == value.plan)
         let payment = Payment(amount: gbp(500), category: .groceries, cardID: bank.id, date: now)

@@ -11,6 +11,7 @@ struct SubscriptionsView: View {
 
     var body: some View {
         let summary = summary
+        let priceChanges = SubscriptionPriceChange.changes(for: summary.active, history: store.bills)
         List {
             Section {
                 VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
@@ -62,6 +63,14 @@ struct SubscriptionsView: View {
                                     .font(.rowDetail).foregroundStyle(Palette.iron)
                                 Text(bill.repeats.title).font(.rowDetail).foregroundStyle(Palette.iron)
                                 Text(bill.amount.formatted(locale: locale)).font(.rowTitle).foregroundStyle(Palette.ink)
+                                if let change = priceChanges[bill.subscriptionIdentity] {
+                                    Text(change.increased ? LocalizedStringKey("Renewal price increased") : LocalizedStringKey("Renewal price decreased"))
+                                        .font(.rowDetail)
+                                        .foregroundStyle(change.increased ? Palette.careText : Palette.ok)
+                                    Text("Previous paid bill: \(change.previous.formatted(locale: locale))")
+                                        .font(.rowDetail)
+                                        .foregroundStyle(Palette.iron)
+                                }
                             }
                             Spacer(minLength: 0)
                             Image.app("chevron.right")
