@@ -1,7 +1,35 @@
+import SwiftUI
 import UIKit
 
 /// Hands Home Screen quick actions to the router.
 final class SceneDelegate: NSObject, UIWindowSceneDelegate {
+    private var privacyCovers: [UIView] = []
+
+    func sceneWillResignActive(_ scene: UIScene) {
+        guard AppLock.shared.isEnabled, let windowScene = scene as? UIWindowScene else { return }
+        clearPrivacyCovers()
+        for window in windowScene.windows where !window.isHidden {
+            let cover = UIView(frame: window.bounds)
+            cover.backgroundColor = UIColor(Palette.ground) // design-lint: ignore (bridge existing Palette token to UIKit)
+            cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            window.addSubview(cover)
+            privacyCovers.append(cover)
+        }
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        clearPrivacyCovers()
+    }
+
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        AppLock.shared.background()
+    }
+
+    private func clearPrivacyCovers() {
+        privacyCovers.forEach { $0.removeFromSuperview() }
+        privacyCovers.removeAll()
+    }
+
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         if let item = connectionOptions.shortcutItem {
             perform(item)

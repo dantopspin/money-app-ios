@@ -8,6 +8,7 @@ struct MoneyApp: App {
     @State private var store = MoneyStore.shared
     @State private var router = AppRouter.shared
     @State private var purchases = PurchaseManager()
+    @State private var appLock = AppLock.shared
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -16,7 +17,14 @@ struct MoneyApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            Group {
+                if appLock.isLocked {
+                    AppLockView(lock: appLock)
+                } else {
+                    RootView()
+                }
+            }
+                .environment(appLock)
                 .environment(store)
                 .environment(router)
                 .environment(purchases)
@@ -67,6 +75,7 @@ struct MoneyApp: App {
                     }
                 }
             case .background:
+                appLock.background()
                 router.sceneDidEnterBackground()
                 store.save()
                 QuickAction.install(isReady: UserDefaults.standard.bool(forKey: "hasFinishedOnboarding"))
