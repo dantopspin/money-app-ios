@@ -14,6 +14,7 @@ struct FinancialRecapsView: View {
         }
     }
 
+    @ViewBuilder
     private var unmaskedContent: some View {
         let calendar = store.calendar
         let end = calendar.date(byAdding: .day, value: 1, to: store.startOfToday) ?? store.now
@@ -21,6 +22,14 @@ struct FinancialRecapsView: View {
         let previousStart = calendar.date(byAdding: .day, value: weekly ? -7 : -30, to: start) ?? start
         let current = EverydayInsights.totals(store.payments, in: DateInterval(start: start, end: end), currency: store.currencyCode)
         let previous = EverydayInsights.totals(store.payments, in: DateInterval(start: previousStart, end: start), currency: store.currencyCode)
+        let anomalies = SpendingAnomalyDetector.detect(
+            payments: store.payments,
+            bills: store.bills,
+            plan: store.plan,
+            allowance: store.allowance,
+            now: store.now,
+            calendar: calendar
+        )
         List {
             Section {
                 Picker("Period", selection: $weekly) {
@@ -56,6 +65,13 @@ struct FinancialRecapsView: View {
                     }
                 } header: { Text("Top spending category") }
             }
+            if !anomalies.isEmpty {
+                Section {
+                    ForEach(anomalies) { insight in
+                        insightRow(insight)
+                    }
+                } header: { Text("Spending insights") }
+            }
             TabBarPushedListClearance()
         }
         .listStyle(.insetGrouped)
@@ -74,5 +90,76 @@ struct FinancialRecapsView: View {
             VStack(alignment: .leading) { Text(label); Text(formatted(units)).monospacedDigit() }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func insightRow(_ insight: SpendingAnomalyDetector.Insight) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image.app(insight.systemImage)
+                .foregroundStyle(insight.severity == .warning ? Palette.over : Palette.careText)
+                .frame(width: 28, height: 28)
+                .background(
+                    (insight.severity == .warning ? Palette.over : Palette.care).opacity(0.14),
+                    in: .rect(cornerRadius: Metrics.chipRadius)
+                )
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(insightTitle(insight))
+                    .font(.rowTitle)
+                    .foregroundStyle(Palette.ink)
+                Text(insightDetail(insight))
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.iron)
+                    .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func insightTitle(_ insight: SpendingAnomalyDetector.Insight) -> String {
+        switch insight.kind {
+        case .unsustainablePace:
+            String(localized: "Spending pace is above plan")
+        case .unusualExpense:
+            if let cat = insight.category {
+                String(localized: "Unusual \(store.categoryName(cat)) expense")
+            } else {
+                String(localized: "Unusual expense")
+            }
+        case .categorySpike:
+            if let cat = insight.category {
+                String(localized: "\(store.categoryName(cat)) spending spike")
+            } else {
+                String(localized: "Category spending spike")
+            }
+        case .categoryDrift:
+            if let cat = insight.category {
+                String(localized: "\(store.categoryName(cat)) trending up")
+            } else {
+                String(localized: "Category trending up")
+            }
+        }
+    }
+
+    private func insightDetail(_ insight: SpendingAnomalyDetector.Insight) -> String {
+        switch insight.kind {
+        case .unsustainablePace:
+            let pace = formatted(insight.primaryAmount ?? 0)
+            let days = insight.projectedShortfallDays ?? 1
+            return String(localized: "Averaging \(pace)/day this cycle. At this pace, allowance may run short about ^[\(days) day](inflect: true) before payday.")
+        case .unusualExpense:
+            let amount = formatted(insight.primaryAmount ?? 0)
+            let median = formatted(insight.baselineAmount ?? 0)
+            return String(localized: "\(amount) is well above your typical \(median) in this category.")
+        case .categorySpike:
+            let pct = insight.percentChange ?? 0
+            let current = formatted(insight.primaryAmount ?? 0)
+            return String(localized: "Up \(pct)% over the last 30 days (\(current) total).")
+        case .categoryDrift:
+            let pct = insight.percentChange ?? 0
+            return String(localized: "Increased for 3 consecutive 30-day periods (up \(pct)%).")
+        }
     }
 }

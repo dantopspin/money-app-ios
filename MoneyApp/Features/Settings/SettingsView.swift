@@ -18,6 +18,7 @@ struct SettingsView: View {
     @State private var sheet: SettingsSheet?
     @State private var isRefreshingRates = false
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .auto
+    @AppStorage(AppLanguage.storageKey) private var appLanguage: AppLanguage = .system
     @Environment(\.openURL) private var openURL
     @Environment(PurchaseManager.self) private var purchases
     @Environment(AppLock.self) private var appLock: AppLock?
@@ -263,9 +264,20 @@ struct SettingsView: View {
                     Label { Text("Haptics") } icon: { Image.app("waveform.path") }
                         .labelStyle(.settingsRow)
                 }
+                Picker(selection: $appLanguage) {
+                    ForEach(AppLanguage.allCases) { option in
+                        Text(option.title).tag(option)
+                    }
+                } label: {
+                    Label { Text("Language") } icon: { Image.app("globe") }
+                        .labelStyle(.settingsRow)
+                }
+                .frame(minHeight: Metrics.minTapTarget)
                 VoiceLanguagePicker()
             } header: {
                 SettingsHeader("Preferences")
+            } footer: {
+                Text("App language does not change your currency or regional number format. Widgets and Siri shortcuts follow the system language in iOS Settings.")
             }
 
             Section {

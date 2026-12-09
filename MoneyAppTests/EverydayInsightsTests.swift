@@ -23,7 +23,7 @@ struct EverydayInsightsTests {
         let month = try #require(calendar.dateInterval(of: .month, for: date))
         let days = EverydayInsights.monthDays(month, calendar: calendar)
         #expect(days.compactMap { $0 }.count == 29)
-        #expect(days.first == nil)
+        #expect(days.first == .some(nil))
         #expect(days.count == 30)
     }
 }

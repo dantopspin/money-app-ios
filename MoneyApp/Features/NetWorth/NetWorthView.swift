@@ -26,6 +26,7 @@ struct NetWorthView: View {
         }
     }
 
+    @ViewBuilder
     private var unmaskedContent: some View {
         let worth = store.netWorth
 

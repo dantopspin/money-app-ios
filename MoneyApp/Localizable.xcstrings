@@ -1,732 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "Balances hidden": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Balances hidden"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Баланс скрыт"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Баланс жасырылған"
-          }
-        }
-      }
-    },
-    "Reveal amounts to view this financial detail.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reveal amounts to view this financial detail."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Покажите суммы, чтобы просмотреть финансовые сведения."
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Қаржылық мәліметтерді көру үшін сомаларды көрсетіңіз."
-          }
-        }
-      }
-    },
-    "Tags & trip budgets": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tags & trip budgets"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Метки и бюджеты поездок"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Белгілер және сапар бюджеттері"
-          }
-        }
-      }
-    },
-    "Add tag or trip": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add tag or trip"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавить метку или поездку"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Белгі немесе сапар қосу"
-          }
-        }
-      }
-    },
-    "Group existing expenses without moving money or changing your daily allowance. A payment can belong to several groups.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Group existing expenses without moving money or changing your daily allowance. A payment can belong to several groups."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Объединяйте расходы без перемещения денег и изменения дневного лимита. Платёж может входить в несколько групп."
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ақша аудармай және күндік лимитті өзгертпей шығыстарды топтастырыңыз. Төлем бірнеше топқа кіре алады."
-          }
-        }
-      }
-    },
-    "Optional spending limit": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Optional spending limit"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Лимит расходов (необязательно)"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Шығыс лимиті (міндетті емес)"
-          }
-        }
-      }
-    },
-    "Search payments": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search payments"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Поиск платежей"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Төлемдерді іздеу"
-          }
-        }
-      }
-    },
-    "Choose expenses": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose expenses"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выберите расходы"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Шығыстарды таңдаңыз"
-          }
-        }
-      }
-    },
-    "Over budget": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Over budget"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сверх бюджета"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Бюджеттен артық"
-          }
-        }
-      }
-    },
-    "Remaining": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remaining"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Остаток"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Қалғаны"
-          }
-        }
-      }
-    },
-    "Recurring suggestions": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recurring suggestions"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Предложения повторных платежей"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Қайталанатын төлем ұсыныстары"
-          }
-        }
-      }
-    },
-    "No recurring patterns found yet.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No recurring patterns found yet."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Повторяющиеся платежи пока не найдены."
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Қайталанатын төлемдер әлі табылмады."
-          }
-        }
-      }
-    },
-    "Suggestions use repeated recorded expenses. Review the next due date before saving a new bill. Past payments stay unchanged.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suggestions use repeated recorded expenses. Review the next due date before saving a new bill. Past payments stay unchanged."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Предложения основаны на повторяющихся расходах. Проверьте дату следующего платежа перед сохранением. Прошлые операции не изменятся."
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ұсыныстар қайталанатын тіркелген шығыстарға негізделген. Жаңа шотты сақтамас бұрын келесі төлем күнін тексеріңіз. Бұрынғы төлемдер өзгермейді."
-          }
-        }
-      }
-    },
-    "Transaction rules": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transaction rules"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Правила операций"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Операция ережелері"
-          }
-        }
-      }
-    },
-    "Add rule": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add rule"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавить правило"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ереже қосу"
-          }
-        }
-      }
-    },
-    "Merchant or note": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Merchant or note"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Магазин или заметка"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Дүкен немесе жазба"
-          }
-        }
-      }
-    },
-    "Rules suggest a category when a new payment has the same note. Your manual choice always wins.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rules suggest a category when a new payment has the same note. Your manual choice always wins."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Правила предлагают категорию для новой операции с такой же заметкой. Ваш выбор всегда важнее."
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ережелер жазбасы бірдей жаңа операцияға санат ұсынады. Қолмен таңдауыңыз әрқашан басым."
-          }
-        }
-      }
-    },
-    "Spending calendar": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spending calendar"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Календарь расходов"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Шығыс күнтізбесі"
-          }
-        }
-      }
-    },
-    "Financial recaps": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Financial recaps"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Финансовые итоги"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Қаржылық қорытынды"
-          }
-        }
-      }
-    },
-    "More history views": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "More history views"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Другие виды истории"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Тарихтың басқа көріністері"
-          }
-        }
-      }
-    },
-    "Daily totals include recorded spending only. Dots mark unpaid bills; payday marks the current cycle end.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Daily totals include recorded spending only. Dots mark unpaid bills; payday marks the current cycle end."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Итоги учитывают только записанные расходы. Точки отмечают неоплаченные счета, день зарплаты — конец цикла."
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Күндік сомаға тек тіркелген шығыстар кіреді. Нүктелер төленбеген шоттарды, жалақы күні циклдің аяқталуын көрсетеді."
-          }
-        }
-      }
-    },
-    "Incomplete totals": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Incomplete totals"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Неполные итоги"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Толық емес қорытынды"
-          }
-        }
-      }
-    },
-    "Last 30 days": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last 30 days"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Последние 30 дней"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Соңғы 30 күн"
-          }
-        }
-      }
-    },
-    "Net cash flow": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Net cash flow"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Чистый денежный поток"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Таза ақша ағыны"
-          }
-        }
-      }
-    },
-    "Recorded activity": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recorded activity"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Записанные операции"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Тіркелген операциялар"
-          }
-        }
-      }
-    },
-    "Comparison unavailable: some exchange rates are missing.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comparison unavailable: some exchange rates are missing."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сравнение недоступно: отсутствуют некоторые курсы валют."
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Салыстыру қолжетімсіз: кейбір валюта бағамдары жоқ."
-          }
-        }
-      }
-    },
-    "Not enough history for a comparison.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not enough history for a comparison."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Недостаточно истории для сравнения."
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Салыстыру үшін тарих жеткіліксіз."
-          }
-        }
-      }
-    },
-    "Previous period spending": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Previous period spending"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Расходы прошлого периода"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Өткен кезеңнің шығысы"
-          }
-        }
-      }
-    },
-    "Spending increased by": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spending increased by"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Расходы выросли на"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Шығыс өсті"
-          }
-        }
-      }
-    },
-    "Spending decreased by": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spending decreased by"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Расходы снизились на"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Шығыс азайды"
-          }
-        }
-      }
-    },
-    "Spending is unchanged.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spending is unchanged."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Расходы не изменились."
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Шығыс өзгермеді."
-          }
-        }
-      }
-    },
-    "Compared with previous period": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compared with previous period"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сравнение с прошлым периодом"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Өткен кезеңмен салыстыру"
-          }
-        }
-      }
-    },
-    "Top spending category": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Top spending category"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Главная категория расходов"
-          }
-        },
-        "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ең көп шығыс санаты"
-          }
-        }
-      }
-    },
     "%@ a day": {
       "localizations": {
         "en": {
@@ -1746,6 +1020,28 @@
         }
       }
     },
+    "Add rule": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add rule"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить правило"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ереже қосу"
+          }
+        }
+      }
+    },
     "Add savings goal": {
       "localizations": {
         "en": {
@@ -1786,6 +1082,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Жазылым қосу"
+          }
+        }
+      }
+    },
+    "Add tag or trip": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add tag or trip"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить метку или поездку"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Белгі немесе сапар қосу"
           }
         }
       }
@@ -2073,6 +1391,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Басқа күн…"
+          }
+        }
+      }
+    },
+    "App language": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App language"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Язык приложения"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қолданба тілі"
+          }
+        }
+      }
+    },
+    "App language does not change your currency or regional number format. Widgets and Siri shortcuts follow the system language in iOS Settings.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App language does not change your currency or regional number format. Widgets and Siri shortcuts follow the system language in iOS Settings."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Язык приложения не меняет валюту и региональный формат чисел. Виджеты и команды Siri используют язык из настроек iOS."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қолданба тілі валюта мен сандар пішімін өзгертпейді. Виджеттер мен Siri пәрмендері iOS баптауларындағы тілді пайдаланады."
           }
         }
       }
@@ -2560,6 +1922,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ағымдағы қалдық"
+          }
+        }
+      }
+    },
+    "Balances hidden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balances hidden"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Баланс скрыт"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Баланс жасырылған"
           }
         }
       }
@@ -3291,6 +2675,50 @@
         }
       }
     },
+    "Category spending spike": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Category spending spike"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скачок трат в категории"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Санаттағы шығын өсімі"
+          }
+        }
+      }
+    },
+    "Category trending up": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Category trending up"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рост трат в категории"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Санаттағы шығын үрдісі"
+          }
+        }
+      }
+    },
     "Change bills": {
       "localizations": {
         "en": {
@@ -3623,6 +3051,28 @@
         }
       }
     },
+    "Choose expenses": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose expenses"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите расходы"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шығыстарды таңдаңыз"
+          }
+        }
+      }
+    },
     "Clear filters": {
       "localizations": {
         "en": {
@@ -3685,6 +3135,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "Түс"
+          }
+        }
+      }
+    },
+    "Compared with previous period": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compared with previous period"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сравнение с прошлым периодом"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Өткен кезеңмен салыстыру"
+          }
+        }
+      }
+    },
+    "Comparison unavailable: some exchange rates are missing.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comparison unavailable: some exchange rates are missing."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сравнение недоступно: отсутствуют некоторые курсы валют."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Салыстыру қолжетімсіз: кейбір валюта бағамдары жоқ."
           }
         }
       }
@@ -4262,6 +3756,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Күнделікті шығыстар"
+          }
+        }
+      }
+    },
+    "Daily totals include recorded spending only. Dots mark unpaid bills; payday marks the current cycle end.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily totals include recorded spending only. Dots mark unpaid bills; payday marks the current cycle end."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Итоги учитывают только записанные расходы. Точки отмечают неоплаченные счета, день зарплаты — конец цикла."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Күндік сомаға тек тіркелген шығыстар кіреді. Нүктелер төленбеген шоттарды, жалақы күні циклдің аяқталуын көрсетеді."
           }
         }
       }
@@ -4879,6 +4395,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Қолдау қызметіне хат жазу"
+          }
+        }
+      }
+    },
+    "English": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "English"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "English"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "English"
           }
         }
       }
@@ -5502,6 +5040,28 @@
         }
       }
     },
+    "Financial recaps": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Financial recaps"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Финансовые итоги"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қаржылық қорытынды"
+          }
+        }
+      }
+    },
     "Financial records are retained locally until you delete them. Settings → Delete all data removes the app's saved financial records and recovery copies, subject to successful completion. Separately exported files, device backups, Apple purchase records and copies outside the app are not deleted by this action. Deleting data or uninstalling does not cancel a subscription.": {
       "extractionState": "manual",
       "localizations": {
@@ -5521,6 +5081,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Қаржылық жазбалар сіз оларды жойғанға дейін жергілікті сақталады. «Баптаулар → Барлық деректерді жою» әрекеті сәтті аяқталса, қолданбадағы сақталған қаржылық жазбалар мен қалпына келтіру көшірмелері жойылады. Бөлек экспортталған файлдар, құрылғының сақтық көшірмелері, Apple сатып алу жазбалары және қолданбадан тыс көшірмелер жойылмайды. Деректерді немесе қолданбаны жою жазылымды тоқтатпайды."
+          }
+        }
+      }
+    },
+    "Follow System": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow System"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Как в системе"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жүйе бойынша"
           }
         }
       }
@@ -5875,6 +5457,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Жасыл"
+          }
+        }
+      }
+    },
+    "Group existing expenses without moving money or changing your daily allowance. A payment can belong to several groups.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group existing expenses without moving money or changing your daily allowance. A payment can belong to several groups."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объединяйте расходы без перемещения денег и изменения дневного лимита. Платёж может входить в несколько групп."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ақша аудармай және күндік лимитті өзгертпей шығыстарды топтастырыңыз. Төлем бірнеше топқа кіре алады."
           }
         }
       }
@@ -6366,6 +5970,28 @@
         }
       }
     },
+    "Incomplete totals": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incomplete totals"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неполные итоги"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Толық емес қорытынды"
+          }
+        }
+      }
+    },
     "Internet": {
       "localizations": {
         "en": {
@@ -6747,6 +6373,50 @@
         }
       }
     },
+    "Language": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Язык"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тіл"
+          }
+        }
+      }
+    },
+    "Last 30 days": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last 30 days"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последние 30 дней"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Соңғы 30 күн"
+          }
+        }
+      }
+    },
     "Last 4 digits (optional)": {
       "localizations": {
         "en": {
@@ -6765,6 +6435,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Соңғы 4 сан (міндетті емес)"
+          }
+        }
+      }
+    },
+    "Last week": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last week"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На прошлой неделе"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Өткен аптада"
           }
         }
       }
@@ -7253,6 +6945,28 @@
         }
       }
     },
+    "Merchant or note": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merchant or note"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Магазин или заметка"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дүкен немесе жазба"
+          }
+        }
+      }
+    },
     "Message text": {
       "localizations": {
         "en": {
@@ -7429,6 +7143,28 @@
         }
       }
     },
+    "More history views": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More history views"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другие виды истории"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тарихтың басқа көріністері"
+          }
+        }
+      }
+    },
     "More soon": {
       "localizations": {
         "en": {
@@ -7557,6 +7293,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Атауы, мысалы Қолма-қол ақша"
+          }
+        }
+      }
+    },
+    "Net cash flow": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Net cash flow"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чистый денежный поток"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Таза ақша ағыны"
           }
         }
       }
@@ -8023,6 +7781,28 @@
         }
       }
     },
+    "No recurring patterns found yet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recurring patterns found yet."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторяющиеся платежи пока не найдены."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қайталанатын төлемдер әлі табылмады."
+          }
+        }
+      }
+    },
     "No spending data yet": {
       "localizations": {
         "en": {
@@ -8107,6 +7887,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Жоқ"
+          }
+        }
+      }
+    },
+    "Not enough history for a comparison.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not enough history for a comparison."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Недостаточно истории для сравнения."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Салыстыру үшін тарих жеткіліксіз."
           }
         }
       }
@@ -8486,6 +8288,28 @@
         }
       }
     },
+    "Optional spending limit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional spending limit"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимит расходов (необязательно)"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шығыс лимиті (міндетті емес)"
+          }
+        }
+      }
+    },
     "Or say your own": {
       "localizations": {
         "en": {
@@ -8570,6 +8394,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Лимиттен асты"
+          }
+        }
+      }
+    },
+    "Over budget": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Over budget"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сверх бюджета"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бюджеттен артық"
           }
         }
       }
@@ -9033,6 +8879,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Алдыңғы төленген шот: %@"
+          }
+        }
+      }
+    },
+    "Previous period spending": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous period spending"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расходы прошлого периода"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Өткен кезеңнің шығысы"
           }
         }
       }
@@ -9612,6 +9480,28 @@
         }
       }
     },
+    "Recorded activity": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recorded activity"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записанные операции"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тіркелген операциялар"
+          }
+        }
+      }
+    },
     "Recorded balance": {
       "localizations": {
         "en": {
@@ -9656,6 +9546,28 @@
         }
       }
     },
+    "Recurring suggestions": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recurring suggestions"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предложения повторных платежей"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қайталанатын төлем ұсыныстары"
+          }
+        }
+      }
+    },
     "Refund": {
       "localizations": {
         "en": {
@@ -9674,6 +9586,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Қайтарым"
+          }
+        }
+      }
+    },
+    "Remaining": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remaining"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остаток"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қалғаны"
           }
         }
       }
@@ -9965,6 +9899,28 @@
         }
       }
     },
+    "Reveal amounts to view this financial detail.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reveal amounts to view this financial detail."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покажите суммы, чтобы просмотреть финансовые сведения."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қаржылық мәліметтерді көру үшін сомаларды көрсетіңіз."
+          }
+        }
+      }
+    },
     "Rough is fine. You can add more cards later.": {
       "localizations": {
         "en": {
@@ -9983,6 +9939,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Шамамен енгізсеңіз болады. Басқа карталарды кейін қосасыз."
+          }
+        }
+      }
+    },
+    "Rules suggest a category when a new payment has the same note. Your manual choice always wins.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rules suggest a category when a new payment has the same note. Your manual choice always wins."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Правила предлагают категорию для новой операции с такой же заметкой. Ваш выбор всегда важнее."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ережелер жазбасы бірдей жаңа операцияға санат ұсынады. Қолмен таңдауыңыз әрқашан басым."
           }
         }
       }
@@ -10445,6 +10423,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Жоспарланған шот"
+          }
+        }
+      }
+    },
+    "Search payments": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search payments"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск платежей"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Төлемдерді іздеу"
           }
         }
       }
@@ -11067,6 +11067,116 @@
         }
       }
     },
+    "Spending calendar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spending calendar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Календарь расходов"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шығыс күнтізбесі"
+          }
+        }
+      }
+    },
+    "Spending decreased by": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spending decreased by"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расходы снизились на"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шығыс азайды"
+          }
+        }
+      }
+    },
+    "Spending increased by": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spending increased by"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расходы выросли на"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шығыс өсті"
+          }
+        }
+      }
+    },
+    "Spending insights": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spending insights"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наблюдения по тратам"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шығындар бойынша талдау"
+          }
+        }
+      }
+    },
+    "Spending is unchanged.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spending is unchanged."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расходы не изменились."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шығыс өзгермеді."
+          }
+        }
+      }
+    },
     "Spending limit alerts": {
       "localizations": {
         "en": {
@@ -11107,6 +11217,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Шығыс лимиті"
+          }
+        }
+      }
+    },
+    "Spending pace is above plan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spending pace is above plan"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Темп трат выше плана"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шығын қарқыны жоспардан жоғары"
           }
         }
       }
@@ -11243,6 +11375,28 @@
         }
       }
     },
+    "Suggestions use repeated recorded expenses. Review the next due date before saving a new bill. Past payments stay unchanged.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestions use repeated recorded expenses. Review the next due date before saving a new bill. Past payments stay unchanged."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предложения основаны на повторяющихся расходах. Проверьте дату следующего платежа перед сохранением. Прошлые операции не изменятся."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ұсыныстар қайталанатын тіркелген шығыстарға негізделген. Жаңа шотты сақтамас бұрын келесі төлем күнін тексеріңіз. Бұрынғы төлемдер өзгермейді."
+          }
+        }
+      }
+    },
     "Support and your choices": {
       "extractionState": "manual",
       "localizations": {
@@ -11372,6 +11526,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Синхрондалуда…"
+          }
+        }
+      }
+    },
+    "Tags & trip budgets": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tags & trip budgets"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Метки и бюджеты поездок"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Белгілер және сапар бюджеттері"
           }
         }
       }
@@ -11662,6 +11838,28 @@
         }
       }
     },
+    "This week": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This week"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На этой неделе"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Осы аптада"
+          }
+        }
+      }
+    },
     "Time": {
       "localizations": {
         "en": {
@@ -11838,6 +12036,28 @@
         }
       }
     },
+    "Top spending category": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top spending category"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Главная категория расходов"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ең көп шығыс санаты"
+          }
+        }
+      }
+    },
     "Transaction capture": {
       "localizations": {
         "en": {
@@ -11856,6 +12076,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Операцияларды қабылдау"
+          }
+        }
+      }
+    },
+    "Transaction rules": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transaction rules"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Правила операций"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Операция ережелері"
           }
         }
       }
@@ -12098,6 +12340,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Чек сканерлеуді Pro арқылы ашу"
+          }
+        }
+      }
+    },
+    "Unusual expense": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unusual expense"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Необычная трата"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Әдеттен тыс шығын"
           }
         }
       }
@@ -13229,6 +13493,50 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ жұмсалды"
+          }
+        }
+      }
+    },
+    "Русский": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Русский"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Русский"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Русский"
+          }
+        }
+      }
+    },
+    "Қазақша": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қазақша"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қазақша"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қазақша"
           }
         }
       }

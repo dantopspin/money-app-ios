@@ -16,6 +16,7 @@ struct UpcomingBillsCalendarView: View {
         }
     }
 
+    @ViewBuilder
     private var unmaskedContent: some View {
         let month = UpcomingBillsCalendar.month(offset: monthOffset, today: store.startOfToday, calendar: store.calendar)
         let days = month.map {

@@ -1,0 +1,49 @@
+import Foundation
+
+/// In-app language override independent of currency and regional number formatting.
+enum AppLanguage: String, CaseIterable, Identifiable, Codable, Sendable {
+    case system
+    case english = "en"
+    case russian = "ru"
+    case kazakh = "kk"
+
+    static let storageKey = "appLanguage"
+
+    var id: Self { self }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .system: "Follow System"
+        case .english: "English"
+        case .russian: "Русский"
+        case .kazakh: "Қазақша"
+        }
+    }
+
+    var languageCode: String? {
+        switch self {
+        case .system: nil
+        case .english: "en"
+        case .russian: "ru"
+        case .kazakh: "kk"
+        }
+    }
+
+    /// Returns a `Locale` that switches UI strings to the selected language while preserving
+    /// the user's regional formatting (region, currency, numbering system, calendar).
+    func effectiveLocale(systemLocale: Locale = .autoupdatingCurrent) -> Locale {
+        guard let code = languageCode else { return systemLocale }
+        var components = Locale.Components(locale: systemLocale)
+        components.languageComponents.languageCode = Locale.LanguageCode(code)
+        return Locale(components: components)
+    }
+
+    /// Mirrors the preference into `AppleLanguages` for system-provided sheets/alerts on next launch.
+    func applySystemDefaults(_ defaults: UserDefaults = .standard) {
+        if let code = languageCode {
+            defaults.set([code], forKey: "AppleLanguages")
+        } else {
+            defaults.removeObject(forKey: "AppleLanguages")
+        }
+    }
+}

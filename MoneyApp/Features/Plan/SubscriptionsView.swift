@@ -18,6 +18,7 @@ struct SubscriptionsView: View {
         }
     }
 
+    @ViewBuilder
     private var unmaskedContent: some View {
         let summary = summary
         let priceChanges = SubscriptionPriceChange.changes(for: summary.active, history: store.bills)

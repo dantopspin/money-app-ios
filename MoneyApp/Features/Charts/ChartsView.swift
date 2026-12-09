@@ -26,6 +26,7 @@ struct ChartsView: View {
         }
     }
 
+    @ViewBuilder
     private var unmaskedContent: some View {
         let model = store.chartsModel(offset: offset, customRange: customRange)
 
