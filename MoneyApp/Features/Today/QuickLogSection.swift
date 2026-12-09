@@ -21,6 +21,8 @@ struct QuickLogSection: View {
     /// could move it ahead of the one beside it, so a quick second tap would land on
     /// a different payment; the order is held until Today next appears.
     @State private var pinned: [String] = []
+    @State private var favoriteEditor: FavoritePayment?
+    @State private var favoriteFailed = false
     /// The category badge grows with the pill's words.
     @ScaledMetric(relativeTo: .body) private var badgeSize: CGFloat = 32
     /// A long note is cut short at this width so a pill never outgrows the screen;
@@ -29,7 +31,10 @@ struct QuickLogSection: View {
 
     var body: some View {
         if let target = resolvedTarget {
-            let items = QuickLogSection.ordered(store.quickLogItems(currencyCode: target.currencyCode), by: pinned)
+            let favorites = store.favoriteQuickLogItems(for: target)
+            let favoriteIDs = Set(favorites.map(\.id))
+            let automatic = QuickLogSection.ordered(store.quickLogItems(currencyCode: target.currencyCode), by: pinned)
+            let items = favorites + automatic.filter { !favoriteIDs.contains($0.id) }
             if !items.isEmpty {
                 VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
                     header(target: target)
@@ -47,6 +52,10 @@ struct QuickLogSection: View {
                 .onAppear { reconcileStoredCard(); pin() }
                 .onChange(of: storedCardID) { pin() }
                 .onChange(of: store.cards) { reconcileStoredCard(); pin() }
+                .sheet(item: $favoriteEditor) { favorite in
+                    FavoritePaymentEditor(favorite: favorite)
+                }
+                .alert("Couldn't save favorite", isPresented: $favoriteFailed) { Button("OK", role: .cancel) {} }
             }
         }
     }
@@ -192,6 +201,12 @@ struct QuickLogSection: View {
                     .frame(width: badgeSize, height: badgeSize)
                     .background(Palette.lavender, in: .circle)
                     .accessibilityHidden(true)
+                if !store.sharing.isActive, store.favorite(for: payment) != nil {
+                    Image.app("star.fill")
+                        .font(.caption)
+                        .foregroundStyle(Palette.violetText)
+                        .accessibilityLabel(Text("Favorite"))
+                }
                 Text(title)
                     .font(.rowTitle)
                     .foregroundStyle(Palette.ink)
@@ -213,6 +228,20 @@ struct QuickLogSection: View {
         }
         .buttonStyle(.pressable)
         .contextMenu {
+            if !store.sharing.isActive, !store.isWriteBlocked {
+                if let favorite = store.favorite(for: payment) {
+                    Button { favoriteEditor = favorite } label: {
+                        Label { Text("Edit favorite") } icon: { Image.app("star") }
+                    }
+                    Button { favoriteFailed = !store.removeFavorite(id: favorite.id) } label: {
+                        Label { Text("Remove favorite") } icon: { Image.app("star.slash") }
+                    }
+                } else if FavoritePayment.canSave(payment) {
+                    Button { favoriteEditor = FavoritePayment(note: payment.note, amount: payment.amount, category: payment.category) } label: {
+                        Label { Text("Save as favorite") } icon: { Image.app("star") }
+                    }
+                }
+            }
             // The card a tap uses, named here too, then the others for just this once.
             Button { store.quickLog(payment, to: target.id) } label: {
                 Label { Text("Log to \(target.name)") } icon: { Image.app("checkmark") }

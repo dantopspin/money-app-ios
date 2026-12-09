@@ -11,9 +11,10 @@ struct MoneySnapshot: Codable, Sendable {
     /// is too old to understand and refuse to touch it.
     ///
     /// Bump it when a change can't survive that round trip.
-    static let currentVersion = 11
+    static let currentVersion = 12
 
     var version: Int
+    var favoritePayments: [FavoritePayment]
     var customCategories: [CustomCategory]
     var cards: [Card]
     var payments: [Payment]
@@ -45,9 +46,11 @@ struct MoneySnapshot: Codable, Sendable {
         unseenCycleSummary: CycleSummary? = nil,
         defaultCardID: Card.ID? = nil,
         customCategories: [CustomCategory] = [],
-        savingsGoals: [SavingsGoal] = []
+        savingsGoals: [SavingsGoal] = [],
+        favoritePayments: [FavoritePayment] = []
     ) {
         self.version = version
+        self.favoritePayments = favoritePayments
         self.customCategories = customCategories
         self.cards = cards
         self.payments = payments
@@ -84,7 +87,7 @@ struct MoneySnapshot: Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, customCategories
+        case version, customCategories, favoritePayments
         case cards, payments, bills, plan, checkItems, debts, things
         case archivedCycles, unseenCycleSummary, defaultCardID, savingsGoals
     }
@@ -100,6 +103,7 @@ struct MoneySnapshot: Codable, Sendable {
         // Files written before versioning carry no number and are version 0.
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 0
         guard version <= MoneySnapshot.currentVersion else { throw TooNew(version: version) }
+        favoritePayments = try container.decodeIfPresent([FavoritePayment].self, forKey: .favoritePayments) ?? []
         customCategories = try container.decodeIfPresent([CustomCategory].self, forKey: .customCategories) ?? []
         cards = try container.decode([Card].self, forKey: .cards)
         payments = try container.decode([Payment].self, forKey: .payments)

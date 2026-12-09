@@ -3121,6 +3121,28 @@
         }
       }
     },
+    "Couldn't save favorite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save favorite"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить шаблон"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Үлгіні сақтау мүмкін болмады"
+          }
+        }
+      }
+    },
     "Couldn't save goal": {
       "localizations": {
         "en": {
@@ -3734,6 +3756,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Санатты өңдеу"
+          }
+        }
+      }
+    },
+    "Edit favorite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit favorite"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить шаблон"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Үлгіні өңдеу"
           }
         }
       }
@@ -4397,6 +4441,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Кестеге экспорттау"
+          }
+        }
+      }
+    },
+    "Favorite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorite"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Избранное"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Таңдаулы"
           }
         }
       }
@@ -8336,6 +8402,28 @@
         }
       }
     },
+    "Remove favorite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove favorite"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить из избранного"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Таңдаулыдан алып тастау"
+          }
+        }
+      }
+    },
     "Renewal price decreased": {
       "localizations": {
         "en": {
@@ -8663,6 +8751,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Бәрібір сақтау — қайталануы мүмкін"
+          }
+        }
+      }
+    },
+    "Save as favorite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as favorite"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить в избранное"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Таңдаулыға сақтау"
           }
         }
       }
