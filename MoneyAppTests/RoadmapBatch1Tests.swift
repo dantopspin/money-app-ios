@@ -144,6 +144,19 @@ struct RoadmapBatch1Tests {
         #expect(store.activeCards.count == 2)
     }
 
+    @Test func deletingLastActiveAccountIsRefusedEvenWithArchivedAccounts() {
+        let main = Card(name: "Main", currencyCode: "GBP", tint: .violet, openingBalance: 60_000)
+        var old = Card(name: "Archived", currencyCode: "GBP", tint: .ink, openingBalance: 40_000)
+        old.isArchived = true
+        let store = makeStore(cards: [main, old])
+        let before = store.cards
+        store.deleteCard(id: main.id)
+        #expect(store.cards == before)
+        #expect(store.activeCards.map(\.id) == [main.id])
+        store.deleteCard(id: old.id)
+        #expect(store.cards.map(\.id) == [main.id])
+    }
+
     // MARK: C. Account reconciliation
 
     @Test func reconciliationLogsDatedAdjustmentOutsideSpendingTotals() throws {
