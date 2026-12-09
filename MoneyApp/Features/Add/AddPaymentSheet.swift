@@ -166,27 +166,32 @@ struct AddPaymentSheet: View {
                 case .attachmentPreview:
                     if let filename = model.attachmentFilename {
                         AttachmentPreviewSheet(filename: filename) {
-                            AttachmentStore.delete(filename: filename)
+                            // Keep committed receipts available to the ledger and recovery copies.
+                            if filename != original?.attachmentFilename {
+                                AttachmentStore.delete(filename: filename)
+                            }
                             model.attachmentFilename = nil
                             self.sheet = nil
                         }
                     }
                 }
             }
-            .onChange(of: selectedPhotoItem) { _, item in
-                guard let item else { return }
-                Task {
-                    defer { selectedPhotoItem = nil }
-                    do {
-                        guard let data = try await item.loadTransferable(type: Data.self) else { return }
-                        let filename = try AttachmentStore.saveImageData(data)
-                        if let old = model.attachmentFilename, old != original?.attachmentFilename {
-                            AttachmentStore.delete(filename: old)
-                        }
-                        model.attachmentFilename = filename
-                    } catch {
-                        attachmentError = error.localizedDescription
+            .task(id: selectedPhotoItem) {
+                guard let item = selectedPhotoItem else { return }
+                do {
+                    guard let data = try await item.loadTransferable(type: Data.self),
+                          !Task.isCancelled, selectedPhotoItem == item,
+                          !store.isWriteBlocked, !AppLock.shared.isLocked else { return }
+                    let filename = try AttachmentStore.saveImageData(data)
+                    if let old = model.attachmentFilename, old != original?.attachmentFilename {
+                        AttachmentStore.delete(filename: old)
                     }
+                    model.attachmentFilename = filename
+                    selectedPhotoItem = nil
+                } catch {
+                    guard !Task.isCancelled, selectedPhotoItem == item else { return }
+                    attachmentError = error.localizedDescription
+                    selectedPhotoItem = nil
                 }
             }
             .alert("Attachment error", isPresented: Binding { attachmentError != nil } set: { if !$0 { attachmentError = nil } }) {
