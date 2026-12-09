@@ -1,6 +1,292 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Authentication cancelled. Tap Unlock to try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authentication cancelled. Tap Unlock to try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аутентификация отменена. Нажмите «Разблокировать», чтобы повторить."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аутентификация тоқтатылды. Қайталау үшін құлыпты ашыңыз."
+          }
+        }
+      }
+    },
+    "Biometrics are locked. Try again with your device passcode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biometrics are locked. Try again with your device passcode."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Биометрия заблокирована. Повторите попытку с код-паролем устройства."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Биометрия бұғатталған. Құрылғы құпия кодымен қайталаңыз."
+          }
+        }
+      }
+    },
+    "No device passcode is set. Set one in Settings and retry, or permanently erase Koppi's local data.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No device passcode is set. Set one in Settings and retry, or permanently erase Koppi's local data."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Код-пароль устройства не установлен. Установите его в настройках и повторите попытку или безвозвратно удалите локальные данные Koppi."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Құрылғының құпия коды орнатылмаған. Баптауларда орнатып қайталаңыз немесе Koppi жергілікті деректерін біржола өшіріңіз."
+          }
+        }
+      }
+    },
+    "Authentication was interrupted. Tap Unlock to try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authentication was interrupted. Tap Unlock to try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аутентификация прервана. Нажмите «Разблокировать», чтобы повторить."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Аутентификация үзілді. Қайталау үшін құлыпты ашыңыз."
+          }
+        }
+      }
+    },
+    "Could not erase data. Koppi remains locked.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not erase data. Koppi remains locked."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось удалить данные. Koppi остаётся заблокированным."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Деректер өшірілмеді. Koppi құлыптаулы күйде қалды."
+          }
+        }
+      }
+    },
+    "App lock": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App lock"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Блокировка приложения"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қолданбаны құлыптау"
+          }
+        }
+      }
+    },
+    "Security": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Security"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Безопасность"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қауіпсіздік"
+          }
+        }
+      }
+    },
+    "Koppi is locked": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi is locked"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi заблокирован"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi құлыптаулы"
+          }
+        }
+      }
+    },
+    "Unlock Koppi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock Koppi"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разблокировать Koppi"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi құлпын ашу"
+          }
+        }
+      }
+    },
+    "Authenticate to protect your finances.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authenticate to protect your finances."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтвердите личность, чтобы защитить свои финансы."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қаржыңызды қорғау үшін жеке басыңызды растаңыз."
+          }
+        }
+      }
+    },
+    "Use Face ID, Touch ID or your device passcode to unlock.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Face ID, Touch ID or your device passcode to unlock."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для разблокировки используйте Face ID, Touch ID или код-пароль устройства."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Құлыпты ашу үшін Face ID, Touch ID немесе құрылғының кодын пайдаланыңыз."
+          }
+        }
+      }
+    },
+    "Authentication was not completed. Try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authentication was not completed. Try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось завершить проверку. Попробуйте снова."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Растау аяқталмады. Қайталап көріңіз."
+          }
+        }
+      }
+    },
+    "Require Face ID, Touch ID or your device passcode when opening Koppi. Widgets and Shortcuts are not locked.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Require Face ID, Touch ID or your device passcode when opening Koppi. Widgets and Shortcuts are not locked."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "При открытии Koppi требуется Face ID, Touch ID или код-пароль устройства. Виджеты и быстрые команды не блокируются."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppi ашылғанда Face ID, Touch ID немесе құрылғы коды қажет. Виджеттер мен жылдам пәрмендер құлыпталмайды."
+          }
+        }
+      }
+    },
     "Camera access is off": {
       "localizations": {
         "en": {

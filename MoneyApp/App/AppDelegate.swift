@@ -24,7 +24,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     /// A bill reminder that arrives while the app is open still shows.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list]
+        await MainActor.run {
+            AppLock.shared.isLocked ? [] : [.banner, .list]
+        }
     }
 
     /// Tapping a reminder opens the screen it's about.

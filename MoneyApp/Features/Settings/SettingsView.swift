@@ -19,6 +19,7 @@ struct SettingsView: View {
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .auto
     @Environment(\.openURL) private var openURL
     @Environment(PurchaseManager.self) private var purchases
+    @Environment(AppLock.self) private var appLock: AppLock?
 
     /// Pushed on Today as a full page: the system back button and an inline large
     /// title share one row (the board's "Settings 1"), and the tab bar is hidden.
@@ -189,6 +190,10 @@ struct SettingsView: View {
             }
 
             RemindersSection()
+
+            if let appLock {
+                AppLockSettingsSection(lock: appLock)
+            }
 
             Section {
                 let layout = dynamicTypeSize.isAccessibilitySize
