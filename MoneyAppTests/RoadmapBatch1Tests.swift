@@ -93,6 +93,29 @@ struct RoadmapBatch1Tests {
         #expect(failing.plan == plan)
     }
 
+    @Test func futureReceiptDateDoesNotAdvanceRecurringIncome() {
+        let main = Card(name: "Main", currencyCode: "GBP", tint: .violet, openingBalance: 100_000)
+        let store = makeStore(cards: [main])
+        let income = RecurringIncome(name: "Salary", amount: gbp(20_000), cardID: main.id, repeats: .monthly, nextExpectedDate: now)
+        #expect(store.saveRecurringIncome(income))
+        #expect(!store.confirmRecurringIncome(id: income.id, expectedDate: now, receivedDate: now.addingTimeInterval(86_400)))
+        #expect(store.payments.isEmpty)
+        #expect(store.recurringIncomes.first?.nextExpectedDate == now)
+        #expect(store.recurringIncomes.first?.lastConfirmedDate == nil)
+    }
+
+    @Test func payoffPresetExcludesArchivedSourceAndDestination() {
+        var oldSource = Card(name: "Old source", currencyCode: "GBP", tint: .violet, openingBalance: 20_000)
+        oldSource.isArchived = true
+        var oldDebt = Card(name: "Old debt", currencyCode: "GBP", tint: .ink, openingBalance: -10_000, isSpendable: false)
+        oldDebt.isArchived = true
+        let source = Card(name: "Main", currencyCode: "GBP", tint: .violet, openingBalance: 40_000)
+        let debt = Card(name: "Debt", currencyCode: "GBP", tint: .ink, openingBalance: -5_000, isSpendable: false)
+        let store = makeStore(cards: [oldSource, oldDebt, source, debt])
+        #expect(store.creditCardPayoffPreset?.source.id == source.id)
+        #expect(store.creditCardPayoffPreset?.destination.id == debt.id)
+    }
+
     // MARK: B. Account archiving
 
     @Test func archivingPreservesHistoryAndExcludesFromSelection() {
@@ -119,6 +142,33 @@ struct RoadmapBatch1Tests {
         // Restore brings it back.
         #expect(store.restoreCard(id: old.id))
         #expect(store.activeCards.count == 2)
+    }
+
+    @Test func deletingLastActiveAccountIsRefusedEvenWithArchivedAccounts() {
+        let main = Card(name: "Main", currencyCode: "GBP", tint: .violet, openingBalance: 60_000)
+        var old = Card(name: "Archived", currencyCode: "GBP", tint: .ink, openingBalance: 40_000)
+        old.isArchived = true
+        let store = makeStore(cards: [main, old])
+        let before = store.cards
+        store.deleteCard(id: main.id)
+        #expect(store.cards == before)
+        #expect(store.activeCards.map(\.id) == [main.id])
+        store.deleteCard(id: old.id)
+        #expect(store.cards.map(\.id) == [main.id])
+    }
+
+    @Test func archivedAccountRejectsNewPaymentButKeepsHistoricalEdits() {
+        let main = Card(name: "Main", currencyCode: "GBP", tint: .violet, openingBalance: 60_000)
+        var old = Card(name: "Archived", currencyCode: "GBP", tint: .ink, openingBalance: 40_000)
+        old.isArchived = true
+        let existing = Payment(amount: gbp(100), category: .groceries, cardID: old.id, date: now)
+        let store = makeStore(cards: [main, old], payments: [existing])
+        #expect(!store.save(Payment(amount: gbp(200), category: .groceries, cardID: old.id, date: now)))
+        var edited = existing
+        edited.note = "Corrected note"
+        #expect(store.save(edited))
+        #expect(store.payments.count == 1)
+        #expect(store.payments.first?.note == "Corrected note")
     }
 
     // MARK: C. Account reconciliation

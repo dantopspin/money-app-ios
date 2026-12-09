@@ -12,6 +12,14 @@ extension MoneyStore {
         saveProblem = isWriteBlocked ? .unavailable : .cardOrCurrency
         guard var payment = validatedPayment(payment) else { return false }
         let old = payments.first(where: { $0.id == payment.id })
+        // Archived accounts remain editable for historical records, but cannot
+        // receive new entries or be selected as a new transfer leg.
+        guard let source = card(id: payment.cardID),
+              source.isActive || old?.cardID == source.id else { return false }
+        if let destinationID = payment.destinationCardID {
+            guard let destination = card(id: destinationID),
+                  destination.isActive || old?.destinationCardID == destinationID else { return false }
+        }
         if let old {
             if old.addedBy != nil { saveProblem = .addedBySomeoneElse; return false }
             if (old.kind == .move) != (payment.kind == .move) { saveProblem = .changesKind; return false }
@@ -87,7 +95,7 @@ extension MoneyStore {
 
     var paydayIncomeCard: Card? {
         guard let amount = paydayIncomeSuggestion else { return nil }
-        return cards.first { $0.isSpendable && $0.currencyCode == amount.currencyCode }
+        return activeCards.first { $0.isSpendable && $0.currencyCode == amount.currencyCode }
     }
 
     func dismissPaydayIncomeSuggestion() {
@@ -100,7 +108,7 @@ extension MoneyStore {
     func logPaydayIncome(cardID: Card.ID, amount: Money) -> Bool {
         refreshTransactionClock()
         guard paydayIncomeSuggestion != nil, amount.minorUnits > 0,
-              let card = card(id: cardID), card.isSpendable, card.currencyCode == amount.currencyCode else { return false }
+              let card = card(id: cardID), card.isActive, card.isSpendable, card.currencyCode == amount.currencyCode else { return false }
         guard save(Payment(kind: .moneyIn, amount: amount, category: .income, cardID: cardID, note: String(localized: "Payday"), date: now)) else { return false }
         dismissPaydayIncomeSuggestion()
         return true
@@ -211,7 +219,7 @@ extension MoneyStore {
 
     /// Reverses the last save or delete: from the tab bar's Undo, or a shake.
     func undoLastChange() {
-        guard let change = lastChange else { return }
+        guard !isWriteBlocked, let change = lastChange else { return }
         clearUndo()
         switch change {
         case .saved(let payment), .quickLogged(let payment):

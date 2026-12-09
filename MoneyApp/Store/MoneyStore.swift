@@ -358,7 +358,7 @@ final class MoneyStore {
         guard !isWriteBlocked, !sharing.isActive,
               !goal.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               goal.target.minorUnits > 0,
-              let card = cards.first(where: { $0.id == goal.cardID && !$0.isSpendable && $0.currencyCode == goal.target.currencyCode }),
+              let card = cards.first(where: { $0.id == goal.cardID && $0.isActive && !$0.isSpendable && $0.currencyCode == goal.target.currencyCode }),
               savingsGoals.filter({ $0.id == goal.id }).count <= 1,
               !savingsGoals.contains(where: { $0.cardID == card.id && $0.id != goal.id })
         else { return false }

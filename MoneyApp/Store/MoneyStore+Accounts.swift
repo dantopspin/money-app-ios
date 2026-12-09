@@ -21,6 +21,7 @@ extension MoneyStore {
         let priorDefaultCardID = defaultCardID
         let priorIncomes = recurringIncomes
         let priorPlan = plan
+        let priorBills = bills
 
         cards[index].isArchived = true
         if defaultCardID == id { defaultCardID = nil }
@@ -38,6 +39,7 @@ extension MoneyStore {
             defaultCardID = priorDefaultCardID
             recurringIncomes = priorIncomes
             plan = priorPlan
+            bills = priorBills
             persist(syncShared: false)
             return false
         }
@@ -52,6 +54,7 @@ extension MoneyStore {
               !cards[index].isActive else { return false }
         let priorCards = cards
         let priorPlan = plan
+        let priorBills = bills
 
         cards[index].isArchived = nil
         refreshOpeningCash()
@@ -63,6 +66,7 @@ extension MoneyStore {
         } catch {
             cards = priorCards
             plan = priorPlan
+            bills = priorBills
             persist(syncShared: false)
             return false
         }
@@ -74,8 +78,8 @@ extension MoneyStore {
 
     /// Until card types exist, a negative tracked account is the payoff candidate.
     var creditCardPayoffPreset: (source: Card, destination: Card)? {
-        guard let destination = cards.first(where: { !$0.isSpendable && balance(of: $0).isNegative }),
-              let source = cards.first(where: { $0.isSpendable && $0.id != destination.id }) else { return nil }
+        guard let destination = activeCards.first(where: { !$0.isSpendable && balance(of: $0).isNegative }),
+              let source = activeCards.first(where: { $0.isSpendable && $0.id != destination.id }) else { return nil }
         return (source, destination)
     }
 
@@ -118,7 +122,8 @@ extension MoneyStore {
     /// Transfers touching the deleted card preserve the surviving card's leg as a
     /// dated balance adjustment so surviving balances and `plan.limit` stay exact.
     func deleteCard(id: Card.ID) {
-        guard !isWriteBlocked, cards.count > 1, cards.contains(where: { $0.id == id }) else { return }
+        guard !isWriteBlocked, cards.count > 1, let removed = cards.first(where: { $0.id == id }),
+              !removed.isActive || activeCards.count > 1 else { return }
         if lastChange?.payment.touchesCard(id) == true {
             clearUndo()
         }
@@ -194,6 +199,7 @@ extension MoneyStore {
         )
         let priorCards = cards
         let priorPlan = plan
+        let priorBills = bills
         var corrections = cards[index].balanceAdjustments ?? []
         corrections.append(adjustment)
         cards[index].balanceAdjustments = corrections
@@ -210,6 +216,7 @@ extension MoneyStore {
         } catch {
             cards = priorCards
             plan = priorPlan
+            bills = priorBills
             persist(syncShared: false)
             return false
         }

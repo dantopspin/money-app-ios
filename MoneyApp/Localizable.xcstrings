@@ -4068,6 +4068,50 @@
         }
       }
     },
+    "Discard request": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard request"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить запрос"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сұрауды жою"
+          }
+        }
+      }
+    },
+    "Discard request?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard request?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить запрос?"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сұрауды жою керек пе?"
+          }
+        }
+      }
+    },
     "Dismiss tip": {
       "localizations": {
         "en": {
@@ -7759,6 +7803,28 @@
         }
       }
     },
+    "No pending widget requests.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pending widget requests."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет ожидающих запросов виджета."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виджеттің күтілудегі сұраулары жоқ."
+          }
+        }
+      }
+    },
     "No recurring income": {
       "localizations": {
         "en": {
@@ -8772,6 +8838,28 @@
         }
       }
     },
+    "Pending widget requests": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pending widget requests"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ожидающие запросы виджета"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виджеттің күтілудегі сұраулары"
+          }
+        }
+      }
+    },
     "Personal finance tool": {
       "extractionState": "manual",
       "localizations": {
@@ -9744,6 +9832,28 @@
         }
       }
     },
+    "Requests that cannot be safely recorded stay here. Discarding a request does not delete any recorded payment.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requests that cannot be safely recorded stay here. Discarding a request does not delete any recorded payment."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запросы, которые нельзя безопасно записать, остаются здесь. Удаление запроса не удаляет записанные платежи."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қауіпсіз тіркеу мүмкін емес сұраулар осында қалады. Сұрауды жою тіркелген төлемдерді жоймайды."
+          }
+        }
+      }
+    },
     "Require Face ID, Touch ID or your device passcode when opening Koppi. Widgets and Shortcuts are not locked.": {
       "localizations": {
         "en": {
@@ -9873,6 +9983,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Сақтау және жою"
+          }
+        }
+      }
+    },
+    "Retry pending requests": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry pending requests"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторить ожидающие запросы"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Күтілудегі сұрауларды қайталау"
           }
         }
       }

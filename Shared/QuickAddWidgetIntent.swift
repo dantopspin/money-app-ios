@@ -165,7 +165,10 @@ struct QuickAddWidgetIntent: AppIntent {
         // Fail CLOSED when snapshot is missing or biometric lock is not explicitly disabled.
         guard let snapshot = WidgetSnapshot.load(),
               snapshot.isBiometricLockEnabled == false,
-              snapshot.quickAddPresets?.contains(where: { $0.id == uuid }) == true else {
+              snapshot.quickAddPresets?.contains(where: {
+                  $0.id == uuid && $0.title == title && $0.amountMinorUnits == amountMinorUnits &&
+                  $0.currencyCode == currencyCode && $0.categoryRaw == categoryRaw
+              }) == true else {
             return .result()
         }
         let item = PendingWidgetQuickAdd(
