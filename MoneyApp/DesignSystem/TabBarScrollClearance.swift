@@ -1,19 +1,22 @@
 import SwiftUI
 
-/// Leave room for the floating tab bar at the scroll boundary without
-/// preventing content from scrolling behind the glass.
+/// Small breathing room above the native `.safeAreaInset(edge: .bottom)` tab bar
+/// without double-padding the tab bar height itself.
 private struct TabBarScrollClearance: ViewModifier {
     @Environment(\.tabBarClearance) private var clearance
 
     func body(content: Content) -> some View {
+        let extra: CGFloat = clearance > 0 ? 12 : 0
         content
-            .contentMargins(.bottom, clearance, for: .scrollContent)
-            .contentMargins(.bottom, clearance, for: .scrollIndicators)
+            .contentMargins(.bottom, extra, for: .scrollContent)
+            .contentMargins(.bottom, extra, for: .scrollIndicators)
     }
 }
 
-/// The pushed inset-grouped List must contain the clearance itself: an
-/// external inset can be ignored when the collection view settles after a drag.
+/// Ensures pushed inset-grouped Lists (including `.navigationTransition(.zoom)` destinations
+/// such as `ChartsView`, where UIKit/SwiftUI zoom transitions do not propagate the outer
+/// `.safeAreaInset(edge: .bottom)` into the pushed collection view) always settle with
+/// their final content strictly above `AppTabBar`.
 struct TabBarPushedListClearance: View {
     @Environment(\.tabBarClearance) private var clearance
 
@@ -37,3 +40,16 @@ extension View {
         modifier(TabBarScrollClearance())
     }
 }
+
+#if DEBUG
+@MainActor
+enum LayoutGeometryProbe {
+    static var appTabBarFrame: CGRect = .zero
+    static var chartsFinalCardFrame: CGRect = .zero
+
+    static func reset() {
+        appTabBarFrame = .zero
+        chartsFinalCardFrame = .zero
+    }
+}
+#endif

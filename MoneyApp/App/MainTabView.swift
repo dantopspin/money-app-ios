@@ -30,40 +30,50 @@ struct MainTabView: View {
             }
         }
         .environment(\.tabBarClearance, clearance)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            // Settings is a full page: no tab bar under it, and zero dead bottom space.
+            if !isSettingsShown {
+                AppTabBar(
+                    selection: $router.selectedTab,
+                    onCapture: { mode in
+                        store.clearUndo()
+                        switch mode {
+                        case .type: router.presentAdd()
+                        case .say: router.presentVoice()
+                        case .snap: router.presentSnap()
+                        }
+                    },
+                    saves: saveCount,
+                    entranceSettled: entranceSettled,
+                    onRetap: { router.handleTabTap($0) }
+                )
+                .readableContentWidth(460)
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                // Under the tour's dimmer: the tour is modal, so the bar can't be used.
+                .opacity(router.isTouring ? 0.3 : 1)
+                .allowsHitTesting(!router.isTouring)
+                .accessibilityHidden(router.isTouring)
+                .animation(reduceMotion ? nil : .appSmooth, value: router.isTouring)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                    barHeight = frame.height
+                    #if DEBUG
+                    LayoutGeometryProbe.appTabBarFrame = frame
+                    #endif
+                }
+            }
+        }
         .overlay(alignment: .bottom) {
-            VStack(spacing: 8) {
+            // Transient Undo and status notices float independently above the tab bar
+            // without shifting scroll safe-area insets when they appear or dismiss.
+            Group {
                 switch BottomAccessory.resolve(menuOpen: false, undo: store.lastChange, notice: store.notice) {
                 case .none: EmptyView()
                 case .undo: UndoAccessory().accessoryCapsule()
                 case .notice(let notice): NoticeAccessory(notice: notice).accessoryCapsule()
                 }
-                // Settings is a full page: no tab bar under it, as on the board.
-                if !isSettingsShown {
-                    AppTabBar(
-                        selection: $router.selectedTab,
-                        onCapture: { mode in
-                            store.clearUndo()
-                            switch mode {
-                            case .type: router.presentAdd()
-                            case .say: router.presentVoice()
-                            case .snap: router.presentSnap()
-                            }
-                        },
-                        saves: saveCount,
-                        entranceSettled: entranceSettled,
-                        onRetap: { router.handleTabTap($0) }
-                    )
-                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-                    // Under the tour's dimmer: the tour is modal, so the bar can't be used.
-                    .opacity(router.isTouring ? 0.3 : 1)
-                    .allowsHitTesting(!router.isTouring)
-                    .accessibilityHidden(router.isTouring)
-                    .animation(reduceMotion ? nil : .appSmooth, value: router.isTouring)
-                    // The bar alone, not Undo above it: a toast that comes and goes
-                    // for a few seconds shouldn't shift the page under your finger.
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
-                }
             }
+            .padding(.bottom, isSettingsShown ? 12 : barHeight + 8)
+            .readableContentWidth(460)
             .animation(reduceMotion ? nil : .appSmooth, value: isSettingsShown)
             .animation(reduceMotion ? nil : .appSmooth, value: store.lastChange != nil || store.notice != nil)
         }

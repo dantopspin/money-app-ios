@@ -117,7 +117,7 @@ extension MoneyStore {
     /// may be denominated in any currency, and `withPlanAmount` converts its
     /// payments into the plan's currency, holding `planRate` so the figure
     /// stays fixed at what it was worth on the day.
-    private func validatedPayment(_ payment: Payment) -> Payment? {
+    func validatedPayment(_ payment: Payment) -> Payment? {
         guard !isWriteBlocked, payment.amount.minorUnits > 0,
               let card = card(id: payment.cardID), card.currencyCode == payment.amount.currencyCode else {
             post(.paymentNeedsMatchingCard)
@@ -261,8 +261,8 @@ extension MoneyStore {
         let matchingDefault = defaultCard.flatMap { $0.currencyCode == current.amount.currencyCode ? $0 : nil }
         guard let cardID = (
             matchingDefault
-            ?? cards.first(where: { $0.isSpendable && $0.currencyCode == current.amount.currencyCode })
-            ?? cards.first(where: { $0.currencyCode == current.amount.currencyCode })
+            ?? activeCards.first(where: { $0.isSpendable && $0.currencyCode == current.amount.currencyCode })
+            ?? activeCards.first(where: { $0.currencyCode == current.amount.currencyCode })
         )?.id else { post(.paymentNeedsMatchingCard); return false }
         let payment = Payment(amount: current.amount, category: current.category ?? .bills, cardID: cardID, note: current.name, date: now, billID: current.id)
         guard validatedPayment(payment) != nil else { return false }
@@ -301,29 +301,68 @@ extension MoneyStore {
         CycleRoller.nextDueDate(after: date, repeats: repeats, calendar: calendar)
     }
 
-    /// Siri / Shortcuts: a payment caught from Apple Pay waits in the Check list.
+    /// Siri / Shortcuts: a payment caught from Apple Pay or a bank alert waits in the Check list.
     @discardableResult
-    func catchPayment(amount: Money, merchant: String) -> Bool {
+    func catchPayment(amount: Money, merchant: String, source: CheckItem.Source = .applePay, cardLastFour: String? = nil) -> Bool {
         refreshTransactionClock()
         guard !isWriteBlocked, amount.minorUnits > 0 else { return false }
+        let matchingCurrencyCards = activeCards.filter { $0.currencyCode == amount.currencyCode }
+        let lastFourMatches = cardLastFour.map { suffix in
+            matchingCurrencyCards.filter { $0.lastFour == suffix }
+        } ?? []
         let matchingDefault = defaultCard.flatMap { $0.currencyCode == amount.currencyCode ? $0 : nil }
-        guard let cardID = (
-            matchingDefault
-            ?? cards.first(where: { $0.isSpendable && $0.currencyCode == amount.currencyCode })
-            ?? cards.first(where: { $0.currencyCode == amount.currencyCode })
-            ?? defaultCard
-        )?.id else { return false }
+
+        let resolvedCard: Card?
+        var needsCardSelection = false
+        if lastFourMatches.count == 1 {
+            resolvedCard = lastFourMatches[0]
+        } else if source == .bankAlert {
+            if let matchingDefault, matchingCurrencyCards.count == 1 {
+                resolvedCard = matchingDefault
+            } else if matchingCurrencyCards.count == 1 {
+                resolvedCard = matchingCurrencyCards[0]
+            } else if let candidate = matchingDefault ?? matchingCurrencyCards.first(where: \.isSpendable) ?? matchingCurrencyCards.first {
+                // Multiple accounts share this currency and no unique last-4 matched:
+                // require explicit account confirmation instead of silently guessing.
+                resolvedCard = candidate
+                needsCardSelection = true
+            } else {
+                resolvedCard = nil
+            }
+        } else {
+            resolvedCard = matchingDefault
+                ?? matchingCurrencyCards.first(where: \.isSpendable)
+                ?? matchingCurrencyCards.first
+                ?? defaultCard
+        }
+        guard let cardID = resolvedCard?.id else { return false }
+
         let merchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Wallet automations can deliver the same event twice in quick succession.
+        // Wallet and Shortcuts automations can deliver the same event twice in quick succession.
+        let dedupWindow: TimeInterval = source == .bankAlert ? 120 : 5
         if checkItems.contains(where: {
-            $0.source == .applePay && $0.amount == amount &&
+            $0.source == source && $0.amount == amount &&
             $0.merchant.caseInsensitiveCompare(merchant) == .orderedSame &&
-            abs(now.timeIntervalSince($0.date)) <= 5
+            abs(now.timeIntervalSince($0.date)) <= dedupWindow
         }) { return true }
         let category = SpokenPaymentParser.guessCategory(for: merchant.lowercased())
-        let duplicate = checkItems.contains { $0.amount == amount && $0.merchant == merchant }
-            || payments.contains { $0.amount == amount && $0.note == merchant && calendar.isDate($0.date, inSameDayAs: now) }
-        checkItems.append(CheckItem(amount: amount, merchant: merchant, source: .applePay, suggestedCategory: category, suggestedCardID: cardID, date: now, isMaybeDuplicate: duplicate))
+        let duplicate = checkItems.contains {
+            $0.amount == amount && ($0.merchant.caseInsensitiveCompare(merchant) == .orderedSame || source == .bankAlert || $0.source == .bankAlert)
+                && calendar.isDate($0.date, inSameDayAs: now)
+        } || payments.contains {
+            $0.amount == amount && ($0.note.caseInsensitiveCompare(merchant) == .orderedSame || source == .bankAlert)
+                && calendar.isDate($0.date, inSameDayAs: now)
+        }
+        checkItems.append(CheckItem(
+            amount: amount,
+            merchant: merchant,
+            source: source,
+            suggestedCategory: category,
+            suggestedCardID: cardID,
+            date: now,
+            isMaybeDuplicate: duplicate,
+            needsCardSelection: needsCardSelection ? true : nil
+        ))
         persist()
         return true
     }
@@ -333,21 +372,23 @@ extension MoneyStore {
         guard !isWriteBlocked, bill.amount.minorUnits > 0, let value = toPlanCurrency(bill.amount) else { return false }
         var bill = bill
         bill.planValuation = value
+        let prior = bills
+        let priorPlan = plan
         bills.append(bill)
-        persist()
-        return true
+        return commitBillMutation(prior: prior, priorPlan: priorPlan)
     }
 
     /// Close only future unpaid occurrences. Overdue and paid records survive.
     func stopBillSeries(_ bill: Bill) -> Bool {
         guard !isWriteBlocked, bills.contains(where: { $0.recurringID == bill.recurringID && $0.seriesClosed != true }) else { return false }
+        let prior = bills
+        let priorPlan = plan
         let series = bill.recurringID
         bills.removeAll { $0.recurringID == series && !$0.isPaid && $0.dueDate >= startOfToday }
         for index in bills.indices where bills[index].recurringID == series {
             bills[index].seriesClosed = true
         }
-        persist()
-        return true
+        return commitBillMutation(prior: prior, priorPlan: priorPlan)
     }
 
     private func isOpenAndUpcoming(_ bill: Bill) -> Bool {
@@ -358,16 +399,13 @@ extension MoneyStore {
     /// still to come, else the next one that is. Never the date of a bill already
     /// paid or overdue: those stay, so it would be charged twice.
     func nextEditableDue(for bill: Bill) -> Date {
+        // An explicitly selected upcoming occurrence defines the edit boundary.
         if isOpenAndUpcoming(bill) { return bill.dueDate }
         let series = bills.filter { $0.recurringID == bill.recurringID }
         if let next = series.filter(isOpenAndUpcoming).map(\.dueDate).min() { return next }
-        var due = series.map(\.dueDate).max() ?? bill.dueDate
-        repeat {
-            let next = nextDueDate(after: due, repeats: bill.repeats)
-            guard next > due else { return startOfToday }
-            due = next
-        } while due < startOfToday
-        return due
+        let horizon = calendar.date(byAdding: .day, value: 1, to: max(startOfToday, series.map(\.dueDate).max() ?? bill.dueDate)) ?? startOfToday
+        let expanded = CycleRoller.materialize(series.isEmpty ? [bill] : series, before: horizon, calendar: calendar)
+        return expanded.filter(isOpenAndUpcoming).map(\.dueDate).min() ?? startOfToday
     }
 
     /// Schedule changes take effect prospectively, never editing historical debt.
@@ -377,6 +415,8 @@ extension MoneyStore {
               let value = toPlanCurrency(replacement.amount),
               replacement.dueDate >= startOfToday,
               bills.contains(where: { $0.recurringID == old.recurringID && $0.seriesClosed != true }) else { return false }
+        let prior = bills
+        let priorPlan = plan
         let series = old.recurringID
         let editedDue = nextEditableDue(for: old)
         let edited = bills.first { $0.recurringID == series && $0.dueDate == editedDue }
@@ -398,13 +438,19 @@ extension MoneyStore {
             replacement.scheduleAnchor = edited.scheduleAnchor
             replacement.occurrenceIndex = edited.occurrenceIndex
         }
-        bills.append(replacement)
-        // A later bill already paid early must not be asked for again.
-        bills = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
-        let paidDays = Set(bills.filter { $0.recurringID == series && $0.isPaid }.map { calendar.startOfDay(for: $0.dueDate) })
-        bills.removeAll { $0.recurringID == replacement.recurringID && $0.dueDate < plan.end && paidDays.contains(calendar.startOfDay(for: $0.dueDate)) }
-        persist()
-        return true
+        let paidDays = Set(prior.filter { $0.recurringID == series && $0.isPaid }.map { calendar.startOfDay(for: $0.dueDate) })
+        if old.isSubscription == true, replacement.isSubscription == true {
+            replacement.subscriptionLineageID = old.subscriptionIdentity
+        }
+        replacement.seriesID = replacement.recurringID
+        replacement.scheduleAnchor = replacement.scheduleAnchor ?? replacement.dueDate
+        replacement.occurrenceIndex = replacement.occurrenceIndex ?? 0
+        let horizon = max(plan.end, paidDays.max() ?? plan.end)
+        let generated = CycleRoller.materialize([replacement], before: horizon, calendar: calendar, skippingPaidDays: [replacement.recurringID: paidDays])
+        let remaining = generated.filter { !paidDays.contains(calendar.startOfDay(for: $0.dueDate)) }
+        guard !remaining.isEmpty else { bills = prior; return false }
+        bills.append(contentsOf: remaining)
+        return commitBillMutation(prior: prior, priorPlan: priorPlan)
     }
 
     // MARK: Check list
@@ -425,7 +471,7 @@ extension MoneyStore {
 
     func confirmAll() {
         guard !isWriteBlocked else { return }
-        let items = checkItems
+        let items = checkItems.filter { $0.source != .bankAlert && !$0.isMaybeDuplicate }
         var confirmed = Set<UUID>()
         for item in items {
             guard let payment = validatedPayment(item.asPayment) else { continue }

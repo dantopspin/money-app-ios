@@ -12,12 +12,14 @@ struct AddBillSheet: View {
     @State private var category: SpendCategory = .bills
 
     private let editing: Bill?
+    @State private var isSubscription: Bool
     @State private var errorShown = false
     @State private var stopConfirmation = false
 
     /// `nextDue` is where the edited schedule picks up: `MoneyStore.nextEditableDue`.
-    init(editing: Bill? = nil, nextDue: Date? = nil) {
+    init(editing: Bill? = nil, nextDue: Date? = nil, subscription: Bool = false) {
         self.editing = editing
+        _isSubscription = State(initialValue: editing?.isSubscription ?? subscription)
         _name = State(initialValue: editing?.name ?? "")
         _amount = State(initialValue: editing?.amount.decimalValue)
         _billCurrency = State(initialValue: editing?.amount.currencyCode ?? "")
@@ -32,7 +34,7 @@ struct AddBillSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Name, like Rent", text: $name)
+                TextField(isSubscription ? LocalizedStringKey("Subscription name") : LocalizedStringKey("Name, like Rent"), text: $name)
                     .limitLength($name, to: TextLimit.name)
                     .focused($isNameFocused)
                     .textInputAutocapitalization(.words)
@@ -47,7 +49,8 @@ struct AddBillSheet: View {
                     }
                 }
                 .frame(minHeight: Metrics.minTapTarget)
-                DatePicker("Next due", selection: $dueDate, displayedComponents: .date)
+                DatePicker("Next due", selection: $dueDate, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
+                Toggle("Subscription", isOn: $isSubscription)
                 Picker("Repeats", selection: $repeats) {
                     Text("Every week").tag(Bill.Repeat.weekly)
                     Text("Every 2 weeks").tag(Bill.Repeat.everyTwoWeeks)
@@ -57,21 +60,25 @@ struct AddBillSheet: View {
                 }
                 if let editing, editing.seriesClosed != true {
                     Section {
-                        Button("Stop future bills", role: .destructive) { stopConfirmation = true }
+                        Button(isSubscription ? LocalizedStringKey("Stop tracking subscription") : LocalizedStringKey("Stop future bills"), role: .destructive) { stopConfirmation = true }
                     } footer: {
                         Text("Paid and overdue bills will be kept.")
                     }
-                    .confirmationDialog("Stop future bills?", isPresented: $stopConfirmation, titleVisibility: .visible) {
-                        Button("Stop future bills", role: .destructive) {
+                    .confirmationDialog(isSubscription ? LocalizedStringKey("Stop tracking subscription?") : LocalizedStringKey("Stop future bills?"), isPresented: $stopConfirmation, titleVisibility: .visible) {
+                        Button(isSubscription ? LocalizedStringKey("Stop tracking subscription") : LocalizedStringKey("Stop future bills"), role: .destructive) {
                             if store.stopBillSeries(editing) { dismiss() } else { errorShown = true }
                         }
                     } message: {
-                        Text("Future unpaid bills will be removed. Paid and overdue bills will be kept.")
+                        if isSubscription {
+                            Text("This stops tracking in Koppi only. It does not cancel your subscription with the provider. Paid and overdue bills will be kept.")
+                        } else {
+                            Text("Future unpaid bills will be removed. Paid and overdue bills will be kept.")
+                        }
                     }
                 }
             }
             .onAppear { if billCurrency.isEmpty { billCurrency = store.currencyCode } }
-            .navigationTitle(editing == nil ? "New bill" : "Edit future bills")
+            .navigationTitle(isSubscription ? (editing == nil ? LocalizedStringKey("New subscription") : LocalizedStringKey("Edit subscription")) : (editing == nil ? LocalizedStringKey("New bill") : LocalizedStringKey("Edit future bills")))
             .keyboardDoneButton { isNameFocused = false; isAmountFocused = false }
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
@@ -79,7 +86,7 @@ struct AddBillSheet: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save bill", role: .confirm, action: save)
+                    Button(isSubscription ? LocalizedStringKey("Save subscription") : LocalizedStringKey("Save bill"), role: .confirm, action: save)
                         .disabled(!canSave)
                 }
             }
@@ -104,7 +111,8 @@ struct AddBillSheet: View {
             dueDate: dueDate,
             repeats: repeats,
             systemImage: store.categorySymbol(category),
-            category: category
+            category: category,
+            isSubscription: isSubscription
         )
         if let editing {
             guard store.replaceBillSeries(editing, with: bill) else { errorShown = true; return }

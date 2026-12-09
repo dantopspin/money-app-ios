@@ -42,6 +42,8 @@ struct Payment: Identifiable, Hashable, Codable, Sendable {
     var planRate: Decimal?
     /// Who added it in a shared plan. `nil` means you.
     var addedBy: String?
+    /// Local private attachment filename stored in `AttachmentStore` (never inline blob).
+    var attachmentFilename: String? = nil
 
     init(
         id: UUID = UUID(),

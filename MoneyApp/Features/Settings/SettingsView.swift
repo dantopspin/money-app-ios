@@ -19,6 +19,7 @@ struct SettingsView: View {
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .auto
     @Environment(\.openURL) private var openURL
     @Environment(PurchaseManager.self) private var purchases
+    @Environment(AppLock.self) private var appLock: AppLock?
 
     /// Pushed on Today as a full page: the system back button and an inline large
     /// title share one row (the board's "Settings 1"), and the tab bar is hidden.
@@ -64,7 +65,7 @@ struct SettingsView: View {
                         .accessibilityLabel(Text(ProFeature.additionalCards.allows(isPro: purchases.isPro, cardCount: store.cards.count) ? "New card" : "New card · Pro"))
                     }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 8) {
-                        ForEach(store.cards) { card in
+                        ForEach(store.activeCards) { card in
                             Button {
                                 sheet = .card(.edit(card))
                             } label: {
@@ -81,6 +82,32 @@ struct SettingsView: View {
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
+
+            if !store.archivedCards.isEmpty {
+                Section {
+                    ForEach(store.archivedCards) { card in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(card.name)
+                                    .font(.rowTitle)
+                                Text(store.balance(of: card).formatted(locale: locale))
+                                    .font(.rowDetail)
+                                    .foregroundStyle(Palette.iron)
+                            }
+                            Spacer()
+                            Button("Restore") {
+                                _ = store.restoreCard(id: card.id)
+                            }
+                            .buttonStyle(.bordered)
+                            .frame(minHeight: Metrics.minTapTarget)
+                        }
+                    }
+                } header: {
+                    SettingsHeader("Archived cards")
+                } footer: {
+                    Text("Archived cards keep their historical transactions and balances but are excluded from new transactions.")
+                }
+            }
 
             Section {
                 if ProFeature.applePayCapture.allows(isPro: purchases.isPro) {
@@ -188,7 +215,25 @@ struct SettingsView: View {
                 }
             }
 
+            Section {
+                NavigationLink {
+                    ProFeatureGate(feature: .applePayCapture) {
+                        BankAlertSetupGuide()
+                    }
+                } label: {
+                    Label { Text("Bank alerts") } icon: { Image.app("bell") }
+                        .labelStyle(.settingsRow)
+                        .frame(minHeight: Metrics.minTapTarget)
+                }
+            } header: {
+                SettingsHeader("Transaction capture")
+            }
+
             RemindersSection()
+
+            if let appLock {
+                AppLockSettingsSection(lock: appLock)
+            }
 
             Section {
                 let layout = dynamicTypeSize.isAccessibilitySize

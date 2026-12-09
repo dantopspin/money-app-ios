@@ -10,7 +10,51 @@ final class AppRouter {
     /// One per app: UIKit entry points (quick actions, notifications) have no environment.
     static let shared = AppRouter()
 
+    enum ExternalRoute: Equatable {
+        case today, add, voice, checkList, settings
+    }
+    private(set) var deferredRoute: ExternalRoute?
+
+    /// Latest sanitized route wins; no URL payload or financial data is retained.
+    func receive(_ route: ExternalRoute, isReady: Bool, locked: Bool) {
+        guard isReady else { return }
+        if locked {
+            deferredRoute = route
+        } else {
+            deferredRoute = nil
+            applyExternal(route)
+        }
+    }
+
+    func replayDeferred(isReady: Bool, locked: Bool) {
+        guard isReady, !locked, let route = deferredRoute else { return }
+        deferredRoute = nil
+        applyExternal(route)
+    }
+
+    func clearForLock() {
+        sheet = nil
+        todayDestination = nil
+        historyDestination = nil
+        isAddMenuOpen = false
+        isTouring = false
+        reviewSavedPaymentID = nil
+    }
+
+    private func applyExternal(_ route: ExternalRoute) {
+        clearForLock()
+        selectedTab = .today
+        switch route {
+        case .today: break
+        case .add: presentAdd()
+        case .voice: presentVoice()
+        case .checkList: presentCheckList()
+        case .settings: presentSettings()
+        }
+    }
+
     var selectedTab: AppTab = .today
+    var historyDestination: HistoryDestination?
     /// Emitted whenever the user taps the already-active tab so that tab can pop
     /// to root (if drilled down) or smoothly scroll to the top (if already at root).
     struct TabRetapEvent: Equatable {
@@ -96,11 +140,12 @@ final class AppRouter {
     /// queue Settings while onboarding is still running.
     func presentSettingsIfReady(isReady: Bool? = nil) {
         guard isReady ?? self.isReady else { return }
-        presentSettings()
+        receive(.settings, isReady: true, locked: isReady == nil && AppLock.shared.isLocked)
     }
 
     /// Clears transient navigation and modal state when entering or leaving onboarding.
     func resetForOnboarding() {
+        deferredRoute = nil
         sheet = nil
         todayDestination = nil
         selectedTab = .today
@@ -129,45 +174,25 @@ final class AppRouter {
     /// Anyone can call a URL scheme, so it only ever opens screens: it never
     /// saves, deletes or reads out data, and unknown hosts do nothing.
     func open(_ url: URL) {
-        open(url, isReady: isReady)
+        open(url, isReady: isReady, locked: AppLock.shared.isLocked)
     }
 
-    func open(_ url: URL, isReady: Bool) {
+    func open(_ url: URL, isReady: Bool, locked: Bool = false) {
         guard url.scheme == "moneyapp", isReady else { return }
         switch url.host() {
-        case "today":
-            dismissSheets()
-            todayDestination = nil
-            isAddMenuOpen = false
-            isTouring = false
-            selectedTab = .today
-        case "add":
-            todayDestination = nil
-            isAddMenuOpen = false
-            isTouring = false
-            selectedTab = .today
-            presentAdd()
-        default:
-            break
+        case "today": receive(.today, isReady: true, locked: locked)
+        case "add": receive(.add, isReady: true, locked: locked)
+        default: break
         }
     }
 
     func perform(_ action: QuickAction) {
-        guard isReady else { return }
-        dismissSheets()
-        todayDestination = nil
-        isAddMenuOpen = false
-        isTouring = false
-        selectedTab = .today
-        switch action {
-        case .add: presentAdd()
-        case .voice: presentVoice()
-        case .checkList: presentCheckList()
+        let route: ExternalRoute = switch action {
+        case .add: .add
+        case .voice: .voice
+        case .checkList: .checkList
         }
-    }
-
-    private func dismissSheets() {
-        sheet = nil
+        receive(route, isReady: isReady, locked: AppLock.shared.isLocked)
     }
 }
 

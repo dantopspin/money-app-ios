@@ -13,6 +13,6 @@ struct CategoryLimit: Identifiable, Hashable {
         return Double(spent) / Double(limit)
     }
 
-    /// One warning when a limit hits 90%.
-    var isNearLimit: Bool { fraction >= 0.9 }
+    /// Match the optional notification threshold without rounding large values.
+    var isNearLimit: Bool { limit > 0 && spent >= limit - limit / 5 }
 }

@@ -12,6 +12,45 @@ extension MoneyStore {
             ? AllowanceCalculator.remainingPool(plan: plan, payments: payments, bills: bills, now: tomorrowStart, calendar: calendar, rates: rates)
             : nil
         let nextBill = upcomingBills.first
+        let goalSummaries: [WidgetSnapshot.GoalSummary] = savingsGoals.compactMap { goal -> WidgetSnapshot.GoalSummary? in
+            guard let account = goalAccount(goal) else { return nil }
+            let saved = max(0, balance(of: account).minorUnits)
+            return WidgetSnapshot.GoalSummary(
+                id: goal.id,
+                name: goal.name,
+                savedMinorUnits: saved,
+                targetMinorUnits: goal.target.minorUnits,
+                currencyCode: goal.target.currencyCode,
+                fractionDigits: CurrencyInfo.fractionDigits(for: goal.target.currencyCode),
+                targetDate: goal.deadline
+            )
+        }
+        var seenSeries = Set<UUID>()
+        let subscriptionRenewals: [WidgetSnapshot.SubscriptionRenewal] = bills
+            .filter { $0.isSubscription == true && !$0.isPaid && $0.seriesClosed != true }
+            .sorted { $0.dueDate < $1.dueDate }
+            .filter { seenSeries.insert($0.recurringID).inserted }
+            .prefix(4)
+            .map { bill in
+                WidgetSnapshot.SubscriptionRenewal(
+                    id: bill.id,
+                    name: bill.name,
+                    amountMinorUnits: bill.amount.minorUnits,
+                    currencyCode: bill.amount.currencyCode,
+                    fractionDigits: CurrencyInfo.fractionDigits(for: bill.amount.currencyCode),
+                    dueDate: bill.dueDate
+                )
+            }
+        let quickAddPresets: [WidgetSnapshot.QuickAddPreset] = favoritePayments.prefix(3).map { fav in
+            WidgetSnapshot.QuickAddPreset(
+                id: fav.id,
+                title: fav.note.isEmpty ? categoryName(fav.category) : fav.note,
+                amountMinorUnits: fav.amount.minorUnits,
+                currencyCode: fav.amount.currencyCode,
+                fractionDigits: CurrencyInfo.fractionDigits(for: fav.amount.currencyCode),
+                categoryRaw: fav.category.rawValue
+            )
+        }
         return WidgetSnapshot(
             day: startOfToday,
             currencyCode: currencyCode,
@@ -28,7 +67,11 @@ extension MoneyStore {
             nextBillDue: nextBill?.dueDate,
             cycleEnd: plan.end,
             isEstimate: today.isEstimate,
-            hasPlan: !cards.isEmpty
+            hasPlan: !activeCards.isEmpty,
+            goals: goalSummaries,
+            upcomingSubscriptions: subscriptionRenewals,
+            quickAddPresets: quickAddPresets,
+            isBiometricLockEnabled: UserDefaults.standard.bool(forKey: "appLockEnabled")
         )
     }
 
@@ -48,5 +91,81 @@ extension MoneyStore {
         lastWidgetSnapshot = snapshot
         // Only our widget's timeline: cheaper on WidgetKit's reload budget.
         WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.widgetKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.goalsWidgetKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.subscriptionsWidgetKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.quickAddWidgetKind)
+    }
+
+    /// Drains any pending interactive quick-add requests through full MoneyStore validation.
+    /// - Enforces biometric lock (refuses to drain while locked).
+    /// - Validates live preset identity against `favoritePayments`.
+    /// - Uses `item.id` as `Payment.id` for crash-safe idempotency.
+    /// - Retains failed entries instead of discarding them.
+    @discardableResult
+    func drainPendingWidgetQuickAdds(
+        in directory: URL = PendingWidgetQuickAdd.queueDirectory,
+        isBiometricLocked: Bool? = nil
+    ) -> Int {
+        guard !isWriteBlocked, !sharing.isActive else { return 0 }
+        let locked = isBiometricLocked ?? (self === MoneyStore.shared ? AppLock.shared.isLocked : false)
+        guard !locked else { return 0 }
+
+        let queued = PendingWidgetQuickAdd.loadQueue(in: directory)
+        guard !queued.isEmpty else { return 0 }
+        var logged = 0
+        for item in queued {
+            // Crash-safe idempotency: if this exact request was already saved to the ledger, just remove the queue file.
+            if payments.contains(where: { $0.id == item.id }) {
+                try? PendingWidgetQuickAdd.remove(id: item.id, in: directory)
+                continue
+            }
+            // Validate live preset identity and positive amount.
+            guard item.amountMinorUnits > 0,
+                  let livePreset = favoritePayments.first(where: { $0.id == item.presetID }),
+                  livePreset.amount.currencyCode == item.currencyCode else {
+                // Retain unresolvable/stale entries only if write-blocked; drop permanently deleted presets so they don't loop forever.
+                if !favoritePayments.contains(where: { $0.id == item.presetID }) {
+                    try? PendingWidgetQuickAdd.remove(id: item.id, in: directory)
+                }
+                continue
+            }
+            let targetCard = defaultCard.flatMap { $0.currencyCode == livePreset.amount.currencyCode ? $0 : nil }
+                ?? activeCards.first(where: { $0.isSpendable && $0.currencyCode == livePreset.amount.currencyCode })
+                ?? activeCards.first(where: { $0.currencyCode == livePreset.amount.currencyCode })
+            guard let card = targetCard else { continue } // Retain entry until a matching active card exists.
+
+            let payment = Payment(
+                id: item.id,
+                kind: .moneyOut,
+                amount: livePreset.amount,
+                category: livePreset.category,
+                cardID: card.id,
+                note: livePreset.note,
+                date: item.requestedAt
+            )
+            guard let validated = validatedPayment(payment) else { continue }
+
+            let priorPayments = payments
+            let priorPlan = plan
+            payments.append(withPlanAmount(validated))
+
+            if writer == nil {
+                persist()
+                logged += 1
+                try? PendingWidgetQuickAdd.remove(id: item.id, in: directory)
+            } else {
+                do {
+                    try commitDurably()
+                    logged += 1
+                    try? PendingWidgetQuickAdd.remove(id: item.id, in: directory)
+                } catch {
+                    // Roll back in-memory ledger and retain the queue file intact for retry.
+                    payments = priorPayments
+                    plan = priorPlan
+                }
+            }
+        }
+        if logged > 0 { publishWidgetSnapshot() }
+        return logged
     }
 }

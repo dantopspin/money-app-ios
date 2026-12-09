@@ -5,7 +5,10 @@ import Observation
 @MainActor
 @Observable
 final class MoneyStore {
+    private(set) var favoritePayments: [FavoritePayment] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
+    var recurringIncomes: [RecurringIncome] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     private(set) var customCategories: [CustomCategory] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
+    private(set) var savingsGoals: [SavingsGoal] { didSet { persistenceRevision &+= 1 } }
     var cards: [Card] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     var payments: [Payment] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     var bills: [Bill] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
@@ -44,7 +47,7 @@ final class MoneyStore {
     @ObservationIgnored private var persistenceRevision = 0
     @ObservationIgnored private var lastPersistedRevision: Int?
     @ObservationIgnored private var pendingWrite: Task<Void, Never>?
-    @ObservationIgnored private let writer: SnapshotWriter?
+    @ObservationIgnored let writer: SnapshotWriter?
     /// Set when the saved file was written by a newer version of the app. Nothing
     /// is written while it is on, so a downgrade can't truncate newer records.
     private(set) var isWriteBlocked = false
@@ -115,6 +118,8 @@ final class MoneyStore {
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     /// The shared plan, when there is one. Observable on its own.
     @ObservationIgnored let sharing: SharedPlanService
+    /// Private personal iCloud sync, completely isolated from `SharedPlanService`.
+    @ObservationIgnored let personalSync: PersonalSyncService
 
     /// Why the last `save` refused, so the sheet that asked can say so: a notice
     /// would show behind it.
@@ -122,11 +127,14 @@ final class MoneyStore {
     /// A queued change was replaced by a durable write before it could ask for a sync.
     @ObservationIgnored var hasUnsyncedWrite = false
 
-    init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current, writer: SnapshotWriter? = nil, sharing: SharedPlanService? = nil, snapshotIsPersisted: Bool = false, loadFailure: LoadFailure? = nil) {
+    init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current, writer: SnapshotWriter? = nil, sharing: SharedPlanService? = nil, personalSync: PersonalSyncService? = nil, snapshotIsPersisted: Bool = false, loadFailure: LoadFailure? = nil) {
         self.writer = writer
         self.loadFailure = loadFailure
         self.isWriteBlocked = loadFailure != nil
+        favoritePayments = snapshot.favoritePayments
+        recurringIncomes = snapshot.recurringIncomes
         customCategories = snapshot.customCategories
+        savingsGoals = snapshot.savingsGoals
         cards = snapshot.cards
         payments = snapshot.payments
         bills = CycleRoller.materialize(snapshot.bills, before: snapshot.plan.end, calendar: calendar)
@@ -139,6 +147,7 @@ final class MoneyStore {
         defaultCardID = snapshot.defaultCardID
         rates = ExchangeRateService.cached()
         self.sharing = sharing ?? SharedPlanService()
+        self.personalSync = personalSync ?? PersonalSyncService()
         self.now = now
         self.calendar = calendar
         valueBills()
@@ -261,9 +270,11 @@ final class MoneyStore {
         }
         self.plan = plan
         self.bills = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
+        savingsGoals = []
         cards = [card]
         defaultCardID = card.id
         payments = []
+        favoritePayments = []
         customCategories = []
         checkItems = []
         debts = []
@@ -289,7 +300,7 @@ final class MoneyStore {
     ///
     /// `leavingShare` is for a file that can't be opened: Settings is out of reach
     /// then, so this phone also forgets the shared plan, once the files are gone.
-    func deleteAll(leavingShare: Bool = false, resetOnboarding: Bool = true) throws {
+    func deleteAll(leavingShare: Bool = false, resetOnboarding: Bool = true, appLock: AppLock? = nil) throws {
         guard leavingShare || !sharing.isActive else { throw SharedPlanService.SharingError.leaveBeforeDeleting }
         pendingWrite?.cancel()
         try writer?.delete(sequence: allocateWriteSequence())
@@ -299,12 +310,150 @@ final class MoneyStore {
         isWriteBlocked = false
         lastPersistedRevision = persistenceRevision
         hasUnsyncedWrite = false
+        // The erase is durable at this point (ancillary stores were removed under the erase marker).
+        // Never clear authentication on failure.
+        if let appLock { appLock.resetAfterErase() }
+        else if writer === SnapshotWriter.shared { AppLock.shared.resetAfterErase() }
+        Task { await personalSync.handleDeleteAll(clearCloud: false) }
         if writer != nil {
             if resetOnboarding {
                 UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
+                if writer === SnapshotWriter.shared {
+                    AppLock.shared.updateOnboarding(false)
+                    AppRouter.shared.resetForOnboarding()
+                }
             }
             publishWidgetSnapshot()
             Task { await Reminders.forgetFinancialReminders(for: self) }
+        }
+    }
+
+    // MARK: Savings goals
+
+    func goalAccount(_ goal: SavingsGoal) -> Card? {
+        guard goal.target.minorUnits > 0,
+              !goal.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              savingsGoals.filter({ $0.id == goal.id }).count <= 1,
+              savingsGoals.filter({ $0.cardID == goal.cardID && $0.id != goal.id }).isEmpty,
+              let card = cards.first(where: { $0.id == goal.cardID }),
+              card.isActive, !card.isSpendable, card.currencyCode == goal.target.currencyCode else { return nil }
+        return card
+    }
+
+    func availableGoalAccounts(excluding goalID: UUID? = nil) -> [Card] {
+        cards.filter { card in
+            card.isActive && !card.isSpendable && balance(of: card).minorUnits >= 0 &&
+                !savingsGoals.contains { $0.cardID == card.id && $0.id != goalID }
+        }
+    }
+
+    @discardableResult
+    func saveGoal(_ goal: SavingsGoal) -> Bool {
+        guard !isWriteBlocked, !sharing.isActive,
+              !goal.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              goal.target.minorUnits > 0,
+              let card = cards.first(where: { $0.id == goal.cardID && !$0.isSpendable && $0.currencyCode == goal.target.currencyCode }),
+              savingsGoals.filter({ $0.id == goal.id }).count <= 1,
+              !savingsGoals.contains(where: { $0.cardID == card.id && $0.id != goal.id })
+        else { return false }
+        let previous = savingsGoals
+        if let index = savingsGoals.firstIndex(where: { $0.id == goal.id }) {
+            guard savingsGoals[index].cardID == card.id || balance(of: card).minorUnits >= 0 else { return false }
+            savingsGoals[index] = goal
+        } else {
+            guard balance(of: card).minorUnits >= 0 else { return false }
+            savingsGoals.append(goal)
+        }
+        return persistGoals(rollback: previous)
+    }
+
+    @discardableResult
+    func deleteGoal(id: UUID) -> Bool {
+        guard !isWriteBlocked, !sharing.isActive, savingsGoals.contains(where: { $0.id == id }) else { return false }
+        let previous = savingsGoals
+        savingsGoals.removeAll { $0.id == id }
+        return persistGoals(rollback: previous)
+    }
+
+    enum GoalMoveProblem: Equatable {
+        case invalid, needsRate, disk
+    }
+    private(set) var goalMoveProblem: GoalMoveProblem?
+
+    /// Goal movements are ordinary two-leg transfers; no second balance is stored.
+    /// Refresh and validate against the live ledger, not a stale editor selection.
+    @discardableResult
+    func moveGoalMoney(goalID: UUID, otherCardID: Card.ID, amount: Money, withdrawing: Bool) -> Bool {
+        goalMoveProblem = .invalid
+        guard !Task.isCancelled else { return false }
+        refreshTransactionClock()
+        guard !isWriteBlocked, !sharing.isActive,
+              let goal = savingsGoals.first(where: { $0.id == goalID }),
+              let account = goalAccount(goal),
+              let other = cards.first(where: { $0.id == otherCardID }),
+              other.isSpendable, other.id != account.id,
+              amount.minorUnits > 0,
+              account.currencyCode == amount.currencyCode,
+              other.currencyCode == amount.currencyCode else { return false }
+        let source = withdrawing ? account : other
+        let destination = withdrawing ? other : account
+        guard balance(of: source).minorUnits >= amount.minorUnits,
+              !balance(of: destination).minorUnits.addingReportingOverflow(amount.minorUnits).overflow else { return false }
+        var sourceMovement = 0
+        var destinationMovement = 0
+        for payment in payments {
+            var legs: [Card.ID: Int] = [:]
+            payment.accumulateMovements(into: &legs)
+            let s = sourceMovement.addingReportingOverflow(legs[source.id] ?? 0)
+            let d = destinationMovement.addingReportingOverflow(legs[destination.id] ?? 0)
+            guard !s.overflow, !d.overflow else { return false }
+            sourceMovement = s.partialValue
+            destinationMovement = d.partialValue
+        }
+        guard !sourceMovement.subtractingReportingOverflow(amount.minorUnits).overflow,
+              !destinationMovement.addingReportingOverflow(amount.minorUnits).overflow else { return false }
+        guard let value = toPlanCurrency(amount), value.minorUnits > 0 else {
+            goalMoveProblem = .needsRate
+            return false
+        }
+        var payment = Payment(kind: .move, amount: amount, category: .other,
+                              cardID: source.id, note: goal.name, date: now,
+                              destinationCardID: destination.id, destinationAmount: amount)
+        payment.planAmount = value
+        payment.destinationPlanAmount = value
+        payment.planRate = amount.currencyCode == currencyCode ? nil : value.decimalValue / amount.decimalValue
+        payment.destinationPlanRate = payment.planRate
+        let priorPayments = payments
+        let priorPlan = plan
+        let priorBills = bills
+        payments.append(payment)
+        syncDerivedLimit()
+        clampSetAsideToAvailable()
+        do {
+            try Task.checkCancellation()
+            if writer != nil { try commitDurably() }
+            offerUndo(.saved(payment))
+            goalMoveProblem = nil
+            return true
+        } catch {
+            payments = priorPayments
+            plan = priorPlan
+            bills = priorBills
+            goalMoveProblem = .disk
+            persist(syncShared: false)
+            return false
+        }
+    }
+
+    private func persistGoals(rollback: [SavingsGoal]) -> Bool {
+        guard writer != nil else { return true }
+        do {
+            try commitDurably()
+            return true
+        } catch {
+            savingsGoals = rollback
+            persist(syncShared: false)
+            return false
         }
     }
 
@@ -322,7 +471,10 @@ final class MoneyStore {
             archivedCycles: archivedCycles,
             unseenCycleSummary: unseenCycleSummary,
             defaultCardID: defaultCardID,
-            customCategories: customCategories
+            customCategories: customCategories,
+            savingsGoals: savingsGoals,
+            favoritePayments: favoritePayments,
+            recurringIncomes: recurringIncomes
         )
     }
 
@@ -361,6 +513,36 @@ final class MoneyStore {
         }
         if scheduleSharing, SharedPlanService.isFeatureEnabled, sharing.isActive {
             Task { await syncSharedPlan() }
+        }
+        if scheduleSharing, PersonalSyncService.isFeatureEnabled, personalSync.isEnabled {
+            personalSync.scheduleSync(store: self)
+        }
+    }
+
+    /// Applies a validated snapshot merged from private iCloud sync without scheduling a feedback push.
+    @discardableResult
+    func applySyncedSnapshot(_ synced: MoneySnapshot) -> Bool {
+        guard !isWriteBlocked else { return false }
+        let prior = snapshot
+        apply(synced)
+        syncDerivedLimit()
+        guard writer != nil else {
+            publishWidgetSnapshot()
+            return true
+        }
+        do {
+            let sequence = allocateWriteSequence()
+            pendingWrite?.cancel()
+            try writer?.write(snapshot, sequence: sequence)
+            lastPersistedRevision = persistenceRevision
+            saveError = nil
+            didPersist(scheduleSharing: false)
+            return true
+        } catch {
+            apply(prior)
+            syncDerivedLimit()
+            saveError = error.localizedDescription
+            return false
         }
     }
 
@@ -444,7 +626,21 @@ final class MoneyStore {
         }
     }
 
-    private func commitDurably() throws {
+    func commitBillMutation(prior: [Bill], priorPlan: SpendingPlan) -> Bool {
+        guard !isWriteBlocked else { return false }
+        if writer == nil { persist(); return true }
+        do {
+            try commitDurably()
+            return true
+        } catch {
+            bills = prior
+            plan = priorPlan
+            persist(syncShared: false)
+            return false
+        }
+    }
+
+    func commitDurably() throws {
         guard !isWriteBlocked, let writer else { throw CocoaError(.fileWriteUnknown) }
         let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
         if expanded != bills { bills = expanded }
@@ -464,7 +660,10 @@ final class MoneyStore {
 
     private func apply(_ snapshot: MoneySnapshot) {
         clearTransientState()
+        favoritePayments = snapshot.favoritePayments
+        recurringIncomes = snapshot.recurringIncomes
         customCategories = snapshot.customCategories
+        savingsGoals = snapshot.savingsGoals
         cards = snapshot.cards
         payments = snapshot.payments
         bills = CycleRoller.materialize(snapshot.bills, before: snapshot.plan.end, calendar: calendar)
@@ -599,7 +798,70 @@ extension MoneyStore {
         bills = nextBills
         plan = nextPlan
         checkItems = nextCheckItems
+        favoritePayments = favoritePayments.map { favorite in
+            var updated = favorite
+            if updated.category == category { updated.category = expenseReplacement }
+            return updated
+        }
         customCategories.removeAll { $0.id == id }
         persist()
+    }
+}
+
+
+// MARK: Favorites (personal metadata, never shared-plan transactions)
+extension MoneyStore {
+    func favorite(for payment: Payment) -> FavoritePayment? {
+        favoritePayments.first { $0.matches(payment) }
+    }
+
+    @discardableResult
+    func saveFavorite(_ favorite: FavoritePayment) -> Bool {
+        guard !isWriteBlocked, !sharing.isActive, favorite.amount.minorUnits > 0,
+              categories(isIncome: false).contains(favorite.category),
+              cards.contains(where: { $0.currencyCode == favorite.amount.currencyCode }),
+              !favoritePayments.contains(where: { other in
+                  other.id != favorite.id && other.matches(favorite.payment(cardID: other.id, date: now))
+              }) else { return false }
+        let previous = favoritePayments
+        if let index = favoritePayments.firstIndex(where: { $0.id == favorite.id }) {
+            favoritePayments[index] = favorite
+        } else {
+            guard favoritePayments.count < 30 else { return false }
+            favoritePayments.append(favorite)
+        }
+        return commitFavorites(previous: previous)
+    }
+
+    @discardableResult
+    func removeFavorite(id: UUID) -> Bool {
+        guard !isWriteBlocked, !sharing.isActive, favoritePayments.contains(where: { $0.id == id }) else { return false }
+        let previous = favoritePayments
+        favoritePayments.removeAll { $0.id == id }
+        return commitFavorites(previous: previous)
+    }
+
+    private func commitFavorites(previous: [FavoritePayment]) -> Bool {
+        guard writer != nil else { persist(syncShared: false); return true }
+        do {
+            try commitDurably()
+            return true
+        } catch {
+            favoritePayments = previous
+            persist(syncShared: false)
+            return false
+        }
+    }
+
+    func favoriteQuickLogItems(for card: Card) -> [QuickLogItem] {
+        guard !sharing.isActive else { return [] }
+        var seen = Set<QuickLogRanking.Key>()
+        return favoritePayments.compactMap { favorite in
+            guard favorite.amount.currencyCode == card.currencyCode, favorite.amount.minorUnits > 0,
+                  categories(isIncome: false).contains(favorite.category) else { return nil }
+            let payment = favorite.payment(cardID: card.id, date: now)
+            guard seen.insert(QuickLogRanking.Key(payment)).inserted else { return nil }
+            return QuickLogItem(template: payment, count: 0)
+        }
     }
 }

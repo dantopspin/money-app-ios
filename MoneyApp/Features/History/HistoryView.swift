@@ -20,7 +20,10 @@ struct HistoryView: View {
     @State private var jumpedDay: Date?
     @State private var dateRange: HistoryDateRange?
     @Namespace private var chartsZoom
-    @State private var destination: HistoryDestination?
+    @State private var isSelecting = false
+    @State private var selectedIDs: Set<Payment.ID> = []
+    @State private var isBulkDeleteConfirmShown = false
+    @State private var bulkFeedbackMessage: String?
 
     var body: some View {
         let sections = store.daySections(matching: searchText, tokens: tokens, filter: filter, range: dateRange)
@@ -31,14 +34,35 @@ struct HistoryView: View {
                     ForEach(sections) { section in
                         Section {
                             ForEach(section.payments) { payment in
-                                HistoryRow(
-                                    payment: payment,
-                                    edit: { editingPayment = payment },
-                                    copy: { store.duplicate(payment) },
-                                    delete: { delete(payment) }
-                                )
-                                .listRowBackground(Palette.paper)
-                                .listRowInsets(EdgeInsets(top: Metrics.groupedRowVertical, leading: Metrics.groupedHorizontal, bottom: Metrics.groupedRowVertical, trailing: Metrics.groupedHorizontal))
+                                if isSelecting {
+                                    Button {
+                                        toggleSelection(payment.id)
+                                    } label: {
+                                        HStack(spacing: 12) {
+                                            Image.app(selectedIDs.contains(payment.id) ? "checkmark.circle.fill" : "circle")
+                                                .foregroundStyle(selectedIDs.contains(payment.id) ? Palette.violetText : Palette.ash)
+                                            HistoryRow(
+                                                payment: payment,
+                                                edit: {},
+                                                copy: {},
+                                                delete: {}
+                                            )
+                                            .allowsHitTesting(false)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .listRowBackground(selectedIDs.contains(payment.id) ? Palette.lavender.opacity(0.35) : Palette.paper)
+                                    .listRowInsets(EdgeInsets(top: Metrics.groupedRowVertical, leading: Metrics.groupedHorizontal, bottom: Metrics.groupedRowVertical, trailing: Metrics.groupedHorizontal))
+                                } else {
+                                    HistoryRow(
+                                        payment: payment,
+                                        edit: { editingPayment = payment },
+                                        copy: { store.duplicate(payment) },
+                                        delete: { delete(payment) }
+                                    )
+                                    .listRowBackground(Palette.paper)
+                                    .listRowInsets(EdgeInsets(top: Metrics.groupedRowVertical, leading: Metrics.groupedHorizontal, bottom: Metrics.groupedRowVertical, trailing: Metrics.groupedHorizontal))
+                                }
                             }
                         } header: {
                             DayHeader(day: section.day, total: section.totalOut, today: store.startOfToday, calendar: store.calendar)
@@ -47,6 +71,7 @@ struct HistoryView: View {
                     }
                 }
                 .tabBarScrollClearance()
+                .readableContentWidth(820)
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
                 .background(Palette.ground)
@@ -119,20 +144,56 @@ struct HistoryView: View {
                 // With dates picked, say which and what went out in them.
                 .navigationSubtitle(subtitle(for: sections))
                 .toolbar {
+                    if !store.payments.isEmpty {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button(isSelecting ? "Done" : "Select") {
+                                withAnimation(reduceMotion ? nil : .appSnappy) {
+                                    isSelecting.toggle()
+                                    if !isSelecting { selectedIDs.removeAll() }
+                                }
+                            }
+                        }
+                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         DateRangeButton(range: $dateRange, today: store.startOfToday, cycle: HistoryDateRange.currentCycle(plan: store.plan, today: store.now, calendar: store.calendar))
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
-                            destination = .charts
+                            router.historyDestination = .charts
                         } label: {
                             Label { Text("Charts") } icon: { Image.app("chart.bar") }
                         }
                         .accessibilityLabel(Text("Charts"))
+                        .accessibilityIdentifier("history.charts.button")
                     }
                     .matchedTransitionSource(id: "history.charts", in: chartsZoom)
                 }
-                .navigationDestination(item: $destination) { destination in
+                .safeAreaInset(edge: .bottom) {
+                    if isSelecting {
+                        bulkActionBar
+                    }
+                }
+                .confirmationDialog(
+                    "Delete ^[\(selectedIDs.count) payment](inflect: true)?",
+                    isPresented: $isBulkDeleteConfirmShown,
+                    titleVisibility: .visible
+                ) {
+                    Button("Delete selected", role: .destructive) {
+                        let outcome = store.bulkDeletePaymentsDetailed(paymentIDs: selectedIDs)
+                        if outcome.updated > 0 { deletedCount += 1 }
+                        reportBulkOutcome(outcome)
+                        selectedIDs.removeAll()
+                        isSelecting = false
+                    }
+                } message: {
+                    Text("Selected personal payments will be removed and any paid bills they settled will reopen.")
+                }
+                .alert("Bulk update", isPresented: Binding { bulkFeedbackMessage != nil } set: { if !$0 { bulkFeedbackMessage = nil } }) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text(bulkFeedbackMessage ?? "")
+                }
+                .navigationDestination(item: Binding(get: { router.historyDestination }, set: { router.historyDestination = $0 })) { destination in
                     switch destination {
                     case .charts:
                         ChartsView(initialCustomRange: dateRange)
@@ -149,8 +210,8 @@ struct HistoryView: View {
                 .haptic(.selection, trigger: jumpedDay)
                 .onChange(of: router.tabRetapEvent) { _, event in
                     guard event?.tab == .history else { return }
-                    if destination != nil {
-                        destination = nil
+                    if router.historyDestination != nil {
+                        router.historyDestination = nil
                     } else if let top = sections.first?.day {
                         withAnimation(reduceMotion ? nil : .appSmooth) {
                             proxy.scrollTo(top, anchor: .top)
@@ -219,6 +280,77 @@ struct HistoryView: View {
             store.delete(payment)
         }
         deletedCount += 1
+    }
+
+    private func toggleSelection(_ id: Payment.ID) {
+        if selectedIDs.contains(id) {
+            selectedIDs.remove(id)
+        } else {
+            selectedIDs.insert(id)
+        }
+    }
+
+    private func reportBulkOutcome(_ outcome: BulkEditOutcome) {
+        if outcome.failed {
+            bulkFeedbackMessage = String(localized: "Couldn't save changes. Your previous records were kept unchanged.")
+        } else if outcome.skipped > 0 {
+            if outcome.updated > 0 {
+                bulkFeedbackMessage = String(localized: "Updated \(outcome.updated) and skipped \(outcome.skipped) ineligible records (transfers, shared payments, or mismatched currencies).")
+            } else {
+                bulkFeedbackMessage = String(localized: "Skipped \(outcome.skipped) ineligible records (transfers, shared payments, or mismatched currencies).")
+            }
+        }
+    }
+
+    private var bulkActionBar: some View {
+        HStack(spacing: 12) {
+            Text("^[\(selectedIDs.count) selected](inflect: true)")
+                .font(.rowDetail)
+                .foregroundStyle(Palette.iron)
+            Spacer()
+            Menu {
+                ForEach(store.categories(isIncome: false)) { category in
+                    Button {
+                        let outcome = store.bulkReassignCategoryDetailed(paymentIDs: selectedIDs, to: category)
+                        reportBulkOutcome(outcome)
+                        selectedIDs.removeAll()
+                        isSelecting = false
+                    } label: {
+                        Label { Text(store.categoryName(category)) } icon: { Image.app(store.categorySymbol(category)) }
+                    }
+                }
+            } label: {
+                Label { Text("Category") } icon: { Image.app("tag") }
+            }
+            .disabled(selectedIDs.isEmpty || store.isWriteBlocked)
+
+            Menu {
+                ForEach(store.activeCards) { card in
+                    Button(card.name) {
+                        let outcome = store.bulkReassignCardDetailed(paymentIDs: selectedIDs, to: card.id)
+                        reportBulkOutcome(outcome)
+                        selectedIDs.removeAll()
+                        isSelecting = false
+                    }
+                }
+            } label: {
+                Label { Text("Account") } icon: { Image.app("creditcard") }
+            }
+            .disabled(selectedIDs.isEmpty || store.isWriteBlocked)
+
+            Button(role: .destructive) {
+                isBulkDeleteConfirmShown = true
+            } label: {
+                Label { Text("Delete") } icon: { Image.app("trash") }
+            }
+            .disabled(selectedIDs.isEmpty || store.isWriteBlocked)
+        }
+        .font(.medeo(14, weight: .semibold, relativeTo: .subheadline))
+        .padding(.horizontal, Metrics.groupedHorizontal)
+        .padding(.vertical, 10)
+        .background(Palette.paper, in: .capsule)
+        .padding(.horizontal, Metrics.groupedHorizontal)
+        .padding(.bottom, 8)
     }
 }
 

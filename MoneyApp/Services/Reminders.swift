@@ -13,6 +13,9 @@ enum Reminders {
     /// Settings toggles. Both on by default once permission is granted.
     static let billsKey = "remindBills"
     static let morningKey = "remindMorning"
+    static let limitsKey = "remindCategoryLimits"
+    private static let limitPrefix = "category-limit."
+    private static let limitLedgerKey = "categoryLimitAlertLedger"
 
     private static let billPrefix = "bill."
     private static let morningID = "morning"
@@ -45,7 +48,7 @@ enum Reminders {
     /// Bill and morning reminders carry amounts; the trial one is about the
     /// subscription, which deleting your records doesn't end.
     static func isFinancial(_ identifier: String) -> Bool {
-        identifier.hasPrefix(billPrefix) || identifier == morningID
+        identifier.hasPrefix(billPrefix) || identifier == morningID || identifier.hasPrefix(limitPrefix)
     }
 
     private static let rescheduling = LatestOnly()
@@ -59,14 +62,16 @@ enum Reminders {
     }
 
     private static func rebuild(for store: MoneyStore, isCurrent: () -> Bool) async {
-        let stale = await notifications.pendingIdentifiers().filter(isFinancial)
+        let stale = await notifications.pendingIdentifiers().filter { isFinancial($0) && !$0.hasPrefix(limitPrefix) }
         notifications.removePending(stale)
         // No card means no plan yet: a first run, or onboarding again after "Delete
         // all data". There's no number or bill to remind anyone about, and none shown
         // may still carry old amounts: this runs after any rebuild that was already
         // going, so it also catches one that fired while that rebuild finished.
-        guard hasPlan(store) else {
+        guard hasPlan(store), !store.isWriteBlocked else {
             notifications.removeDelivered(await notifications.deliveredIdentifiers().filter(isFinancial))
+            notifications.removePending(await notifications.pendingIdentifiers().filter { $0.hasPrefix(limitPrefix) })
+            if !hasPlan(store) { UserDefaults.standard.removeObject(forKey: limitLedgerKey) }
             return
         }
         guard await notifications.isAllowed() else { return }
@@ -76,6 +81,8 @@ enum Reminders {
             guard isCurrent() else { return }
             try? await notifications.add(request)
         }
+        guard isCurrent() else { return }
+        await rebuildLimitAlerts(for: store, isCurrent: isCurrent)
     }
 
     /// After everything was deleted. Reminders already on the Lock Screen still show
@@ -84,9 +91,87 @@ enum Reminders {
     /// reminder from it), then reads the empty store, leaves nothing pending and
     /// clears what was delivered meanwhile.
     static func forgetFinancialReminders(for store: MoneyStore) async {
+        UserDefaults.standard.removeObject(forKey: limitLedgerKey)
         notifications.removeDelivered(await notifications.deliveredIdentifiers().filter(isFinancial))
         notifications.removePending(await notifications.pendingIdentifiers().filter(isFinancial))
         await reschedule(for: store)
+    }
+
+    /// One device-local ledger per cycle. Never stores amounts or category names.
+    /// A jump directly to 100% subsumes the 80% notification.
+    static func limitAlertThreshold(spent: Int, limit: Int, previous: Int) -> Int? {
+        guard limit > 0, spent >= 0 else { return nil }
+        if spent >= limit { return previous < 100 ? 100 : nil }
+        // ceil(4/5 * limit), without overflow or floating-point rounding.
+        let threshold = limit - limit / 5
+        return spent >= threshold && previous < 80 ? 80 : nil
+    }
+
+    private struct LimitLedger: Codable {
+        let cycle: Date
+        var sent: [String: Int]
+    }
+
+    private static func rebuildLimitAlerts(for store: MoneyStore, isCurrent: () -> Bool) async {
+        let defaults = UserDefaults.standard
+        let pending = await notifications.pendingIdentifiers()
+        guard isCurrent() else { return }
+        guard defaults.bool(forKey: limitsKey), !store.isWriteBlocked, hasPlan(store) else {
+            notifications.removePending(pending.filter { $0.hasPrefix(limitPrefix) })
+            return
+        }
+        let cycle = store.plan.start
+        var ledger = defaults.data(forKey: limitLedgerKey)
+            .flatMap { try? JSONDecoder().decode(LimitLedger.self, from: $0) }
+            ?? LimitLedger(cycle: cycle, sent: [:])
+        if ledger.cycle != cycle { ledger = LimitLedger(cycle: cycle, sent: [:]) }
+        let cyclePrefix = limitPrefix + String(cycle.timeIntervalSince1970) + "."
+        notifications.removePending(pending.filter { $0.hasPrefix(limitPrefix) && !$0.hasPrefix(cyclePrefix) })
+        // Coalesce simultaneous threshold crossings into one neutral alert.
+        // Leave any excess for a later reschedule rather than flood the center.
+        let limits = store.plan.categoryLimits.sorted { $0.key.rawValue < $1.key.rawValue }
+        var crossed: [String: Int] = [:]
+        for (category, limit) in limits {
+            let key = category.rawValue
+            if let level = limitAlertThreshold(spent: store.spent(on: category), limit: limit, previous: ledger.sent[key] ?? 0) {
+                crossed[key] = level
+            }
+        }
+        guard !crossed.isEmpty, isCurrent() else { return }
+        let highest = crossed.values.max() ?? 80
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Spending limit update")
+        content.body = highest == 100
+            ? String(localized: "A category has reached its spending limit. Open Koppi to review.")
+            : String(localized: "A category is approaching its spending limit. Open Koppi to review.")
+        content.threadIdentifier = "category-limits"
+        content.interruptionLevel = .passive
+        content.targetContentIdentifier = "today"
+        // Stable identifier for the same set of crossings, including a retry
+        // after an interrupted write. Category IDs stay out of notification text.
+        let signature = crossed.keys.sorted().map { key in
+            key + ":" + String(crossed[key] ?? 0)
+        }.joined(separator: "|")
+        let id = cyclePrefix + signature
+        let delivered = await notifications.deliveredIdentifiers()
+        guard isCurrent(), store.plan.start == cycle, hasPlan(store), !store.isWriteBlocked,
+              defaults.bool(forKey: limitsKey) else { return }
+        do {
+            if !pending.contains(id), !delivered.contains(id) {
+                try await notifications.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+            }
+            // Record successful submission even if a newer rebuild is queued.
+            // Erasure or a changed cycle must not resurrect the previous ledger.
+            guard hasPlan(store), store.plan.start == cycle, !store.isWriteBlocked else {
+                notifications.removePending([id])
+                notifications.removeDelivered([id])
+                return
+            }
+            for (key, level) in crossed { ledger.sent[key] = max(ledger.sent[key] ?? 0, level) }
+            if let data = try? JSONEncoder().encode(ledger) { defaults.set(data, forKey: limitLedgerKey) }
+        } catch {
+            // A failed submission must not consume the threshold.
+        }
     }
 
     static func hasPlan(_ store: MoneyStore) -> Bool {
@@ -110,7 +195,7 @@ enum Reminders {
         let unpaid = store.bills
             .filter { !$0.isPaid && $0.dueDate >= store.startOfToday }
             .sorted { $0.dueDate < $1.dueDate }
-        return unpaid.prefix(maxBills).compactMap { bill in
+        let schedulable: [UNNotificationRequest] = unpaid.compactMap { bill in
             guard let dayBefore = store.calendar.date(byAdding: .day, value: -1, to: store.calendar.startOfDay(for: bill.dueDate)),
                   let fireDate = store.calendar.date(bySettingHour: billEveningHour, minute: 0, second: 0, of: dayBefore),
                   fireDate > store.now
@@ -127,6 +212,7 @@ enum Reminders {
             content.targetContentIdentifier = "today"
             return request(id: billPrefix + bill.id.uuidString, content: content, at: fireDate, calendar: store.calendar)
         }
+        return Array(schedulable.prefix(maxBills))
     }
 
     /// "Good morning. You can spend £53 today." Quiet: no sound, doesn't light the screen.

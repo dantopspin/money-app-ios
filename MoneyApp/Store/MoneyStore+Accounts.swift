@@ -3,6 +3,75 @@ import Foundation
 extension MoneyStore {
     // MARK: Cards
 
+    var activeCards: [Card] { cards.filter(\.isActive) }
+    var archivedCards: [Card] { cards.filter { !$0.isActive } }
+
+    func canArchiveCard(id: Card.ID) -> Bool {
+        activeCards.count > 1 && activeCards.contains { $0.id == id }
+    }
+
+    /// Retires an account without deleting its historical transactions, balances, or analytics.
+    /// Durably committed with full rollback if persistence fails.
+    @discardableResult
+    func archiveCard(id: Card.ID) -> Bool {
+        guard !isWriteBlocked, !sharing.isActive,
+              canArchiveCard(id: id),
+              let index = cards.firstIndex(where: { $0.id == id }) else { return false }
+        let priorCards = cards
+        let priorDefaultCardID = defaultCardID
+        let priorIncomes = recurringIncomes
+        let priorPlan = plan
+
+        cards[index].isArchived = true
+        if defaultCardID == id { defaultCardID = nil }
+        for i in recurringIncomes.indices where recurringIncomes[i].cardID == id {
+            recurringIncomes[i].isActive = false
+        }
+        refreshOpeningCash()
+        clampSetAsideToAvailable()
+        if writer == nil { persist(); return true }
+        do {
+            try commitDurably()
+            return true
+        } catch {
+            cards = priorCards
+            defaultCardID = priorDefaultCardID
+            recurringIncomes = priorIncomes
+            plan = priorPlan
+            persist(syncShared: false)
+            return false
+        }
+    }
+
+    /// Restores an archived account back to active selection.
+    /// Durably committed with full rollback if persistence fails.
+    @discardableResult
+    func restoreCard(id: Card.ID) -> Bool {
+        guard !isWriteBlocked, !sharing.isActive,
+              let index = cards.firstIndex(where: { $0.id == id }),
+              !cards[index].isActive else { return false }
+        let priorCards = cards
+        let priorPlan = plan
+
+        cards[index].isArchived = nil
+        refreshOpeningCash()
+        clampSetAsideToAvailable()
+        if writer == nil { persist(); return true }
+        do {
+            try commitDurably()
+            return true
+        } catch {
+            cards = priorCards
+            plan = priorPlan
+            persist(syncShared: false)
+            return false
+        }
+    }
+
+    func hasLinkedSavingsGoal(cardID: Card.ID) -> Bool {
+        savingsGoals.contains { $0.cardID == cardID }
+    }
+
     /// Until card types exist, a negative tracked account is the payoff candidate.
     var creditCardPayoffPreset: (source: Card, destination: Card)? {
         guard let destination = cards.first(where: { !$0.isSpendable && balance(of: $0).isNegative }),
@@ -97,6 +166,12 @@ extension MoneyStore {
     /// Correct the ledger at the current instant without changing opening balances.
     @discardableResult
     func setBankBalance(cardID: Card.ID, balance target: Money) -> Bool {
+        reconcileAccount(cardID: cardID, actualBalance: target, note: nil)
+    }
+
+    /// Dated account reconciliation against an actual bank balance, outside income/expense totals.
+    @discardableResult
+    func reconcileAccount(cardID: Card.ID, actualBalance target: Money, note: String? = nil) -> Bool {
         refreshTransactionClock()
         guard !isWriteBlocked, !sharing.isActive, let index = cards.firstIndex(where: { $0.id == cardID }),
               cards[index].currencyCode == target.currencyCode else { return false }
@@ -108,14 +183,36 @@ extension MoneyStore {
         let valuation = toPlanCurrency(money)
         // Do not accept a spendable correction whose budget effect cannot be valued.
         guard !cards[index].isSpendable || valuation != nil else { return false }
+        let cleanedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let adjustment = BalanceAdjustment(
+            date: now,
+            delta: money,
+            planDelta: valuation,
+            recordedBalance: current,
+            actualBalance: target,
+            note: (cleanedNote?.isEmpty == false) ? cleanedNote : nil
+        )
+        let priorCards = cards
+        let priorPlan = plan
         var corrections = cards[index].balanceAdjustments ?? []
-        corrections.append(BalanceAdjustment(date: now, delta: money, planDelta: valuation))
+        corrections.append(adjustment)
         cards[index].balanceAdjustments = corrections
         if plan.cycleOpeningCash == nil, cards[index].isSpendable, let valuation {
             plan.limit = Money(minorUnits: max(0, plan.limit.minorUnits.addingClamped(valuation.minorUnits)), currencyCode: currencyCode)
         }
-        persist()
-        return true
+        if writer == nil {
+            persist()
+            return true
+        }
+        do {
+            try commitDurably()
+            return true
+        } catch {
+            cards = priorCards
+            plan = priorPlan
+            persist(syncShared: false)
+            return false
+        }
     }
 
     // MARK: Debts and your total

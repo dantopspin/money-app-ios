@@ -159,6 +159,182 @@ struct ScreenRenderingTests {
         }
     }
 
+    private func allScrollViews(in root: UIView) -> [UIScrollView] {
+        var result: [UIScrollView] = []
+        if let sv = root as? UIScrollView { result.append(sv) }
+        for child in root.subviews {
+            result.append(contentsOf: allScrollViews(in: child))
+        }
+        return result
+    }
+
+    /// Finds the visible UICollectionView (SwiftUI List) in the window hierarchy,
+    /// optionally matching an explicit accessibilityIdentifier so underlying tab Lists are never picked.
+    private func frontmostCollectionView(in window: UIWindow, identifier: String? = nil) -> UICollectionView? {
+        let visible = allScrollViews(in: window)
+            .compactMap { $0 as? UICollectionView }
+            .filter { cv in
+                !cv.isHidden && cv.alpha > 0.01 && cv.bounds.height > 200
+            }
+        if let identifier, let matched = visible.last(where: { $0.accessibilityIdentifier == identifier }) {
+            return matched
+        }
+        // Fallback: pick the UICollectionView belonging to the frontmost UINavigationController.topViewController.
+        func topNavViews(from vc: UIViewController?) -> [UIView] {
+            guard let vc else { return [] }
+            if let tab = vc as? UITabBarController {
+                return topNavViews(from: tab.selectedViewController)
+            }
+            if let nav = vc as? UINavigationController, let top = nav.topViewController?.view {
+                return [top]
+            }
+            return vc.children.flatMap { topNavViews(from: $0) }
+        }
+        for topView in topNavViews(from: window.rootViewController).reversed() {
+            if let cv = allScrollViews(in: topView).compactMap({ $0 as? UICollectionView }).last(where: { !$0.isHidden && $0.bounds.height > 200 }) {
+                return cv
+            }
+        }
+        return visible.last
+    }
+
+    private struct MainShell: View {
+        let store: MoneyStore
+        let router: AppRouter
+        @Namespace private var zoom
+
+        var body: some View {
+            MainTabView()
+                .environment(store)
+                .environment(router)
+                .environment(PurchaseManager())
+                .environment(\.zoomNamespace, zoom)
+        }
+    }
+
+    @Test("ChartsView and pushed Lists settle with bottom content strictly above AppTabBar")
+    func chartsAndPushedListBottomClearance() async throws {
+        UserDefaults.standard.set(true, forKey: "hasSeenTour")
+        LayoutGeometryProbe.reset()
+        let store = MoneyStore.sample()
+        let router = AppRouter()
+
+        @MainActor
+        func scrollListToBottomAndSettle(_ collectionView: UICollectionView) async throws {
+            // Scroll until lazy SwiftUI List sections finish materializing and contentOffset converges to bottom.
+            for _ in 0..<6 {
+                collectionView.layoutIfNeeded()
+                let maxOffsetY = max(
+                    -collectionView.adjustedContentInset.top,
+                    collectionView.contentSize.height - collectionView.bounds.height + collectionView.adjustedContentInset.bottom
+                )
+                if abs(collectionView.contentOffset.y - maxOffsetY) < 1 && maxOffsetY > 0 {
+                    break
+                }
+                collectionView.setContentOffset(CGPoint(x: 0, y: maxOffsetY), animated: false)
+                collectionView.layoutIfNeeded()
+                try await Task.sleep(for: .milliseconds(300))
+            }
+        }
+
+        try await show(MainShell(store: store, router: router)) { window in
+            _ = try await until(6) { LayoutGeometryProbe.appTabBarFrame.height > 0 }
+            let actualTabBarMinY = LayoutGeometryProbe.appTabBarFrame.minY
+            #expect(actualTabBarMinY > 0, "Failed to measure actual AppTabBar frame")
+
+            // 1. Open ChartsView via Today's zoom route.
+            LayoutGeometryProbe.chartsFinalCardFrame = .zero
+            router.todayDestination = .charts
+            _ = try await until(6) { hasBackButton(in: window) }
+            try await Task.sleep(for: .milliseconds(500))
+            let chartsList = try #require(frontmostCollectionView(in: window, identifier: "charts.list"))
+            try await scrollListToBottomAndSettle(chartsList)
+            _ = try await until(3) { LayoutGeometryProbe.chartsFinalCardFrame.maxY > 0 }
+            let todayChartsMaxY = LayoutGeometryProbe.chartsFinalCardFrame.maxY
+            print("GEOMETRY Charts(Today): actualTabBarMinY=\(actualTabBarMinY), actualFinalCardMaxY=\(todayChartsMaxY)")
+            #expect(todayChartsMaxY > 0, "ChartsView Highlights card frame was not measured")
+            #expect(todayChartsMaxY < actualTabBarMinY, "Charts(Today) final card (\(todayChartsMaxY)) overlapped AppTabBar (\(actualTabBarMinY))")
+
+            // 2. Open ChartsView via History's zoom route in a clean shell (never silently skipped).
+            let historyRouter = AppRouter()
+            historyRouter.selectedTab = .history
+            LayoutGeometryProbe.reset()
+            try await show(MainShell(store: store, router: historyRouter)) { histWindow in
+                _ = try await until(6) {
+                    LayoutGeometryProbe.appTabBarFrame.height > 0 &&
+                    frontmostCollectionView(in: histWindow) != nil
+                }
+                let histTabBarMinY = LayoutGeometryProbe.appTabBarFrame.minY
+                let historyRootCVs = Set(allScrollViews(in: histWindow).compactMap { $0 as? UICollectionView }.map(ObjectIdentifier.init))
+                #expect(!historyRootCVs.isEmpty, "HistoryView root List was not found")
+
+                historyRouter.historyDestination = .charts
+                _ = try await until(6) {
+                    hasBackButton(in: histWindow) &&
+                    allScrollViews(in: histWindow)
+                        .compactMap { $0 as? UICollectionView }
+                        .contains { !historyRootCVs.contains(ObjectIdentifier($0)) && !$0.isHidden && $0.bounds.height > 200 }
+                }
+                try await Task.sleep(for: .milliseconds(600))
+                let histChartsList = try #require(
+                    allScrollViews(in: histWindow)
+                        .compactMap { $0 as? UICollectionView }
+                        .last { !historyRootCVs.contains(ObjectIdentifier($0)) && !$0.isHidden && $0.bounds.height > 200 }
+                )
+                try await scrollListToBottomAndSettle(histChartsList)
+                _ = try await until(3) { LayoutGeometryProbe.chartsFinalCardFrame.maxY > 0 }
+                let historyChartsMaxY = LayoutGeometryProbe.chartsFinalCardFrame.maxY
+                print("GEOMETRY Charts(History): actualTabBarMinY=\(histTabBarMinY), actualFinalCardMaxY=\(historyChartsMaxY), offsetY=\(histChartsList.contentOffset.y), contentH=\(histChartsList.contentSize.height), bottomInset=\(histChartsList.adjustedContentInset.bottom)")
+                #expect(historyChartsMaxY > 0, "History ChartsView Highlights card frame was not measured")
+                #expect(historyChartsMaxY < histTabBarMinY, "Charts(History) final card (\(historyChartsMaxY)) overlapped AppTabBar (\(histTabBarMinY))")
+            }
+
+            // 3. Push a List destination (DebtsView) and measure actual final content cell maxY vs actual AppTabBar minY.
+            struct PushedDebtsHost: View {
+                let store: MoneyStore
+                let router: AppRouter
+                @State private var path: [PlanDestination] = [.debts]
+                @State private var barHeight: CGFloat = 54
+                var body: some View {
+                    NavigationStack(path: $path) {
+                        Color.clear
+                            .navigationDestination(for: PlanDestination.self) { dest in
+                                if dest == .debts { DebtsView() }
+                            }
+                    }
+                    .environment(store)
+                    .environment(router)
+                    .environment(\.tabBarClearance, barHeight + 12)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        AppTabBar(selection: .constant(.plan), onCapture: { _ in }, saves: 0, entranceSettled: true)
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                                barHeight = frame.height
+                                LayoutGeometryProbe.appTabBarFrame = frame
+                            }
+                    }
+                }
+            }
+            LayoutGeometryProbe.appTabBarFrame = .zero
+            try await show(PushedDebtsHost(store: store, router: router)) { debtsWindow in
+                _ = try await until(6) { LayoutGeometryProbe.appTabBarFrame.height > 0 }
+                let debtsTabBarMinY = LayoutGeometryProbe.appTabBarFrame.minY
+                let debtsList = try #require(frontmostCollectionView(in: debtsWindow))
+                try await scrollListToBottomAndSettle(debtsList)
+                let lastContentSection = max(0, debtsList.numberOfSections - 2)
+                let contentCells = debtsList.visibleCells.filter { cell in
+                    guard let indexPath = debtsList.indexPath(for: cell) else { return false }
+                    return indexPath.section <= lastContentSection
+                }
+                let lastCell = try #require(contentCells.max(by: {
+                    $0.convert($0.bounds, to: debtsWindow).maxY < $1.convert($1.bounds, to: debtsWindow).maxY
+                }))
+                let debtsLastMaxY = lastCell.convert(lastCell.bounds, to: debtsWindow).maxY
+                print("GEOMETRY PushedList(Debts): actualTabBarMinY=\(debtsTabBarMinY), actualFinalCellMaxY=\(debtsLastMaxY)")
+                #expect(debtsLastMaxY < debtsTabBarMinY, "Pushed DebtsView final cell (\(debtsLastMaxY)) overlapped AppTabBar (\(debtsTabBarMinY))")
+            }
+        }
+    }
+
     @Test("Words on every card colour clear 4.5:1", arguments: [Card.Tint.violet, .ink, .lavender, .bone, .mint, .ocean, .sun, .berry])
     func cardTextIsReadable(tint: Card.Tint) {
         for trait in ContrastTests.traits {

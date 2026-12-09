@@ -8,7 +8,9 @@ struct MoneyApp: App {
     @State private var store = MoneyStore.shared
     @State private var router = AppRouter.shared
     @State private var purchases = PurchaseManager()
+    @State private var appLock = AppLock.shared
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
 
     init() {
         try? Tips.configure([.displayFrequency(.immediate)])
@@ -16,7 +18,15 @@ struct MoneyApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            Group {
+                if hasFinishedOnboarding && appLock.isLocked {
+                    AppLockView(lock: appLock)
+                } else {
+                    RootView()
+                }
+            }
+                .background(LockRootFrameProbe(locked: hasFinishedOnboarding && appLock.isLocked))
+                .environment(appLock)
                 .environment(store)
                 .environment(router)
                 .environment(purchases)
@@ -46,6 +56,17 @@ struct MoneyApp: App {
                 }
                 .task { await purchases.load() }
                 .task { ScreenshotMode.apply(to: router) }
+                .onChange(of: hasFinishedOnboarding, initial: true) { _, finished in
+                    appLock.updateOnboarding(finished)
+                    if !finished { router.resetForOnboarding() }
+                }
+                .onChange(of: appLock.isLocked) { _, locked in
+                    if !locked { _ = store.drainPendingWidgetQuickAdds() }
+                }
+                .onOpenURL { url in
+                    guard !store.isWriteBlocked else { return }
+                    router.open(url)
+                }
                 .tint(Palette.violetText)
         }
         .onChange(of: scenePhase) { _, phase in
@@ -56,11 +77,15 @@ struct MoneyApp: App {
                 // while the app was shut means a new cycle.
                 store.retryLoad()
                 store.refreshLiveClock(force: true)
+                _ = store.drainPendingWidgetQuickAdds()
                 Task {
                     await purchases.refreshEntitlements()
                     await store.refreshRates()
                     if SharedPlanService.isFeatureEnabled {
                         await store.syncSharedPlan()
+                    }
+                    if PersonalSyncService.isFeatureEnabled, store.personalSync.isEnabled {
+                        _ = await store.personalSync.syncNow(store: store)
                     }
                     if UserDefaults.standard.bool(forKey: "hasFinishedOnboarding") {
                         await Reminders.reschedule(for: store)
@@ -70,7 +95,9 @@ struct MoneyApp: App {
                 router.sceneDidEnterBackground()
                 store.save()
                 QuickAction.install(isReady: UserDefaults.standard.bool(forKey: "hasFinishedOnboarding"))
-            default:
+            case .inactive:
+                LockLifecycle.shared.coverInactiveScenes()
+            @unknown default:
                 break
             }
         }

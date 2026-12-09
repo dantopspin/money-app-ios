@@ -23,7 +23,7 @@ struct PlanView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                AdaptiveTwoColumn(spacing: 18) {
                     paydayPill
                         .frame(maxWidth: .infinity, alignment: .trailing)
 
@@ -55,7 +55,7 @@ struct PlanView: View {
                             .foregroundStyle(Palette.iron)
                             .lineHeight(.multiple(factor: Metrics.readingLineHeight))
                     }
-
+                } trailing: {
                     billsSection
 
                     let limits = limitRows
@@ -86,6 +86,10 @@ struct PlanView: View {
             .softTopEdge()
             .navigationDestination(for: PlanDestination.self) { destination in
                 switch destination {
+                case .savingsGoals: SavingsGoalsView()
+                case .subscriptions: SubscriptionsView()
+                case .upcomingBills: UpcomingBillsCalendarView()
+                case .recurringIncome: RecurringIncomesView()
                 case .debts: DebtsView()
                 case .netWorth: NetWorthView()
                 }
@@ -174,8 +178,36 @@ struct PlanView: View {
         }
     }
 
+    private var subscriptionCostSummary: String {
+        let summary = SubscriptionSummary(bills: store.bills, today: store.startOfToday, currencyCode: store.currencyCode, rates: store.rates, calendar: store.calendar)
+        guard let monthly = summary.monthly, let annual = summary.annual else { return "—" }
+        let month = monthly.formatted(locale: locale)
+        let year = annual.formatted(locale: locale)
+        return summary.isEstimate ? String(localized: "Est. \(month)/month · \(year)/year") : String(localized: "\(month)/month · \(year)/year")
+    }
+
     private var moreSection: some View {
         card {
+            NavigationLink(value: PlanDestination.savingsGoals) {
+                moreRowLabel(icon: "target", tint: Palette.violetText, fill: Palette.lavender, title: "Savings goals", value: "")
+            }
+            .buttonStyle(.plain)
+            divider
+            NavigationLink(value: PlanDestination.subscriptions) {
+                moreRowLabel(icon: "repeat", tint: Palette.violetText, fill: Palette.lavender, title: "Subscriptions", value: subscriptionCostSummary)
+            }
+            .buttonStyle(.plain)
+            divider
+            NavigationLink(value: PlanDestination.upcomingBills) {
+                moreRowLabel(icon: "calendar", tint: Palette.violetText, fill: Palette.lavender, title: "Upcoming bills", value: "")
+            }
+            .buttonStyle(.plain)
+            divider
+            NavigationLink(value: PlanDestination.recurringIncome) {
+                moreRowLabel(icon: "arrow.down.circle", tint: Palette.ok, fill: Palette.ok.opacity(0.15), title: "Recurring income", value: store.activeRecurringIncomes.isEmpty ? "" : "\(store.activeRecurringIncomes.count)")
+            }
+            .buttonStyle(.plain)
+            divider
             NavigationLink(value: PlanDestination.debts) {
                 moreRowLabel(icon: "arrow.left.arrow.right", tint: Palette.careText, fill: Palette.care.opacity(0.18), title: "Debts", value: debtSummary)
             }

@@ -11,9 +11,11 @@ struct MoneySnapshot: Codable, Sendable {
     /// is too old to understand and refuse to touch it.
     ///
     /// Bump it when a change can't survive that round trip.
-    static let currentVersion = 8
+    static let currentVersion = 13
 
     var version: Int
+    var favoritePayments: [FavoritePayment]
+    var recurringIncomes: [RecurringIncome]
     var customCategories: [CustomCategory]
     var cards: [Card]
     var payments: [Payment]
@@ -22,6 +24,7 @@ struct MoneySnapshot: Codable, Sendable {
     var checkItems: [CheckItem]
     var debts: [Debt]
     var things: [OwnedThing]
+    var savingsGoals: [SavingsGoal]
     /// Pay cycles that have closed, oldest first.
     var archivedCycles: [CycleSummary]
     /// The cycle that closed and has not been shown to anyone yet. Today shows it
@@ -43,9 +46,14 @@ struct MoneySnapshot: Codable, Sendable {
         archivedCycles: [CycleSummary] = [],
         unseenCycleSummary: CycleSummary? = nil,
         defaultCardID: Card.ID? = nil,
-        customCategories: [CustomCategory] = []
+        customCategories: [CustomCategory] = [],
+        savingsGoals: [SavingsGoal] = [],
+        favoritePayments: [FavoritePayment] = [],
+        recurringIncomes: [RecurringIncome] = []
     ) {
         self.version = version
+        self.favoritePayments = favoritePayments
+        self.recurringIncomes = recurringIncomes
         self.customCategories = customCategories
         self.cards = cards
         self.payments = payments
@@ -54,6 +62,7 @@ struct MoneySnapshot: Codable, Sendable {
         self.checkItems = checkItems
         self.debts = debts
         self.things = things
+        self.savingsGoals = savingsGoals
         self.archivedCycles = archivedCycles
         self.unseenCycleSummary = unseenCycleSummary
         self.defaultCardID = defaultCardID
@@ -81,9 +90,9 @@ struct MoneySnapshot: Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, customCategories
+        case version, customCategories, favoritePayments, recurringIncomes
         case cards, payments, bills, plan, checkItems, debts, things
-        case archivedCycles, unseenCycleSummary, defaultCardID
+        case archivedCycles, unseenCycleSummary, defaultCardID, savingsGoals
     }
 
     /// A file from a build that is newer than this one.
@@ -97,6 +106,8 @@ struct MoneySnapshot: Codable, Sendable {
         // Files written before versioning carry no number and are version 0.
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 0
         guard version <= MoneySnapshot.currentVersion else { throw TooNew(version: version) }
+        favoritePayments = try container.decodeIfPresent([FavoritePayment].self, forKey: .favoritePayments) ?? []
+        recurringIncomes = try container.decodeIfPresent([RecurringIncome].self, forKey: .recurringIncomes) ?? []
         customCategories = try container.decodeIfPresent([CustomCategory].self, forKey: .customCategories) ?? []
         cards = try container.decode([Card].self, forKey: .cards)
         payments = try container.decode([Payment].self, forKey: .payments)
@@ -105,6 +116,7 @@ struct MoneySnapshot: Codable, Sendable {
         checkItems = try container.decodeIfPresent([CheckItem].self, forKey: .checkItems) ?? []
         debts = try container.decodeIfPresent([Debt].self, forKey: .debts) ?? []
         things = try container.decodeIfPresent([OwnedThing].self, forKey: .things) ?? []
+        savingsGoals = try container.decodeIfPresent([SavingsGoal].self, forKey: .savingsGoals) ?? []
         archivedCycles = try container.decodeIfPresent([CycleSummary].self, forKey: .archivedCycles) ?? []
         unseenCycleSummary = try container.decodeIfPresent(CycleSummary.self, forKey: .unseenCycleSummary)
         defaultCardID = try container.decodeIfPresent(Card.ID.self, forKey: .defaultCardID)
@@ -244,10 +256,16 @@ struct MoneySnapshot: Codable, Sendable {
         }
     }
 
-    /// Removes every saved copy, the main file last, then the marker. Throws with the
-    /// marker still there if any copy couldn't be removed.
+    /// Removes every saved copy and all ancillary local stores, the main file last, then the marker.
+    /// Throws with the marker still there if any copy or ancillary store couldn't be removed.
     private static func finishDeleting(in directory: URL) throws {
         let damaged = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.hasPrefix("money-damaged-") && $0.pathExtension == "json" }
+        // Ancillary local stores inside `directory` (or App Group when erasing the primary store).
+        try removeIfPresent(directory.appending(path: "Attachments", directoryHint: .isDirectory))
+        try removeIfPresent(directory.appending(path: "personal-sync-state.json"))
+        if directory.standardizedFileURL == MoneySnapshot.directory.standardizedFileURL {
+            try PendingWidgetQuickAdd.deleteAll()
+        }
         // The main file last: until it goes, the records are still whole.
         for url in damaged + [directory.appending(path: "money-backup.json"), directory.appending(path: "money.json")] {
             try removeIfPresent(url)
