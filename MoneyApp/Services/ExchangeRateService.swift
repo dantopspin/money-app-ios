@@ -29,29 +29,99 @@ enum ExchangeRateService {
         SharedContainer.url.appending(path: "historical-rates.json")
     }
 
+    /// Serializes all reads and writes to `historical-rates.json` and avoids
+    /// re-reading/decoding the full 365-day JSON file on every payment in a loop.
+    private final class HistoricalCacheStorage: @unchecked Sendable {
+        private struct FileStamp: Equatable {
+            let modifiedAt: Date?
+            let size: Int?
+        }
+
+        private struct Entry {
+            let stamp: FileStamp
+            let tables: [String: RateTable]
+        }
+
+        private let lock = NSLock()
+        private var entries: [URL: Entry] = [:]
+
+        func load(from url: URL) -> [String: RateTable] {
+            lock.lock()
+            defer { lock.unlock() }
+            let key = url.standardizedFileURL
+            guard let stamp = fileStamp(for: key) else {
+                entries.removeValue(forKey: key)
+                return [:]
+            }
+            if let cached = entries[key], cached.stamp == stamp {
+                return cached.tables
+            }
+            let decoded = readFromDisk(key)
+            entries[key] = Entry(stamp: stamp, tables: decoded)
+            return decoded
+        }
+
+        func update(url: URL, transform: (inout [String: RateTable]) -> Void) {
+            lock.lock()
+            defer { lock.unlock() }
+            let key = url.standardizedFileURL
+            var cache: [String: RateTable]
+            if let stamp = fileStamp(for: key), let cached = entries[key], cached.stamp == stamp {
+                cache = cached.tables
+            } else {
+                cache = readFromDisk(key)
+            }
+            transform(&cache)
+            if let encoded = try? JSONEncoder().encode(cache),
+               (try? encoded.write(to: key, options: .atomic)) != nil,
+               let newStamp = fileStamp(for: key) {
+                entries[key] = Entry(stamp: newStamp, tables: cache)
+            } else {
+                entries.removeValue(forKey: key)
+            }
+        }
+
+        private func fileStamp(for url: URL) -> FileStamp? {
+            guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false)) else {
+                return nil
+            }
+            return FileStamp(
+                modifiedAt: attrs[.modificationDate] as? Date,
+                size: (attrs[.size] as? NSNumber)?.intValue
+            )
+        }
+
+        private func readFromDisk(_ url: URL) -> [String: RateTable] {
+            guard let data = try? Data(contentsOf: url),
+                  let cache = try? JSONDecoder().decode([String: RateTable].self, from: data) else { return [:] }
+            return cache
+        }
+    }
+
+    private static let historicalStorage = HistoricalCacheStorage()
+
     static func dayKey(for date: Date, calendar: Calendar = .current) -> String {
         let comps = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", comps.year ?? 1970, comps.month ?? 1, comps.day ?? 1)
     }
 
     static func loadHistoricalCache(from url: URL = historicalCacheURL) -> [String: RateTable] {
-        guard let data = try? Data(contentsOf: url),
-              let cache = try? JSONDecoder().decode([String: RateTable].self, from: data) else { return [:] }
-        return cache
+        historicalStorage.load(from: url)
     }
 
     static func saveHistoricalTable(_ table: RateTable, for date: Date, calendar: Calendar = .current, to url: URL = historicalCacheURL) {
         guard table.isValid(at: max(.now, date)) else { return }
-        var cache = loadHistoricalCache(from: url)
-        cache[dayKey(for: date, calendar: calendar)] = table
-        // Keep up to 365 days of historical rate tables cached locally.
-        if cache.count > 365 {
-            let sortedKeys = cache.keys.sorted()
-            for key in sortedKeys.prefix(cache.count - 365) {
-                cache.removeValue(forKey: key)
+        let key = dayKey(for: date, calendar: calendar)
+        historicalStorage.update(url: url) { cache in
+            cache[key] = table
+            // Keep up to 365 days of historical rate tables cached locally.
+            if cache.count > 365 {
+                let sortedKeys = cache.keys.sorted()
+                for oldKey in sortedKeys.prefix(cache.count - 365) {
+                    cache.removeValue(forKey: oldKey)
+                }
             }
         }
-        try? JSONEncoder().encode(cache).write(to: url, options: .atomic)
     }
 
     /// Resolves a cached historical rate for a past date (exact day, or nearest cached day within ±3 days).

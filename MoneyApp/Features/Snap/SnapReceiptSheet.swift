@@ -18,6 +18,7 @@ struct SnapReceiptSheet: View {
     private var reading: ReceiptReading? { scanState.reading }
     private var failed: Bool { scanState == .failed }
     @State private var scanTask: Task<Void, Never>?
+    @State private var saveTask: Task<Void, Never>?
     private enum SnapAlert: Identifiable {
         case cameraDenied
         case cameraRestricted
@@ -228,7 +229,11 @@ struct SnapReceiptSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .onDisappear { cancelScan() }
+        .onDisappear {
+            cancelScan()
+            saveTask?.cancel()
+            saveTask = nil
+        }
     }
 
     private var selectedCard: Card? {
@@ -351,16 +356,19 @@ struct SnapReceiptSheet: View {
     private func save() {
         guard !isSaving else { return }
         isSaving = true
-        Task { await saveIfEntitled() }
+        saveTask?.cancel()
+        saveTask = Task { await saveIfEntitled() }
     }
 
     private func saveIfEntitled() async {
         defer { isSaving = false }
         guard await PurchaseManager.hasActiveProEntitlement() else {
+            guard !Task.isCancelled else { return }
             await purchases.refreshEntitlements()
             scanState = .idle
             return
         }
+        guard !Task.isCancelled else { return }
         let instant = store.refreshTransactionClock()
         if !hasSelectedDate, !store.calendar.isDate(date, inSameDayAs: instant) {
             date = instant
@@ -375,8 +383,16 @@ struct SnapReceiptSheet: View {
             date: hasSelectedDate ? date : instant
         )
         if let imageData = scannedImageData,
-           let filename = try? AttachmentStore.saveImageData(imageData) {
+           let filename = try? await AttachmentStore.saveImageDataAsync(imageData) {
+            if Task.isCancelled {
+                AttachmentStore.delete(filename: filename)
+                return
+            }
             payment.attachmentFilename = filename
+        }
+        guard !Task.isCancelled else {
+            if let file = payment.attachmentFilename { AttachmentStore.delete(filename: file) }
+            return
         }
         guard store.save(payment) else {
             if let file = payment.attachmentFilename { AttachmentStore.delete(filename: file) }

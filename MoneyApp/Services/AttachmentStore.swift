@@ -64,6 +64,22 @@ enum AttachmentStore {
         }
     }
 
+    /// Downsamples, compresses, and writes image data off `@MainActor`.
+    nonisolated static func saveImageDataAsync(_ data: Data, id: UUID = UUID(), in folder: URL = directory) async throws -> String {
+        try await Task.detached(priority: .userInitiated) {
+            try saveImageData(data, id: id, in: folder)
+        }.value
+    }
+
+    /// Loads and prepares a display-ready `UIImage` off `@MainActor`.
+    nonisolated static func loadImageAsync(filename: String, in folder: URL = directory) async -> UIImage? {
+        await Task.detached(priority: .userInitiated) {
+            guard let data = loadData(filename: filename, in: folder),
+                  let image = UIImage(data: data) else { return nil }
+            return image.preparingForDisplay() ?? image
+        }.value
+    }
+
     static func loadData(filename: String, in folder: URL = directory) -> Data? {
         guard !filename.contains("/"), !filename.contains("..") else { return nil }
         return try? Data(contentsOf: folder.appending(path: filename))

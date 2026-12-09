@@ -42,14 +42,21 @@ struct SavingsGoalTests {
         let (store, card) = fixture()
         let goal = SavingsGoal(cardID: card.id, name: "Trip", target: Money(minorUnits: 5000, currencyCode: "GBP"))
         #expect(store.saveGoal(goal))
+        // Goal-linked tracked accounts cannot silently be flipped to spendable.
         store.setSpendable(true, forCardID: card.id)
+        #expect(store.card(id: card.id)?.isSpendable == false)
+        #expect(store.goalAccount(goal)?.id == card.id)
+        // Deleting the account cleans up its linked savings goal rather than orphaning it.
+        #expect(store.deleteCard(id: card.id))
         #expect(store.goalAccount(goal) == nil)
-        #expect(!store.saveGoal(goal))
-        store.deleteCard(id: card.id)
-        #expect(store.goalAccount(goal) == nil)
-        #expect(store.savingsGoals == [goal])
-        try store.deleteAll()
         #expect(store.savingsGoals.isEmpty)
+        // Legacy snapshots with an orphaned goal still resolve goalAccount to nil safely.
+        var orphanedSnapshot = store.snapshot
+        orphanedSnapshot.savingsGoals = [goal]
+        let loaded = MoneyStore(snapshot: orphanedSnapshot)
+        #expect(loaded.goalAccount(goal) == nil)
+        try loaded.deleteAll()
+        #expect(loaded.savingsGoals.isEmpty)
     }
 
     @Test func legacySnapshotDefaultsAndStress() throws {

@@ -17,8 +17,6 @@ struct PlanView: View {
     @State private var path: [PlanDestination] = []
     /// The one sheet Plan shows, if any.
     @State private var sheet: PlanSheet?
-    /// The split's value while its handle is being dragged, so the number above follows.
-    @State private var liveSetAside: Int?
     @State private var scrollPosition = ScrollPosition(edge: .top)
 
     var body: some View {
@@ -33,34 +31,7 @@ struct PlanView: View {
                             .buttonStyle(.glass)
                             .frame(minHeight: Metrics.minTapTarget)
                     } else {
-                    VStack(alignment: .leading, spacing: 12) {
-                        PlanSplitBar(
-                            limit: store.plan.limit.minorUnits,
-                            bills: store.billsTotalThisPeriod,
-                            setAside: store.plan.setAside ?? 0,
-                            maxSetAside: store.maxSetAside,
-                            currencyCode: store.currencyCode,
-                            billCount: store.billsThisPeriod.count,
-                            live: $liveSetAside
-                        ) { store.setAside($0) }
-                        PlanSetAsideStepper(
-                            setAside: liveSetAside ?? store.plan.setAside ?? 0,
-                            maxSetAside: store.maxSetAside,
-                            step: PlanSplit.step(limit: store.plan.limit.minorUnits, currencyCode: store.currencyCode),
-                            currencyCode: store.currencyCode,
-                            isDragging: liveSetAside != nil
-                        ) { store.stepSetAside(by: $0) }
-                        PlanDailyRate(
-                            daily: previewDaily,
-                            days: store.daysUntilPayday,
-                            currencyCode: store.currencyCode,
-                            isDragging: liveSetAside != nil
-                        )
-                        Text(splitHint)
-                            .font(.rowDetail)
-                            .foregroundStyle(Palette.iron)
-                            .lineHeight(.multiple(factor: Metrics.readingLineHeight))
-                    }
+                        PlanSplitSection()
                     }
                 } trailing: {
                     if !maskBalances {
@@ -276,21 +247,6 @@ struct PlanView: View {
 
     // MARK: Numbers
 
-    /// Today's daily amount, moved by however much the handle is being dragged.
-    private var previewDaily: Int {
-        guard let liveSetAside else { return store.allowance.dailyAmount }
-        var preview = store.plan
-        preview.setAside = min(max(0, liveSetAside), store.maxSetAside)
-        return AllowanceCalculator.compute(plan: preview, payments: store.payments, bills: store.bills, now: store.now, calendar: store.calendar, rates: store.rates).dailyAmount
-    }
-
-    private var splitHint: LocalizedStringResource {
-        let saved = liveSetAside ?? store.plan.setAside ?? 0
-        guard saved > 0 else { return "Drag the handle, or tap − and +. Every day’s number follows." }
-        let amount = Money(minorUnits: saved, currencyCode: store.currencyCode).formatted(locale: locale, showsFraction: false)
-        return "Payday arrives with \(amount) put aside. Drag left to spend more."
-    }
-
     /// "+£40 · −£25", or "None" when there are no open debts.
     private var debtSummary: String {
         guard !maskBalances else { return "••••••" }
@@ -306,6 +262,61 @@ struct PlanView: View {
         store.plan.categoryLimits
             .map { CategoryLimit(category: $0.key, limit: $0.value, spent: store.spent(on: $0.key), currencyCode: store.currencyCode) }
             .sorted { $0.fraction > $1.fraction }
+    }
+}
+
+/// Owns `liveSetAside` so 60–120 Hz drags on `PlanSplitBar` only redraw the split
+/// controls and daily rate instead of re-evaluating `PlanView`'s bills, limits,
+/// subscriptions, and net worth sections.
+private struct PlanSplitSection: View {
+    @Environment(MoneyStore.self) private var store
+    @Environment(\.locale) private var locale
+    @State private var liveSetAside: Int?
+
+    var body: some View {
+        let maxSetAside = store.maxSetAside
+        VStack(alignment: .leading, spacing: 12) {
+            PlanSplitBar(
+                limit: store.plan.limit.minorUnits,
+                bills: store.billsTotalThisPeriod,
+                setAside: store.plan.setAside ?? 0,
+                maxSetAside: maxSetAside,
+                currencyCode: store.currencyCode,
+                billCount: store.billsThisPeriod.count,
+                live: $liveSetAside
+            ) { store.setAside($0) }
+            PlanSetAsideStepper(
+                setAside: liveSetAside ?? store.plan.setAside ?? 0,
+                maxSetAside: maxSetAside,
+                step: PlanSplit.step(limit: store.plan.limit.minorUnits, currencyCode: store.currencyCode),
+                currencyCode: store.currencyCode,
+                isDragging: liveSetAside != nil
+            ) { store.stepSetAside(by: $0) }
+            PlanDailyRate(
+                daily: previewDaily(maxSetAside: maxSetAside),
+                days: store.daysUntilPayday,
+                currencyCode: store.currencyCode,
+                isDragging: liveSetAside != nil
+            )
+            Text(splitHint)
+                .font(.rowDetail)
+                .foregroundStyle(Palette.iron)
+                .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+        }
+    }
+
+    private func previewDaily(maxSetAside: Int) -> Int {
+        guard let liveSetAside else { return store.allowance.dailyAmount }
+        var preview = store.plan
+        preview.setAside = min(max(0, liveSetAside), maxSetAside)
+        return AllowanceCalculator.compute(plan: preview, payments: store.payments, bills: store.bills, now: store.now, calendar: store.calendar, rates: store.rates).dailyAmount
+    }
+
+    private var splitHint: LocalizedStringResource {
+        let saved = liveSetAside ?? store.plan.setAside ?? 0
+        guard saved > 0 else { return "Drag the handle, or tap − and +. Every day’s number follows." }
+        let amount = Money(minorUnits: saved, currencyCode: store.currencyCode).formatted(locale: locale, showsFraction: false)
+        return "Payday arrives with \(amount) put aside. Drag left to spend more."
     }
 }
 

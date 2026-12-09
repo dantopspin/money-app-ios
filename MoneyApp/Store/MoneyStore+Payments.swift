@@ -15,6 +15,24 @@ extension MoneyStore {
         if let old {
             if old.addedBy != nil { saveProblem = .addedBySomeoneElse; return false }
             if (old.kind == .move) != (payment.kind == .move) { saveProblem = .changesKind; return false }
+            if payment.cardID != old.cardID, card(id: payment.cardID)?.isActive != true {
+                post(.paymentNeedsMatchingCard)
+                return false
+            }
+            if payment.kind == .move, payment.destinationCardID != old.destinationCardID,
+               payment.destinationCardID.flatMap({ card(id: $0)?.isActive }) != true {
+                post(.paymentNeedsMatchingCard)
+                return false
+            }
+        } else {
+            guard card(id: payment.cardID)?.isActive == true else {
+                post(.paymentNeedsMatchingCard)
+                return false
+            }
+            if payment.kind == .move, payment.destinationCardID.flatMap({ card(id: $0)?.isActive }) != true {
+                post(.paymentNeedsMatchingCard)
+                return false
+            }
         }
         // A linked payment settles a specific obligation. A generic edit
         // must not change its amount, direction or identity behind that bill.
@@ -60,6 +78,9 @@ extension MoneyStore {
                 offerUndo(.saved(payment))
             }
         }
+        if payment.date < plan.start || (old.map { $0.date < plan.start } ?? false) {
+            refreshOpeningCash()
+        }
         saveProblem = nil
         persist()
         return true
@@ -87,7 +108,7 @@ extension MoneyStore {
 
     var paydayIncomeCard: Card? {
         guard let amount = paydayIncomeSuggestion else { return nil }
-        return cards.first { $0.isSpendable && $0.currencyCode == amount.currencyCode }
+        return activeCards.first { $0.isSpendable && $0.currencyCode == amount.currencyCode }
     }
 
     func dismissPaydayIncomeSuggestion() {
@@ -100,7 +121,7 @@ extension MoneyStore {
     func logPaydayIncome(cardID: Card.ID, amount: Money) -> Bool {
         refreshTransactionClock()
         guard paydayIncomeSuggestion != nil, amount.minorUnits > 0,
-              let card = card(id: cardID), card.isSpendable, card.currencyCode == amount.currencyCode else { return false }
+              let card = card(id: cardID), card.isActive, card.isSpendable, card.currencyCode == amount.currencyCode else { return false }
         guard save(Payment(kind: .moneyIn, amount: amount, category: .income, cardID: cardID, note: String(localized: "Payday"), date: now)) else { return false }
         dismissPaydayIncomeSuggestion()
         return true
@@ -186,6 +207,9 @@ extension MoneyStore {
             billPaidOn = bills[index].paidOn
             bills[index].paidOn = nil
         }
+        if payment.date < plan.start {
+            refreshOpeningCash()
+        }
         if offersUndo {
             offerUndo(.deleted(payment, billPaidOn: billPaidOn, place: place))
         }
@@ -226,6 +250,9 @@ extension MoneyStore {
             payments.insert(payment, at: place.index(in: payments))
             if let billPaidOn, let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == nil }) {
                 bills[index].paidOn = billPaidOn
+            }
+            if payment.date < plan.start {
+                refreshOpeningCash()
             }
             persist()
         }

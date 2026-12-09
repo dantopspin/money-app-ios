@@ -34,6 +34,8 @@ struct AddPaymentSheet: View {
     }
 
     @State private var selectedPhotoItem: PhotosPickerItem?
+    @State private var attachmentTask: Task<Void, Never>?
+    @State private var didSave = false
     @State private var alert: AddAlert?
     @State private var selectedBillID: Bill.ID?
     @FocusState private var isReceivedAmountFocused: Bool
@@ -184,7 +186,9 @@ struct AddPaymentSheet: View {
                 case .attachmentPreview:
                     if let filename = model.attachmentFilename {
                         AttachmentPreviewSheet(filename: filename) {
-                            AttachmentStore.delete(filename: filename)
+                            if filename != original?.attachmentFilename {
+                                AttachmentStore.delete(filename: filename)
+                            }
                             model.attachmentFilename = nil
                             self.sheet = nil
                         }
@@ -193,18 +197,34 @@ struct AddPaymentSheet: View {
             }
             .onChange(of: selectedPhotoItem) { _, item in
                 guard let item else { return }
-                Task {
+                attachmentTask?.cancel()
+                let originalFilename = original?.attachmentFilename
+                attachmentTask = Task {
                     defer { selectedPhotoItem = nil }
                     do {
                         guard let data = try await item.loadTransferable(type: Data.self) else { return }
-                        let filename = try AttachmentStore.saveImageData(data)
-                        if let old = model.attachmentFilename, old != original?.attachmentFilename {
+                        guard !Task.isCancelled else { return }
+                        let filename = try await AttachmentStore.saveImageDataAsync(data)
+                        if Task.isCancelled {
+                            AttachmentStore.delete(filename: filename)
+                            return
+                        }
+                        if let old = model.attachmentFilename, old != originalFilename {
                             AttachmentStore.delete(filename: old)
                         }
                         model.attachmentFilename = filename
                     } catch {
-                        alert = .attachmentFailed(error.localizedDescription)
+                        if !Task.isCancelled {
+                            alert = .attachmentFailed(error.localizedDescription)
+                        }
                     }
+                }
+            }
+            .onDisappear {
+                attachmentTask?.cancel()
+                attachmentTask = nil
+                if !didSave, let staged = model.attachmentFilename, staged != original?.attachmentFilename {
+                    AttachmentStore.delete(filename: staged)
                 }
             }
         }
@@ -600,6 +620,10 @@ struct AddPaymentSheet: View {
             return store.save(payment)
         }
         if saved {
+            didSave = true
+            if let oldFilename = original?.attachmentFilename, oldFilename != payment.attachmentFilename {
+                AttachmentStore.delete(filename: oldFilename)
+            }
             if original == nil, payment.kind != .move { onNewPaymentSaved(payment.id) }
             dismiss()
         } else if let saveProblem = store.saveProblem { alert = .paymentFailed(saveProblem) }

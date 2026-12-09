@@ -161,7 +161,7 @@ enum CycleRoller {
             payment.accumulateMovements(into: &movements)
         }
         var total = 0
-        for card in cards where card.isSpendable {
+        for card in cards where card.isActive && card.isSpendable {
             let balance = Money(
                 minorUnits: card.openingBalance.addingClamped(movements[card.id] ?? 0).addingClamped((card.balanceAdjustments ?? []).filter { $0.date < date }.map { $0.delta.minorUnits }.clampedSum),
                 currencyCode: card.currencyCode
@@ -179,7 +179,7 @@ enum CycleRoller {
     /// counted only on the card.
     static func limit(for plan: SpendingPlan, payments: [Payment], cards: [Card]) -> Money? {
         guard let opening = plan.cycleOpeningCash else { return nil }
-        let spendableIDs = Set(cards.filter(\.isSpendable).map(\.id))
+        let spendableIDs = Set(cards.filter { $0.isActive && $0.isSpendable }.map(\.id))
         let arrived = payments
             .filter { plan.contains($0.date) && $0.kind == .moneyIn && spendableIDs.contains($0.cardID) }
             .map(\.planAmount.minorUnits)
@@ -197,7 +197,7 @@ enum CycleRoller {
             guard receivedValue.currencyCode == plan.currencyCode else { return total }
             return sourceSpendable ? total.subtractingClamped(payment.planAmount.minorUnits) : total.addingClamped(receivedValue.minorUnits)
         }
-        let corrections = cards.filter(\.isSpendable).flatMap { $0.balanceAdjustments ?? [] }.filter { plan.contains($0.date) }.compactMap { $0.planDelta }.filter { $0.currencyCode == plan.currencyCode }.map(\.minorUnits).clampedSum
+        let corrections = cards.filter { $0.isActive && $0.isSpendable }.flatMap { $0.balanceAdjustments ?? [] }.filter { plan.contains($0.date) }.compactMap { $0.planDelta }.filter { $0.currencyCode == plan.currencyCode }.map(\.minorUnits).clampedSum
         return Money(minorUnits: max(0, opening.addingClamped(arrived).addingClamped(adjustment).addingClamped(corrections)), currencyCode: plan.currencyCode)
     }
 }
