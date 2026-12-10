@@ -16207,6 +16207,292 @@
           }
         }
       }
+    },
+    "Preparing preview…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing preview…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подготовка предпросмотра…"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Алдын ала қарау дайындалуда…"
+          }
+        }
+      }
+    },
+    "Couldn't save payments": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save payments"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить платежи"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Төлемдерді сақтау мүмкін болмады"
+          }
+        }
+      }
+    },
+    "Payments could not be saved. Your existing data is unchanged.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payments could not be saved. Your existing data is unchanged."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось сохранить платежи. Ваши текущие данные не изменены."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Төлемдер сақталмады. Қазіргі деректеріңіз өзгеріссіз қалды."
+          }
+        }
+      }
+    },
+    "Retry import": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry import"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторить импорт"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импортты қайталау"
+          }
+        }
+      }
+    },
+    "The selected card is no longer available. Choose another active card and try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected card is no longer available. Choose another active card and try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбранная карта больше недоступна. Выберите другую активную карту и попробуйте снова."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Таңдалған карта енді қолжетімсіз. Басқа белсенді картаны таңдап, қайталап көріңіз."
+          }
+        }
+      }
+    },
+    "All payments in this file are already in History.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All payments in this file are already in History."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все платежи из этого файла уже есть в Истории."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бұл файлдағы барлық төлемдер Тарихта бар."
+          }
+        }
+      }
+    },
+    "Enter manually": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter manually"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ввести вручную"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қолмен енгізу"
+          }
+        }
+      }
+    },
+    "Couldn't attach the receipt photo. Try saving again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't attach the receipt photo. Try saving again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прикрепить фото чека. Попробуйте сохранить ещё раз."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Түбіртек фотосын тіркеу мүмкін болмады. Қайта сақтап көріңіз."
+          }
+        }
+      }
+    },
+    "Voice capture was interrupted. Your draft is safe—tap the mic to try again or type below.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice capture was interrupted. Your draft is safe—tap the mic to try again or type below."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись голоса была прервана. Ваш черновик сохранён — нажмите на микрофон снова или введите текст ниже."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дауыстық жазу үзілді. Жобаңыз сақталды — микрофонды қайта басыңыз немесе төменде теріңіз."
+          }
+        }
+      }
+    },
+    "I didn't catch that. Type it below or tap the mic to try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I didn't catch that. Type it below or tap the mic to try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось распознать. Введите текст ниже или нажмите на микрофон ещё раз."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Танылмады. Төменде теріңіз немесе микрофонды қайта басыңыз."
+          }
+        }
+      }
+    },
+    "Type it instead?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type it instead?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ввести вручную?"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оның орнына қолмен тересіз бе?"
+          }
+        }
+      }
+    },
+    "This data still requires a newer version of Koppi.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This data still requires a newer version of Koppi."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для открытия этих данных по-прежнему нужна более новая версия Koppi."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бұл деректерді ашу үшін әлі де Koppi-дің жаңарақ нұсқасы қажет."
+          }
+        }
+      }
+    },
+    "Still unable to open your saved data. Your recovery copy has been preserved.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still unable to open your saved data. Your recovery copy has been preserved."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "По-прежнему не удаётся открыть сохранённые данные. Резервная копия сохранена."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сақталған деректерді әлі де ашу мүмкін болмады. Қалпына келтіру көшірмесі сақталды."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

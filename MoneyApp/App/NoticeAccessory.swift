@@ -40,6 +40,7 @@ struct NoticeAccessory: View {
     private func retry() async {
         switch notice {
         case .ratesFailed:
+            guard !store.isRefreshingExchangeRates else { return }
             if !(await store.refreshRates(force: true)) { store.post(.ratesFailed) }
         case .syncFailed:
             await store.syncSharedPlan()

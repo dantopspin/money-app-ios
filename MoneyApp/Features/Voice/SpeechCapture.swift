@@ -13,11 +13,15 @@ final class SpeechCapture {
         case listening
         case denied
         case unavailable
+        case interrupted
+        case unrecognized
         case failed(String)
     }
 
     private(set) var transcript = ""
     private(set) var status: Status = .idle
+    /// Monotonic counter incremented when a live session emits recognized text.
+    private(set) var transcriptRevision = 0
     /// 0...1, for the mic animation.
     private(set) var level: Double = 0
 
@@ -145,14 +149,31 @@ final class SpeechCapture {
         }
     }
 
+    /// Ends active recognition due to an audio interruption or route loss, preserving
+    /// any text already captured while surfacing an accurate status to the user.
+    func interrupt() {
+        let wasListening = status == .listening
+        teardown()
+        if wasListening {
+            status = .interrupted
+        }
+    }
+
+    /// Testable entry point for recognition callbacks; ignores callbacks whose session token is stale.
+    func receiveRecognition(session: UUID, text: String?, isFinal: Bool, failed: Bool) {
+        guard sessionID == session else { return }
+        handle(text: text, isFinal: isFinal, failed: failed)
+    }
+
     private func handle(text: String?, isFinal: Bool, failed: Bool) {
         if let text, !text.isEmpty {
             transcript = text
+            transcriptRevision &+= 1
         }
         if isFinal || failed {
             teardown()
             if status == .listening {
-                status = failed && transcript.isEmpty ? .failed(String(localized: "I didn't catch that.")) : .idle
+                status = failed && transcript.isEmpty ? .unrecognized : .idle
             }
         }
     }
@@ -177,7 +198,7 @@ final class SpeechCapture {
                 }
                 Task { @MainActor in
                     guard let self, self.sessionID == id else { return }
-                    self.cancel()
+                    self.interrupt()
                 }
             }
         }

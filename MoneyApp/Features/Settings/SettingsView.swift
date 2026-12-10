@@ -446,7 +446,6 @@ private struct SettingsApplePayView: View {
 private struct SettingsCurrencyView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
-    @State private var isRefreshingRates = false
 
     var body: some View {
         Form {
@@ -472,20 +471,21 @@ private struct SettingsCurrencyView: View {
                     }
                 }
                 Button {
+                    guard !store.isRefreshingExchangeRates else { return }
                     Task {
-                        isRefreshingRates = true
-                        if !(await store.refreshRates(force: true)) { store.post(.ratesFailed) }
-                        isRefreshingRates = false
+                        if !(await store.refreshRates(force: true)) && !store.isRefreshingExchangeRates {
+                            store.post(.ratesFailed)
+                        }
                     }
                 } label: {
                     Label {
                         Text("Update rates now")
                     } icon: {
                         Image.app("arrow.clockwise")
-                            .symbolEffect(.rotate, isActive: isRefreshingRates)
+                            .symbolEffect(.rotate, isActive: store.isRefreshingExchangeRates)
                     }
                 }
-                .disabled(isRefreshingRates || store.isRefreshingExchangeRates)
+                .disabled(store.isRefreshingExchangeRates)
                 if let attribution = ExchangeRateService.attributionURL {
                     Link("Rates by Exchange Rate API", destination: attribution)
                         .font(.footnote)

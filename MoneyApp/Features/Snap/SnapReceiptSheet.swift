@@ -9,6 +9,7 @@ struct SnapReceiptSheet: View {
     let onFinish: @MainActor () -> Void
     @Environment(MoneyStore.self) private var store
     @Environment(PurchaseManager.self) private var purchases
+    @Environment(AppRouter.self) private var router: AppRouter?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @State private var photoItem: PhotosPickerItem?
@@ -67,10 +68,12 @@ struct SnapReceiptSheet: View {
                 Section {
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
                         Button { requestCamera() } label: { Label { Text("Take a photo") } icon: { Image.app("camera") } }
+                            .disabled(isReading || isSaving)
                     }
                     PhotosPicker(selection: $photoItem, matching: .images) {
                         Label("Choose a photo or screenshot", systemImage: "photo")
                     }
+                    .disabled(isReading || isSaving)
                 } footer: {
                     Text("Receipts are read on your iPhone. Nothing is uploaded.")
                 }
@@ -100,6 +103,13 @@ struct SnapReceiptSheet: View {
                     Section {
                         Label("I couldn't read that. Try a flatter, brighter photo, or type it.", systemImage: "exclamationmark.triangle")
                             .foregroundStyle(Palette.careText)
+                        Button {
+                            openManualEntry()
+                        } label: {
+                            Label { Text("Enter manually") } icon: { Image.app("keyboard") }
+                                .frame(minHeight: Metrics.minTapTarget)
+                        }
+                        .disabled(isSaving || store.isWriteBlocked)
                     }
                 } else if let reading {
                     Section("What we read") {
@@ -274,7 +284,7 @@ struct SnapReceiptSheet: View {
     }
 
     private func requestCamera() {
-        guard purchases.isPro, UIImagePickerController.isSourceTypeAvailable(.camera) else { return }
+        guard purchases.isPro, !isReading, !isSaving, UIImagePickerController.isSourceTypeAvailable(.camera) else { return }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: isCameraPresented = true
         case .notDetermined:
@@ -297,10 +307,23 @@ struct SnapReceiptSheet: View {
         if scanState.isReading { scanState = .idle }
     }
 
+    private func openManualEntry() {
+        cancelScan()
+        saveTask?.cancel()
+        saveTask = nil
+        dismiss()
+        Task { @MainActor in
+            router?.presentAdd()
+        }
+    }
+
     private func beginScan(_ load: @escaping @MainActor () async throws -> Data?) {
-        guard purchases.isPro else { return }
+        guard purchases.isPro, !isSaving else { return }
         cancelScan()
         let token = scanGeneration
+        scannedImageData = nil
+        merchant = ""
+        total = nil
         reviewedAmount = false
         reviewedDate = false
         duplicateConfirmed = false
@@ -355,7 +378,7 @@ struct SnapReceiptSheet: View {
     }
 
     private func save() {
-        guard !isSaving else { return }
+        guard !isSaving, !isReading else { return }
         isSaving = true
         saveTask?.cancel()
         saveTask = Task { await saveIfEntitled() }
@@ -383,13 +406,19 @@ struct SnapReceiptSheet: View {
             note: merchant.trimmingCharacters(in: .whitespaces),
             date: hasSelectedDate ? date : instant
         )
-        if let imageData = scannedImageData,
-           let filename = try? await AttachmentStore.saveImageDataAsync(imageData) {
-            if Task.isCancelled {
-                AttachmentStore.delete(filename: filename)
+        if let imageData = scannedImageData {
+            do {
+                let filename = try await AttachmentStore.saveImageDataAsync(imageData)
+                if Task.isCancelled {
+                    AttachmentStore.delete(filename: filename)
+                    return
+                }
+                payment.attachmentFilename = filename
+            } catch {
+                guard !Task.isCancelled else { return }
+                alert = .saveFailed(String(localized: "Couldn't attach the receipt photo. Try saving again."))
                 return
             }
-            payment.attachmentFilename = filename
         }
         guard !Task.isCancelled else {
             if let file = payment.attachmentFilename { AttachmentStore.delete(filename: file) }
