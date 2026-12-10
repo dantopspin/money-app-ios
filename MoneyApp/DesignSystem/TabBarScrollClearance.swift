@@ -1,20 +1,20 @@
 import SwiftUI
 
-/// Small breathing room above the tab bar. MainTabView reserves its full
-/// intrinsic height outside the tab viewport, so scrolling never pays for it twice.
+/// Full measured overlay clearance belongs to scroll content, never the viewport.
+/// ScrollView stays full-bleed behind the floating glass.
 private struct TabBarScrollClearance: ViewModifier {
     @Environment(\.tabBarClearance) private var clearance
 
     func body(content: Content) -> some View {
-        let extra: CGFloat = clearance > 0 ? 12 : 0
         content
-            .contentMargins(.bottom, extra, for: .scrollContent)
-            .contentMargins(.bottom, extra, for: .scrollIndicators)
+            .contentMargins(.bottom, clearance, for: .scrollContent)
+            .contentMargins(.bottom, clearance, for: .scrollIndicators)
     }
 }
 
-/// An explicit trailing inset for pushed Lists. In the real tab shell this is
-/// only breathing room; a standalone host can supply its own required clearance.
+/// List uses an explicit trailing section rather than relying on inherited
+/// content margins across UIKit navigation transitions. Both mechanisms read
+/// the same measured overlay clearance; never combine them on the same List.
 struct TabBarPushedListClearance: View {
     @Environment(\.tabBarClearance) private var clearance
 
@@ -33,9 +33,22 @@ struct TabBarPushedListClearance: View {
     }
 }
 
+private struct TabBarIndicatorClearance: ViewModifier {
+    @Environment(\.tabBarClearance) private var clearance
+
+    func body(content: Content) -> some View {
+        content.contentMargins(.bottom, clearance, for: .scrollIndicators)
+    }
+}
+
 extension View {
     func tabBarScrollClearance() -> some View {
         modifier(TabBarScrollClearance())
+    }
+
+    /// For Lists already using TabBarPushedListClearance: indicators only.
+    func tabBarIndicatorClearance() -> some View {
+        modifier(TabBarIndicatorClearance())
     }
 }
 

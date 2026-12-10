@@ -215,7 +215,7 @@ struct ScreenRenderingTests {
         }
     }
 
-    @Test("Every tab reserves the full measured bottom bar outside its content viewport",
+    @Test("Every tab viewport extends behind the floating navigation bar",
           arguments: [AppTab.today, .history, .plan])
     func tabViewportClearance(tab: AppTab) async throws {
         UserDefaults.standard.set(true, forKey: "hasSeenTour")
@@ -232,7 +232,7 @@ struct ScreenRenderingTests {
             let bar = LayoutGeometryProbe.appTabBarFrame
             #expect(viewport.height > 0)
             #expect(bar.height > 0)
-            #expect(viewport.maxY <= bar.minY + 1, "The scroll viewport must end above the bottom bar")
+            #expect(viewport.maxY >= bar.maxY - 1, "The viewport must extend behind the full bar, not clip above it")
         }
     }
 
@@ -328,8 +328,8 @@ struct ScreenRenderingTests {
                     }
                     .environment(store)
                     .environment(router)
-                    .environment(\.tabBarClearance, barHeight + 12)
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                    .environment(\.tabBarClearance, barHeight + Metrics.rowSpacing)
+                    .overlay(alignment: .bottom) {
                         AppTabBar(selection: .constant(.plan), onCapture: { _ in }, saves: 0, entranceSettled: true)
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                                 barHeight = frame.height

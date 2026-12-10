@@ -87,9 +87,10 @@ on screen (widget link, notification) the system falls back to the plain sheet.
   - foreground uses a height-bounded rounded clip instead of an alpha mask. The
     panel slides from behind the card with opacity; the header crossfades.
     Today's hero holds its draw order below the raised card and panel.
-  - the shared tab host reserves the bar's intrinsic height outside the scrolling
-    viewport; content margins add breathing room only. The dimmer and transient
-    accessories remain separate from the bar's layout;
+  - the shared tab host overlays the floating bar on a full-bleed viewport.
+    Scroll content margins or a trailing List section (never both) reserve the
+    measured bar height plus breathing room. Indicators use the same clearance.
+    Transient accessories remain separate from the bar's layout;
   - the card editor zooms out of the card it edits.
 - **Performance**: signed pull offsets remain isolated in `StackStretch`. Device
   tilt pauses during scrolling (including deceleration) and while a card is raised;

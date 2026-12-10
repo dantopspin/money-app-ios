@@ -10,6 +10,7 @@ struct HistoryView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
     @Environment(\.locale) private var locale
+    @Environment(\.tabBarClearance) private var tabBarClearance
     @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private enum HistorySheet: Identifiable {
@@ -114,8 +115,12 @@ struct HistoryView: View {
                         }
                         .id(section.day)
                     }
+                    if !isSelecting {
+                        TabBarPushedListClearance()
+                    }
                 }
-                .tabBarScrollClearance()
+                .tabBarIndicatorClearance()
+                .softBottomEdge()
                 .readableContentWidth(820)
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
@@ -236,7 +241,9 @@ struct HistoryView: View {
                 }
                 .safeAreaInset(edge: .bottom) {
                     if isSelecting {
-                        bulkActionBar
+                        // The action bar sits above the floating navigation; its inset
+                        // owns the clearance in selection mode, so no trailing List spacer.
+                        bulkActionBar.padding(.bottom, tabBarClearance)
                     }
                 }
                 .confirmationDialog(
