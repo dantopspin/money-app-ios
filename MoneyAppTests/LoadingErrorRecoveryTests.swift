@@ -266,4 +266,45 @@ struct LoadingErrorRecoveryTests {
         #expect(!store.isRefreshingExchangeRates)
         #expect(!store.exchangeRateRefreshFailed)
     }
+
+    @Test("Restore failure preserves verified preview for a confirmed retry")
+    func restoreFailureRetainsPreview() throws {
+        let store = makeStore()
+        let archive = try LocalBackupService.createArchive(from: store.snapshot, now: store.now)
+        let preview = try LocalBackupService.inspect(archive)
+        var state = LocalBackupState()
+        let token = try #require(state.beginVerifyRestore())
+        state.finishVerifyRestore(token: token, result: .success(preview))
+        #expect(state.beginRestore() != nil)
+        state.finishRestore(result: .failure(LocalBackupError.writeBlocked))
+        #expect(!state.operation.isBusy)
+        #expect(state.restoreState.preview?.cardCount == preview.cardCount)
+        #expect(state.beginRestore() != nil)
+        state.finishRestore(result: .success(preview.paymentCount))
+        #expect(state.restoreState.preview == nil)
+    }
+
+    @Test("Receipt manual entry waits for dismissal and is cancelled by privacy lock")
+    func receiptManualEntryHandoff() {
+        let router = AppRouter()
+        router.presentSnap()
+        router.requestManualEntryFromReceipt()
+        #expect(router.sheet == nil)
+        #expect(router.pendingManualEntry)
+        #expect(router.completeManualEntryHandoff(isReady: true, locked: false))
+        #expect(router.sheet == .add(source: nil))
+        #expect(!router.completeManualEntryHandoff(isReady: true, locked: false))
+
+        router.presentSnap()
+        router.requestManualEntryFromReceipt()
+        router.clearForLock()
+        #expect(!router.completeManualEntryHandoff(isReady: true, locked: false))
+        #expect(router.sheet == nil)
+
+        router.presentSnap()
+        router.requestManualEntryFromReceipt()
+        #expect(!router.completeManualEntryHandoff(isReady: true, locked: true))
+        #expect(router.sheet == nil)
+    }
+
 }

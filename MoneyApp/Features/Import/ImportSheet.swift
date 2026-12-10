@@ -339,16 +339,15 @@ private struct ImportRowView: View {
                 Text(row.note.isEmpty ? store.categoryName(row.category) : row.note)
                     .font(.rowTitle)
                     .lineLimit(1)
-                Text(row.date.formatted(.dateTime.day().month(.abbreviated).year()))
+                Text(row.date, format: .dateTime.day().month().year())
                     .font(.rowDetail)
                     .foregroundStyle(Palette.iron)
             }
-            Spacer()
-            let money = Money(minorUnits: row.minorUnits, currencyCode: currencyCode)
-            Text(row.isMoneyIn ? "+\(money.formatted(locale: locale))" : "−\(money.formatted(locale: locale))")
+            Spacer(minLength: 8)
+            Text((row.isMoneyIn ? "+" : "−") + Money(minorUnits: row.minorUnits, currencyCode: currencyCode).formatted(locale: locale))
                 .font(.rowValue)
                 .foregroundStyle(row.isMoneyIn ? Palette.ok : Palette.ink)
+                .lineLimit(1)
         }
-        .accessibilityElement(children: .combine)
     }
 }

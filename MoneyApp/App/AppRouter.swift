@@ -33,6 +33,7 @@ final class AppRouter {
     }
 
     func clearForLock() {
+        cancelManualEntryHandoff()
         sheet = nil
         todayDestination = nil
         historyDestination = nil
@@ -98,6 +99,25 @@ final class AppRouter {
     /// The one window-level sheet that's up, if any. One value instead of a flag per
     /// sheet, so two can never be "open" at once and a new request replaces the old.
     var sheet: AppSheet?
+    private(set) var pendingManualEntry = false
+
+    /// Present Add only after the receipt sheet has actually dismissed.
+    func requestManualEntryFromReceipt() {
+        guard sheet == .snap else { return }
+        pendingManualEntry = true
+        sheet = nil
+    }
+
+    @discardableResult
+    func completeManualEntryHandoff(isReady: Bool, locked: Bool) -> Bool {
+        guard pendingManualEntry else { return false }
+        pendingManualEntry = false
+        guard isReady, !locked, sheet == nil else { return false }
+        presentAdd()
+        return true
+    }
+
+    func cancelManualEntryHandoff() { pendingManualEntry = false }
 
     /// One-shot event emitted only after the root Add sheet has dismissed.
     var reviewSavedPaymentID: UUID?
@@ -130,6 +150,7 @@ final class AppRouter {
 
     /// Settings is a full page pushed on Today, not a sheet.
     func presentSettings() {
+        cancelManualEntryHandoff()
         sheet = nil
         isAddMenuOpen = false
         isTouring = false
@@ -146,6 +167,7 @@ final class AppRouter {
 
     /// Clears transient navigation and modal state when entering or leaving onboarding.
     func resetForOnboarding() {
+        cancelManualEntryHandoff()
         deferredRoute = nil
         sheet = nil
         todayDestination = nil

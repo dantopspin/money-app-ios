@@ -79,6 +79,7 @@ struct RootView: View {
         // on dismiss, including an interactive swipe down. No source on screen: a plain sheet.
         .sheet(item: store.isWriteBlocked || !hasFinishedOnboarding ? .constant(nil) : $router.sheet, onDismiss: {
             defer { reviewSavedPaymentID = nil }
+            if router.completeManualEntryHandoff(isReady: hasFinishedOnboarding && !store.isWriteBlocked, locked: AppLock.shared.isLocked) { return }
             guard router.sheet == nil, hasFinishedOnboarding, !store.isWriteBlocked else { return }
             router.reviewSavedPaymentID = reviewSavedPaymentID
         }) { sheet in
@@ -114,6 +115,7 @@ struct RootView: View {
         }
         .onChange(of: store.isWriteBlocked, initial: true) { _, blocked in
             if blocked {
+                router.cancelManualEntryHandoff()
                 router.sheet = nil
                 router.todayDestination = nil
                 store.sharedWelcome = nil

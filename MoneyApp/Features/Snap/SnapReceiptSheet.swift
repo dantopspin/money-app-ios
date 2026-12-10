@@ -311,9 +311,10 @@ struct SnapReceiptSheet: View {
         cancelScan()
         saveTask?.cancel()
         saveTask = nil
-        dismiss()
-        Task { @MainActor in
-            router?.presentAdd()
+        if let router, router.sheet == .snap {
+            router.requestManualEntryFromReceipt()
+        } else {
+            dismiss()
         }
     }
 
@@ -416,7 +417,7 @@ struct SnapReceiptSheet: View {
                 payment.attachmentFilename = filename
             } catch {
                 guard !Task.isCancelled else { return }
-                alert = .saveFailed(String(localized: "Couldn't attach the receipt photo. Try saving again."))
+                alert = .saveFailed(AppLanguage.localized("Couldn't attach the receipt photo. Try saving again.", locale: locale))
                 return
             }
         }
@@ -426,7 +427,7 @@ struct SnapReceiptSheet: View {
         }
         guard store.save(payment) else {
             if let file = payment.attachmentFilename { AttachmentStore.delete(filename: file) }
-            alert = .saveFailed(store.saveProblem.map { String(localized: $0.message) } ?? String(localized: "Check the card and amount, then try again."))
+            alert = .saveFailed(store.saveProblem.map { AppLanguage.localized($0.message, locale: locale) } ?? AppLanguage.localized("Check the card and amount, then try again.", locale: locale))
             return
         }
         savedTicks += 1

@@ -9,7 +9,6 @@ struct VoiceEntrySheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var capture = SpeechCapture()
     @State private var typed = ""
-    @State private var lastAppliedTranscript = ""
     @State private var hasManualOverride = false
     @State private var items: [SpokenPayment] = []
     @State private var cardID: Card.ID?
@@ -55,7 +54,10 @@ struct VoiceEntrySheet: View {
                         .transition(.appRise)
                     }
 
-                    TextField("Or type it: coffee 4.50, taxi 12", text: $typed, axis: .vertical)
+                    TextField("Or type it: coffee 4.50, taxi 12", text: Binding(get: { typed }, set: { value in
+                        hasManualOverride = true
+                        typed = value
+                    }), axis: .vertical)
                         .font(.rowDetail)
                         .lineLimit(1...3)
                         .focused($isTypedFocused)
@@ -95,14 +97,12 @@ struct VoiceEntrySheet: View {
                 }
             }
             .onChange(of: capture.transcriptRevision) { _, _ in
-                guard capture.isListening, !hasManualOverride, !capture.transcript.isEmpty else { return }
-                lastAppliedTranscript = capture.transcript
+                // Final callbacks can publish text and transition to idle together.
+                // SpeechCapture already rejects callbacks from superseded sessions.
+                guard !hasManualOverride, !capture.transcript.isEmpty else { return }
                 typed = capture.transcript
             }
             .onChange(of: typed) { _, text in
-                if text != lastAppliedTranscript {
-                    hasManualOverride = true
-                }
                 parse(text)
             }
             .onChange(of: cardID) { _, _ in

@@ -34,11 +34,14 @@ struct LocalBackupState {
         case idle
         case preview(LocalBackupPreview)
         case restored(Int)
+        case restoreFailed(LocalBackupPreview, String)
         case failed(String)
 
         var preview: LocalBackupPreview? {
-            if case .preview(let value) = self { return value }
-            return nil
+            switch self {
+            case .preview(let value), .restoreFailed(let value, _): return value
+            default: return nil
+            }
         }
     }
 
@@ -88,7 +91,7 @@ struct LocalBackupState {
     }
 
     mutating func beginRestore() -> LocalBackupPreview? {
-        guard !operation.isBusy, case .preview(let preview) = restoreState else { return nil }
+        guard !operation.isBusy, let preview = restoreState.preview else { return nil }
         operation = .restoring
         return preview
     }
@@ -101,7 +104,11 @@ struct LocalBackupState {
             exportState = .idle
             restoreState = .restored(count)
         case .failure(let error):
-            restoreState = .failed(error.localizedDescription)
+            if let preview = restoreState.preview {
+                restoreState = .restoreFailed(preview, error.localizedDescription)
+            } else {
+                restoreState = .failed(error.localizedDescription)
+            }
         }
     }
 
@@ -177,7 +184,7 @@ struct LocalBackupView: View {
                         switch state.restoreState {
                         case .idle:
                             EmptyView()
-                        case .preview(let preview):
+                        case .preview(let preview), .restoreFailed(let preview, _):
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("Backup verified")
                                     .font(.rowTitle)
@@ -189,6 +196,11 @@ struct LocalBackupView: View {
                                 LabeledContent("Savings goals", value: "\(preview.goalCount)")
                                 if preview.attachmentCount > 0 {
                                     LabeledContent("Receipt photos", value: "\(preview.attachmentCount)")
+                                }
+                                if case .restoreFailed(_, let message) = state.restoreState {
+                                    Text(message)
+                                        .font(.rowDetail)
+                                        .foregroundStyle(Palette.over)
                                 }
                                 Button("Restore this backup", role: .destructive) {
                                     confirmRestore = true
