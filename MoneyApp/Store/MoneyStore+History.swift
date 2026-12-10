@@ -19,6 +19,7 @@ extension MoneyStore {
         let payment: Payment
         let key: String
         let utf8: ContiguousArray<UInt8>
+        let isASCII: Bool
     }
 
     struct SearchIndexCacheKey: Equatable {
@@ -33,7 +34,7 @@ extension MoneyStore {
         let languageKey: String
         let categoriesRevision: Int
         let startOfToday: Date
-        let calendarIdentifier: Calendar.Identifier
+        let calendar: Calendar
     }
 
     struct DaySectionsKey: Equatable {
@@ -60,7 +61,7 @@ extension MoneyStore {
             languageKey: languageKey,
             categoriesRevision: categoriesRevision,
             startOfToday: calendar.startOfDay(for: now),
-            calendarIdentifier: calendar.identifier
+            calendar: calendar
         )
         if let cached = nlSearchCache, cached.key == key {
             return cached.value
@@ -69,7 +70,8 @@ extension MoneyStore {
             query,
             now: now,
             calendar: calendar,
-            customCategories: customCategories
+            customCategories: customCategories,
+            locale: locale ?? AppLanguage.activeEffectiveLocale()
         )
         nlSearchParseCount &+= 1
         nlSearchCache = (key, parsed)
@@ -122,7 +124,8 @@ extension MoneyStore {
             let destination = payment.destinationCardID.flatMap { cardNames[$0] } ?? ""
             let raw = "\(payment.note)\u{1F}\(title)\u{1F}\(amountTitle)\u{1F}\(source)\u{1F}\(destination)"
             let foldedKey = Self.folded(raw, locale: resolvedLocale)
-            value.append(IndexedPayment(payment: payment, key: foldedKey, utf8: ContiguousArray(foldedKey.utf8)))
+            let bytes = ContiguousArray(foldedKey.utf8)
+            value.append(IndexedPayment(payment: payment, key: foldedKey, utf8: bytes, isASCII: bytes.allSatisfy { $0 < 128 && $0 != 13 }))
         }
         searchIndexBuildCount &+= 1
         searchIndexCache = (key, value)
@@ -217,26 +220,30 @@ extension MoneyStore {
         if query.isEmpty {
             for payment in payments where passesFilters(payment) { append(payment) }
         } else {
-            let foldedNeedle = ContiguousArray(Self.folded(query, locale: resolvedLocale).utf8)
+            let foldedQuery = Self.folded(query, locale: resolvedLocale)
+            let foldedNeedle = ContiguousArray(foldedQuery.utf8)
             let indexed = indexedPayments(locale: locale)
             let needleCount = foldedNeedle.count
+            let asciiNeedle = foldedNeedle.allSatisfy { $0 < 128 }
             foldedNeedle.withUnsafeBufferPointer { nBuf in
-                guard let nBase = nBuf.baseAddress, needleCount > 0 else { return }
-                let firstByte = nBase[0]
-                for idx in indexed.indices {
-                    let matched = indexed[idx].utf8.withUnsafeBufferPointer { hBuf -> Bool in
-                        let hCount = hBuf.count
-                        guard hCount >= needleCount, let hBase = hBuf.baseAddress else { return false }
-                        if needleCount == 1 {
-                            return memchr(hBase, Int32(firstByte), hCount) != nil
+                for item in indexed {
+                    let matched: Bool
+                    // Byte matching cannot respect extended grapheme boundaries.
+                    // Keep Swift String semantics for non-ASCII text and ASCII CRLF clusters.
+                    if asciiNeedle, item.isASCII, needleCount > 0, let nBase = nBuf.baseAddress {
+                        matched = item.utf8.withUnsafeBufferPointer { hBuf -> Bool in
+                            let hCount = hBuf.count
+                            guard hCount >= needleCount, let hBase = hBuf.baseAddress else { return false }
+                            if needleCount == 1 {
+                                return memchr(hBase, Int32(nBase[0]), hCount) != nil
+                            }
+                            return memmem(hBase, hCount, nBase, needleCount) != nil
                         }
-                        return memmem(hBase, hCount, nBase, needleCount) != nil
+                    } else {
+                        matched = item.key.contains(foldedQuery)
                     }
-                    if matched {
-                        let payment = indexed[idx].payment
-                        if passesFilters(payment) {
-                            append(payment)
-                        }
+                    if matched && passesFilters(item.payment) {
+                        append(item.payment)
                     }
                 }
             }

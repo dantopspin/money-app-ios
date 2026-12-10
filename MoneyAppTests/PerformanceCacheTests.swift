@@ -160,7 +160,39 @@ struct PerformanceCacheTests {
             convert: { store.rates?.convert($0, to: store.currencyCode) }
         )
         #expect(basis.previewCash == Money(minorUnits: expectedCash, currencyCode: store.currencyCode))
-        #expect(basis.reserveCap == store.planDraftReserveCap(payday: nextPayday, spendable: spendableOverride))
+        // Independent pre-cache reference, including recurring bill materialization.
+        var referenceDraft = store.plan
+        referenceDraft.end = nextPayday
+        referenceDraft.setAside = nil
+        let referenceCards = store.cards.map { card in
+            var copy = card
+            if card.isActive, let value = spendableOverride[card.id], !value || !store.hasLinkedSavingsGoal(cardID: card.id) {
+                copy.isSpendable = value
+            }
+            return copy
+        }
+        if referenceDraft.cycleOpeningCash != nil {
+            referenceDraft.cycleOpeningCash = CycleRoller.spendableCash(
+                at: referenceDraft.start, cards: referenceCards, payments: store.payments,
+                currencyCode: store.currencyCode, convert: { store.rates?.convert($0, to: store.currencyCode) }
+            )
+            if let limit = CycleRoller.limit(for: referenceDraft, payments: store.payments, cards: referenceCards) {
+                referenceDraft.limit = limit
+            }
+        }
+        let referenceBills = CycleRoller.materialize(store.bills, before: referenceDraft.end, calendar: cal)
+        let billed = referenceBills.filter {
+            $0.dueDate < referenceDraft.end && (!$0.isPaid || referenceDraft.contains($0.dueDate) || $0.paidOn.map { referenceDraft.contains($0) } == true)
+        }.map {
+            $0.reservedUnits(in: referenceDraft.currencyCode, rates: store.rates, unresolvedHold: max(0, referenceDraft.spendable))
+        }.clampedSum
+        let everyday = store.payments.filter {
+            referenceDraft.contains($0.date) && $0.isSpending && $0.isEveryday
+        }.map {
+            $0.allowanceUnits(in: referenceDraft.currencyCode, rates: store.rates, unresolvedHold: max(0, referenceDraft.limit.minorUnits))
+        }.clampedSum
+        let expectedCap = max(0, referenceDraft.limit.minorUnits.subtractingClamped(billed).subtractingClamped(everyday))
+        #expect(basis.reserveCap == expectedCap)
         #expect(basis.validateReserve(-1) == .invalid)
         #expect(basis.validateReserve(Decimal(basis.reserveCap + 10_000)) == .exceedsCap(Money.checked(major: Decimal(basis.reserveCap + 10_000), currencyCode: store.currencyCode)!))
         #expect(basis.validateReserve(0) == .valid(Money(minorUnits: 0, currencyCode: store.currencyCode)))
@@ -341,7 +373,62 @@ struct PerformanceCacheTests {
             #expect(warmNLParse.p95 < 1.0)
             if count == 10_000 {
                 #expect(warmSearchScan.median < 8.0)
+                #expect(warmSearchScan.p95 < 8.0)
             }
         }
     }
+
+    @Test("NL cache tracks calendar week rules and date labels use the requested locale")
+    func naturalSearchCalendarAndLocale() {
+        let (store, _, _, _, _) = makeFixture(paymentCount: 100)
+        var calendar = store.calendar
+        calendar.firstWeekday = 1
+        store.calendar = calendar
+        let english = Locale(identifier: "en")
+        let first = store.parsedNaturalSearch("this week", locale: english)
+        let builds = store.nlSearchParseCount
+        calendar.firstWeekday = 2
+        store.calendar = calendar
+        let second = store.parsedNaturalSearch("this week", locale: english)
+        #expect(store.nlSearchParseCount == builds + 1)
+        #expect(first != second)
+        for identifier in ["en", "ru", "kk"] {
+            let locale = Locale(identifier: identifier)
+            let parsed = store.parsedNaturalSearch("yesterday", locale: locale)
+            guard case .dateRange(_, let label)? = parsed.conditions.first else {
+                Issue.record("Missing date condition")
+                continue
+            }
+            #expect(label == AppLanguage.localized("Yesterday", locale: locale))
+        }
+    }
+
+    @Test("Indexed History matches Swift grapheme search across Unicode and account names")
+    func unicodeHistoryParity() {
+        let (store, _, savingsCard, _, _) = makeFixture(paymentCount: 100)
+        var payments = store.payments
+        let notes = ["CAFÉ", "Cafe\u{301}", "Ｃａｆｅ", "Кофе", "Қазақша", "👩‍💻", "👍🏽", "🇰🇿", "a\r\nb", "İstanbul", "Straße", "plain coffee"]
+        for (index, note) in notes.enumerated() {
+            payments[index].note = note
+        }
+        store.payments = payments
+        for identifier in ["en", "ru", "kk"] {
+            let locale = Locale(identifier: identifier)
+            for query in ["cafe", "CAFÉ", "кофе", "ҚАЗАҚША", "👩", "👩‍💻", "👍", "👍🏽", "🇰", "🇰🇿", "\n", "istanbul", "strasse", savingsCard.name, "not found"] {
+                let needle = MoneyStore.folded(query.trimmingCharacters(in: .whitespaces), locale: locale)
+                let expected = payments.filter { payment in
+                    if needle.isEmpty { return true }
+                    let fields = [
+                        payment.note, store.categoryName(payment.category, locale: locale),
+                        payment.amount.decimalValue.description, store.card(id: payment.cardID)?.name ?? "",
+                        payment.destinationCardID.flatMap { store.card(id: $0)?.name } ?? ""
+                    ]
+                    return MoneyStore.folded(fields.joined(separator: "\u{1F}"), locale: locale).contains(needle)
+                }.map(\.id)
+                let actual = store.daySections(matching: query, locale: locale).flatMap(\.payments).map(\.id)
+                #expect(Set(actual) == Set(expected), "Search parity: \(identifier) / \(query)")
+            }
+        }
+    }
+
 }
