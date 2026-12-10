@@ -8,24 +8,24 @@ final class MoneyStore {
     private(set) var tripBudgets: [TripBudget] { didSet { persistenceRevision &+= 1 } }
     private(set) var merchantRules: [MerchantRule] { didSet { persistenceRevision &+= 1 } }
     private(set) var favoritePayments: [FavoritePayment] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
-    var recurringIncomes: [RecurringIncome] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
-    private(set) var customCategories: [CustomCategory] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
-    private(set) var savingsGoals: [SavingsGoal] { didSet { persistenceRevision &+= 1 } }
-    var cards: [Card] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
-    var payments: [Payment] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
-    var bills: [Bill] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
-    var plan: SpendingPlan { didSet { revision &+= 1; persistenceRevision &+= 1 } }
+    var recurringIncomes: [RecurringIncome] { didSet { incomesRevision &+= 1; revision &+= 1; persistenceRevision &+= 1 } }
+    private(set) var customCategories: [CustomCategory] { didSet { categoriesRevision &+= 1; revision &+= 1; persistenceRevision &+= 1 } }
+    private(set) var savingsGoals: [SavingsGoal] { didSet { goalsRevision &+= 1; persistenceRevision &+= 1 } }
+    var cards: [Card] { didSet { cardsRevision &+= 1; revision &+= 1; persistenceRevision &+= 1 } }
+    var payments: [Payment] { didSet { paymentsRevision &+= 1; revision &+= 1; persistenceRevision &+= 1 } }
+    var bills: [Bill] { didSet { billsRevision &+= 1; revision &+= 1; persistenceRevision &+= 1 } }
+    var plan: SpendingPlan { didSet { planRevision &+= 1; revision &+= 1; persistenceRevision &+= 1 } }
     var checkItems: [CheckItem] { didSet { persistenceRevision &+= 1 } }
-    var debts: [Debt] { didSet { persistenceRevision &+= 1 } }
-    var things: [OwnedThing] { didSet { persistenceRevision &+= 1 } }
+    var debts: [Debt] { didSet { debtsRevision &+= 1; persistenceRevision &+= 1 } }
+    var things: [OwnedThing] { didSet { thingsRevision &+= 1; persistenceRevision &+= 1 } }
     /// Pay cycles that have closed, oldest first.
-    var archivedCycles: [CycleSummary] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
+    var archivedCycles: [CycleSummary] { didSet { archivedCyclesRevision &+= 1; revision &+= 1; persistenceRevision &+= 1 } }
     /// A cycle closed and nobody has seen how it went yet. Today shows it once.
     var unseenCycleSummary: CycleSummary? { didSet { persistenceRevision &+= 1 } }
     /// The card bills and caught payments come out of.
     var defaultCardID: Card.ID? { didSet { revision &+= 1; persistenceRevision &+= 1 } }
     /// Today's exchange rates (cached on disk; refreshed when the app opens).
-    var rates: RateTable? { didSet { revision &+= 1 } }
+    var rates: RateTable? { didSet { ratesRevision &+= 1; revision &+= 1 } }
     var isRefreshingExchangeRates = false
     var exchangeRateRefreshFailed = false
 
@@ -60,8 +60,8 @@ final class MoneyStore {
     var saveError: String?
 
     /// Injected so previews and tests can pin "today".
-    var now: Date { didSet { revision &+= 1 } }
-    var calendar: Calendar { didSet { revision &+= 1 } }
+    var now: Date { didSet { clockRevision &+= 1; revision &+= 1 } }
+    var calendar: Calendar { didSet { clockRevision &+= 1; revision &+= 1 } }
 
     /// Only the process-wide store follows wall time; fixtures retain their injected clock.
     @ObservationIgnored var liveClock: (() -> Date)?
@@ -96,27 +96,55 @@ final class MoneyStore {
     /// `allowance`, `forecast` and balances many times per change (every key press
     /// in Add); with this they're worked out once per change instead.
     @ObservationIgnored var revision = 0
-    @ObservationIgnored var planHubCache: (revision: Int, persistence: Int, value: PlanHubSummary)?
-    @ObservationIgnored var chartsCache: (revision: Int, offset: Int, range: HistoryDateRange?, value: ChartsModel)?
+    /// Fine-grained domain revision counters so unrelated mutations (e.g. FX rate
+    /// refreshes) never invalidate independent caches (search index, raw balances, etc.).
+    @ObservationIgnored private(set) var paymentsRevision = 0
+    @ObservationIgnored private(set) var cardsRevision = 0
+    @ObservationIgnored private(set) var billsRevision = 0
+    @ObservationIgnored private(set) var planRevision = 0
+    @ObservationIgnored private(set) var ratesRevision = 0
+    @ObservationIgnored private(set) var categoriesRevision = 0
+    @ObservationIgnored private(set) var goalsRevision = 0
+    @ObservationIgnored private(set) var debtsRevision = 0
+    @ObservationIgnored private(set) var thingsRevision = 0
+    @ObservationIgnored private(set) var incomesRevision = 0
+    @ObservationIgnored private(set) var archivedCyclesRevision = 0
+    @ObservationIgnored private(set) var clockRevision = 0
+
+    /// Diagnostic counters incremented only on actual cache rebuilds (used by cache-coherence tests).
+    @ObservationIgnored var searchIndexBuildCount = 0
+    @ObservationIgnored var balancesBuildCount = 0
+    @ObservationIgnored var nlSearchParseCount = 0
+    @ObservationIgnored var planDraftBasisBuildCount = 0
+
+    @ObservationIgnored var cardsByIDCache: (cardsRevision: Int, value: [Card.ID: Card])?
+    @ObservationIgnored var planHubCache: (key: PlanHubCacheKey, value: PlanHubSummary)?
+    @ObservationIgnored var chartsCache: (key: ChartsCacheKey, value: ChartsModel)?
     @ObservationIgnored var todaySummariesCache: (revision: Int, locale: Locale, value: [CardSummary], ids: [CardFilter])?
     @ObservationIgnored var quickLogCache: (revision: Int, values: [String: [Int: [QuickLogItem]]])?
     @ObservationIgnored var recentPaymentsCache: (revision: Int, values: [CardFilter: [Payment]])?
-    @ObservationIgnored var todaysPaymentsCache: (revision: Int, values: [CardFilter: [Payment]])?
-    @ObservationIgnored var billsThisPeriodCache: (revision: Int, value: [Bill])?
+    @ObservationIgnored var todaysPaymentsCache: (paymentsRevision: Int, clockRevision: Int, values: [CardFilter: [Payment]])?
+    @ObservationIgnored var billsThisPeriodCache: (billsRevision: Int, planRevision: Int, value: [Bill])?
     @ObservationIgnored var pendingConversionCountCache: (revision: Int, value: Int)?
     @ObservationIgnored var allowanceCache: (revision: Int, value: DailyAllowance)?
     @ObservationIgnored var allowancePreviewBasisCache: (revision: Int, value: AllowancePreviewBasis?)?
     @ObservationIgnored var forecastCache: (revision: Int, value: PaydayForecast)?
-    @ObservationIgnored var cardCycleFlowsCache: (revision: Int, value: [UUID: CardCycleFlow])?
-    @ObservationIgnored var balancesCache: (revision: Int, value: [Card.ID: Int])?
-    @ObservationIgnored var searchIndexCache: (revision: Int, value: [IndexedPayment])?
+    @ObservationIgnored var cardCycleFlowsCache: (cardsRevision: Int, paymentsRevision: Int, planRevision: Int, value: [UUID: CardCycleFlow])?
+    @ObservationIgnored var balancesCache: (paymentsRevision: Int, value: [Card.ID: Int])?
+    @ObservationIgnored var searchIndexCache: (key: SearchIndexCacheKey, value: [IndexedPayment])?
+    @ObservationIgnored var nlSearchCache: (key: NLSearchCacheKey, value: NaturalLanguageSearchParser.ParsedQuery)?
     @ObservationIgnored var daySectionsCache: (key: DaySectionsKey, value: [DaySection])?
-    @ObservationIgnored var suggestionsCache: (revision: Int, chosen: [HistoryToken], value: [HistoryToken])?
-    @ObservationIgnored var dayTotalsCache: (revision: Int, value: [Date: Money])?
-    @ObservationIgnored var earliestPaymentCache: (revision: Int, value: Date?)?
+    @ObservationIgnored var suggestionsCache: (paymentsRevision: Int, planRevision: Int, cardsRevision: Int, chosen: [HistoryToken], value: [HistoryToken])?
+    @ObservationIgnored var dayTotalsCache: (paymentsRevision: Int, planRevision: Int, clockRevision: Int, value: [Date: Money])?
+    @ObservationIgnored var earliestPaymentCache: (paymentsRevision: Int, value: Date?)?
     @ObservationIgnored var maxSetAsideCache: (revision: Int, value: Int)?
-    @ObservationIgnored var categorySpentCache: (revision: Int, value: [SpendCategory: Int])?
+    @ObservationIgnored var categorySpentCache: (paymentsRevision: Int, planRevision: Int, value: [SpendCategory: Int])?
     @ObservationIgnored var spendingAnomaliesCache: (revision: Int, value: [SpendingAnomalyDetector.Insight])?
+    @ObservationIgnored var planDraftBasisCache: (key: PlanDraftBasisKey, value: PlanDraftBasis)?
+    @ObservationIgnored var financialRecapCache: (key: FinancialRecapCacheKey, value: FinancialRecapTotalsModel)?
+    @ObservationIgnored var subscriptionsModelCache: (key: SubscriptionsCacheKey, value: SubscriptionsReadModel)?
+    @ObservationIgnored var savingsGoalsModelCache: (key: SavingsGoalsCacheKey, value: SavingsGoalsReadModel)?
+    @ObservationIgnored var upcomingBillsMonthCache: (key: UpcomingBillsMonthCacheKey, value: UpcomingBillsMonthReadModel)?
     /// The widget's last published data, so saving doesn't read the widget file back each time.
     @ObservationIgnored var lastWidgetSnapshot: WidgetSnapshot?
 

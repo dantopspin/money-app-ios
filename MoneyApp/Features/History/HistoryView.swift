@@ -57,12 +57,7 @@ struct HistoryView: View {
     private var selectedIDs: Set<Payment.ID> { selectionMode.selectedIDs }
 
     var body: some View {
-        let parsedSearch = NaturalLanguageSearchParser.parse(
-            searchText,
-            now: store.now,
-            calendar: store.calendar,
-            customCategories: store.customCategories
-        )
+        let parsedSearch = store.parsedNaturalSearch(searchText, locale: locale)
         let activeSearchConditions = parsedSearch.conditions.filter { !dismissedSearchConditionIDs.contains($0.id) }
         let naturalFilter = parsedSearch.filter(excluding: dismissedSearchConditionIDs)
         let effectiveQuery = activeSearchConditions.isEmpty ? searchText : parsedSearch.remainingText
@@ -71,7 +66,8 @@ struct HistoryView: View {
             tokens: tokens,
             filter: filter,
             range: dateRange,
-            naturalFilter: naturalFilter
+            naturalFilter: naturalFilter,
+            locale: locale
         )
 
         NavigationStack {

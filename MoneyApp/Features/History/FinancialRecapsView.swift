@@ -16,12 +16,10 @@ struct FinancialRecapsView: View {
 
     @ViewBuilder
     private var unmaskedContent: some View {
-        let calendar = store.calendar
-        let end = calendar.date(byAdding: .day, value: 1, to: store.startOfToday) ?? store.now
-        let start = calendar.date(byAdding: .day, value: weekly ? -7 : -30, to: end) ?? end
-        let previousStart = calendar.date(byAdding: .day, value: weekly ? -7 : -30, to: start) ?? start
-        let current = EverydayInsights.totals(store.payments, in: DateInterval(start: start, end: end), currency: store.currencyCode)
-        let previous = EverydayInsights.totals(store.payments, in: DateInterval(start: previousStart, end: start), currency: store.currencyCode)
+        let recap = store.financialRecapTotals(weekly: weekly)
+        let current = recap.current
+        let previous = recap.previous
+        let previousStart = recap.previousStart
         let anomalies = store.spendingAnomalies
         List {
             Section {
@@ -49,12 +47,12 @@ struct FinancialRecapsView: View {
                     else { Text("Spending is unchanged.") }
                 }
             } header: { Text("Compared with previous period") }
-            if let top = current.categories.max(by: { $0.value < $1.value }) {
+            if let topCategory = recap.topCategory {
                 Section {
                     HStack {
-                        Text(store.categoryName(top.key, locale: locale))
+                        Text(store.categoryName(topCategory, locale: locale))
                         Spacer()
-                        Text(formatted(top.value)).monospacedDigit()
+                        Text(formatted(recap.topCategoryTotal)).monospacedDigit()
                     }
                 } header: { Text("Top spending category") }
             }

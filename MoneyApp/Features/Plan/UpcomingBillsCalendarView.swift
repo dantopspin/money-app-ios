@@ -18,18 +18,14 @@ struct UpcomingBillsCalendarView: View {
 
     @ViewBuilder
     private var unmaskedContent: some View {
-        let month = UpcomingBillsCalendar.month(offset: monthOffset, today: store.startOfToday, calendar: store.calendar)
-        let days = month.map {
-            UpcomingBillsCalendar.days(bills: store.bills, month: $0, today: store.startOfToday, calendar: store.calendar)
-        } ?? []
-        let overdue = monthOffset == 0
-            ? UpcomingBillsCalendar.overdue(bills: store.bills, today: store.startOfToday, calendar: store.calendar)
-            : []
+        let model = store.upcomingBillsMonthModel(monthOffset: monthOffset)
+        let days = model.days
+        let overdue = model.overdue
         List {
             Section {
                 Picker("Month", selection: $monthOffset) {
                     ForEach(0..<12, id: \.self) { offset in
-                        if let interval = UpcomingBillsCalendar.month(offset: offset, today: store.startOfToday, calendar: store.calendar) {
+                        if let interval = model.monthIntervals[offset] {
                             Text(interval.start.formatted(.dateTime.month(.wide).year().locale(locale)))
                                 .tag(offset)
                         }

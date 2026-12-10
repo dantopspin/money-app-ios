@@ -6,10 +6,6 @@ struct SubscriptionsView: View {
     @Environment(\.locale) private var locale
     @State private var editor: SubscriptionEditor?
 
-    private var summary: SubscriptionSummary {
-        SubscriptionSummary(bills: store.bills, today: store.startOfToday, currencyCode: store.currencyCode, rates: store.rates, calendar: store.calendar)
-    }
-
     var body: some View {
         if maskBalances {
             MaskedFinanceView(title: "Subscriptions")
@@ -20,8 +16,9 @@ struct SubscriptionsView: View {
 
     @ViewBuilder
     private var unmaskedContent: some View {
-        let summary = summary
-        let priceChanges = SubscriptionPriceChange.changes(for: summary.active, history: store.bills)
+        let model = store.subscriptionsModel
+        let summary = model.summary
+        let priceChanges = model.priceChanges
         List {
             Section {
                 VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
@@ -70,7 +67,7 @@ struct SubscriptionsView: View {
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
                                 Text(bill.name).font(.rowTitle).foregroundStyle(Palette.ink)
-                                Text(store.nextEditableDue(for: bill).formatted(date: .abbreviated, time: .omitted))
+                                Text((model.nextEditableDueByID[bill.id] ?? store.nextEditableDue(for: bill)).formatted(date: .abbreviated, time: .omitted))
                                     .font(.rowDetail).foregroundStyle(Palette.iron)
                                 Text(bill.repeats.title).font(.rowDetail).foregroundStyle(Palette.iron)
                                 Text(bill.amount.formatted(locale: locale)).font(.rowTitle).foregroundStyle(Palette.ink)

@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 extension MoneyStore {
@@ -6,9 +7,9 @@ extension MoneyStore {
     /// Cached earliest payment date so `HistoryView.body` avoids O(N) scans per redraw.
     var earliestPaymentDate: Date? {
         let payments = self.payments
-        if let cached = earliestPaymentCache, cached.revision == revision { return cached.value }
+        if let cached = earliestPaymentCache, cached.paymentsRevision == paymentsRevision { return cached.value }
         let value = payments.min { $0.date < $1.date }?.date
-        earliestPaymentCache = (revision, value)
+        earliestPaymentCache = (paymentsRevision, value)
         return value
     }
 
@@ -17,10 +18,31 @@ extension MoneyStore {
     struct IndexedPayment {
         let payment: Payment
         let key: String
+        let utf8: ContiguousArray<UInt8>
+    }
+
+    struct SearchIndexCacheKey: Equatable {
+        let paymentsRevision: Int
+        let cardsRevision: Int
+        let categoriesRevision: Int
+        let languageKey: String
+    }
+
+    struct NLSearchCacheKey: Equatable {
+        let query: String
+        let languageKey: String
+        let categoriesRevision: Int
+        let startOfToday: Date
+        let calendarIdentifier: Calendar.Identifier
     }
 
     struct DaySectionsKey: Equatable {
-        var revision: Int
+        var paymentsRevision: Int
+        var cardsRevision: Int
+        var categoriesRevision: Int
+        var planRevision: Int
+        var clockRevision: Int
+        var languageKey: String
         var query: String
         var tokens: [HistoryToken]
         var filter: HistoryFilter
@@ -28,23 +50,52 @@ extension MoneyStore {
         var naturalFilter: NaturalLanguageSearchParser.NaturalSearchFilter? = nil
     }
 
-    /// The search index, rebuilt when the data changes rather than when someone
-    /// types — and only ever asked for while a search is running, because folding
-    /// ten thousand strings is not worth doing for a screen nobody searched.
-    ///
-    /// Searching used to redo all of this per payment per character: a
-    /// localisation lookup for the category, a `Decimal` turned into a string, a
-    /// linear scan of the cards, and four locale-aware comparisons. At ten
-    /// thousand payments that was 224 ms a keystroke, against an 8 ms frame.
-    private var indexedPayments: [IndexedPayment] {
+    /// Cached natural-language query parsing keyed by query, active language, custom categories,
+    /// and calendar day so unrelated redraws in `HistoryView.body` never re-run regexes.
+    func parsedNaturalSearch(_ query: String, locale: Locale? = nil) -> NaturalLanguageSearchParser.ParsedQuery {
+        let (now, calendar, customCategories) = (self.now, self.calendar, self.customCategories)
+        let languageKey = AppLanguage.activeCacheKey(locale: locale)
+        let key = NLSearchCacheKey(
+            query: query,
+            languageKey: languageKey,
+            categoriesRevision: categoriesRevision,
+            startOfToday: calendar.startOfDay(for: now),
+            calendarIdentifier: calendar.identifier
+        )
+        if let cached = nlSearchCache, cached.key == key {
+            return cached.value
+        }
+        let parsed = NaturalLanguageSearchParser.parse(
+            query,
+            now: now,
+            calendar: calendar,
+            customCategories: customCategories
+        )
+        nlSearchParseCount &+= 1
+        nlSearchCache = (key, parsed)
+        return parsed
+    }
+
+    /// The search index, rebuilt only when payments, cards, custom categories, or active
+    /// app language change — never on exchange-rate refreshes or unrelated redraws.
+    private func indexedPayments(locale: Locale? = nil) -> [IndexedPayment] {
         // Read the inputs before the cache hit, so Observation still tracks them.
         let (payments, cards) = (self.payments, self.cards)
         _ = customCategories
-        if let cached = searchIndexCache, cached.revision == revision { return cached.value }
+        let resolvedLocale = locale ?? AppLanguage.activeEffectiveLocale()
+        let languageKey = AppLanguage.activeCacheKey(locale: locale)
+        let key = SearchIndexCacheKey(
+            paymentsRevision: paymentsRevision,
+            cardsRevision: cardsRevision,
+            categoriesRevision: categoriesRevision,
+            languageKey: languageKey
+        )
+        if let cached = searchIndexCache, cached.key == key { return cached.value }
 
         var cardNames: [Card.ID: String] = [:]
+        cardNames.reserveCapacity(cards.count)
         for card in cards { cardNames[card.id] = card.name }
-        // A dozen categories, not ten thousand: look each title up once.
+        // A dozen categories, not ten thousand: look each title up once in the active locale.
         var categoryTitles: [SpendCategory: String] = [:]
         var amountTitles: [Money: String] = [:]
 
@@ -55,7 +106,7 @@ extension MoneyStore {
             if let known = categoryTitles[payment.category] {
                 title = known
             } else {
-                title = categoryName(payment.category)
+                title = categoryName(payment.category, locale: resolvedLocale)
                 categoryTitles[payment.category] = title
             }
             let amountTitle: String
@@ -69,17 +120,20 @@ extension MoneyStore {
             let source = cardNames[payment.cardID] ?? ""
             // Transfers remain findable by either card.
             let destination = payment.destinationCardID.flatMap { cardNames[$0] } ?? ""
-            let key = "\(payment.note)\u{1F}\(title)\u{1F}\(amountTitle)\u{1F}\(source)\u{1F}\(destination)"
-            value.append(IndexedPayment(payment: payment, key: Self.folded(key)))
+            let raw = "\(payment.note)\u{1F}\(title)\u{1F}\(amountTitle)\u{1F}\(source)\u{1F}\(destination)"
+            let foldedKey = Self.folded(raw, locale: resolvedLocale)
+            value.append(IndexedPayment(payment: payment, key: foldedKey, utf8: ContiguousArray(foldedKey.utf8)))
         }
-        searchIndexCache = (revision, value)
+        searchIndexBuildCount &+= 1
+        searchIndexCache = (key, value)
         return value
     }
 
     /// Case, accents and width set aside, as `localizedStandardContains` does,
     /// but once per payment instead of once per comparison.
-    static func folded(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
+    static func folded(_ text: String, locale: Locale = .current) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: locale)
+            .precomposedStringWithCanonicalMapping
     }
 
     /// History grouped by day, newest first, filtered by search text, tokens, kind, and optional natural-language conditions.
@@ -88,12 +142,27 @@ extension MoneyStore {
         tokens: [HistoryToken] = [],
         filter: HistoryFilter,
         range: HistoryDateRange? = nil,
-        naturalFilter: NaturalLanguageSearchParser.NaturalSearchFilter? = nil
+        naturalFilter: NaturalLanguageSearchParser.NaturalSearchFilter? = nil,
+        locale: Locale? = nil
     ) -> [DaySection] {
         let query = search.trimmingCharacters(in: .whitespaces)
         let payments = self.payments
         _ = (cards, customCategories, calendar, plan)
-        let key = DaySectionsKey(revision: revision, query: query, tokens: tokens, filter: filter, range: range, naturalFilter: naturalFilter)
+        let resolvedLocale = locale ?? AppLanguage.activeEffectiveLocale()
+        let languageKey = AppLanguage.activeCacheKey(locale: locale)
+        let key = DaySectionsKey(
+            paymentsRevision: paymentsRevision,
+            cardsRevision: cardsRevision,
+            categoriesRevision: categoriesRevision,
+            planRevision: planRevision,
+            clockRevision: clockRevision,
+            languageKey: languageKey,
+            query: query,
+            tokens: tokens,
+            filter: filter,
+            range: range,
+            naturalFilter: naturalFilter
+        )
         // The body runs this again on every pass, with the same arguments.
         if let cached = daySectionsCache, cached.key == key { return cached.value }
 
@@ -148,9 +217,28 @@ extension MoneyStore {
         if query.isEmpty {
             for payment in payments where passesFilters(payment) { append(payment) }
         } else {
-            let folded = Self.folded(query)
-            for item in indexedPayments where item.key.contains(folded) && passesFilters(item.payment) {
-                append(item.payment)
+            let foldedNeedle = ContiguousArray(Self.folded(query, locale: resolvedLocale).utf8)
+            let indexed = indexedPayments(locale: locale)
+            let needleCount = foldedNeedle.count
+            foldedNeedle.withUnsafeBufferPointer { nBuf in
+                guard let nBase = nBuf.baseAddress, needleCount > 0 else { return }
+                let firstByte = nBase[0]
+                for idx in indexed.indices {
+                    let matched = indexed[idx].utf8.withUnsafeBufferPointer { hBuf -> Bool in
+                        let hCount = hBuf.count
+                        guard hCount >= needleCount, let hBase = hBuf.baseAddress else { return false }
+                        if needleCount == 1 {
+                            return memchr(hBase, Int32(firstByte), hCount) != nil
+                        }
+                        return memmem(hBase, hCount, nBase, needleCount) != nil
+                    }
+                    if matched {
+                        let payment = indexed[idx].payment
+                        if passesFilters(payment) {
+                            append(payment)
+                        }
+                    }
+                }
             }
         }
 
@@ -170,7 +258,12 @@ extension MoneyStore {
     /// Cached day totals keep the calendar strip independent of search and scroll state.
     var historySpendingByDay: [Date: Money] {
         let (payments, calendar, currencyCode) = (self.payments, self.calendar, self.currencyCode)
-        if let cached = dayTotalsCache, cached.revision == revision { return cached.value }
+        if let cached = dayTotalsCache,
+           cached.paymentsRevision == paymentsRevision,
+           cached.planRevision == planRevision,
+           cached.clockRevision == clockRevision {
+            return cached.value
+        }
         var sums: [Date: Int] = [:]
         var lastDay: DateInterval?
         for payment in payments where payment.isSpending {
@@ -186,7 +279,7 @@ extension MoneyStore {
             sums[dayStart, default: 0] = sums[dayStart, default: 0].addingClamped(payment.planAmount.minorUnits)
         }
         let value = sums.mapValues { Money(minorUnits: $0, currencyCode: currencyCode) }
-        dayTotalsCache = (revision, value)
+        dayTotalsCache = (paymentsRevision, planRevision, clockRevision, value)
         return value
     }
 
@@ -194,7 +287,11 @@ extension MoneyStore {
     /// period, then each card when there's more than one. Often the search ends here.
     func suggestedHistoryTokens(excluding chosen: [HistoryToken]) -> [HistoryToken] {
         let (payments, plan, cards) = (self.payments, self.plan, self.cards)
-        if let cached = suggestionsCache, cached.revision == revision, cached.chosen == chosen {
+        if let cached = suggestionsCache,
+           cached.paymentsRevision == paymentsRevision,
+           cached.planRevision == planRevision,
+           cached.cardsRevision == cardsRevision,
+           cached.chosen == chosen {
             return cached.value
         }
         let counts = Dictionary(grouping: payments.filter { plan.contains($0.date) && $0.isSpending }, by: \.category)
@@ -202,7 +299,7 @@ extension MoneyStore {
         let categories = counts.sorted { $0.value > $1.value }.prefix(4).map { HistoryToken.category($0.key) }
         let cardTokens = cards.count > 1 ? cards.map { HistoryToken.card($0.id, name: $0.name) } : []
         let value = (categories + cardTokens).filter { !chosen.contains($0) }
-        suggestionsCache = (revision, chosen, value)
+        suggestionsCache = (paymentsRevision, planRevision, cardsRevision, chosen, value)
         return value
     }
 }

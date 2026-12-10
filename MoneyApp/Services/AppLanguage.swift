@@ -53,4 +53,24 @@ enum AppLanguage: String, CaseIterable, Identifiable, Codable, Sendable {
             defaults.removeObject(forKey: "AppleLanguages")
         }
     }
+
+    /// Resolves the currently active in-app language preference into a `Locale`.
+    static func activeEffectiveLocale(
+        systemLocale: Locale = .autoupdatingCurrent,
+        defaults: UserDefaults = .standard
+    ) -> Locale {
+        let raw = defaults.string(forKey: storageKey) ?? AppLanguage.system.rawValue
+        let language = AppLanguage(rawValue: raw) ?? .system
+        return language.effectiveLocale(systemLocale: systemLocale)
+    }
+
+    /// Deterministic cache key combining explicit `locale` (when provided) and persisted `AppLanguage`.
+    static func activeCacheKey(
+        locale: Locale? = nil,
+        defaults: UserDefaults = .standard
+    ) -> String {
+        let raw = defaults.string(forKey: storageKey) ?? AppLanguage.system.rawValue
+        let resolved = locale ?? activeEffectiveLocale(defaults: defaults)
+        return "\(raw)|\(resolved.identifier)"
+    }
 }
