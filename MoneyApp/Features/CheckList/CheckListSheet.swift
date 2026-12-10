@@ -34,16 +34,10 @@ struct CheckListSheet: View {
             .softTopEdge()
             .overlay {
                 if store.checkItems.isEmpty {
-                    ContentUnavailableView {
-                        Label {
-                            Text("All checked")
-                        } icon: {
-                            Image.app("checkmark.circle")
-                                .koppiDrawOnTransition() // design-lint: ignore — system symbol transition respects Reduce Motion.
-                        }
-                    } description: {
-                        Text("New payments the app catches will wait here.")
+                    ScrollView {
+                        AppEmptyState(title: "All checked", description: "New payments the app catches will wait here.", symbol: "checkmark.circle")
                     }
+                    .defaultScrollAnchor(.center)
                     .transition(.appRise)
                 }
             }

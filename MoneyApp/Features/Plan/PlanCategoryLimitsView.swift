@@ -13,6 +13,12 @@ struct PlanCategoryLimitsView: View {
             MaskedFinanceView(title: "Category limits")
         } else {
             List {
+                if store.plan.categoryLimits.isEmpty {
+                    Section {
+                        AppEmptyState(title: "No category limits yet", description: "Choose a category below to set a spending limit.", symbol: "chart.pie")
+                    }
+                    .listRowBackground(Color.clear)
+                }
                 Section {
                     ForEach(store.categories(isIncome: false)) { item in
                         Button {

@@ -37,17 +37,9 @@ struct ChartsView: View {
 
             if model.categorySlices.isEmpty {
                 if model.unvaluedCount > 0 {
-                    ContentUnavailableView(
-                        "Waiting for exchange rates",
-                        systemImage: "arrow.triangle.2.circlepath",
-                        description: Text("Foreign-currency spending in this period will appear once exchange rates are available.")
-                    )
+                    AppEmptyState(title: "Waiting for exchange rates", description: "Foreign-currency spending in this period will appear once exchange rates are available.", symbol: "arrow.triangle.2.circlepath")
                 } else {
-                    ContentUnavailableView(
-                        "No spending data yet",
-                        systemImage: "chart.pie",
-                        description: Text(model.isCurrentCycle ? "Charts fill in as you add payments." : "No payments in this period.")
-                    )
+                    AppEmptyState(title: "No spending data yet", description: model.isCurrentCycle ? "Charts fill in as you add payments." : "No payments in this period.", symbol: "chart.pie")
                 }
             } else {
                 Section {

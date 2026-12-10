@@ -55,9 +55,10 @@ struct SubscriptionsView: View {
 
             Section {
                 if summary.active.isEmpty {
-                    Text("Add a subscription to track upcoming renewals.")
-                        .font(.rowDetail)
-                        .foregroundStyle(Palette.iron)
+                    AppEmptyState(title: "No subscriptions yet", description: "Add a subscription to track upcoming renewals.", symbol: "repeat") {
+                        EmptyStateAction(title: "Add subscription") { editor = .new }
+                            .disabled(store.isWriteBlocked)
+                    }
                 }
                 ForEach(summary.active) { bill in
                     Button {

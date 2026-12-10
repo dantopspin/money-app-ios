@@ -15745,6 +15745,424 @@
           }
         }
       }
+    },
+    "No eligible savings account": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No eligible savings account"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет подходящего накопительного счёта"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жарамды жинақ шоты жоқ"
+          }
+        }
+      }
+    },
+    "No savings goals yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No savings goals yet"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока нет целей накопления"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Әзірге жинақ мақсаты жоқ"
+          }
+        }
+      }
+    },
+    "No subscriptions yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No subscriptions yet"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока нет подписок"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Әзірге жазылымдар жоқ"
+          }
+        }
+      }
+    },
+    "Use the month picker to view upcoming obligations.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the month picker to view upcoming obligations."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите месяц, чтобы увидеть предстоящие платежи."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Алдағы төлемдерді көру үшін айды таңдаңыз."
+          }
+        }
+      }
+    },
+    "No category limits yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No category limits yet"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока нет лимитов по категориям"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Әзірге санат лимиттері жоқ"
+          }
+        }
+      }
+    },
+    "Choose a category below to set a spending limit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a category below to set a spending limit."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите категорию ниже, чтобы установить лимит расходов."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шығын лимитін орнату үшін төмендегі санатты таңдаңыз."
+          }
+        }
+      }
+    },
+    "No additional assets yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No additional assets yet"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока нет дополнительных активов"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Әзірге қосымша активтер жоқ"
+          }
+        }
+      }
+    },
+    "Nobody owes you": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody owes you"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вам никто не должен"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сізге ешкім қарыз емес"
+          }
+        }
+      }
+    },
+    "You don't owe anyone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You don't owe anyone"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы никому не должны"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сіз ешкімге қарыз емессіз"
+          }
+        }
+      }
+    },
+    "Write down who, how much and until when. It won't change your daily number.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write down who, how much and until when. It won't change your daily number."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запишите кому, сколько и до какого срока. Это не изменит дневной лимит."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кімге, қанша және қай мерзімге екенін жазыңыз. Бұл күндік лимитті өзгертпейді."
+          }
+        }
+      }
+    },
+    "Add a debt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a debt"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить долг"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қарыз қосу"
+          }
+        }
+      }
+    },
+    "Waiting for exchange rates": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for exchange rates"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ожидаем курсы валют"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Валюта бағамдары күтілуде"
+          }
+        }
+      }
+    },
+    "Foreign-currency spending in this period will appear once exchange rates are available.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Foreign-currency spending in this period will appear once exchange rates are available."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расходы в других валютах за этот период появятся, когда будут доступны курсы."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Осы кезеңдегі шетел валютасындағы шығындар бағамдар қолжетімді болғанда көрсетіледі."
+          }
+        }
+      }
+    },
+    "All checked": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All checked"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё проверено"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Барлығы тексерілді"
+          }
+        }
+      }
+    },
+    "New payments the app catches will wait here.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New payments the app catches will wait here."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новые обнаруженные платежи будут ждать здесь проверки."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қолданба анықтаған жаңа төлемдер осында тексеруді күтеді."
+          }
+        }
+      }
+    },
+    "Add expected salary or freelance payments to track when money is due. Expected income is never counted as spendable until you confirm it arrived.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add expected salary or freelance payments to track when money is due. Expected income is never counted as spendable until you confirm it arrived."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавьте ожидаемую зарплату или оплату заказов. До подтверждения поступления эти деньги не учитываются как доступные для трат."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Күтілетін жалақыны немесе тапсырыс ақысын қосыңыз. Түскенін растағанға дейін бұл ақша жұмсауға қолжетімді болып есептелмейді."
+          }
+        }
+      }
+    },
+    "Add income": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add income"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить доход"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кіріс қосу"
+          }
+        }
+      }
+    },
+    "Add something you own": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add something you own"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить имущество"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мүлік қосу"
+          }
+        }
+      }
+    },
+    "Savings pots, deposits, a car. Update the value when it changes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Savings pots, deposits, a car. Update the value when it changes."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Накопления, вклады, автомобиль. Обновляйте стоимость при её изменении."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жинақтар, депозиттер, көлік. Құны өзгергенде жаңартыңыз."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

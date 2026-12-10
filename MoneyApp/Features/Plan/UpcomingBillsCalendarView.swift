@@ -51,12 +51,11 @@ struct UpcomingBillsCalendarView: View {
                     }
                 }
             }
-            if days.isEmpty {
+            if days.isEmpty && overdue.isEmpty {
                 Section {
-                    Text("No unpaid bills this month.")
-                        .font(.rowDetail)
-                        .foregroundStyle(Palette.iron)
+                    AppEmptyState(title: "No unpaid bills this month.", description: "Use the month picker to view upcoming obligations.", symbol: "calendar")
                 }
+                .listRowBackground(Color.clear)
             }
             ForEach(days) { day in
                 Section {

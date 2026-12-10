@@ -41,12 +41,9 @@ struct DebtsView: View {
 
             Section {
                 if open.isEmpty {
-                    ContentUnavailableView {
-                        Label { direction == .owedToMe ? Text("Nobody owes you") : Text("You don't owe anyone") } icon: { Image.app("person.2") }
-                    } description: {
-                        Text("Write down who, how much and until when. It won't change your daily number.")
-                    } actions: {
-                        Button("Add a debt", action: add)
+                    AppEmptyState(title: direction == .owedToMe ? "Nobody owes you" : "You don't owe anyone", description: "Write down who, how much and until when. It won't change your daily number.", symbol: "person.2") {
+                        EmptyStateAction(title: "Add a debt", action: add)
+                            .disabled(store.isWriteBlocked)
                     }
                 } else {
                     ForEach(open) { debt in

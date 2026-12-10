@@ -63,6 +63,9 @@ struct NetWorthView: View {
             }
 
             Section {
+                if store.things.isEmpty {
+                    AppEmptyState(title: "No additional assets yet", description: "Savings pots, deposits, a car. Update the value when it changes.", symbol: "plus.circle")
+                }
                 if #available(iOS 27.0, *) {
                     ForEach(store.things) { thing in
                         thingRow(thing)

@@ -156,29 +156,20 @@ struct HistoryView: View {
                 .overlay {
                     if sections.isEmpty {
                         if store.payments.isEmpty && searchText.isEmpty && tokens.isEmpty && filter == .all && dateRange == nil {
-                            ContentUnavailableView {
-                                Label("No payments yet", systemImage: "list.bullet")
-                            } description: {
-                                Text("Add your first one.")
-                            } actions: {
-                                Button("Add payment", action: router.presentAdd)
-                                    .koppiGlassButton()
+                            AppEmptyState(title: "No payments yet", description: "Add your first one.", symbol: "list.bullet") {
+                                EmptyStateAction(title: "Add payment", action: router.presentAdd)
                                 Button("Import from a bank or another app") { sheet = .importFile }
+                                    .frame(minHeight: Metrics.minTapTarget)
                             }
                         } else {
-                            ContentUnavailableView {
-                                Label("No matching payments", systemImage: "magnifyingglass")
-                            } description: {
-                                Text("Try another search or change your filters.")
-                            } actions: {
-                                Button("Clear filters") {
+                            AppEmptyState(title: "No matching payments", description: "Try another search or change your filters.", symbol: "magnifyingglass") {
+                                EmptyStateAction(title: "Clear filters") {
                                     searchText = ""
                                     tokens = []
                                     filter = .all
                                     dateRange = nil
                                     jumpedDay = nil
                                 }
-                                .koppiGlassButton()
                             }
                         }
                     }

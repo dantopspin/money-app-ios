@@ -33,10 +33,11 @@ struct RecurringIncomesView: View {
         List {
             if store.activeRecurringIncomes.isEmpty {
                 Section {
-                    ContentUnavailableView {
-                        Label { Text("No recurring income") } icon: { Image.app("arrow.down.circle") }
-                    } description: {
-                        Text("Add expected salary or freelance payments to track when money is due. Expected income is never counted as spendable until you confirm it arrived.")
+                    AppEmptyState(title: "No recurring income", description: "Add expected salary or freelance payments to track when money is due. Expected income is never counted as spendable until you confirm it arrived.", symbol: "arrow.down.circle") {
+                        if !store.sharing.isActive && !store.activeCards.isEmpty {
+                            EmptyStateAction(title: "Add income") { sheet = .add }
+                                .disabled(store.isWriteBlocked)
+                        }
                     }
                 }
                 .listRowBackground(Color.clear)

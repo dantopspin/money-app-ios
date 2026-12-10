@@ -22,13 +22,18 @@ struct SavingsGoalsView: View {
             }
             if store.savingsGoals.isEmpty {
                 Section {
-                    Text("Set a target for a savings account and track its actual balance.")
-                        .font(.rowDetail)
-                        .foregroundStyle(Palette.iron)
-                    Text("Create a non-spendable card in Settings to track savings.")
-                        .font(.rowDetail)
-                        .foregroundStyle(Palette.iron)
+                    if store.sharing.isActive {
+                        AppEmptyState(title: "Savings goals", description: "Savings goals are available for personal plans only.", symbol: "target")
+                    } else if store.availableGoalAccounts().isEmpty {
+                        AppEmptyState(title: "No eligible savings account", description: "Create a non-spendable card in Settings to track savings.", symbol: "target")
+                    } else {
+                        AppEmptyState(title: "No savings goals yet", description: "Set a target for a savings account and track its actual balance.", symbol: "target") {
+                            EmptyStateAction(title: "Add savings goal") { editor = .new }
+                                .disabled(store.isWriteBlocked)
+                        }
+                    }
                 }
+                .listRowBackground(Color.clear)
             }
             ForEach(Array(store.savingsGoals.enumerated()), id: \.offset) { _, goal in
                 Button {
