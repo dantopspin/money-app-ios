@@ -400,15 +400,15 @@ struct HistoryView: View {
         case .category(let cat):
             return store.categoryName(cat)
         case .kind(let kind):
-            return String(localized: kind.title)
+            return AppLanguage.localized(kind.title, locale: locale)
         case .dateRange(_, let label):
             return label
         case .currency(let code):
             return code
         case .amount(let amt):
             switch amt {
-            case .greaterThan(let v): return String(localized: "≥ \(v.description)")
-            case .lessThan(let v): return String(localized: "≤ \(v.description)")
+            case .greaterThan(let v): return AppLanguage.localized("≥ \(v.description)", locale: locale)
+            case .lessThan(let v): return AppLanguage.localized("≤ \(v.description)", locale: locale)
             case .between(let a, let b): return "\(a.description)–\(b.description)"
             }
         }
@@ -420,7 +420,7 @@ struct HistoryView: View {
         guard !maskBalances, filter == .all || filter == .moneyOut else { return rangeText }
         let out = sections.reduce(0) { $0.addingClamped($1.totalOut.minorUnits) }
         let total = Money(minorUnits: out, currencyCode: store.currencyCode).formatted(locale: locale)
-        return String(localized: "\(rangeText) · \(total) out")
+        return AppLanguage.localized("\(rangeText) · \(total) out", locale: locale)
     }
 
     private var showsWeekStrip: Bool {
@@ -460,12 +460,12 @@ struct HistoryView: View {
 
     private func reportBulkOutcome(_ outcome: BulkEditOutcome) {
         if outcome.failed {
-            bulkFeedbackMessage = String(localized: "Couldn't save changes. Your previous records were kept unchanged.")
+            bulkFeedbackMessage = AppLanguage.localized("Couldn't save changes. Your previous records were kept unchanged.", locale: locale)
         } else if outcome.skipped > 0 {
             if outcome.updated > 0 {
-                bulkFeedbackMessage = String(localized: "Updated \(outcome.updated) and skipped \(outcome.skipped) ineligible records (transfers, shared payments, or mismatched currencies).")
+                bulkFeedbackMessage = AppLanguage.localized("Updated \(outcome.updated) and skipped \(outcome.skipped) ineligible records (transfers, shared payments, or mismatched currencies).", locale: locale)
             } else {
-                bulkFeedbackMessage = String(localized: "Skipped \(outcome.skipped) ineligible records (transfers, shared payments, or mismatched currencies).")
+                bulkFeedbackMessage = AppLanguage.localized("Skipped \(outcome.skipped) ineligible records (transfers, shared payments, or mismatched currencies).", locale: locale)
             }
         }
     }

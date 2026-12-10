@@ -94,12 +94,12 @@ struct PlanBillRow: View {
 
     /// "Tomorrow · Tue 1 Dec", "Mon 7 Dec · in 7 days", "Today", or "Paid".
     private var whenText: String {
-        if bill.isPaid { return String(localized: "Paid") }
+        if bill.isPaid { return AppLanguage.localized("Paid", locale: locale) }
         let date = bill.dueDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale))
         switch days {
-        case ..<0: return String(localized: "Overdue · \(date)")
-        case 0: return String(localized: "Today · \(date)")
-        case 1: return String(localized: "Tomorrow · \(date)")
+        case ..<0: return AppLanguage.localized("Overdue · \(date)", locale: locale)
+        case 0: return AppLanguage.localized("Today · \(date)", locale: locale)
+        case 1: return AppLanguage.localized("Tomorrow · \(date)", locale: locale)
         default: return inflected("\(date) · in ^[\(days) day](inflect: true)")
         }
     }

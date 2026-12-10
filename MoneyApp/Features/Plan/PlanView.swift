@@ -136,15 +136,15 @@ struct PlanView: View {
 
     private func netWorthValue(_ summary: PlanHubSummary) -> String {
         if maskBalances { return "••••••" }
-        if summary.worth.skippedOtherCurrency > 0 { return String(localized: "Unavailable") }
+        if summary.worth.skippedOtherCurrency > 0 { return AppLanguage.localized("Unavailable", locale: locale) }
         return Money(minorUnits: summary.worth.total, currencyCode: store.currencyCode).formatted(locale: locale)
     }
 
     private func netWorthDetail(_ summary: PlanHubSummary) -> String {
-        if maskBalances { return String(localized: "Balances hidden") }
-        if summary.worth.skippedOtherCurrency > 0 { return String(localized: "Exchange rates unavailable. Foreign-currency totals may be incomplete.") }
-        if summary.usesForeignCurrency { return String(localized: "Estimated assets minus liabilities") }
-        return String(localized: "Assets minus liabilities")
+        if maskBalances { return AppLanguage.localized("Balances hidden", locale: locale) }
+        if summary.worth.skippedOtherCurrency > 0 { return AppLanguage.localized("Exchange rates unavailable. Foreign-currency totals may be incomplete.", locale: locale) }
+        if summary.usesForeignCurrency { return AppLanguage.localized("Estimated assets minus liabilities", locale: locale) }
+        return AppLanguage.localized("Assets minus liabilities", locale: locale)
     }
 
     private var hubGrid: some View {
@@ -170,23 +170,23 @@ struct PlanView: View {
         let tile: (PlanDestination, LocalizedStringResource, String, String)
         switch index {
         case 0:
-            tile = (.savingsGoals, "Savings goals", "target", String(localized: "Active goals: \(summary.activeGoals)"))
+            tile = (.savingsGoals, "Savings goals", "target", AppLanguage.localized("Active goals: \(summary.activeGoals)", locale: locale))
         case 1:
             let value: String
-            if maskBalances { value = String(localized: "Hidden") }
+            if maskBalances { value = AppLanguage.localized("Hidden", locale: locale) }
             else if let monthly = summary.subscriptions.monthly, !summary.subscriptions.active.isEmpty {
                 let amount = monthly.formatted(locale: locale)
-                value = summary.subscriptions.isEstimate ? String(localized: "Est. \(amount)/month") : String(localized: "\(amount)/month")
-            } else { value = String(localized: "Subscriptions: \(summary.subscriptions.active.count)") }
+                value = summary.subscriptions.isEstimate ? AppLanguage.localized("Est. \(amount)/month", locale: locale) : AppLanguage.localized("\(amount)/month", locale: locale)
+            } else { value = AppLanguage.localized("Subscriptions: \(summary.subscriptions.active.count)", locale: locale) }
             tile = (.subscriptions, "Subscriptions", "repeat", value)
         case 2:
-            tile = (.upcomingBills, "Upcoming bills", "calendar", String(localized: "Unpaid this cycle: \(summary.unpaidBills)"))
+            tile = (.upcomingBills, "Upcoming bills", "calendar", AppLanguage.localized("Unpaid this cycle: \(summary.unpaidBills)", locale: locale))
         case 3:
-            tile = (.recurringIncome, "Recurring income", "arrow.down.circle", String(localized: "Income schedules: \(summary.recurringCount)"))
+            tile = (.recurringIncome, "Recurring income", "arrow.down.circle", AppLanguage.localized("Income schedules: \(summary.recurringCount)", locale: locale))
         case 4:
-            tile = (.debts, "Debts", "arrow.left.arrow.right", String(localized: "Open debts: \(summary.openDebts)"))
+            tile = (.debts, "Debts", "arrow.left.arrow.right", AppLanguage.localized("Open debts: \(summary.openDebts)", locale: locale))
         default:
-            tile = (.categoryLimits, "Category limits", "chart.pie", String(localized: "Configured limits: \(summary.limitCount)"))
+            tile = (.categoryLimits, "Category limits", "chart.pie", AppLanguage.localized("Configured limits: \(summary.limitCount)", locale: locale))
         }
         return NavigationLink(value: tile.0) {
             VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {

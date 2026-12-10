@@ -38,6 +38,13 @@ enum AppLanguage: String, CaseIterable, Identifiable, Codable, Sendable {
         return Locale(components: components)
     }
 
+    /// Resolve eager strings with the same locale as SwiftUI, not the launch language.
+    static func localized(_ resource: LocalizedStringResource, locale: Locale) -> String {
+        var resource = resource
+        resource.locale = locale
+        return String(localized: resource)
+    }
+
     /// Mirrors the preference into `AppleLanguages` for system-provided sheets/alerts on next launch.
     func applySystemDefaults(_ defaults: UserDefaults = .standard) {
         if let code = languageCode {

@@ -21,6 +21,7 @@ struct MaskedFinanceView: View {
             }
             TabBarPushedListClearance()
         }
+        .tabBarIndicatorClearance()
         .listStyle(.insetGrouped)
         .nativeInteractivePop()
         .softTopEdge()

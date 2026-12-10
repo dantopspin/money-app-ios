@@ -15106,6 +15106,270 @@
           }
         }
       }
+    },
+    "Your money has to last until then. When payday passes, the next cycle opens by itself and your bills move to their next dates.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your money has to last until then. When payday passes, the next cycle opens by itself and your bills move to their next dates."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Денег должно хватить до этой даты. После зарплаты автоматически начинается новый период, а счета переносятся на следующие даты."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ақша осы күнге дейін жетуі керек. Жалақы күні өткенде жаңа кезең автоматты түрде басталып, шоттар келесі төлем күндеріне ауысады."
+          }
+        }
+      }
+    },
+    "Your daily number is shared out from these cards. Leave a credit card or a savings pot off: it still shows in Cards, it just isn't money to spend.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your daily number is shared out from these cards. Leave a credit card or a savings pot off: it still shows in Cards, it just isn't money to spend."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дневной лимит рассчитывается по этим картам. Исключите кредитную карту или накопительный счёт: они останутся в списке карт, но не будут учитываться как доступные для трат."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Күндік лимит осы карталар бойынша есептеледі. Несие картасын немесе жинақ шотын қоспаңыз: олар карталар тізімінде қалады, бірақ жұмсауға қолжетімді қаражатқа кірмейді."
+          }
+        }
+      }
+    },
+    "No cards are selected as money you live on, so your daily number will be zero.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No cards are selected as money you live on, so your daily number will be zero."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карты для повседневных расходов не выбраны, поэтому дневной лимит будет нулевым."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Күнделікті шығындарға арналған карталар таңдалмағандықтан, күндік лимит нөл болады."
+          }
+        }
+      }
+    },
+    "Worked out from the cards above, so money arriving before payday raises it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worked out from the cards above, so money arriving before payday raises it."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рассчитывается по указанным выше картам, поэтому поступления до зарплаты увеличивают сумму."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жоғарыдағы карталар бойынша есептеледі, сондықтан жалақыға дейін түскен ақша соманы арттырады."
+          }
+        }
+      }
+    },
+    "Your plan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your plan"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваш план"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жоспарыңыз"
+          }
+        }
+      }
+    },
+    "Selected personal payments will be removed and any paid bills they settled will reopen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected personal payments will be removed and any paid bills they settled will reopen."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбранные личные платежи будут удалены, а оплаченные ими счета снова станут неоплаченными."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Таңдалған жеке төлемдер жойылады, ал солармен төленген шоттар қайтадан төленбеген болып белгіленеді."
+          }
+        }
+      }
+    },
+    "Delete": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жою"
+          }
+        }
+      }
+    },
+    "Maximum reserve: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximum reserve: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Максимум для резерва: %@"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Резервтің ең жоғары сомасы: %@"
+          }
+        }
+      }
+    },
+    "Enter a valid nonnegative amount.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid nonnegative amount."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Введите корректную неотрицательную сумму."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нөлден кем емес жарамды соманы енгізіңіз."
+          }
+        }
+      }
+    },
+    "The reserve exceeds available funds.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The reserve exceeds available funds."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Резерв превышает доступные средства."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Резерв қолжетімді қаражаттан асып тұр."
+          }
+        }
+      }
+    },
+    "Your account selection is no longer valid.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your account selection is no longer valid."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбранные счета больше недоступны для этой операции."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Таңдалған шоттар енді бұл әрекетке жарамсыз."
+          }
+        }
+      }
+    },
+    "Could not write to storage. Your previous plan was kept.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not write to storage. Your previous plan was kept."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось записать данные. Предыдущий план сохранён."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Деректерді жазу мүмкін болмады. Алдыңғы жоспар сақталды."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
