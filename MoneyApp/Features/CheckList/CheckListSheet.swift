@@ -76,12 +76,12 @@ struct CheckListSheet: View {
             fixingItem = item
             return
         }
-        withAnimation(.appSmooth) { store.confirm(item) }
-        if !store.checkItems.contains(where: { $0.id == item.id }) { confirmedTicks += 1 }
+        if withAnimation(.appSmooth, { store.confirm(item) }) { confirmedTicks += 1 }
+        else { bulkConfirmationFailed = true }
     }
 
     private func reject(_ item: CheckItem) {
-        withAnimation(.appSmooth) { store.reject(item) }
+        if !withAnimation(.appSmooth, { store.reject(item) }) { bulkConfirmationFailed = true }
     }
 
     private func confirmAll() {
@@ -95,7 +95,7 @@ struct CheckListSheet: View {
 
     private func resolveFixed() {
         for item in store.checkItems {
-            store.resolveIfSaved(item)
+            if !store.resolveIfSaved(item) { bulkConfirmationFailed = true }
         }
     }
 }

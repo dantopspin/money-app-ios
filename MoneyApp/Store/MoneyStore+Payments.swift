@@ -493,18 +493,29 @@ extension MoneyStore {
 
     // MARK: Check list
 
-    func confirm(_ item: CheckItem) {
-        guard !isWriteBlocked else { return }
-        guard checkItems.contains(where: { $0.id == item.id }) else { return }
-        if !payments.contains(where: { $0.id == item.id }), !save(item.asPayment) { return }
-        checkItems.removeAll { $0.id == item.id }
-        persist()
+    @discardableResult
+    func confirm(_ item: CheckItem) -> Bool {
+        guard !isWriteBlocked,
+              let current = checkItems.first(where: { $0.id == item.id }),
+              current.needsCardSelection != true else { return false }
+        if !payments.contains(where: { $0.id == current.id }) {
+            guard current.amount.minorUnits > 0,
+                  let account = card(id: current.suggestedCardID), account.isActive,
+                  account.currencyCode == current.amount.currencyCode else { return false }
+        }
+        return commitChecklistItems([current], skipped: 0).updated == 1
     }
 
-    func reject(_ item: CheckItem) {
-        guard !isWriteBlocked else { return }
+    @discardableResult
+    func reject(_ item: CheckItem) -> Bool {
+        guard !isWriteBlocked, checkItems.contains(where: { $0.id == item.id }) else { return false }
+        let previousItems = checkItems
+        let previousBills = bills
+        let previousPlan = plan
         checkItems.removeAll { $0.id == item.id }
-        persist()
+        if writer == nil { persist(); return true }
+        do { try commitDurably(); return true }
+        catch { checkItems = previousItems; bills = previousBills; plan = previousPlan; return false }
     }
 
     /// Side-effect-free eligibility shared by the button and the actual mutation.
@@ -531,6 +542,10 @@ extension MoneyStore {
             return BulkEditOutcome(updated: 0, skipped: skipped, failed: false)
         }
 
+        return commitChecklistItems(items, skipped: skipped)
+    }
+
+    private func commitChecklistItems(_ items: [CheckItem], skipped: Int) -> BulkEditOutcome {
         let priorPayments = payments
         let priorItems = checkItems
         let priorBills = bills
@@ -569,10 +584,9 @@ extension MoneyStore {
     }
 
     /// After "Fix it", drop the item if the edited payment was saved.
-    func resolveIfSaved(_ item: CheckItem) {
-        guard !isWriteBlocked else { return }
-        guard payments.contains(where: { $0.id == item.id }) else { return }
-        checkItems.removeAll { $0.id == item.id }
-        persist()
+    @discardableResult
+    func resolveIfSaved(_ item: CheckItem) -> Bool {
+        guard payments.contains(where: { $0.id == item.id }) else { return true }
+        return reject(item)
     }
 }

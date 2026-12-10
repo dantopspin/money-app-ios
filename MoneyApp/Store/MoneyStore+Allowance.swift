@@ -107,11 +107,42 @@ extension MoneyStore {
         clampSetAsideToAvailable()
     }
 
+    enum PlanDraftResult: Equatable {
+        case saved, invalidAmount, unavailableAccount, exceedsReserve, writeFailed
+    }
+
+    /// Pure draft calculation, using the same obligation and spending rules as commit.
+    func planDraftReserveCap(payday: Date, spendable: [Card.ID: Bool]) -> Int {
+        var draft = plan
+        draft.end = max(calendar.startOfDay(for: payday), calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday)
+        draft.setAside = nil
+        let staged = cards.map { card in
+            var copy = card
+            if card.isActive, let value = spendable[card.id], !value || !hasLinkedSavingsGoal(cardID: card.id) {
+                copy.isSpendable = value
+            }
+            return copy
+        }
+        if draft.cycleOpeningCash != nil {
+            draft.cycleOpeningCash = CycleRoller.spendableCash(at: draft.start, cards: staged, payments: payments, currencyCode: currencyCode, convert: { self.rates?.convert($0, to: self.currencyCode) })
+            if let limit = CycleRoller.limit(for: draft, payments: payments, cards: staged) { draft.limit = limit }
+        }
+        let expanded = CycleRoller.materialize(bills, before: draft.end, calendar: calendar)
+        return reserveCap(plan: draft, payments: payments, bills: expanded, rates: rates)
+    }
+
     /// Save the complete draft once, or restore all touched financial state.
     @discardableResult
     func commitPlanDraft(payday: Date, rhythm: PayRhythm, spendable: [Card.ID: Bool], setAside: Int) -> Bool {
-        guard !isWriteBlocked, setAside >= 0 else { return false }
-        guard !spendable.contains(where: { id, value in value && hasLinkedSavingsGoal(cardID: id) }) else { return false }
+        commitPlanDraftDetailed(payday: payday, rhythm: rhythm, spendable: spendable, setAside: setAside) == .saved
+    }
+
+    func commitPlanDraftDetailed(payday: Date, rhythm: PayRhythm, spendable: [Card.ID: Bool], setAside: Int) -> PlanDraftResult {
+        guard !isWriteBlocked else { return .writeFailed }
+        guard setAside >= 0 else { return .invalidAmount }
+        guard !spendable.contains(where: { id, value in
+            card(id: id)?.isActive != true || (value && hasLinkedSavingsGoal(cardID: id))
+        }) else { return .unavailableAccount }
         let priorCards = cards
         let priorPlan = plan
         let priorBills = bills
@@ -125,12 +156,12 @@ extension MoneyStore {
         syncDerivedLimit()
         guard setAside <= maxSetAside else {
             cards = priorCards; plan = priorPlan; bills = priorBills
-            return false
+            return .exceedsReserve
         }
         plan.setAside = setAside == 0 ? nil : setAside
-        if writer == nil { persist(); return true }
-        do { try commitDurably(); return true }
-        catch { cards = priorCards; plan = priorPlan; bills = priorBills; return false }
+        if writer == nil { persist(); return .saved }
+        do { try commitDurably(); return .saved }
+        catch { cards = priorCards; plan = priorPlan; bills = priorBills; return .writeFailed }
     }
 
     /// Re-clamps `plan.setAside` after materializing bills and refreshing `plan.limit`
@@ -274,15 +305,19 @@ extension MoneyStore {
         let rates = self.rates
         let (plan, payments, bills) = (self.plan, self.payments, self.bills)
         if let cached = maxSetAsideCache, cached.revision == revision { return cached.value }
+        let value = reserveCap(plan: plan, payments: payments, bills: bills, rates: rates)
+        maxSetAsideCache = (revision, value)
+        return value
+    }
+
+    private func reserveCap(plan: SpendingPlan, payments: [Payment], bills: [Bill], rates: RateTable?) -> Int {
         let billed = bills.filter { $0.dueDate < plan.end && (!$0.isPaid || plan.contains($0.dueDate) || $0.paidOn.map { plan.contains($0) } == true) }
             .map { $0.reservedUnits(in: plan.currencyCode, rates: rates, unresolvedHold: max(0, plan.spendable)) }
             .clampedSum
         let everyday = payments.filter { plan.contains($0.date) && $0.isSpending && $0.isEveryday }
             .map { $0.allowanceUnits(in: plan.currencyCode, rates: rates, unresolvedHold: max(0, plan.limit.minorUnits)) }
             .clampedSum
-        let value = max(0, plan.limit.minorUnits.subtractingClamped(billed).subtractingClamped(everyday))
-        maxSetAsideCache = (revision, value)
-        return value
+        return max(0, plan.limit.minorUnits.subtractingClamped(billed).subtractingClamped(everyday))
     }
 
     func spent(on category: SpendCategory) -> Int {

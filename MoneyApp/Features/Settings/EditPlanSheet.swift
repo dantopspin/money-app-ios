@@ -14,6 +14,7 @@ struct EditPlanSheet: View {
     @State private var rhythm: PayRhythm
     @State private var reserved: Decimal?
     @State private var saveFailed = false
+    @State private var saveResult: MoneyStore.PlanDraftResult = .saved
     @State private var stagedSpendable: [Card.ID: Bool] = [:]
 
     init(plan: SpendingPlan) {
@@ -68,7 +69,15 @@ struct EditPlanSheet: View {
                         .frame(minHeight: Metrics.minTapTarget)
                         .accessibilityIdentifier("plan.edit.reserve")
                 } footer: {
-                    Text("Reserve money before payday. Changes apply only when you save.")
+                    VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
+                        Text("Maximum reserve: \(Money(minorUnits: reserveCap, currencyCode: store.currencyCode).formatted(locale: locale))")
+                        if reservedMoney == nil {
+                            Text("Enter a valid nonnegative amount.").foregroundStyle(Palette.over)
+                        } else if let amount = reservedMoney, amount.minorUnits > reserveCap {
+                            Text("The reserve exceeds available funds.").foregroundStyle(Palette.over)
+                        }
+                        Text("Reserve money before payday. Changes apply only when you save.")
+                    }
                 }
 
                 Section {
@@ -86,7 +95,12 @@ struct EditPlanSheet: View {
                 }
             }
             .alert("Couldn't save", isPresented: $saveFailed) { Button("OK", role: .cancel) {} } message: {
-                Text("Check the amount and available funds, then try again.")
+                switch saveResult {
+                case .invalidAmount: Text("Enter a valid nonnegative amount.")
+                case .exceedsReserve: Text("The reserve exceeds available funds.")
+                case .unavailableAccount: Text("Your account selection is no longer valid.")
+                case .writeFailed, .saved: Text("Could not write to storage. Your previous plan was kept.")
+                }
             }
             .navigationTitle("Your plan")
             .toolbarTitleDisplayMode(.inline)
@@ -97,14 +111,18 @@ struct EditPlanSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmToolbarButton("Save") {
                         guard let amount = reservedMoney else { return }
-                        if store.commitPlanDraft(payday: payday, rhythm: rhythm, spendable: stagedSpendable, setAside: amount.minorUnits) {
-                            dismiss()
-                        } else { saveFailed = true }
+                        saveResult = store.commitPlanDraftDetailed(payday: payday, rhythm: rhythm, spendable: stagedSpendable, setAside: amount.minorUnits)
+                        if saveResult == .saved { dismiss() }
+                        else { saveFailed = true }
                     }
-                    .disabled(store.isWriteBlocked || reservedMoney == nil)
+                    .disabled(store.isWriteBlocked || reservedMoney == nil || (reservedMoney?.minorUnits ?? 0) > reserveCap)
                 }
             }
         }
+    }
+
+    private var reserveCap: Int {
+        store.planDraftReserveCap(payday: payday, spendable: stagedSpendable)
     }
 
     private var reservedMoney: Money? {

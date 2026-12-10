@@ -112,6 +112,31 @@ struct MediumAuditRegressionTests {
         #expect(store.planHubSummary.limitCount == 0)
     }
 
+    @Test("Single checklist confirm and reject roll back when the writer fails")
+    func singleChecklistRollback() {
+        let counter = CountingWriter()
+        let store = makeStore(writer: counter.writer)
+        let card = store.cards[0]
+        let item = CheckItem(amount: Money(minorUnits: 500, currencyCode: card.currencyCode), merchant: "Coffee", source: .applePay, suggestedCategory: .groceries, suggestedCardID: card.id, date: store.now)
+        store.checkItems = [item]
+        let plan = store.plan
+        let bills = store.bills
+        counter.shouldFail = true
+        #expect(!store.confirm(item))
+        #expect(store.checkItems == [item])
+        #expect(store.payments.isEmpty)
+        #expect(store.plan == plan)
+        #expect(store.bills == bills)
+        #expect(!store.reject(item))
+        #expect(store.checkItems == [item])
+        #expect(counter.writeCount == 2)
+        counter.shouldFail = false
+        #expect(store.confirm(item))
+        #expect(store.checkItems.isEmpty)
+        #expect(store.payments.map(\.id) == [item.id])
+        #expect(counter.writeCount == 3)
+    }
+
     // MARK: - M1: Rollback does not enqueue redundant write
 
     @Test("M1: commitImportedPayments rollback invokes SnapshotWriter once and preserves saveError")
