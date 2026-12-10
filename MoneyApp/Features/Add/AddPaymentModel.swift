@@ -20,6 +20,8 @@ final class AddPaymentModel {
     var incomeCategory: SpendCategory
     /// Picked from the note (a past payment with the same note). Marked on its chip.
     private(set) var suggestedCategory: SpendCategory?
+    @ObservationIgnored private var foldedNoteIndexKey: (count: Int, firstID: UUID?, lastID: UUID?) = (0, nil, nil)
+    @ObservationIgnored private var foldedNoteIndex: [(kind: Payment.Kind, foldedNote: String, category: SpendCategory)] = []
     var cardID: Card.ID? {
         didSet {
             if cardID != oldValue {
@@ -176,7 +178,22 @@ final class AddPaymentModel {
             suggestedCategory = category
             return
         }
-        guard let match = payments.filter({ $0.kind == kind && $0.note.localizedStandardContains(trimmed) }).newest else { return }
+        let key = (payments.count, payments.first?.id, payments.last?.id)
+        if foldedNoteIndexKey != key {
+            foldedNoteIndexKey = key
+            // Pre-fold and sort newest-first (preserving `.newest` tie-break: later array index wins
+            // on identical dates) so each keystroke scans folded substrings with zero locale allocations.
+            foldedNoteIndex = payments.enumerated()
+                .filter { !$0.element.note.isEmpty && $0.element.kind != .move }
+                .sorted { lhs, rhs in
+                    lhs.element.date != rhs.element.date
+                        ? lhs.element.date > rhs.element.date
+                        : lhs.offset > rhs.offset
+                }
+                .map { ($0.element.kind, $0.element.note.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current), $0.element.category) }
+        }
+        let foldedQuery = trimmed.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        guard let match = foldedNoteIndex.first(where: { $0.kind == kind && $0.foldedNote.contains(foldedQuery) }) else { return }
         if match.kind == .moneyIn {
             incomeCategory = match.category
         } else {

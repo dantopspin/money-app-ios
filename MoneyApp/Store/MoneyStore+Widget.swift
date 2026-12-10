@@ -136,11 +136,18 @@ extension MoneyStore {
 
         let queued = PendingWidgetQuickAdd.loadQueue(in: directory)
         guard !queued.isEmpty else { return 0 }
-        var logged = 0
+
+        let priorPayments = payments
+        let priorPlan = plan
+        let priorBills = bills
+        var drainedIDs: [UUID] = []
+        var alreadyRecordedIDs: [UUID] = []
+        var needsOpeningCashRefresh = false
+
         for item in queued {
             // Crash-safe idempotency: if this exact request was already saved to the ledger, just remove the queue file.
             if payments.contains(where: { $0.id == item.id }) {
-                try? PendingWidgetQuickAdd.remove(id: item.id, in: directory)
+                alreadyRecordedIDs.append(item.id)
                 continue
             }
             // Validate live preset identity, exact payload, and positive amount.
@@ -170,34 +177,49 @@ extension MoneyStore {
             )
             guard let validated = validatedPayment(payment) else { continue }
 
-            let priorPayments = payments
-            let priorPlan = plan
-            let priorBills = bills
             let valued = withPlanAmount(validated)
             payments.append(valued)
+            drainedIDs.append(item.id)
             if valued.date < plan.start {
-                refreshOpeningCash()
-                clampSetAsideToAvailable()
-            }
-
-            if writer == nil {
-                persist()
-                logged += 1
-                try? PendingWidgetQuickAdd.remove(id: item.id, in: directory)
-            } else {
-                do {
-                    try commitDurably()
-                    logged += 1
-                    try? PendingWidgetQuickAdd.remove(id: item.id, in: directory)
-                } catch {
-                    // Roll back in-memory ledger and retain the queue file intact for retry.
-                    payments = priorPayments
-                    plan = priorPlan
-                    bills = priorBills
-                }
+                needsOpeningCashRefresh = true
             }
         }
-        if logged > 0 { publishWidgetSnapshot() }
-        return logged
+
+        // Remove queue files for items already present in the ledger.
+        for id in alreadyRecordedIDs {
+            try? PendingWidgetQuickAdd.remove(id: id, in: directory)
+        }
+
+        guard !drainedIDs.isEmpty else { return 0 }
+
+        if needsOpeningCashRefresh {
+            refreshOpeningCash()
+            clampSetAsideToAvailable()
+        }
+
+        // Single batched durable commit for all drained quick-add entries.
+        if writer == nil {
+            persist()
+            for id in drainedIDs {
+                try? PendingWidgetQuickAdd.remove(id: id, in: directory)
+            }
+            publishWidgetSnapshot()
+            return drainedIDs.count
+        } else {
+            do {
+                try commitDurably()
+                for id in drainedIDs {
+                    try? PendingWidgetQuickAdd.remove(id: id, in: directory)
+                }
+                publishWidgetSnapshot()
+                return drainedIDs.count
+            } catch {
+                // Roll back entire batch and retain all queue files intact for retry.
+                payments = priorPayments
+                plan = priorPlan
+                bills = priorBills
+                return 0
+            }
+        }
     }
 }

@@ -44,7 +44,7 @@ private struct QuickAddWidgetView: View {
             placeholder("Save a favorite in Koppi for one-tap logging")
         } else {
             let maxCount = family == .systemMedium ? 3 : 2
-            let pendingCount = PendingWidgetQuickAdd.loadQueue().count
+            let pendingCount = entry.pendingQuickAddCount
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("Quick add")
