@@ -357,6 +357,26 @@ struct PerformanceCacheTests {
                 _ = store.daySections(matching: q, filter: .all)
             }
 
+            // Multilingual (RU / KK) non-ASCII warm History search using the correctness-preserving Unicode fallback
+            let ruLocale = Locale(identifier: "ru")
+            let kkLocale = Locale(identifier: "kk")
+            _ = store.daySections(matching: "Продукты", filter: .all, locale: ruLocale)
+            let ruQueries = ["Продукты", "Продукт", "Продук", "Проду", "Прод"]
+            var ruIdx = 0
+            let warmSearchRU = measureMs(iterations: 20) {
+                let q = ruQueries[ruIdx % ruQueries.count]
+                ruIdx += 1
+                _ = store.daySections(matching: q, filter: .all, locale: ruLocale)
+            }
+            _ = store.daySections(matching: "Азық", filter: .all, locale: kkLocale)
+            let kkQueries = ["Азық-түлік", "Азық-түл", "Азық-тү", "Азық", "Азы"]
+            var kkIdx = 0
+            let warmSearchKK = measureMs(iterations: 20) {
+                let q = kkQueries[kkIdx % kkQueries.count]
+                kkIdx += 1
+                _ = store.daySections(matching: q, filter: .all, locale: kkLocale)
+            }
+
             print("BENCH[\(count)] EditPlanReserve: median=\(String(format: "%.3f", warmEditPlan.median))ms p95=\(String(format: "%.3f", warmEditPlan.p95))ms max=\(String(format: "%.3f", warmEditPlan.max))ms")
             print("BENCH[\(count)] WarmRecaps:      median=\(String(format: "%.3f", warmRecaps.median))ms p95=\(String(format: "%.3f", warmRecaps.p95))ms max=\(String(format: "%.3f", warmRecaps.max))ms")
             print("BENCH[\(count)] WarmSubs:        median=\(String(format: "%.3f", warmSubs.median))ms p95=\(String(format: "%.3f", warmSubs.p95))ms max=\(String(format: "%.3f", warmSubs.max))ms")
@@ -364,6 +384,8 @@ struct PerformanceCacheTests {
             print("BENCH[\(count)] WarmBillsCal:    median=\(String(format: "%.3f", warmBills.median))ms p95=\(String(format: "%.3f", warmBills.p95))ms max=\(String(format: "%.3f", warmBills.max))ms")
             print("BENCH[\(count)] WarmNLParse:     median=\(String(format: "%.3f", warmNLParse.median))ms p95=\(String(format: "%.3f", warmNLParse.p95))ms max=\(String(format: "%.3f", warmNLParse.max))ms")
             print("BENCH[\(count)] WarmHistoryScan: median=\(String(format: "%.3f", warmSearchScan.median))ms p95=\(String(format: "%.3f", warmSearchScan.p95))ms max=\(String(format: "%.3f", warmSearchScan.max))ms")
+            print("BENCH[\(count)] WarmHistoryRU:   median=\(String(format: "%.3f", warmSearchRU.median))ms p95=\(String(format: "%.3f", warmSearchRU.p95))ms max=\(String(format: "%.3f", warmSearchRU.max))ms")
+            print("BENCH[\(count)] WarmHistoryKK:   median=\(String(format: "%.3f", warmSearchKK.median))ms p95=\(String(format: "%.3f", warmSearchKK.p95))ms max=\(String(format: "%.3f", warmSearchKK.max))ms")
 
             #expect(warmEditPlan.p95 < 1.0)
             #expect(warmRecaps.p95 < 1.0)
@@ -425,7 +447,7 @@ struct PerformanceCacheTests {
                     ]
                     return MoneyStore.folded(fields.joined(separator: "\u{1F}"), locale: locale).contains(needle)
                 }.map(\.id)
-                let actual = store.daySections(matching: query, locale: locale).flatMap(\.payments).map(\.id)
+                let actual = store.daySections(matching: query, filter: .all, locale: locale).flatMap(\.payments).map(\.id)
                 #expect(Set(actual) == Set(expected), "Search parity: \(identifier) / \(query)")
             }
         }
