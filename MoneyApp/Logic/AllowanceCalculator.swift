@@ -13,7 +13,57 @@ import Foundation
 /// - D: days left, including today.
 ///
 /// You can spend today = A − today's everyday spending.
+/// Precomputed constant terms for O(1) `PlanSplitSection` drag previews at 120 Hz.
+/// Only used when `isEstimate == false` (no unresolved foreign-currency holds).
+struct AllowancePreviewBasis: Equatable, Sendable {
+    let limitMinorUnits: Int
+    let spentBefore: Int
+    let unpaidAtStartOfDay: Int
+    let daysLeft: Int
+
+    func dailyAmount(setAside: Int) -> Int {
+        let spendable = limitMinorUnits.subtractingClamped(max(0, setAside))
+        return AllowanceCalculator.dailyAmount(
+            limit: spendable,
+            spentBefore: spentBefore,
+            unpaidBills: unpaidAtStartOfDay,
+            daysLeft: daysLeft
+        )
+    }
+}
+
 enum AllowanceCalculator {
+    static func previewBasis(
+        plan: SpendingPlan,
+        payments: [Payment],
+        bills: [Bill],
+        now: Date,
+        calendar: Calendar,
+        rates: RateTable? = nil
+    ) -> AllowancePreviewBasis? {
+        let today = calendar.startOfDay(for: now)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) ?? today
+        let inPlan = payments.filter { plan.contains($0.date) && $0.isSpending && $0.date < tomorrow }
+        let unresolved = inPlan.contains { $0.isConversionPending(planCurrency: plan.currencyCode) && rates?.convert($0.amount, to: plan.currencyCode) == nil }
+            || bills.contains { $0.dueDate < plan.end && ($0.paidOn.map { $0 >= today } ?? true) && $0.isValuationPending(planCurrency: plan.currencyCode) && rates?.convert($0.amount, to: plan.currencyCode) == nil }
+        guard !unresolved else { return nil }
+        let hold = max(0, plan.spendable)
+        let spentBefore = inPlan
+            .filter { $0.date < today }
+            .map { $0.allowanceUnits(in: plan.currencyCode, rates: rates, unresolvedHold: hold) }
+            .clampedSum
+        let unpaidAtStartOfDay = bills
+            .filter { $0.dueDate < plan.end && ($0.paidOn.map { $0 >= today } ?? true) }
+            .reduce(0) { $0.addingClamped($1.reservedUnits(in: plan.currencyCode, rates: rates, unresolvedHold: hold)) }
+        let days = daysLeft(from: today, to: plan.end, calendar: calendar)
+        return AllowancePreviewBasis(
+            limitMinorUnits: plan.limit.minorUnits,
+            spentBefore: spentBefore,
+            unpaidAtStartOfDay: unpaidAtStartOfDay,
+            daysLeft: days
+        )
+    }
+
     static func compute(
         plan: SpendingPlan,
         payments: [Payment],

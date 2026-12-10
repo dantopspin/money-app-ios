@@ -32,14 +32,18 @@ final class DeviceTilt {
     /// How strongly a press leans the pile; less than a full tilt, like a fingertip.
     static let pressStrength = 0.8
 
-    /// A finger at `location` in a pile of `size`, eased in with `appPress`.
+    /// A finger at `location` in a pile of `size`. Animates the initial touch-down
+    /// with `appPress`, then tracks finger movement directly with a small dead-band
+    /// so 120 Hz drags never spawn 120 overlapping spring transactions per second.
     func press(at location: CGPoint, in size: CGSize) {
         guard size.width > 0, size.height > 0 else { return }
         let point = SIMD2(Double(location.x / size.width) * 2 - 1, Double(location.y / size.height) * 2 - 1)
         let target = SIMD2(min(1, max(-1, point.x)), min(1, max(-1, point.y))) * Self.pressStrength
-        // Eased toward the finger every time, not tied to it: the card follows with a
-        // little give, and each update retargets the spring from where it is.
-        withAnimation(.appPress) { press = target }
+        if press == .zero {
+            withAnimation(.appPress) { press = target }
+        } else if abs(target.x - press.x) >= 0.015 || abs(target.y - press.y) >= 0.015 {
+            press = target
+        }
     }
 
     /// The finger lifted or the touch became a scroll. Callers animate it back
@@ -52,6 +56,7 @@ final class DeviceTilt {
     @ObservationIgnored private var rest: SIMD2<Double>?
     @ObservationIgnored private var smoothed = SIMD2<Double>(0, 0)
     @ObservationIgnored private var wantsRunning = false
+    @ObservationIgnored private var isScrolling = false
     @ObservationIgnored private var powerTask: Task<Void, Never>?
     private(set) var isRunning = false
 
@@ -68,11 +73,22 @@ final class DeviceTilt {
         powerTask?.cancel()
     }
 
+    /// Pauses motion updates during scroll without mutating view `@State`.
+    func setScrolling(_ scrolling: Bool) {
+        guard isScrolling != scrolling else { return }
+        isScrolling = scrolling
+        updateRunningState()
+    }
+
     /// Starts or stops the updates; calling it again with the same value does nothing.
     func setRunning(_ running: Bool) {
         wantsRunning = running
-        let allowed = running && manager.isDeviceMotionAvailable && !ProcessInfo.processInfo.isLowPowerModeEnabled
         if !running { release() }
+        updateRunningState()
+    }
+
+    private func updateRunningState() {
+        let allowed = wantsRunning && !isScrolling && manager.isDeviceMotionAvailable && !ProcessInfo.processInfo.isLowPowerModeEnabled
         guard allowed != isRunning else { return }
         isRunning = allowed
         if allowed {
@@ -87,7 +103,11 @@ final class DeviceTilt {
             rest = nil
             smoothed = .zero
             if x != 0 || y != 0 {
-                withAnimation(.appCard) { x = 0; y = 0 }
+                if UIAccessibility.isReduceMotionEnabled {
+                    x = 0; y = 0
+                } else {
+                    withAnimation(.appCard) { x = 0; y = 0 }
+                }
             }
         }
     }
@@ -181,7 +201,7 @@ struct TiltShadow: ViewModifier {
         let y = reduceMotion ? 0 : (tilt?.leanY ?? 0)
         let isLive = isEnabled && tilt?.isLive == true && !reduceMotion
         content
-            .shadow(color: Palette.obsidian.opacity(isLive ? 0.10 : 0), radius: 12, x: -x * 8, y: 4 - y * 4)
+            .shadow(color: Palette.obsidian.opacity(isLive ? 0.10 : 0), radius: isLive ? 12 : 0, x: -x * 8, y: 4 - y * 4)
     }
 }
 

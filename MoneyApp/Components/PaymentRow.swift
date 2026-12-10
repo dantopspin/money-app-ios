@@ -16,6 +16,9 @@ struct PaymentRow: View {
 
     var body: some View {
         let isLarge = dynamicTypeSize.isAccessibilitySize
+        let title = store.displayTitle(for: payment)
+        let rowSubtitle = subtitle
+        let formatted = hidesAmount ? "" : payment.amount.formatted(locale: locale)
         let layout = isLarge
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(spacing: Metrics.rowSpacing))
@@ -25,12 +28,12 @@ struct PaymentRow: View {
                 PaymentIcon(kind: payment.kind, category: payment.category, custom: store.categoryDetails(payment.category))
 
                 VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
-                    Text(store.displayTitle(for: payment))
+                    Text(title)
                         .font(.rowTitle)
                         .foregroundStyle(Palette.ink)
                         .lineLimit(isLarge ? 3 : 1)
-                    if !hidesDuplicateSubtitle || subtitle != store.displayTitle(for: payment) {
-                        Text(subtitle)
+                    if !hidesDuplicateSubtitle || rowSubtitle != title {
+                        Text(rowSubtitle)
                             .font(.rowDetail)
                             .foregroundStyle(Palette.iron)
                             .lineLimit(isLarge ? 3 : 1)
@@ -42,7 +45,7 @@ struct PaymentRow: View {
                 Spacer(minLength: 8)
             }
 
-            Text(hidesAmount ? "••••••" : amountText)
+            Text(hidesAmount ? "••••••" : amountText(formatted: formatted))
                 .font(.rowValue)
                 .foregroundStyle(payment.kind == .moneyIn ? Palette.ok : Palette.ink)
                 .lineLimit(1)
@@ -52,7 +55,7 @@ struct PaymentRow: View {
         }
         .frame(minHeight: Metrics.minTapTarget)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(store.displayTitle(for: payment)), \(spokenAmount)"))
+        .accessibilityLabel(Text("\(title), \(spokenAmount(formatted: formatted))"))
         // The key form is the overload that takes an optional value; nil rows are left out.
         .accessibilityCustomContent(AccessibilityCustomContentKey("What for"), Text(store.categoryName(payment.category)), importance: .high)
         .accessibilityCustomContent(AccessibilityCustomContentKey("Card"), cardName.map { Text($0) })
@@ -61,35 +64,31 @@ struct PaymentRow: View {
         .accessibilityCustomContent(AccessibilityCustomContentKey("Added by"), payment.addedBy.map { Text($0) })
     }
 
-    private var formattedAmount: String {
-        payment.amount.formatted(locale: locale)
-    }
-
-    private var amountText: String {
+    private func amountText(formatted: String) -> String {
         switch payment.kind {
         // Every case returns explicitly: one of them is more than a single
         // expression, so the implicit-return form doesn't compile here.
-        case .moneyIn: return "+\(formattedAmount)"
-        case .moneyOut: return "−\(formattedAmount)"
+        case .moneyIn: return "+\(formatted)"
+        case .moneyOut: return "−\(formatted)"
         case .move:
             if let received = payment.destinationAmount, received.currencyCode != payment.amount.currencyCode {
-                return "\(formattedAmount) → \(received.formatted(locale: locale))"
+                return "\(formatted) → \(received.formatted(locale: locale))"
             }
-            return formattedAmount
+            return formatted
         }
     }
 
     /// Words, not a minus sign: "spent £4.50", "received £1,200".
-    private var spokenAmount: String {
+    private func spokenAmount(formatted: String) -> String {
         if hidesAmount { return String(localized: "Hidden") }
         switch payment.kind {
-        case .moneyIn: return String(localized: "received \(formattedAmount)")
-        case .moneyOut: return String(localized: "spent \(formattedAmount)")
+        case .moneyIn: return String(localized: "received \(formatted)")
+        case .moneyOut: return String(localized: "spent \(formatted)")
         case .move:
             if let received = payment.destinationAmount, received.currencyCode != payment.amount.currencyCode {
-                return String(localized: "moved \(formattedAmount) to \(received.formatted(locale: locale))")
+                return String(localized: "moved \(formatted) to \(received.formatted(locale: locale))")
             }
-            return String(localized: "moved \(formattedAmount)")
+            return String(localized: "moved \(formatted)")
         }
     }
 

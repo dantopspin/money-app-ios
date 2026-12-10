@@ -102,8 +102,9 @@ extension MoneyStore {
     }
 
     var paydayIncomeSuggestion: Money? {
+        guard let pending = plan.pendingPaydayIncome else { return nil }
         guard !payments.contains(where: { plan.contains($0.date) && $0.kind == .moneyIn }) else { return nil }
-        return plan.pendingPaydayIncome
+        return pending
     }
 
     var paydayIncomeCard: Card? {

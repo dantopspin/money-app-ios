@@ -84,13 +84,33 @@ extension MoneyStore {
         return todaySummariesCache?.ids ?? []
     }
 
-    /// The raised panel only displays three rows; reuse the exact existing order
-    /// until the underlying data changes, including equal-date store order.
+    /// The raised panel only displays three rows; single-pass O(N) top-3 selection
+    /// matching `newestFirst()` order (including equal-date reverse store order).
     func recentPayments(for filter: CardFilter) -> [Payment] {
         let payments = self.payments
         if let cached = recentPaymentsCache, cached.revision == revision,
            let value = cached.values[filter] { return value }
-        let value = Array(payments.filter { filter.includes($0) }.newestFirst().prefix(3))
+        var top: [(index: Int, payment: Payment)] = []
+        top.reserveCapacity(4)
+        for (index, payment) in payments.enumerated() where filter.includes(payment) {
+            if top.count == 3 {
+                let tail = top[2]
+                if payment.date < tail.payment.date { continue }
+            }
+            var insertAt = top.count
+            for i in 0..<top.count {
+                let existing = top[i]
+                if payment.date > existing.payment.date || (payment.date == existing.payment.date && index > existing.index) {
+                    insertAt = i
+                    break
+                }
+            }
+            if insertAt < 3 {
+                top.insert((index, payment), at: insertAt)
+                if top.count > 3 { top.removeLast() }
+            }
+        }
+        let value = top.map(\.payment)
         if recentPaymentsCache?.revision != revision { recentPaymentsCache = (revision, [:]) }
         recentPaymentsCache?.values[filter] = value
         return value

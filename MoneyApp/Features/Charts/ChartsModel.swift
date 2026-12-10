@@ -88,47 +88,133 @@ struct ChartsModel {
             cycleLimit = nil
         }
 
-        let inPeriod = store.payments.filter { $0.date >= interval.start && $0.date < interval.end && $0.date <= store.now }
-        let spending = inPeriod.filter(\.isSpending)
-        let everyday = spending.filter(\.isEveryday)
+        let previousInterval: DateInterval? = customRange == nil
+            ? Self.interval(offset: offset - 1, plan: store.plan, calendar: calendar)
+            : nil
+        let today = calendar.startOfDay(for: store.now)
+        let todayEnd = calendar.date(byAdding: .day, value: 1, to: today) ?? store.now
 
-        categorySlices = Dictionary(grouping: spending, by: \.category)
-            .map { Slice(category: $0.key, total: $0.value.sum) }
+        // Precompute fair-comparison boundaries so we collect current, previous,
+        // and fair-comparison stats in a single O(N) pass over `store.payments`.
+        let comparisonBounds: (currentEnd: Date, previousEnd: Date)? = previousInterval.flatMap { previous in
+            let elapsed = calendar.dateComponents([.day], from: interval.start, to: min(interval.end, todayEnd)).day ?? 0
+            let previousDays = calendar.dateComponents([.day], from: previous.start, to: previous.end).day ?? 0
+            let days = min(elapsed, previousDays)
+            guard days >= PaydayForecast.minimumTrackedDays,
+                  let currentEnd = calendar.date(byAdding: .day, value: days, to: interval.start),
+                  let previousEnd = calendar.date(byAdding: .day, value: days, to: previous.start) else { return nil }
+            return (currentEnd, previousEnd)
+        }
+
+        var categoryTotals: [SpendCategory: Int] = [:]
+        var everydayByDay: [Date: Int] = [:]
+        var lastDay: DateInterval?
+        var firstInPeriodDate: Date?
+        var inPeriodCount = 0
+        var everydaySum = 0
+        var paidBillsSum = 0
+        var spendingSum = 0
+        var missingSpending = 0
+        var maxSpending: Payment?
+        var previousSpentSum = 0
+        var fairCurrentCount = 0
+        var fairCurrentSpent = 0
+        var fairPreviousCount = 0
+        var fairPreviousSpent = 0
+
+        for payment in store.payments {
+            let date = payment.date
+            if date >= interval.start && date < interval.end && date <= store.now {
+                inPeriodCount += 1
+                if let first = firstInPeriodDate {
+                    if date < first { firstInPeriodDate = date }
+                } else {
+                    firstInPeriodDate = date
+                }
+                if payment.isSpending {
+                    let units = payment.planAmount.minorUnits
+                    spendingSum = spendingSum.addingClamped(units)
+                    categoryTotals[payment.category, default: 0] = categoryTotals[payment.category, default: 0].addingClamped(units)
+                    if let currentMax = maxSpending {
+                        if units > currentMax.planAmount.minorUnits { maxSpending = payment }
+                    } else {
+                        maxSpending = payment
+                    }
+                    if payment.isConversionPending(planCurrency: store.currencyCode) {
+                        missingSpending += 1
+                    }
+                    if payment.isEveryday {
+                        everydaySum = everydaySum.addingClamped(units)
+                        let dayStart: Date
+                        if let cached = lastDay, date >= cached.start && date < cached.end {
+                            dayStart = cached.start
+                        } else {
+                            dayStart = calendar.startOfDay(for: date)
+                            if let nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart) {
+                                lastDay = DateInterval(start: dayStart, end: nextDay)
+                            }
+                        }
+                        everydayByDay[dayStart, default: 0] = everydayByDay[dayStart, default: 0].addingClamped(units)
+                    } else {
+                        paidBillsSum = paidBillsSum.addingClamped(units)
+                    }
+                }
+                if let bounds = comparisonBounds, date < bounds.currentEnd {
+                    fairCurrentCount += 1
+                    if payment.isSpending {
+                        fairCurrentSpent = fairCurrentSpent.addingClamped(payment.planAmount.minorUnits)
+                    }
+                }
+            }
+            if let previous = previousInterval, date >= previous.start && date < previous.end {
+                if payment.isSpending {
+                    previousSpentSum = previousSpentSum.addingClamped(payment.planAmount.minorUnits)
+                }
+                if let bounds = comparisonBounds, date < bounds.previousEnd {
+                    fairPreviousCount += 1
+                    if payment.isSpending {
+                        fairPreviousSpent = fairPreviousSpent.addingClamped(payment.planAmount.minorUnits)
+                    }
+                }
+            }
+        }
+
+        categorySlices = categoryTotals
+            .map { Slice(category: $0.key, total: $0.value) }
             .filter { $0.total > 0 }
             .sorted { $0.total == $1.total ? $0.category.systemImage < $1.category.systemImage : $0.total > $1.total }
 
-        dailyTotals = Dictionary(grouping: everyday) { calendar.startOfDay(for: $0.date) }
-            .map { DayTotal(day: $0.key, total: $0.value.sum) }
+        dailyTotals = everydayByDay
+            .map { DayTotal(day: $0.key, total: $0.value) }
             .sorted { $0.day < $1.day }
 
         // Tracked days: from the later of period start and the first payment,
         // to the earlier of period end and today. Never calendar days.
-        let today = calendar.startOfDay(for: store.now)
-        let lastDay = min(calendar.date(byAdding: .day, value: -1, to: interval.end) ?? interval.end, today)
+        let lastDayBoundary = min(calendar.date(byAdding: .day, value: -1, to: interval.end) ?? interval.end, today)
         if customRange != nil {
             // Explicit dates mean the selected elapsed calendar days, including zero-spend days.
             // Do not dilute an average with dates that have not happened yet.
-            trackedDays = max(0, (calendar.dateComponents([.day], from: interval.start, to: lastDay).day ?? -1) + 1)
-        } else if let first = inPeriod.map(\.date).min() {
+            trackedDays = max(0, (calendar.dateComponents([.day], from: interval.start, to: lastDayBoundary).day ?? -1) + 1)
+        } else if let first = firstInPeriodDate {
             let start = calendar.startOfDay(for: max(interval.start, first))
-            trackedDays = max(1, (calendar.dateComponents([.day], from: start, to: lastDay).day ?? 0) + 1)
+            trackedDays = max(1, (calendar.dateComponents([.day], from: start, to: lastDayBoundary).day ?? 0) + 1)
         } else {
             trackedDays = 0
         }
-        paymentCount = inPeriod.count
-        dailyAverage = trackedDays > 0 ? AllowanceCalculator.divideRounded(everyday.sum, by: trackedDays) : 0
-        biggestPayment = spending.max { $0.planAmount.minorUnits < $1.planAmount.minorUnits }
-        totalSpent = spending.sum
+        paymentCount = inPeriodCount
+        dailyAverage = trackedDays > 0 ? AllowanceCalculator.divideRounded(everydaySum, by: trackedDays) : 0
+        biggestPayment = maxSpending
+        totalSpent = spendingSum
         let current = customRange == nil && offset == 0
         let unpaid = current ? store.bills.filter { !$0.isPaid && $0.dueDate < store.plan.end } : []
         let reserved = current ? (store.plan.setAside ?? 0).addingClamped(unpaid.reduce(0) { $0.addingClamped($1.reservedUnits(in: store.currencyCode, rates: store.rates, unresolvedHold: max(0, store.plan.spendable))) }) : 0
-        utilization = CycleUtilization(limit: cycleLimit, spent: spending.sum, reserved: reserved)
-        let missing = spending.count { $0.isConversionPending(planCurrency: store.currencyCode) } + unpaid.count { $0.isValuationPending(planCurrency: store.currencyCode) }
+        utilization = CycleUtilization(limit: cycleLimit, spent: spendingSum, reserved: reserved)
+        let missing = missingSpending + unpaid.count { $0.isValuationPending(planCurrency: store.currencyCode) }
         unvaluedCount = missing
         let elapsed = (calendar.dateComponents([.day], from: interval.start, to: today).day ?? -1) + 1
         if current, let limit = cycleLimit, limit > 0, elapsed >= 3, store.now >= interval.start, store.now < interval.end, trackedDays > 0, missing == 0 {
             // The daily average excludes bills; paid bills must still be deducted once.
-            paceRemaining = Self.pace(limit: limit, reserved: reserved, dailyAverage: dailyAverage, days: store.plan.days(calendar: calendar), paidBills: spending.filter { !$0.isEveryday }.sum)
+            paceRemaining = Self.pace(limit: limit, reserved: reserved, dailyAverage: dailyAverage, days: store.plan.days(calendar: calendar), paidBills: paidBillsSum)
         } else {
             paceRemaining = nil
         }
@@ -137,10 +223,15 @@ struct ChartsModel {
             previousTotalSpent = nil
             comparisonChange = nil
         } else {
-            let previous = Self.interval(offset: offset - 1, plan: store.plan, calendar: calendar)
-            let total = store.payments.filter { $0.isSpending && $0.date >= previous.start && $0.date < previous.end }.sum
-            previousTotalSpent = total > 0 ? total : nil
-            comparisonChange = Self.fairComparison(payments: store.payments, current: interval, previous: previous, now: store.now, calendar: calendar)
+            previousTotalSpent = previousSpentSum > 0 ? previousSpentSum : nil
+            if comparisonBounds != nil,
+               fairCurrentCount >= PaydayForecast.minimumPaymentsForInsights,
+               fairPreviousCount >= PaydayForecast.minimumPaymentsForInsights,
+               fairPreviousSpent > 0 {
+                comparisonChange = (Double(fairCurrentSpent) - Double(fairPreviousSpent)) / Double(fairPreviousSpent)
+            } else {
+                comparisonChange = nil
+            }
         }
     }
 
