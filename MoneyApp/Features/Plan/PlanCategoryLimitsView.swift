@@ -1,0 +1,69 @@
+import SwiftUI
+
+struct PlanCategoryLimitsView: View {
+    @Environment(MoneyStore.self) private var store
+    @AppStorage("today.maskBalances") private var masked = false
+    @State private var category: SpendCategory?
+    @State private var amount: Decimal?
+    @State private var failed = false
+
+    var body: some View {
+        if masked {
+            MaskedFinanceView(title: "Category limits")
+        } else {
+            List {
+                Section {
+                    ForEach(store.categories(isIncome: false)) { item in
+                        Button {
+                            category = item
+                            amount = Money(minorUnits: store.plan.categoryLimits[item] ?? 0, currencyCode: store.currencyCode).decimalValue
+                        } label: {
+                            if let limit = store.plan.categoryLimits[item] {
+                                CategoryLimitRow(row: CategoryLimit(category: item, limit: limit, spent: store.spent(on: item), currencyCode: store.currencyCode))
+                            } else {
+                                Label { Text(store.categoryName(item)) } icon: { Image.app(store.categorySymbol(item)) }
+                                    .frame(minHeight: Metrics.minTapTarget)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(store.isWriteBlocked)
+                    }
+                }
+                TabBarPushedListClearance()
+            }
+            .listStyle(.insetGrouped)
+            .softTopEdge()
+            .nativeInteractivePop()
+            .navigationTitle("Category limits")
+            .sheet(item: $category) { item in
+                FinanceRevealGate {
+                    NavigationStack {
+                        Form {
+                            TextField("Category limit", value: $amount, format: .number)
+                                .keyboardType(.decimalPad)
+                            Text("Set zero to remove the limit.").font(.rowDetail)
+                        }
+                        .navigationTitle(store.categoryName(item))
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { category = nil } }
+                            ToolbarItem(placement: .confirmationAction) {
+                                ConfirmToolbarButton("Save") {
+                                    guard let value = validAmount else { return }
+                                    if store.saveHubCategoryLimit(item, amount: value.minorUnits) { category = nil }
+                                    else { failed = true }
+                                }
+                                .disabled(validAmount == nil || store.isWriteBlocked)
+                            }
+                        }
+                        .alert("Couldn't save", isPresented: $failed) { Button("OK", role: .cancel) {} }
+                    }
+                }
+            }
+        }
+    }
+
+    private var validAmount: Money? {
+        guard let amount, amount >= 0 else { return nil }
+        return Money.checked(major: amount, currencyCode: store.currencyCode)
+    }
+}

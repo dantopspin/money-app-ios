@@ -12,11 +12,14 @@ struct EditPlanSheet: View {
 
     @State private var payday: Date
     @State private var rhythm: PayRhythm
+    @State private var reserved: Decimal?
+    @State private var saveFailed = false
     @State private var stagedSpendable: [Card.ID: Bool] = [:]
 
     init(plan: SpendingPlan) {
         _payday = State(initialValue: plan.end)
         _rhythm = State(initialValue: plan.rhythm ?? .monthly)
+        _reserved = State(initialValue: Money(minorUnits: plan.setAside ?? 0, currencyCode: plan.currencyCode).decimalValue)
     }
 
     var body: some View {
@@ -46,6 +49,7 @@ struct EditPlanSheet: View {
                                     .foregroundStyle(Palette.iron)
                             }
                         }
+                        .disabled(!card.isActive || store.hasLinkedSavingsGoal(cardID: card.id))
                     }
                     LabeledContent("You can spend") {
                         Text(previewCash.formatted(locale: locale))
@@ -56,6 +60,15 @@ struct EditPlanSheet: View {
                     SettingsHeader("Money you live on")
                 } footer: {
                     Text("Your daily number is shared out from these cards. Leave a credit card or a savings pot off: it still shows in Cards, it just isn't money to spend.")
+                }
+
+                Section {
+                    TextField("Put aside", value: $reserved, format: .number)
+                        .keyboardType(.decimalPad)
+                        .frame(minHeight: Metrics.minTapTarget)
+                        .accessibilityIdentifier("plan.edit.reserve")
+                } footer: {
+                    Text("Reserve money before payday. Changes apply only when you save.")
                 }
 
                 Section {
@@ -72,6 +85,9 @@ struct EditPlanSheet: View {
                     }
                 }
             }
+            .alert("Couldn't save", isPresented: $saveFailed) { Button("OK", role: .cancel) {} } message: {
+                Text("Check the amount and available funds, then try again.")
+            }
             .navigationTitle("Your plan")
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
@@ -80,19 +96,20 @@ struct EditPlanSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmToolbarButton("Save") {
-                        guard !store.isWriteBlocked else { return }
-                        for index in store.cards.indices {
-                            if let staged = stagedSpendable[store.cards[index].id] {
-                                store.cards[index].isSpendable = staged
-                            }
-                        }
-                        store.updatePlan(payday: payday, rhythm: rhythm)
-                        dismiss()
+                        guard let amount = reservedMoney else { return }
+                        if store.commitPlanDraft(payday: payday, rhythm: rhythm, spendable: stagedSpendable, setAside: amount.minorUnits) {
+                            dismiss()
+                        } else { saveFailed = true }
                     }
-                    .disabled(store.isWriteBlocked)
+                    .disabled(store.isWriteBlocked || reservedMoney == nil)
                 }
             }
         }
+    }
+
+    private var reservedMoney: Money? {
+        guard let reserved, reserved >= 0 else { return nil }
+        return Money.checked(major: reserved, currencyCode: store.currencyCode)
     }
 
     private var stagedCards: [Card] {

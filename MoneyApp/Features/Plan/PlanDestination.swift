@@ -6,4 +6,5 @@ enum PlanDestination: Hashable {
     case recurringIncome
     case debts
     case netWorth
+    case categoryLimits
 }

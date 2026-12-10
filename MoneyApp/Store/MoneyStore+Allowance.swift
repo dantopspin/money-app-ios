@@ -91,6 +91,11 @@ extension MoneyStore {
     /// cards moving in and out of the daily number.
     func updatePlan(payday: Date, rhythm: PayRhythm) {
         guard !isWriteBlocked else { return }
+        applyPlanDates(payday: payday, rhythm: rhythm)
+        persist()
+    }
+
+    private func applyPlanDates(payday: Date, rhythm: PayRhythm) {
         let end = max(calendar.startOfDay(for: payday), calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday)
         let keepAnchor = rhythm == .monthly && plan.rhythm == .monthly
             && calendar.isDate(end, inSameDayAs: plan.end)
@@ -100,7 +105,32 @@ extension MoneyStore {
         plan.monthlyAnchorDay = rhythm == .monthly ? anchor : nil
         refreshOpeningCash()
         clampSetAsideToAvailable()
-        persist()
+    }
+
+    /// Save the complete draft once, or restore all touched financial state.
+    @discardableResult
+    func commitPlanDraft(payday: Date, rhythm: PayRhythm, spendable: [Card.ID: Bool], setAside: Int) -> Bool {
+        guard !isWriteBlocked, setAside >= 0 else { return false }
+        guard !spendable.contains(where: { id, value in value && hasLinkedSavingsGoal(cardID: id) }) else { return false }
+        let priorCards = cards
+        let priorPlan = plan
+        let priorBills = bills
+        for index in cards.indices where cards[index].isActive {
+            if let value = spendable[cards[index].id] { cards[index].isSpendable = value }
+        }
+        plan.setAside = nil
+        applyPlanDates(payday: payday, rhythm: rhythm)
+        let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
+        if expanded != bills { bills = expanded }
+        syncDerivedLimit()
+        guard setAside <= maxSetAside else {
+            cards = priorCards; plan = priorPlan; bills = priorBills
+            return false
+        }
+        plan.setAside = setAside == 0 ? nil : setAside
+        if writer == nil { persist(); return true }
+        do { try commitDurably(); return true }
+        catch { cards = priorCards; plan = priorPlan; bills = priorBills; return false }
     }
 
     /// Re-clamps `plan.setAside` after materializing bills and refreshing `plan.limit`

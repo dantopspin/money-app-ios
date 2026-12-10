@@ -61,6 +61,18 @@ final class ScreenshotVerificationTests: XCTestCase {
                 let title = ["today":"Today", "history":"History", "plan":"Plan", "settings":"Settings", "checklist":"Check list"][screen]!
                 guard waitFor(app.navigationBars[title], "Wrong destination: \(screen)") else { return }
                 capture("verified-\(screen)-\(appearance)")
+                if screen == "plan" {
+                    guard waitFor(app.descendants(matching: .any)["plan.hub.netWorth"].firstMatch, "Net worth hero missing") else { return }
+                    guard waitFor(app.descendants(matching: .any)["plan.hub.tile.0"].firstMatch, "Savings goals tile missing") else { return }
+                    let edit = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Edit plan")).firstMatch
+                    guard waitFor(edit, "Edit plan missing") else { return }
+                    edit.tap()
+                    let reserve = app.textFields["plan.edit.reserve"]
+                    if !reserve.exists { app.swipeUp() }
+                    guard waitFor(reserve, "Draft reserve field missing") else { return }
+                    capture("verified-plan-editor-\(appearance)")
+                    app.buttons["Cancel"].tap()
+                }
                 if screen == "settings" {
                     let captureRow = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Apple Pay capture")).firstMatch
                     guard waitFor(captureRow, "Apple Pay locked entry is missing") else { return }
