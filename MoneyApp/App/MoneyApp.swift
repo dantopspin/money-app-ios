@@ -101,6 +101,7 @@ struct MoneyApp: App {
                 }
                 .onChange(of: appLanguage) { _, newValue in
                     newValue.applySystemDefaults()
+                    Task { await Reminders.reschedule(for: store) }
                 }
                 .environment(\.locale, appLanguage.effectiveLocale(systemLocale: systemLocale))
                 .tint(Palette.violetText)

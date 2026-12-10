@@ -94,7 +94,7 @@ struct FirstPaymentStep: View {
                 HStack(spacing: 12) {
                     CategoryIcon(systemImage: payment.category.systemImage)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(payment.note.isEmpty ? String(localized: payment.category.title) : payment.note)
+                        Text(payment.note.isEmpty ? AppLanguage.localized(payment.category.title, locale: locale) : payment.note)
                             .font(.rowTitle)
                         Text("\(store.card(id: payment.cardID)?.name ?? model.cardName) · now")
                             .font(.caption)

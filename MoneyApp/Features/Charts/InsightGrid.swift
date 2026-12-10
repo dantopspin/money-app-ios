@@ -33,7 +33,7 @@ struct InsightGrid: View {
                 InsightTile(
                     title: "Biggest day",
                     value: money(day.total),
-                    detail: "\(day.day.formatted(.dateTime.weekday(.wide).day().month()))",
+                    detail: "\(day.day.formatted(.dateTime.weekday(.wide).day().month().locale(locale)))",
                     systemImage: "flame"
                 )
                 InsightTile(

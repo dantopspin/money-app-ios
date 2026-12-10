@@ -21,8 +21,8 @@ enum AttachmentStore {
 
         var errorDescription: String? {
             switch self {
-            case .tooLarge: String(localized: "Attachment is too large (maximum 10 MB).")
-            case .invalidImage: String(localized: "Could not read image attachment.")
+            case .tooLarge: AppLanguage.localized("Attachment is too large (maximum 10 MB).")
+            case .invalidImage: AppLanguage.localized("Could not read image attachment.")
             }
         }
     }

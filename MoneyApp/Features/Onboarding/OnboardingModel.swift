@@ -77,7 +77,7 @@ final class OnboardingModel {
         self.currencyCode = currencyCode
         let banks = BankSuggestion.suggestions(for: region)
         self.banks = banks
-        cardName = banks.first?.name ?? String(localized: "Everyday")
+        cardName = banks.first?.name ?? AppLanguage.localized("Everyday")
         cardTint = banks.first?.tint ?? .violet
         balance = AmountInput(fractionDigits: CurrencyInfo.fractionDigits(for: currencyCode))
         let start = calendar.startOfDay(for: now)
@@ -255,7 +255,7 @@ final class OnboardingModel {
     var plannedBills: [Bill] {
         bills.map { draft in
             Bill(
-                name: String(localized: draft.preset.title),
+                name: AppLanguage.localized(draft.preset.title),
                 amount: money(draft.amount),
                 dueDate: min(max(draft.dueDate, today), lastDayBeforePayday),
                 systemImage: draft.preset.systemImage
@@ -301,9 +301,9 @@ final class OnboardingModel {
     var examples: [ExamplePayment] {
         let daily = Double(max(allowance.dailyAmount, 0))
         return [
-            ExamplePayment(id: 0, note: String(localized: "Coffee"), category: .eatingOut, amount: rounded(daily * 0.06)),
-            ExamplePayment(id: 1, note: String(localized: "Taxi home"), category: .transport, amount: rounded(daily * 0.09)),
-            ExamplePayment(id: 2, note: String(localized: "Lunch"), category: .eatingOut, amount: rounded(daily * 0.15)),
+            ExamplePayment(id: 0, note: AppLanguage.localized("Coffee"), category: .eatingOut, amount: rounded(daily * 0.06)),
+            ExamplePayment(id: 1, note: AppLanguage.localized("Taxi home"), category: .transport, amount: rounded(daily * 0.09)),
+            ExamplePayment(id: 2, note: AppLanguage.localized("Lunch"), category: .eatingOut, amount: rounded(daily * 0.15)),
         ]
     }
 

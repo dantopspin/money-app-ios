@@ -39,7 +39,7 @@ enum AppLanguage: String, CaseIterable, Identifiable, Codable, Sendable {
     }
 
     /// Resolve eager strings with the same locale as SwiftUI, not the launch language.
-    static func localized(_ resource: LocalizedStringResource, locale: Locale) -> String {
+    static func localized(_ resource: LocalizedStringResource, locale: Locale = activeEffectiveLocale()) -> String {
         var resource = resource
         resource.locale = locale
         return String(localized: resource)

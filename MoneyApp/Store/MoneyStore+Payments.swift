@@ -124,7 +124,7 @@ extension MoneyStore {
         refreshTransactionClock()
         guard paydayIncomeSuggestion != nil, amount.minorUnits > 0,
               let card = card(id: cardID), card.isActive, card.isSpendable, card.currencyCode == amount.currencyCode else { return false }
-        guard save(Payment(kind: .moneyIn, amount: amount, category: .income, cardID: cardID, note: String(localized: "Payday"), date: now)) else { return false }
+        guard save(Payment(kind: .moneyIn, amount: amount, category: .income, cardID: cardID, note: AppLanguage.localized("Payday"), date: now)) else { return false }
         dismissPaydayIncomeSuggestion()
         return true
     }

@@ -425,7 +425,7 @@ struct AddPaymentSheet: View {
         case .goesTo(let name): MeterLine("Goes to \(name)", Palette.ok, warning: false)
         case .left(let left): MeterLine("\(planMoney(left)) left to spend today", Palette.iron, warning: false)
         case .over(let over): MeterLine("\(planMoney(over)) over today’s budget", Palette.careText, warning: true)
-        case .countsOn(let date): MeterLine("Counts on \(date.formatted(.dateTime.day().month()))", Palette.iron, warning: false)
+        case .countsOn(let date): MeterLine("Counts on \(date.formatted(.dateTime.day().month().locale(locale)))", Palette.iron, warning: false)
         case .leftAfter(let left, let converted): MeterLine("\(prefix(converted))\(planMoney(left)) left today after this", Palette.iron, warning: false)
         case .overAfter(let over, let converted): MeterLine("\(prefix(converted))\(planMoney(over)) over today’s budget", Palette.careText, warning: true)
         }
@@ -597,7 +597,7 @@ struct AddPaymentSheet: View {
         let calendar = store.calendar
         if calendar.isDate(model.date, inSameDayAs: store.now) { return AppLanguage.localized("Today", locale: locale) }
         if calendar.isDate(model.date, inSameDayAs: yesterday) { return AppLanguage.localized("Yesterday", locale: locale) }
-        return model.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        return model.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale))
     }
 
     /// This time yesterday.

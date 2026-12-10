@@ -9,7 +9,7 @@ enum HistoryToken: Hashable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .category(let category): String(localized: category.title)
+        case .category(let category): AppLanguage.localized(category.title)
         case .card(_, let name): name
         }
     }

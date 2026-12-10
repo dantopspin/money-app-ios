@@ -30,9 +30,9 @@ extension Product.SubscriptionPeriod {
     var unitText: String {
         switch unit {
         case .day: inflected("^[\(value) day](inflect: true)")
-        case .week: value == 1 ? String(localized: "a week") : inflected("^[\(value) week](inflect: true)")
-        case .month: value == 1 ? String(localized: "a month") : inflected("^[\(value) month](inflect: true)")
-        case .year: value == 1 ? String(localized: "a year") : inflected("^[\(value) year](inflect: true)")
+        case .week: value == 1 ? AppLanguage.localized("a week") : inflected("^[\(value) week](inflect: true)")
+        case .month: value == 1 ? AppLanguage.localized("a month") : inflected("^[\(value) month](inflect: true)")
+        case .year: value == 1 ? AppLanguage.localized("a year") : inflected("^[\(value) year](inflect: true)")
         @unknown default: ""
         }
     }

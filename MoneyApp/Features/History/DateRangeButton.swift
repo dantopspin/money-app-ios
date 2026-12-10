@@ -55,7 +55,7 @@ private struct DateRangeForm: View {
                         presetButton("This cycle", value: cycle)
                     }
                     ForEach(HistoryDateRange.Preset.allCases) { preset in
-                        presetButton(String(localized: preset.title), value: preset.range(today: today, calendar: calendar))
+                        presetButton(AppLanguage.localized(preset.title, locale: locale), value: preset.range(today: today, calendar: calendar))
                     }
                     DatePicker("From", selection: startBinding, in: ...today, displayedComponents: .date)
                     DatePicker("To", selection: endBinding, in: startBinding.wrappedValue...today, displayedComponents: .date)
@@ -74,7 +74,7 @@ private struct DateRangeForm: View {
                         dismiss()
                     } label: {
                         ViewThatFits(in: .horizontal) {
-                            Text(dynamicTypeSize.isAccessibilitySize ? String(localized: "Apply") : compactConfirmationLabel)
+                            Text(dynamicTypeSize.isAccessibilitySize ? AppLanguage.localized("Apply", locale: locale) : compactConfirmationLabel)
                                 .fixedSize()
                             Text("Apply")
                         }

@@ -123,7 +123,7 @@ struct TodayView: View {
                         // Today's card in front, the cards you have behind it (see
                         // `MoneyStore.todayStackSummaries` for when "To spend" joins them).
                         TodayCardStack(
-                            cards: store.todayStackSummaries,
+                            cards: store.todayStackSummaries(locale: locale),
                             flows: store.cardCycleFlows,
                             isMasked: maskBalances,
                             stretch: stretch,
@@ -443,7 +443,7 @@ struct TodayView: View {
 
     /// "Monday, 30 November". Days to payday moved onto Today's card.
     private var dateLine: String {
-        store.now.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        store.now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(locale))
     }
 
     /// Pull to refresh: say so if it didn't work, with Try again.

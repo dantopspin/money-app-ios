@@ -46,8 +46,8 @@ enum UndoableChange: Equatable, Sendable {
     /// Named in the system's Undo alert: "Undo Delete Coffee".
     var actionName: String {
         switch self {
-        case .saved(let payment), .quickLogged(let payment): String(localized: "Add \(payment.displayTitle)")
-        case .deleted(let payment, _, _): String(localized: "Delete \(payment.displayTitle)")
+        case .saved(let payment), .quickLogged(let payment): AppLanguage.localized("Add \(payment.displayTitle)")
+        case .deleted(let payment, _, _): AppLanguage.localized("Delete \(payment.displayTitle)")
         }
     }
 }

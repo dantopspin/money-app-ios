@@ -121,8 +121,8 @@ struct WeekStrip: View {
     }
 
     private func accessibilityLabel(for day: Date, spent: Money?, isToday: Bool) -> Text {
-        let date = day.formatted(.dateTime.weekday(.wide).day().month(.wide))
-        let name = isToday ? String(localized: "Today, \(date)") : date
+        let date = day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(locale))
+        let name = isToday ? AppLanguage.localized("Today, \(date)", locale: locale) : date
         if maskBalances { return Text(name) }
         if let spent {
             return Text("\(name), \(spent.formatted(locale: locale)) spent")

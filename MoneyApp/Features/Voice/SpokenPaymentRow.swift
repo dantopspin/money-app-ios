@@ -55,8 +55,8 @@ struct SpokenPaymentRow: View {
     }
 
     private var detail: String {
-        let category = store.categoryName(item.category)
+        let category = store.categoryName(item.category, locale: locale)
         guard let repeats = item.repeats else { return category }
-        return "\(category) · \(String(localized: repeats.title))"
+        return "\(category) · \(AppLanguage.localized(repeats.title, locale: locale))"
     }
 }

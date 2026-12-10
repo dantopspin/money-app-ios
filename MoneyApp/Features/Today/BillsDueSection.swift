@@ -169,9 +169,9 @@ struct BillTile: View {
     }
 
     private var spokenSummary: String {
-        let due = bill.dueDate.formatted(.relative(presentation: .named))
-        let amount = isMasked ? String(localized: "Hidden") : bill.amount.formatted(locale: locale)
-        if bill.isPaid { return "\(bill.name), \(amount), " + String(localized: "Paid") }
+        let due = bill.dueDate.formatted(.relative(presentation: .named).locale(locale))
+        let amount = isMasked ? AppLanguage.localized("Hidden", locale: locale) : bill.amount.formatted(locale: locale)
+        if bill.isPaid { return "\(bill.name), \(amount), " + AppLanguage.localized("Paid", locale: locale) }
         return "\(bill.name), \(amount), \(due)"
     }
 

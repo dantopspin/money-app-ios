@@ -52,23 +52,23 @@ enum LocalBackupError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .unreadableFile:
-            String(localized: "This file is not a valid Koppi backup.")
+            AppLanguage.localized("This file is not a valid Koppi backup.")
         case .fileTooLarge:
-            String(localized: "This backup file is too large to import safely.")
+            AppLanguage.localized("This backup file is too large to import safely.")
         case .unsupportedBackupFormat(let version):
-            String(localized: "This backup was created by a newer version of Koppi (format \(version)). Update Koppi to restore it.")
+            AppLanguage.localized("This backup was created by a newer version of Koppi (format \(version)). Update Koppi to restore it.")
         case .unsupportedLedgerSchema(let version):
-            String(localized: "This backup was created by a newer version of Koppi (schema \(version)). Update Koppi to restore it.")
+            AppLanguage.localized("This backup was created by a newer version of Koppi (schema \(version)). Update Koppi to restore it.")
         case .corruptedIntegrity:
-            String(localized: "This backup failed integrity verification and cannot be restored.")
+            AppLanguage.localized("This backup failed integrity verification and cannot be restored.")
         case .invalidAttachment:
-            String(localized: "An attachment inside this backup is damaged or invalid.")
+            AppLanguage.localized("An attachment inside this backup is damaged or invalid.")
         case .invalidSnapshot:
-            String(localized: "This backup does not contain a valid Koppi ledger.")
+            AppLanguage.localized("This backup does not contain a valid Koppi ledger.")
         case .writeBlocked:
-            String(localized: "Local storage is currently unavailable.")
+            AppLanguage.localized("Local storage is currently unavailable.")
         case .activeSharedPlan:
-            String(localized: "Leave your shared plan before restoring a local backup.")
+            AppLanguage.localized("Leave your shared plan before restoring a local backup.")
         }
     }
 }

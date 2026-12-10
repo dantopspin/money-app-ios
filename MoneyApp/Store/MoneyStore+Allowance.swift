@@ -522,6 +522,10 @@ extension MoneyStore {
     /// purpose: an overdrawn current account really does leave less to share out
     /// between now and payday, and the daily number should take the cautious read.
     var cardSummaries: [CardSummary] {
+        cardSummaries(locale: AppLanguage.activeEffectiveLocale())
+    }
+
+    func cardSummaries(locale: Locale) -> [CardSummary] {
         var total = 0
         var convertedAny = false
         var missing = 0
@@ -539,19 +543,19 @@ extension MoneyStore {
         let trackedCount = activeCards.count { !$0.isSpendable }
         let owingCount = activeCards.count { $0.isSpendable && balance(of: $0).isNegative }
         let caption: String? = if missing > 0 {
-            inflected("^[\(missing) card](inflect: true) waiting for rates")
+            inflected("^[\(missing) card](inflect: true) waiting for rates", locale: locale)
         } else if owingCount > 0 {
-            inflected("What you owe on ^[\(owingCount) card](inflect: true) isn't taken off")
+            inflected("What you owe on ^[\(owingCount) card](inflect: true) isn't taken off", locale: locale)
         } else if trackedCount > 0 {
-            inflected("^[\(trackedCount) card](inflect: true) tracked but not counted")
+            inflected("^[\(trackedCount) card](inflect: true) tracked but not counted", locale: locale)
         } else if convertedAny {
-            String(localized: "Across your cards, at today's rate")
+            AppLanguage.localized("Across your cards, at today's rate", locale: locale)
         } else {
-            String(localized: "Across the cards you live on")
+            AppLanguage.localized("Across the cards you live on", locale: locale)
         }
         let all = CardSummary(
             id: .all,
-            name: String(localized: "To spend"),
+            name: AppLanguage.localized("To spend", locale: locale),
             balance: Money(minorUnits: total, currencyCode: currencyCode),
             tint: .ink,
             lastFour: nil,
@@ -566,7 +570,7 @@ extension MoneyStore {
                 lastFour: card.lastFour,
                 // A card you don't live on still shows its money, and a card in
                 // the red shows what it is. Neither is "money you have".
-                caption: cardCaption(for: card),
+                caption: cardCaption(for: card, locale: locale),
                 isSpendable: card.isSpendable
             )
         }
@@ -589,9 +593,9 @@ extension MoneyStore {
 
     /// What sits under a card's balance in the stack. `nil` keeps the tile's own
     /// default, "Money you have", which is true only of a card in credit.
-    private func cardCaption(for card: Card) -> String? {
-        if !card.isSpendable { return String(localized: "Tracked, not spent from") }
-        if balance(of: card).isNegative { return String(localized: "Money you owe") }
+    private func cardCaption(for card: Card, locale: Locale) -> String? {
+        if !card.isSpendable { return AppLanguage.localized("Tracked, not spent from", locale: locale) }
+        if balance(of: card).isNegative { return AppLanguage.localized("Money you owe", locale: locale) }
         return nil
     }
 }

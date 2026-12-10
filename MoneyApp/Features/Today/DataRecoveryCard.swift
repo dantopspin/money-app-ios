@@ -6,6 +6,7 @@ import SwiftUI
 struct DataRecoveryCard: View {
     let failure: MoneyStore.LoadFailure
     let onDismiss: () -> Void
+    @Environment(\.locale) private var locale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -35,11 +36,11 @@ struct DataRecoveryCard: View {
 
     private var detail: String {
         if failure.needsNewerApp {
-            return String(localized: "\(failure.reason) Update Money and it will open as it was. Nothing is being saved until then, so nothing can be lost.")
+            return AppLanguage.localized("\(failure.reason) Update Money and it will open as it was. Nothing is being saved until then, so nothing can be lost.", locale: locale)
         }
         guard let keptAs = failure.keptAs else {
-            return String(localized: "Nothing has been overwritten. Set the app up again to carry on.")
+            return AppLanguage.localized("Nothing has been overwritten. Set the app up again to carry on.", locale: locale)
         }
-        return String(localized: "The file was kept as \(keptAs) and nothing has been overwritten. Set the app up again to carry on.")
+        return AppLanguage.localized("The file was kept as \(keptAs) and nothing has been overwritten. Set the app up again to carry on.", locale: locale)
     }
 }

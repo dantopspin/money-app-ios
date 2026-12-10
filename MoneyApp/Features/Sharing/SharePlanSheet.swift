@@ -6,6 +6,7 @@ import SwiftUI
 struct SharePlanSheet: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @AppStorage(SharedPlanService.displayNameKey) private var displayName = ""
     @State private var planName = String(localized: "Our plan")
     @State private var isStopConfirmationShown = false
@@ -62,7 +63,7 @@ struct SharePlanSheet: View {
                 .limitLength($displayName, to: TextLimit.name)
                 .textContentType(.givenName)
         } footer: {
-            Text("Payments from \(store.plan.start.formatted(.dateTime.day().month())) are shared. Your cards stay private; only payments in this plan are shared.")
+            Text("Payments from \(store.plan.start.formatted(.dateTime.day().month().locale(locale))) are shared. Your cards stay private; only payments in this plan are shared.")
         }
 
         Section {

@@ -17,7 +17,7 @@ struct BillsStep: View {
             VStack(alignment: .leading, spacing: 16) {
                 StepHeader(
                     title: "Bills before payday",
-                    subtitle: "Only what leaves before \(model.nextPayday.formatted(.dateTime.day().month(.abbreviated))). Real amounts, no guesses."
+                    subtitle: "Only what leaves before \(model.nextPayday.formatted(.dateTime.day().month(.abbreviated).locale(locale))). Real amounts, no guesses."
                 )
                 leftStrip
                 if !model.bills.isEmpty {
@@ -41,7 +41,7 @@ struct BillsStep: View {
 
     private var leftStrip: some View {
         MoneyAllocationCard(
-            caption: String(localized: "\(model.cardName) \(model.formatted(model.balance.minorUnits, locale: locale)) − bills"),
+            caption: AppLanguage.localized("\(model.cardName) \(model.formatted(model.balance.minorUnits, locale: locale)) − bills", locale: locale),
             balance: model.balance.minorUnits,
             bills: model.bills,
             days: model.daysToPayday,

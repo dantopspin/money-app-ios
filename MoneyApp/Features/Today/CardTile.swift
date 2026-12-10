@@ -29,7 +29,7 @@ struct CardTile: View {
                 .rollingNumber(card.balance.minorUnits)
                 .accessibilityLabel(Text(card.balance.formatted(locale: locale)))
 
-            Text(card.caption ?? String(localized: "Money you have"))
+            Text(card.caption ?? AppLanguage.localized("Money you have", locale: locale))
                 .font(.caption)
         }
         .padding(18)

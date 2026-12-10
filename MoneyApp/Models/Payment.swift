@@ -180,6 +180,6 @@ struct Payment: Identifiable, Hashable, Codable, Sendable {
 
     /// What to show as the row title.
     var displayTitle: String {
-        note.isEmpty ? String(localized: kind == .move ? kind.title : category.title) : note
+        note.isEmpty ? AppLanguage.localized(kind == .move ? kind.title : category.title) : note
     }
 }

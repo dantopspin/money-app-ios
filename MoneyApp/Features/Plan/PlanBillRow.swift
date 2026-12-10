@@ -100,7 +100,7 @@ struct PlanBillRow: View {
         case ..<0: return AppLanguage.localized("Overdue · \(date)", locale: locale)
         case 0: return AppLanguage.localized("Today · \(date)", locale: locale)
         case 1: return AppLanguage.localized("Tomorrow · \(date)", locale: locale)
-        default: return inflected("\(date) · in ^[\(days) day](inflect: true)")
+        default: return inflected("\(date) · in ^[\(days) day](inflect: true)", locale: locale)
         }
     }
 

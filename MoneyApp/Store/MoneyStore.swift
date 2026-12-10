@@ -227,7 +227,7 @@ final class MoneyStore {
                 writer: .shared
             )
             store.loadFailure = LoadFailure(
-                reason: String(localized: "It was saved by a newer version of Money (file version \(version))."),
+                reason: AppLanguage.localized("It was saved by a newer version of Koppi (file version \(version))."),
                 keptAs: nil,
                 needsNewerApp: true
             )
@@ -869,7 +869,7 @@ extension MoneyStore {
             + customCategories.filter { $0.isIncome == isIncome }.map(\.category)
     }
 
-    func categoryName(_ category: SpendCategory, locale: Locale = .current) -> String {
+    func categoryName(_ category: SpendCategory, locale: Locale = AppLanguage.activeEffectiveLocale()) -> String {
         categoryDetails(category)?.name ?? AppLanguage.localized(category.title, locale: locale)
     }
 
