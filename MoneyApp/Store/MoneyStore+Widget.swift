@@ -120,6 +120,18 @@ extension MoneyStore {
         WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.quickAddWidgetKind)
     }
 
+    /// A built-in category title is presentation, not stable preset identity.
+    /// Accept titles from supported UI languages after a language change, while
+    /// retaining exact matching for user-authored notes and custom category names.
+    func widgetRequestTitleMatches(_ title: String, preset: FavoritePayment) -> Bool {
+        if !preset.note.isEmpty { return title == preset.note }
+        if title == categoryName(preset.category) { return true }
+        guard SpendCategory.allCases.contains(preset.category) else { return false }
+        return ["en", "ru", "kk"].contains { language in
+            title == categoryName(preset.category, locale: Locale(identifier: language))
+        }
+    }
+
     /// Drains any pending interactive quick-add requests through full MoneyStore validation.
     /// - Enforces biometric lock (refuses to drain while locked).
     /// - Validates live preset identity against `favoritePayments`.
@@ -156,7 +168,7 @@ extension MoneyStore {
                   livePreset.amount.currencyCode == item.currencyCode,
                   livePreset.amount.minorUnits == item.amountMinorUnits,
                   livePreset.category.rawValue == item.categoryRaw,
-                  (livePreset.note.isEmpty ? categoryName(livePreset.category) : livePreset.note) == item.title,
+                  widgetRequestTitleMatches(item.title, preset: livePreset),
                   categories(isIncome: false).contains(livePreset.category) else {
                 // Never substitute edited preset data or silently discard an unresolved request.
                 continue
