@@ -96,9 +96,29 @@ struct TodayView: View {
                 AdaptiveTwoColumn(spacing: Metrics.sectionSpacing) {
                     // The date sits close to the card it dates.
                     VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
-                        Text(dateLine)
-                            .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
-                            .foregroundStyle(Palette.iron)
+                        HStack(spacing: 0) {
+                            Text(dateLine)
+                                .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
+                                .foregroundStyle(Palette.iron)
+
+                            Button {
+                                maskBalances.toggle()
+                            } label: {
+                                Label {
+                                    Text(maskBalances ? "Show Today's amounts" : "Hide Today's amounts")
+                                } icon: {
+                                    Image.app(maskBalances ? "eye.slash" : "eye")
+                                        .font(.subheadline)
+                                        .foregroundStyle(Palette.iron)
+                                }
+                                .labelStyle(.iconOnly)
+                                .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.pressable)
+                            .accessibilityLabel(maskBalances ? Text("Show Today's amounts") : Text("Hide Today's amounts"))
+                            .accessibilityValue(maskBalances ? Text("Hidden") : Text("Visible"))
+                        }
 
                         // Today's card in front, the cards you have behind it (see
                         // `MoneyStore.todayStackSummaries` for when "To spend" joins them).
@@ -188,7 +208,7 @@ struct TodayView: View {
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 geometry.contentOffset.y + geometry.contentInsets.top
             } action: { _, offset in
-                let effective: CGFloat = (offset < 0 || (stretch.isInteracting && offset < 400)) ? offset : 0
+                let effective = CardStackLayout.overscrollOffset(offset)
                 if abs(stretch.offset - effective) > 0.5 || (effective == 0 && stretch.offset != 0) {
                     stretch.offset = effective
                 }
@@ -243,8 +263,6 @@ struct TodayView: View {
                 TodayToolbar(
                     zoom: zoom,
                     checkCount: store.checkItems.count,
-                    isMasked: maskBalances,
-                    toggleMask: { maskBalances.toggle() },
                     openSettings: router.presentSettings,
                     openCharts: { router.todayDestination = .charts },
                     openCheckList: openCheckList

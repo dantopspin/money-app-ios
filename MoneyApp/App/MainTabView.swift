@@ -18,7 +18,10 @@ struct MainTabView: View {
     var body: some View {
         @Bindable var router = router
 
-        TabView(selection: $router.selectedTab) {
+        // Reserve the bar's height at the host boundary, not through a safe-area
+        // inset that a pushed NavigationStack or UIKit collection view can lose.
+        VStack(spacing: 0) {
+            TabView(selection: $router.selectedTab) {
             Tab(value: AppTab.today) {
                 TodayView().toolbarVisibility(.hidden, for: .tabBar)
             }
@@ -28,9 +31,10 @@ struct MainTabView: View {
             Tab(value: AppTab.plan) {
                 PlanView().toolbarVisibility(.hidden, for: .tabBar)
             }
-        }
-        .environment(\.tabBarClearance, clearance)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
+            .environment(\.tabBarClearance, clearance)
             // Settings is a full page: no tab bar under it, and zero dead bottom space.
             if !isSettingsShown {
                 AppTabBar(
@@ -55,13 +59,14 @@ struct MainTabView: View {
                 .accessibilityHidden(router.isTouring)
                 .animation(reduceMotion ? nil : .appSmooth, value: router.isTouring)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                    barHeight = frame.height
+                    if abs(barHeight - frame.height) > 0.5 { barHeight = frame.height }
                     #if DEBUG
                     LayoutGeometryProbe.appTabBarFrame = frame
                     #endif
                 }
             }
         }
+        .background(Palette.ground)
         .overlay(alignment: .bottom) {
             // Transient Undo and status notices float independently above the tab bar
             // without shifting scroll safe-area insets when they appear or dismiss.
@@ -95,9 +100,9 @@ struct MainTabView: View {
         }
     }
 
-    /// No bar under Settings, so nothing to clear.
+    /// The host already reserves the full bar height. Destinations add only breathing room.
     private var clearance: CGFloat {
-        isSettingsShown ? 0 : barHeight + 12
+        isSettingsShown ? 0 : 12
     }
 
     private var isSettingsShown: Bool {

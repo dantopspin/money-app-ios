@@ -576,6 +576,12 @@ struct StackDeckLayout: Layout {
 /// Pure geometry shared by the stack and its regression tests. The aggregate
 /// has an uninterrupted full face; account strips remain readable below it.
 enum CardStackLayout {
+    /// Normal scrolling translates the page without changing its internal geometry.
+    /// Only pulling past the top drives the stack's existing fan-out.
+    static func overscrollOffset(_ offset: CGFloat) -> CGFloat {
+        offset.isFinite ? min(0, offset) : 0
+    }
+
     /// Signed offset; native overscroll drives fan-out, active upward drag compresses.
     /// Cap total displacement for long decks and preserve at least 90% of each strip.
     static func accordion(offset: CGFloat, interacting: Bool, peek: CGFloat, count: Int) -> CGFloat {

@@ -61,8 +61,7 @@ struct AddPaymentSheet: View {
         @Bindable var model = model
 
         NavigationStack {
-            VStack(spacing: 8) {
-                ScrollView {
+            ScrollView {
                     VStack(spacing: 12) {
                         if dynamicTypeSize.isAccessibilitySize {
                             if original?.kind == .move {
@@ -134,9 +133,13 @@ struct AddPaymentSheet: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .defaultScrollAnchor(.top, for: .alignment)
 
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !dynamicTypeSize.isAccessibilitySize && !isTextEntryFocused {
                     paymentControls
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 8)
                         .padding(.bottom, 4)
+                        .background(Palette.ground)
                 }
             }
             // As on the board: grey ground, with white keys, chips and pills on it.

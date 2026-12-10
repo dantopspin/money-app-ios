@@ -123,7 +123,13 @@ struct HistoryView: View {
                 // A week of days pinned under the title, with the scroll-edge effect.
                 .koppiSafeAreaBar(edge: .top) {
                     VStack(spacing: 8) {
-                        filterChips
+                        HStack(spacing: 0) {
+                            filterChips
+                            if !store.payments.isEmpty {
+                                selectionButton
+                                    .padding(.trailing, Metrics.groupedHorizontal)
+                            }
+                        }
                         if !activeSearchConditions.isEmpty {
                             interpretedSearchChips(activeSearchConditions)
                         }
@@ -195,15 +201,6 @@ struct HistoryView: View {
                 // With dates picked, say which and what went out in them.
                 .koppiNavigationSubtitle(subtitle(for: sections))
                 .toolbar {
-                    if !store.payments.isEmpty {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button(isSelecting ? "Done" : "Select") {
-                                withAnimation(reduceMotion ? nil : .appSnappy) {
-                                    selectionMode = isSelecting ? .browsing : .selecting([])
-                                }
-                            }
-                        }
-                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         DateRangeButton(range: $dateRange, today: store.startOfToday, cycle: HistoryDateRange.currentCycle(plan: store.plan, today: store.now, calendar: store.calendar))
                     }
@@ -307,6 +304,29 @@ struct HistoryView: View {
                 }
             }
         }
+    }
+
+    /// A secondary action beside the filters, not competing with the navigation title.
+    private var selectionButton: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .appSnappy) {
+                selectionMode = isSelecting ? .browsing : .selecting([])
+            }
+        } label: {
+            Label {
+                Text(isSelecting ? "Done" : "Select")
+            } icon: {
+                Image.app(isSelecting ? "checkmark.circle.fill" : "checkmark.circle")
+                    .font(.subheadline)
+                    .foregroundStyle(isSelecting ? Palette.violetText : Palette.iron)
+            }
+            .labelStyle(.iconOnly)
+            .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(isSelecting ? Text("Done") : Text("Select"))
+        .accessibilityAddTraits(isSelecting ? .isSelected : [])
     }
 
     /// Everything · Money out · Money in · Moves, always in view under the search field.

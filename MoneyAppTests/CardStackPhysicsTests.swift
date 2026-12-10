@@ -3,6 +3,15 @@ import Testing
 @testable import MoneyApp
 
 struct CardStackPhysicsTests {
+    @Test("Normal scrolling never changes the stack's internal layout")
+    func overscrollOnly() {
+        for offset: CGFloat in [0, 1, 20, 399, 400, 1000, .infinity, .nan] {
+            #expect(CardStackLayout.overscrollOffset(offset) == 0)
+        }
+        #expect(CardStackLayout.overscrollOffset(-25) == -25)
+        #expect(CardStackLayout.overscrollOffset(-200) == -200)
+    }
+
     @Test("Gesture axis arbitration locks horizontal flip, downward dismiss, and leaves upward scroll free")
     func gestureAxisArbitration() {
         #expect(CardStackPhysics.gestureAxis(dx: 5, dy: 5) == nil)

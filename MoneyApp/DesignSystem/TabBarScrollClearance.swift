@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Small breathing room above the native `.safeAreaInset(edge: .bottom)` tab bar
-/// without double-padding the tab bar height itself.
+/// Small breathing room above the tab bar. MainTabView reserves its full
+/// intrinsic height outside the tab viewport, so scrolling never pays for it twice.
 private struct TabBarScrollClearance: ViewModifier {
     @Environment(\.tabBarClearance) private var clearance
 
@@ -13,10 +13,8 @@ private struct TabBarScrollClearance: ViewModifier {
     }
 }
 
-/// Ensures pushed inset-grouped Lists (including `.navigationTransition(.zoom)` destinations
-/// such as `ChartsView`, where UIKit/SwiftUI zoom transitions do not propagate the outer
-/// `.safeAreaInset(edge: .bottom)` into the pushed collection view) always settle with
-/// their final content strictly above `AppTabBar`.
+/// An explicit trailing inset for pushed Lists. In the real tab shell this is
+/// only breathing room; a standalone host can supply its own required clearance.
 struct TabBarPushedListClearance: View {
     @Environment(\.tabBarClearance) private var clearance
 
