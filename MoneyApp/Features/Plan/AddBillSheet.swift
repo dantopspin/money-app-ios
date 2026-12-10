@@ -16,6 +16,7 @@ struct AddBillSheet: View {
     @State private var isSubscription: Bool
     @State private var errorShown = false
     @State private var stopConfirmation = false
+    @State private var isSaving = false
 
     /// `nextDue` is where the edited schedule picks up: `MoneyStore.nextEditableDue`.
     init(editing: Bill? = nil, nextDue: Date? = nil, subscription: Bool = false, suggestion: RecurringSuggestions.Candidate? = nil) {
@@ -33,6 +34,10 @@ struct AddBillSheet: View {
     @FocusState private var isNameFocused: Bool
     @FocusState private var isAmountFocused: Bool
 
+    private var activeCurrency: String {
+        billCurrency.isEmpty ? store.currencyCode : billCurrency
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -40,10 +45,16 @@ struct AddBillSheet: View {
                     .limitLength($name, to: TextLimit.name)
                     .focused($isNameFocused)
                     .textInputAutocapitalization(.words)
+                    .submitLabel(.done)
                 TextField("Amount", value: $amount, format: .number)
-                    .keyboardType(.decimalPad)
+                    .keyboardType(CurrencyKeyboard.type(for: activeCurrency))
+                    .id("bill-amount-\(activeCurrency)")
                     .focused($isAmountFocused)
                 CurrencyPicker(currencyCode: $billCurrency)
+                    .onChange(of: billCurrency) { old, new in
+                        guard !old.isEmpty, old != new else { return }
+                        amount = nil
+                    }
                 Picker("What for", selection: $category) {
                     ForEach(store.categories(isIncome: false)) { value in
                         Label { Text(store.categoryName(value)) } icon: { Image.app(store.categorySymbol(value)) }
@@ -98,15 +109,18 @@ struct AddBillSheet: View {
     }
 
     private var canSave: Bool {
-        guard !name.trimmingCharacters(in: .whitespaces).isEmpty,
+        guard !isSaving, !store.isWriteBlocked,
+              !name.trimmingCharacters(in: .whitespaces).isEmpty,
               let amount,
-              let money = Money.checked(major: amount, currencyCode: billCurrency.isEmpty ? store.currencyCode : billCurrency)
+              let money = Money.checked(major: amount, currencyCode: activeCurrency)
         else { return false }
         return money.minorUnits > 0
     }
 
     private func save() {
-        guard let amount, let money = Money.checked(major: amount, currencyCode: billCurrency.isEmpty ? store.currencyCode : billCurrency), money.minorUnits > 0 else { errorShown = true; return }
+        guard !isSaving else { return }
+        guard let amount, let money = Money.checked(major: amount, currencyCode: activeCurrency), money.minorUnits > 0 else { errorShown = true; return }
+        isSaving = true
         let bill = Bill(
             name: name.trimmingCharacters(in: .whitespaces),
             amount: money,
@@ -117,12 +131,12 @@ struct AddBillSheet: View {
             isSubscription: isSubscription
         )
         if let editing {
-            guard store.replaceBillSeries(editing, with: bill) else { errorShown = true; return }
+            guard store.replaceBillSeries(editing, with: bill) else { isSaving = false; errorShown = true; return }
         } else {
             if let suggestion, !RecurringSuggestions.candidates(payments: store.payments, bills: store.bills, today: store.startOfToday, calendar: store.calendar).contains(where: { $0.id == suggestion.id }) {
-                errorShown = true; return
+                isSaving = false; errorShown = true; return
             }
-            guard store.addBill(bill) else { errorShown = true; return }
+            guard store.addBill(bill) else { isSaving = false; errorShown = true; return }
         }
         dismiss()
     }

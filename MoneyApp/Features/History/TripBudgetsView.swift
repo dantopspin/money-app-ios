@@ -69,10 +69,27 @@ private struct TripBudgetEditor: View {
     @State private var query = ""
     @State private var indexedExpenses: [(payment: Payment, foldedNote: String)] = []
     @State private var failed = false
+    @State private var isSaving = false
+    @FocusState private var focusedField: Field?
+
+    private enum Field: Hashable { case name, limit, search }
 
     init(group: TripBudget) {
         _group = State(initialValue: group)
         _limit = State(initialValue: group.limit?.decimalValue)
+    }
+
+    private func validatedLimit(currency: String) -> Money? {
+        guard let limit else { return nil }
+        guard let money = Money.checked(major: limit, currencyCode: currency), money.minorUnits > 0 else { return nil }
+        return money
+    }
+
+    private func canSave(currency: String) -> Bool {
+        guard !isSaving, !store.isWriteBlocked,
+              !group.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        if limit != nil { return validatedLimit(currency: currency) != nil }
+        return true
     }
 
     var body: some View {
@@ -82,12 +99,17 @@ private struct TripBudgetEditor: View {
                 Section {
                     TextField("Name", text: $group.name)
                         .limitLength($group.name, to: TextLimit.name)
+                        .focused($focusedField, equals: .name)
+                        .submitLabel(.done)
                     TextField("Optional spending limit", value: $limit, format: .number)
-                        .keyboardType(.decimalPad)
+                        .keyboardType(CurrencyKeyboard.type(for: currency))
+                        .focused($focusedField, equals: .limit)
                     Text(currency).font(.rowDetail)
                 }
                 Section {
                     TextField("Search payments", text: $query)
+                        .focused($focusedField, equals: .search)
+                        .submitLabel(.done)
                     ForEach(filteredExpenses) { payment in
                         Button {
                             if group.paymentIDs.contains(payment.id) { group.paymentIDs.remove(payment.id) }
@@ -106,17 +128,22 @@ private struct TripBudgetEditor: View {
             .onAppear(perform: rebuildExpenseIndex)
             .onChange(of: store.revision) { _, _ in rebuildExpenseIndex() }
             .navigationTitle("Tags & trip budgets")
+            .keyboardDoneButton { focusedField = nil }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    ConfirmToolbarButton("Save") {
+                        guard !isSaving else { return }
                         var value = group
-                        if let limit {
-                            guard let money = Money.checked(major: limit, currencyCode: currency), money.minorUnits > 0 else { failed = true; return }
+                        value.name = group.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if limit != nil {
+                            guard let money = validatedLimit(currency: currency) else { failed = true; return }
                             value.limit = money
                         } else { value.limit = nil }
-                        if store.saveTripBudget(value) { dismiss() } else { failed = true }
+                        isSaving = true
+                        if store.saveTripBudget(value) { dismiss() } else { isSaving = false; failed = true }
                     }
+                    .disabled(!canSave(currency: currency))
                 }
             }
             .alert("Couldn't save", isPresented: $failed) { Button("OK", role: .cancel) {} }

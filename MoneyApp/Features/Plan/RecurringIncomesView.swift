@@ -149,6 +149,8 @@ struct RecurringIncomeEditorSheet: View {
     @State private var repeats: Bill.Repeat
     @State private var nextExpectedDate: Date
     @State private var failed = false
+    @State private var isSaving = false
+    @FocusState private var nameFocused: Bool
     @FocusState private var amountFocused: Bool
 
     init(editing: RecurringIncome?) {
@@ -171,14 +173,21 @@ struct RecurringIncomeEditorSheet: View {
         return money
     }
 
+    private var activeCurrency: String {
+        selectedCard?.currencyCode ?? store.currencyCode
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     TextField("Name (e.g. Salary)", text: $name)
                         .limitLength($name, to: TextLimit.name)
-                    TextField(selectedCard?.currencyCode ?? store.currencyCode, value: $amount, format: .number)
-                        .keyboardType(.decimalPad)
+                        .focused($nameFocused)
+                        .submitLabel(.done)
+                    TextField(activeCurrency, value: $amount, format: .number)
+                        .keyboardType(CurrencyKeyboard.type(for: activeCurrency))
+                        .id("income-amount-\(activeCurrency)")
                         .focused($amountFocused)
                 }
 
@@ -187,6 +196,12 @@ struct RecurringIncomeEditorSheet: View {
                         ForEach(store.activeCards) { card in
                             Text("\(card.name) (\(card.currencyCode))").tag(card.id)
                         }
+                    }
+                    .onChange(of: cardID) { old, new in
+                        guard old != new else { return }
+                        let oldCurrency = store.card(id: old)?.currencyCode
+                        let newCurrency = store.card(id: new)?.currencyCode
+                        if oldCurrency != newCurrency { amount = nil }
                     }
                     Picker("Repeats", selection: $repeats) {
                         ForEach(Bill.Repeat.allCases, id: \.self) { option in
@@ -213,14 +228,14 @@ struct RecurringIncomeEditorSheet: View {
             }
             .navigationTitle(editing == nil ? "New recurring income" : "Edit recurring income")
             .toolbarTitleDisplayMode(.inline)
-            .keyboardDoneButton { amountFocused = false }
+            .keyboardDoneButton { nameFocused = false; amountFocused = false }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmToolbarButton("Save") { save() }
-                        .disabled(parsedMoney == nil || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || selectedCard == nil)
+                        .disabled(parsedMoney == nil || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || selectedCard == nil || store.isWriteBlocked || store.sharing.isActive || isSaving)
                 }
             }
             .onAppear {
@@ -235,7 +250,8 @@ struct RecurringIncomeEditorSheet: View {
     }
 
     private func save() {
-        guard let money = parsedMoney, let card = selectedCard else { return }
+        guard !isSaving, let money = parsedMoney, let card = selectedCard else { return }
+        isSaving = true
         let item = RecurringIncome(
             id: editing?.id ?? UUID(),
             name: name.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -250,6 +266,7 @@ struct RecurringIncomeEditorSheet: View {
         if store.saveRecurringIncome(item) {
             dismiss()
         } else {
+            isSaving = false
             failed = true
         }
     }

@@ -81,12 +81,16 @@ struct CardEditorSheet: View {
                     if !model.isEditing {
                         TextField("Money on it now", value: $model.openingBalance, format: .number)
                             // With a minus key: a credit card starts owing (−1 240).
-                            .keyboardType(.numbersAndPunctuation)
+                            .keyboardType(CurrencyKeyboard.type(for: model.currencyCode, allowsNegative: true))
                             .focused($isBalanceFocused)
                             .id("openingBalance")
                     }
                     CurrencyPicker(currencyCode: $model.currencyCode)
                         .disabled(hasPayments || hasAdjustments)
+                        .onChange(of: model.currencyCode) { old, new in
+                            guard !model.isEditing, old != new else { return }
+                            model.openingBalance = nil
+                        }
                     TextField("Last 4 digits (optional)", text: $model.lastFour)
                         .keyboardType(.numberPad)
                         .focused($isLastFourFocused)
@@ -208,9 +212,6 @@ struct CardEditorSheet: View {
             .onDisappear {
                 saveTask?.cancel()
                 saveTask = nil
-            }
-            .task {
-                if !model.isEditing { isNameFocused = true }
             }
             .sheet(item: $sheet) { current in
                 switch current {

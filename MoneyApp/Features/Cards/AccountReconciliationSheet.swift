@@ -12,7 +12,9 @@ struct AccountReconciliationSheet: View {
     @State private var note: String = ""
     @State private var failed = false
     @State private var savedTicks = 0
+    @State private var isSaving = false
     @FocusState private var amountFocused: Bool
+    @FocusState private var noteFocused: Bool
 
     private var card: Card? { store.card(id: cardID) }
     private var recorded: Money {
@@ -50,11 +52,13 @@ struct AccountReconciliationSheet: View {
                     }
 
                     TextField("Actual bank balance", value: $actualInput, format: .number)
-                        .keyboardType(.numbersAndPunctuation)
+                        .keyboardType(CurrencyKeyboard.type(for: card?.currencyCode ?? store.currencyCode, allowsNegative: true))
                         .focused($amountFocused)
 
                     TextField("Note (optional)", text: $note)
                         .limitLength($note, to: TextLimit.name)
+                        .focused($noteFocused)
+                        .submitLabel(.done)
                 } header: {
                     Text(card?.name ?? "")
                 } footer: {
@@ -107,22 +111,24 @@ struct AccountReconciliationSheet: View {
             }
             .navigationTitle("Reconcile account")
             .toolbarTitleDisplayMode(.inline)
-            .keyboardDoneButton { amountFocused = false }
+            .keyboardDoneButton { amountFocused = false; noteFocused = false }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmToolbarButton("Confirm") {
-                        guard let actualMoney else { return }
+                        guard !isSaving, let actualMoney else { return }
+                        isSaving = true
                         if store.reconcileAccount(cardID: cardID, actualBalance: actualMoney, note: note) {
                             savedTicks += 1
                             dismiss()
                         } else {
+                            isSaving = false
                             failed = true
                         }
                     }
-                    .disabled(actualMoney == nil || difference == nil || store.isWriteBlocked || store.sharing.isActive)
+                    .disabled(actualMoney == nil || difference == nil || store.isWriteBlocked || store.sharing.isActive || isSaving)
                 }
             }
             .onAppear {

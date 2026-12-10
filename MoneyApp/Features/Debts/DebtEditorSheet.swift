@@ -12,6 +12,7 @@ struct DebtEditorSheet: View {
 
     @FocusState private var isAmountFocused: Bool
     @FocusState private var isNoteFocused: Bool
+    @State private var isSaving = false
 
     var body: some View {
         NavigationStack {
@@ -32,13 +33,20 @@ struct DebtEditorSheet: View {
                         .limitLength($draft.person, to: TextLimit.name)
                         .textContentType(.name)
                         .focused($isPersonFocused)
+                        .submitLabel(.done)
                     TextField("Amount", value: $draft.amount, format: .number)
-                        .keyboardType(CurrencyInfo.fractionDigits(for: draft.currencyCode) == 0 ? .numberPad : .decimalPad)
+                        .keyboardType(CurrencyKeyboard.type(for: draft.currencyCode))
+                        .id("debt-amount-\(draft.currencyCode)")
                         .focused($isAmountFocused)
                     CurrencyPicker(currencyCode: $draft.currencyCode)
+                        .onChange(of: draft.currencyCode) { old, new in
+                            guard old != new else { return }
+                            draft.amount = nil
+                        }
                     TextField("What for (optional)", text: $draft.note)
                         .limitLength($draft.note, to: TextLimit.note)
                         .focused($isNoteFocused)
+                        .submitLabel(.done)
                 }
 
                 Section {
@@ -59,18 +67,16 @@ struct DebtEditorSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmToolbarButton("Save", action: save)
-                        .disabled(!draft.canSave)
+                        .disabled(!draft.canSave || store.isWriteBlocked || isSaving)
                 }
-            }
-            .task {
-                if draft.isNew { isPersonFocused = true }
             }
         }
         .presentationDetents([.medium, .large])
     }
 
     private func save() {
-        guard let debt = draft.makeDebt() else { return }
+        guard !isSaving, let debt = draft.makeDebt() else { return }
+        isSaving = true
         store.upsertDebt(debt)
         dismiss()
     }

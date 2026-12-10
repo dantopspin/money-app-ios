@@ -9,12 +9,13 @@ struct SavingsGoalMoveSheet: View {
     @State private var otherCardID: Card.ID?
     @State private var amount: Decimal?
     @State private var failed = false
+    @State private var isSaving = false
     @FocusState private var amountFocused: Bool
     let goal: SavingsGoal
     let withdrawing: Bool
 
     private var accounts: [Card] {
-        store.cards.filter { $0.isSpendable && $0.currencyCode == goal.target.currencyCode }
+        store.cards.filter { $0.isActive && $0.isSpendable && $0.currencyCode == goal.target.currencyCode }
     }
 
     private var money: Money? {
@@ -47,7 +48,7 @@ struct SavingsGoalMoveSheet: View {
                     }
                     .frame(minHeight: Metrics.minTapTarget)
                     TextField("Amount", value: $amount, format: .number)
-                        .keyboardType(.decimalPad)
+                        .keyboardType(CurrencyKeyboard.type(for: goal.target.currencyCode))
                         .focused($amountFocused)
                     Text(goal.target.currencyCode)
                         .font(.rowDetail)
@@ -70,12 +71,16 @@ struct SavingsGoalMoveSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmToolbarButton("Save") {
-                        guard let otherCardID, let money else { return }
+                        guard !isSaving, let otherCardID, let money else { return }
+                        isSaving = true
                         if store.moveGoalMoney(goalID: goal.id, otherCardID: otherCardID, amount: money, withdrawing: withdrawing) {
                             dismiss()
-                        } else { failed = true }
+                        } else {
+                            isSaving = false
+                            failed = true
+                        }
                     }
-                    .disabled(!canSave)
+                    .disabled(!canSave || isSaving)
                 }
             }
             .onAppear { if otherCardID == nil { otherCardID = accounts.first?.id } }

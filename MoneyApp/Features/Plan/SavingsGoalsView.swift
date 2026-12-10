@@ -160,6 +160,7 @@ private struct SavingsGoalEditor: View {
     @State private var deadline: Date
     @State private var alert: GoalAlert?
     @State private var confirmDelete = false
+    @State private var isSaving = false
     @FocusState private var nameFocused: Bool
     @FocusState private var amountFocused: Bool
     let goal: SavingsGoal?
@@ -181,6 +182,10 @@ private struct SavingsGoalEditor: View {
         return result
     }
 
+    private var selectedCurrency: String {
+        accounts.first(where: { $0.id == cardID })?.currencyCode ?? store.currencyCode
+    }
+
     private var target: Money? {
         guard let card = accounts.first(where: { $0.id == cardID }), let amount,
               let value = Money.checked(major: amount, currencyCode: card.currencyCode), value.minorUnits > 0 else { return nil }
@@ -193,6 +198,7 @@ private struct SavingsGoalEditor: View {
                 TextField("Goal name", text: $name)
                     .limitLength($name, to: TextLimit.name)
                     .focused($nameFocused)
+                    .submitLabel(.done)
                 Picker("Savings account", selection: $cardID) {
                     Text("Choose an account").tag(nil as Card.ID?)
                     ForEach(accounts) { card in
@@ -207,7 +213,8 @@ private struct SavingsGoalEditor: View {
                     }
                 }
                 TextField("Target amount", value: $amount, format: .number)
-                    .keyboardType(.decimalPad)
+                    .keyboardType(CurrencyKeyboard.type(for: selectedCurrency))
+                    .id("goal-target-\(selectedCurrency)")
                     .focused($amountFocused)
                 Toggle("Set a deadline", isOn: $hasDeadline)
                 if hasDeadline {
@@ -235,7 +242,7 @@ private struct SavingsGoalEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmToolbarButton("Save", action: save)
-                        .disabled(target == nil || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(target == nil || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.isWriteBlocked || isSaving)
                 }
             }
             .onAppear {
@@ -249,10 +256,11 @@ private struct SavingsGoalEditor: View {
     }
 
     private func save() {
-        guard let cardID, let target else { return }
+        guard !isSaving, let cardID, let target else { return }
+        isSaving = true
         let value = SavingsGoal(id: goal?.id ?? UUID(), cardID: cardID,
                                 name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                                 target: target, deadline: hasDeadline ? deadline : nil)
-        if store.saveGoal(value) { dismiss() } else { alert = .saveFailed }
+        if store.saveGoal(value) { dismiss() } else { isSaving = false; alert = .saveFailed }
     }
 }

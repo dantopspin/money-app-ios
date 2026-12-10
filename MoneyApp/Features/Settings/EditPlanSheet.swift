@@ -16,6 +16,8 @@ struct EditPlanSheet: View {
     @State private var saveFailed = false
     @State private var saveResult: MoneyStore.PlanDraftResult = .saved
     @State private var stagedSpendable: [Card.ID: Bool] = [:]
+    @State private var isSaving = false
+    @FocusState private var isReserveFocused: Bool
 
     init(plan: SpendingPlan) {
         _payday = State(initialValue: plan.end)
@@ -67,7 +69,8 @@ struct EditPlanSheet: View {
 
                 Section {
                     TextField("Put aside", value: $reserved, format: .number)
-                        .keyboardType(.decimalPad)
+                        .keyboardType(CurrencyKeyboard.type(for: basis.currencyCode))
+                        .focused($isReserveFocused)
                         .frame(minHeight: Metrics.minTapTarget)
                         .accessibilityIdentifier("plan.edit.reserve")
                 } footer: {
@@ -109,18 +112,20 @@ struct EditPlanSheet: View {
             }
             .navigationTitle("Your plan")
             .toolbarTitleDisplayMode(.inline)
+            .keyboardDoneButton { isReserveFocused = false }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmToolbarButton("Save") {
-                        guard case .valid(let amount) = validation else { return }
+                        guard !isSaving, case .valid(let amount) = validation else { return }
+                        isSaving = true
                         saveResult = store.commitPlanDraftDetailed(payday: payday, rhythm: rhythm, spendable: stagedSpendable, setAside: amount.minorUnits)
                         if saveResult == .saved { dismiss() }
-                        else { saveFailed = true }
+                        else { isSaving = false; saveFailed = true }
                     }
-                    .disabled(store.isWriteBlocked || {
+                    .disabled(store.isWriteBlocked || isSaving || {
                         if case .valid = validation { return false }
                         return true
                     }())

@@ -7,6 +7,8 @@ struct PlanCategoryLimitsView: View {
     @State private var category: SpendCategory?
     @State private var amount: Decimal?
     @State private var failed = false
+    @State private var isSaving = false
+    @FocusState private var limitFocused: Bool
 
     var body: some View {
         if masked {
@@ -48,19 +50,27 @@ struct PlanCategoryLimitsView: View {
                     NavigationStack {
                         Form {
                             TextField("Category limit", value: $amount, format: .number)
-                                .keyboardType(.decimalPad)
+                                .keyboardType(CurrencyKeyboard.type(for: store.currencyCode))
+                                .focused($limitFocused)
                             Text("Set zero to remove the limit.").font(.rowDetail)
                         }
                         .navigationTitle(store.categoryName(item, locale: locale))
+                        .keyboardDoneButton { limitFocused = false }
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { category = nil } }
                             ToolbarItem(placement: .confirmationAction) {
                                 ConfirmToolbarButton("Save") {
-                                    guard let value = validAmount else { return }
-                                    if store.saveHubCategoryLimit(item, amount: value.minorUnits) { category = nil }
-                                    else { failed = true }
+                                    guard !isSaving, let value = validAmount else { return }
+                                    isSaving = true
+                                    if store.saveHubCategoryLimit(item, amount: value.minorUnits) {
+                                        isSaving = false
+                                        category = nil
+                                    } else {
+                                        isSaving = false
+                                        failed = true
+                                    }
                                 }
-                                .disabled(validAmount == nil || store.isWriteBlocked)
+                                .disabled(validAmount == nil || store.isWriteBlocked || isSaving)
                             }
                         }
                         .alert("Couldn't save", isPresented: $failed) { Button("OK", role: .cancel) {} }
