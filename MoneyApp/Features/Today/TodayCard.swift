@@ -82,6 +82,7 @@ struct TodayCard: View {
         Text(daysText)
             .font(.caption)
             .lineLimit(1)
+            .minimumScaleFactor(0.75)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(Palette.onTodayCard.opacity(0.16), in: .capsule)
@@ -122,11 +123,13 @@ struct TodayCard: View {
     private var spentText: some View {
         Text(isMasked ? String(localized: "•••••• spent") : String(localized: "\(format(allowance.spentToday)) spent"))
             .lineLimit(1)
+            .minimumScaleFactor(0.75)
     }
 
     private var dailyText: some View {
         Text(isMasked ? String(localized: "•••••• a day") : String(localized: "\(format(allowance.dailyAmount)) a day"))
             .lineLimit(1)
+            .minimumScaleFactor(0.75)
     }
 
     // MARK: Words
