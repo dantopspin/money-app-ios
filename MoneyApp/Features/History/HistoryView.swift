@@ -318,7 +318,7 @@ struct HistoryView: View {
             .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
             .contentShape(.rect)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.pressableAction)
         .accessibilityLabel(isSelecting ? Text("Done") : Text("Select"))
         .accessibilityAddTraits(isSelecting ? .isSelected : [])
     }
@@ -337,7 +337,7 @@ struct HistoryView: View {
                             .frame(minHeight: Metrics.minTapTarget)
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.pressableAction)
                     .accessibilityAddTraits(filter == option ? .isSelected : [])
                 }
             }
@@ -371,7 +371,7 @@ struct HistoryView: View {
                         .frame(minHeight: Metrics.minTapTarget)
                         .contentShape(.rect)
                     }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.pressableAction)
                     .accessibilityLabel(Text("Remove filter \(conditionLabel(condition))"))
                 }
             }

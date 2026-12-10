@@ -100,7 +100,7 @@ struct PlanView: View {
                     .frame(minHeight: Metrics.minTapTarget)
                     .contentShape(.rect)
             }
-            .buttonStyle(.pressable)
+            .buttonStyle(.pressableAction)
             .matchedTransitionSource(id: ZoomSource.payday, in: paydayZoom)
         }
     }
@@ -118,6 +118,7 @@ struct PlanView: View {
                 Text(netWorthValue(summary))
                     .font(.screenValue)
                     .foregroundStyle(Palette.ink)
+                    .accessibilityLabel(maskBalances ? Text("Hidden") : Text(netWorthValue(summary)))
                     .minimumScaleFactor(0.65)
                     .accessibilityLabel(maskBalances ? Text("Hidden") : Text(netWorthValue(summary)))
                 Text(netWorthDetail(summary))
@@ -232,7 +233,7 @@ struct PlanView: View {
                         .frame(minHeight: Metrics.minTapTarget)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.pressableAction)
                 .accessibilityLabel(Text("Add a bill"))
             }
 

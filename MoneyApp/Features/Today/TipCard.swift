@@ -25,7 +25,7 @@ struct TipCard: View {
                     .foregroundStyle(Palette.iron)
                     .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
             }
-            .buttonStyle(.pressable)
+            .buttonStyle(.pressableAction)
             .accessibilityLabel(Text("Dismiss tip"))
         }
         .padding()

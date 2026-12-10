@@ -25,7 +25,7 @@ struct DataRecoveryCard: View {
             if !failure.needsNewerApp {
                 Button("OK") { onDismiss() }
                     .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.pressableAction)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

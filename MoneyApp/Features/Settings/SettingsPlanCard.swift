@@ -45,7 +45,7 @@ struct SettingsPlanCard: View {
                             .frame(minHeight: Metrics.minTapTarget)
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.pressableAction)
                     .accessibilityIdentifier("settings.explorePro")
                 }
             }
@@ -90,6 +90,7 @@ struct SettingsPlanCard: View {
                     .monospacedDigit()
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                     .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
+                    .accessibilityLabel(value == "••••••" ? Text("Hidden") : Text(value))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .padding(.horizontal, 12)
@@ -98,7 +99,7 @@ struct SettingsPlanCard: View {
             .contentShape(.rect)
             .frame(minHeight: Metrics.minTapTarget)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.pressableAction)
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(hint))
         .accessibilityIdentifier(identifier)

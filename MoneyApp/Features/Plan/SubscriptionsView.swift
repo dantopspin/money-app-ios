@@ -88,7 +88,7 @@ struct SubscriptionsView: View {
                         .frame(minHeight: Metrics.minTapTarget)
                         .accessibilityElement(children: .combine)
                     }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.pressableAction)
                     .disabled(store.isWriteBlocked)
                 }
             } header: {

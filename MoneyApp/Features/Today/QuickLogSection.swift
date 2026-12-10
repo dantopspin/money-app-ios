@@ -226,7 +226,7 @@ struct QuickLogSection: View {
             .background(Palette.paper, in: .capsule)
             .contentShape(.capsule)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.pressableAction)
         .contextMenu {
             if !store.sharing.isActive, !store.isWriteBlocked {
                 if let favorite = store.favorite(for: payment) {

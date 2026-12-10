@@ -42,6 +42,11 @@ final class AppRouter {
         reviewSavedPaymentID = nil
     }
 
+    func clearForWriteBlock() {
+        deferredRoute = nil
+        clearForLock()
+    }
+
     private func applyExternal(_ route: ExternalRoute) {
         clearForLock()
         selectedTab = .today
@@ -133,18 +138,26 @@ final class AppRouter {
     }
 
     func presentAdd(from sourceID: String?) {
+        cancelManualEntryHandoff()
+        isAddMenuOpen = false
         sheet = .add(source: sourceID)
     }
 
     func presentVoice() {
+        cancelManualEntryHandoff()
+        isAddMenuOpen = false
         sheet = .voice
     }
 
     func presentSnap() {
+        cancelManualEntryHandoff()
+        isAddMenuOpen = false
         sheet = .snap
     }
 
     func presentCheckList() {
+        cancelManualEntryHandoff()
+        isAddMenuOpen = false
         sheet = .checkList
     }
 
@@ -167,13 +180,8 @@ final class AppRouter {
 
     /// Clears transient navigation and modal state when entering or leaving onboarding.
     func resetForOnboarding() {
-        cancelManualEntryHandoff()
-        deferredRoute = nil
-        sheet = nil
-        todayDestination = nil
+        clearForWriteBlock()
         selectedTab = .today
-        isTouring = false
-        isAddMenuOpen = false
     }
 
     /// What Today has pushed, if anything. Settings hides the tab bar.

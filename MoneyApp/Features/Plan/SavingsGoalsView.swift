@@ -87,7 +87,7 @@ struct SavingsGoalsView: View {
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
                     .accessibilityElement(children: .combine)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.pressableAction)
                 .disabled(store.sharing.isActive || store.isWriteBlocked)
                 if let balance = row.balance {
                     Button("Add to savings") { editor = .move(goal, withdrawing: false) }

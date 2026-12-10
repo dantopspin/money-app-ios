@@ -30,7 +30,7 @@ struct CycleSummaryCard: View {
                         .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.pressableAction)
                 .accessibilityLabel(Text("Hide"))
             }
 

@@ -39,8 +39,8 @@ struct TodayView: View {
             Text("Did your pay arrive?")
                 .font(.rowValue)
                 .accessibilityAddTraits(.isHeader)
-            Text(maskBalances ? "••••••" : amount.formatted())
-                .accessibilityLabel(maskBalances ? Text("Hidden") : Text(amount.formatted()))
+            Text(maskBalances ? "••••••" : amount.formatted(locale: locale))
+                .accessibilityLabel(maskBalances ? Text("Hidden") : Text(amount.formatted(locale: locale)))
                 .font(.questionTitle)
                 .layoutPriority(1)
                 .fixedSize(horizontal: false, vertical: true)
@@ -64,7 +64,7 @@ struct TodayView: View {
                         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                         .background(Palette.lavender, in: .capsule)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.pressableAction)
             } else {
                 Text("Add income manually to a card in the right currency.")
                     .font(.rowDetail)
@@ -115,7 +115,7 @@ struct TodayView: View {
                                 .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
                                 .contentShape(.rect)
                             }
-                            .buttonStyle(.pressable)
+                            .buttonStyle(.pressableAction)
                             .accessibilityLabel(maskBalances ? Text("Show Today's amounts") : Text("Hide Today's amounts"))
                             .accessibilityValue(maskBalances ? Text("Hidden") : Text("Visible"))
                         }

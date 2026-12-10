@@ -71,7 +71,7 @@ struct SettingsView: View {
                                 .frame(minHeight: Metrics.minTapTarget)
                                 .contentShape(.rect)
                         }
-                        .buttonStyle(.pressable)
+                        .buttonStyle(.pressableAction)
                         .textCase(nil)
                         .accessibilityLabel(Text(ProFeature.additionalCards.allows(isPro: purchases.isPro, cardCount: store.cards.count) ? "New card" : "New card · Pro"))
                     }
@@ -115,6 +115,7 @@ struct SettingsView: View {
                                 Text(maskBalances ? "••••••" : store.balance(of: card).formatted(locale: locale))
                                     .font(.rowDetail)
                                     .foregroundStyle(Palette.iron)
+                                    .accessibilityLabel(maskBalances ? Text("Hidden") : Text(store.balance(of: card).formatted(locale: locale)))
                             }
                             Spacer()
                             Button("Restore") {
@@ -122,6 +123,7 @@ struct SettingsView: View {
                             }
                             .buttonStyle(.bordered)
                             .frame(minHeight: Metrics.minTapTarget)
+                            .accessibilityLabel(Text("Restore \(card.name)"))
                         }
                     }
                 } header: {
@@ -181,7 +183,7 @@ struct SettingsView: View {
                         showsChevron: true
                     )
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.pressableAction)
                 SettingsValueRow(icon: "banknote", title: "This cycle", value: maskBalances ? "••••••" : store.plan.limit.formatted(locale: locale))
                 NavigationLink {
                     CategoriesSettingsView()

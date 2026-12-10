@@ -32,7 +32,7 @@ struct CatchApplePayCard: View {
                     .foregroundStyle(Palette.onObsidianFill)
                     .background(Palette.onObsidian, in: .capsule)
             }
-            .buttonStyle(.pressable)
+            .buttonStyle(.pressableAction)
         }
         .padding(18)
         .foregroundStyle(Palette.onObsidian)
@@ -63,7 +63,7 @@ struct ShortcutsSetupGuide: View {
                         .foregroundStyle(Palette.violetText)
                         .background(Palette.lavender, in: .capsule)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.pressableAction)
             }
             Section {
                 step("1", "Open Automation in Shortcuts and tap +.")

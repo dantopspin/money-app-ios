@@ -115,9 +115,7 @@ struct RootView: View {
         }
         .onChange(of: store.isWriteBlocked, initial: true) { _, blocked in
             if blocked {
-                router.cancelManualEntryHandoff()
-                router.sheet = nil
-                router.todayDestination = nil
+                router.clearForWriteBlock()
                 store.sharedWelcome = nil
             } else {
                 retryFeedback = nil

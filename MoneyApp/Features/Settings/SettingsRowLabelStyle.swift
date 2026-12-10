@@ -47,6 +47,7 @@ struct SettingsValueRow: View {
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                     .minimumScaleFactor(0.8)
                     .layoutPriority(1)
+                    .accessibilityLabel(value == "••••••" ? Text("Hidden") : Text(value))
                 if dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 if showsChevron {
                 Image.app("chevron.right")
