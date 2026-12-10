@@ -177,7 +177,7 @@ final class SpeechCapture {
                 }
                 Task { @MainActor in
                     guard let self, self.sessionID == id else { return }
-                    self.stop()
+                    self.cancel()
                 }
             }
         }

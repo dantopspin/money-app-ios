@@ -3,6 +3,30 @@ import WidgetKit
 
 extension MoneyStore {
     var widgetSnapshot: WidgetSnapshot {
+        let isPrivacyRedacted = UserDefaults.standard.bool(forKey: AppLock.storageKey)
+            || UserDefaults.standard.bool(forKey: "today.maskBalances")
+        if isPrivacyRedacted {
+            return WidgetSnapshot(
+                day: startOfToday,
+                currencyCode: currencyCode,
+                fractionDigits: CurrencyInfo.fractionDigits(for: currencyCode),
+                dailyAmount: 0,
+                remainingToday: 0,
+                tomorrowAmount: nil,
+                tomorrowRemainingPool: nil,
+                daysUntilPayday: 0,
+                nextBillName: nil,
+                nextBillAmount: nil,
+                nextBillDue: nil,
+                cycleEnd: plan.end,
+                isEstimate: false,
+                hasPlan: !activeCards.isEmpty,
+                goals: [],
+                upcomingSubscriptions: [],
+                quickAddPresets: [],
+                isBiometricLockEnabled: true
+            )
+        }
         let today = allowance
         let tomorrowStart = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday
         let tomorrow: Int? = tomorrowStart < plan.end
@@ -119,14 +143,15 @@ extension MoneyStore {
                 try? PendingWidgetQuickAdd.remove(id: item.id, in: directory)
                 continue
             }
-            // Validate live preset identity and positive amount.
+            // Validate live preset identity, exact payload, and positive amount.
             guard item.amountMinorUnits > 0,
                   let livePreset = favoritePayments.first(where: { $0.id == item.presetID }),
-                  livePreset.amount.currencyCode == item.currencyCode else {
-                // Retain unresolvable/stale entries only if write-blocked; drop permanently deleted presets so they don't loop forever.
-                if !favoritePayments.contains(where: { $0.id == item.presetID }) {
-                    try? PendingWidgetQuickAdd.remove(id: item.id, in: directory)
-                }
+                  livePreset.amount.currencyCode == item.currencyCode,
+                  livePreset.amount.minorUnits == item.amountMinorUnits,
+                  livePreset.category.rawValue == item.categoryRaw,
+                  (livePreset.note.isEmpty ? categoryName(livePreset.category) : livePreset.note) == item.title,
+                  categories(isIncome: false).contains(livePreset.category) else {
+                // Never substitute edited preset data or silently discard an unresolved request.
                 continue
             }
             let targetCard = defaultCard.flatMap { $0.currencyCode == livePreset.amount.currencyCode ? $0 : nil }
@@ -147,10 +172,12 @@ extension MoneyStore {
 
             let priorPayments = payments
             let priorPlan = plan
+            let priorBills = bills
             let valued = withPlanAmount(validated)
             payments.append(valued)
             if valued.date < plan.start {
                 refreshOpeningCash()
+                clampSetAsideToAvailable()
             }
 
             if writer == nil {
@@ -166,6 +193,7 @@ extension MoneyStore {
                     // Roll back in-memory ledger and retain the queue file intact for retry.
                     payments = priorPayments
                     plan = priorPlan
+                    bills = priorBills
                 }
             }
         }

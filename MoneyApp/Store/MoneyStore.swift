@@ -328,6 +328,8 @@ final class MoneyStore {
         // Never clear authentication on failure.
         if let appLock { appLock.resetAfterErase() }
         else if writer === SnapshotWriter.shared { AppLock.shared.resetAfterErase() }
+        PaymentsCSVFile.cleanupTemporaryExports()
+        LocalBackupService.cleanupTemporaryBackups()
         Task { await personalSync.handleDeleteAll(clearCloud: false) }
         if writer != nil {
             if resetOnboarding {
@@ -454,7 +456,6 @@ final class MoneyStore {
             plan = priorPlan
             bills = priorBills
             goalMoveProblem = .disk
-            persist(syncShared: false)
             return false
         }
     }
@@ -480,12 +481,15 @@ final class MoneyStore {
 
     private func persistGoals(rollback: [SavingsGoal]) -> Bool {
         guard writer != nil else { return true }
+        let priorPlan = plan
+        let priorBills = bills
         do {
             try commitDurably()
             return true
         } catch {
             savingsGoals = rollback
-            persist(syncShared: false)
+            plan = priorPlan
+            bills = priorBills
             return false
         }
     }
@@ -551,6 +555,59 @@ final class MoneyStore {
         }
         if scheduleSharing, PersonalSyncService.isFeatureEnabled, personalSync.isEnabled {
             personalSync.scheduleSync(store: self)
+        }
+    }
+
+    /// Atomically restores a validated local backup (snapshot + attachments).
+    /// Stages attachments first, commits the ledger durably, and rolls back both
+    /// memory and newly staged attachment files if disk persistence fails.
+    func restoreFromBackup(
+        _ preview: LocalBackupPreview,
+        attachmentFolder: URL = AttachmentStore.directory
+    ) throws {
+        guard !isWriteBlocked else { throw LocalBackupError.writeBlocked }
+        guard !sharing.isActive else { throw LocalBackupError.activeSharedPlan }
+
+        let prior = snapshot
+        let existingFilenames: Set<String> = {
+            let urls = (try? FileManager.default.contentsOfDirectory(at: attachmentFolder, includingPropertiesForKeys: nil)) ?? []
+            return Set(urls.map(\.lastPathComponent))
+        }()
+        var overwrittenOriginals: [String: Data] = [:]
+        var newlyWritten: [String] = []
+
+        do {
+            for entry in preview.attachments {
+                if existingFilenames.contains(entry.filename),
+                   let originalData = AttachmentStore.loadData(filename: entry.filename, in: attachmentFolder) {
+                    overwrittenOriginals[entry.filename] = originalData
+                } else {
+                    newlyWritten.append(entry.filename)
+                }
+                try AttachmentStore.saveRawSyncedData(entry.data, filename: entry.filename, in: attachmentFolder)
+            }
+
+            apply(preview.snapshot)
+            syncDerivedLimit()
+            if writer != nil {
+                try commitDurably()
+            } else {
+                publishWidgetSnapshot()
+            }
+
+            let referenced = Set(payments.compactMap(\.attachmentFilename))
+            AttachmentStore.pruneOrphans(keeping: referenced, in: attachmentFolder)
+        } catch {
+            // Roll back in-memory ledger and any attachment mutations on failure.
+            apply(prior)
+            syncDerivedLimit()
+            for filename in newlyWritten {
+                AttachmentStore.delete(filename: filename, in: attachmentFolder)
+            }
+            for (filename, originalData) in overwrittenOriginals {
+                try? AttachmentStore.saveRawSyncedData(originalData, filename: filename, in: attachmentFolder)
+            }
+            throw error
         }
     }
 
@@ -649,6 +706,7 @@ final class MoneyStore {
         payments.append(contentsOf: additions)
         if additions.contains(where: { $0.date < plan.start }) {
             refreshOpeningCash()
+            clampSetAsideToAvailable()
         }
         guard writer != nil else { persist(); return }
         do {
@@ -659,7 +717,6 @@ final class MoneyStore {
             payments = prior.payments
             bills = prior.bills
             plan = prior.plan
-            persist()
             throw error
         }
     }
@@ -673,7 +730,6 @@ final class MoneyStore {
         } catch {
             bills = prior
             plan = priorPlan
-            persist(syncShared: false)
             return false
         }
     }
@@ -918,12 +974,15 @@ extension MoneyStore {
 
     private func commitFavorites(previous: [FavoritePayment]) -> Bool {
         guard writer != nil else { persist(syncShared: false); return true }
+        let priorPlan = plan
+        let priorBills = bills
         do {
             try commitDurably()
             return true
         } catch {
             favoritePayments = previous
-            persist(syncShared: false)
+            plan = priorPlan
+            bills = priorBills
             return false
         }
     }

@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsCardTile: View {
     let card: Card
     let balance: Money
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.locale) private var locale
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -17,8 +18,14 @@ struct SettingsCardTile: View {
                 .font(.caption)
                 .lineLimit(1)
             Spacer(minLength: 0)
-            BalanceTypography.text(balance, locale: locale, primary: card.tint.foreground,
-                                   secondary: card.tint.secondaryForeground, increasedContrast: contrast == .increased)
+            Group {
+                if maskBalances {
+                    Text("••••••")
+                } else {
+                    BalanceTypography.text(balance, locale: locale, primary: card.tint.foreground,
+                                           secondary: card.tint.secondaryForeground, increasedContrast: contrast == .increased)
+                }
+            }
                 .font(.rowValue)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
@@ -30,7 +37,7 @@ struct SettingsCardTile: View {
         .modifier(CardSurfaceStyle(tint: card.tint, radius: Metrics.tileRadius))
         .contentShape(tileShape)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(card.name), balance \(balance.formatted(locale: locale))"))
+        .accessibilityLabel(maskBalances ? Text("\(card.name), \(String(localized: "Hidden"))") : Text("\(card.name), balance \(balance.formatted(locale: locale))"))
         .accessibilityHint(Text("Edit card"))
     }
 }

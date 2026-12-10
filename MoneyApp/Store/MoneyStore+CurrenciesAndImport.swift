@@ -120,9 +120,12 @@ extension MoneyStore {
         if repairPayments {
             payments = payments.map { $0.isConversionPending(planCurrency: currencyCode) ? withPlanAmount($0) : $0 }
         }
-        let refreshCash = cards.contains { $0.isSpendable && $0.currencyCode != currencyCode }
+        let refreshCash = cards.contains { $0.isActive && $0.isSpendable && $0.currencyCode != currencyCode }
             && !(sharing.isActive && !sharing.isOwner)
-        if refreshCash { refreshOpeningCash() }
+        if refreshCash {
+            refreshOpeningCash()
+            clampSetAsideToAvailable()
+        }
         if repairPayments || repairedBills || refreshCash { persist() }
         return true
     }
@@ -136,7 +139,8 @@ extension MoneyStore {
         // Rows are read in the card's own currency: a statement from a dollar card
         // holds dollars, whatever the plan is in. Stamping the plan's currency on
         // them corrupts the card's balance and misreads the decimals.
-        guard !isWriteBlocked, let code = card(id: cardID)?.currencyCode else { post(.paymentNeedsMatchingCard); return 0 }
+        guard !isWriteBlocked, let targetCard = card(id: cardID), targetCard.isActive else { post(.paymentNeedsMatchingCard); return 0 }
+        let code = targetCard.currencyCode
         var added = 0
         // A file that names its own currency is read in that currency, so a row
         // in another one can't go on this card without mixing two currencies
@@ -145,10 +149,12 @@ extension MoneyStore {
         for row in newImportRows(rows, currencyCode: code, cardID: cardID) {
             let money = Money(minorUnits: row.minorUnits, currencyCode: code)
             let kind: Payment.Kind = row.isMoneyIn ? .moneyIn : .moneyOut
+            let ruleCategory = MerchantRule.match(note: row.note, kind: kind, rules: merchantRules)
+            let candidateCategory = ruleCategory ?? row.category
             additions.append(withPlanAmount(Payment(
                 kind: kind,
                 amount: money,
-                category: categories(isIncome: kind == .moneyIn).contains(row.category) ? row.category : (kind == .moneyIn ? .income : .other),
+                category: categories(isIncome: kind == .moneyIn).contains(candidateCategory) ? candidateCategory : (kind == .moneyIn ? .income : .other),
                 cardID: cardID,
                 note: row.note,
                 date: row.date

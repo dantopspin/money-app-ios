@@ -178,20 +178,25 @@ enum Reminders {
         !store.cards.isEmpty
     }
 
+    static func isPrivacyRedacted(defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: AppLock.storageKey) || defaults.bool(forKey: "today.maskBalances")
+    }
+
     /// Everything that should be pending for what the store holds now.
     static func buildRequests(for store: MoneyStore, defaults: UserDefaults = .standard) -> [UNNotificationRequest] {
+        let redacted = isPrivacyRedacted(defaults: defaults)
         var requests: [UNNotificationRequest] = []
         if defaults.object(forKey: billsKey) as? Bool ?? true {
-            requests += billRequests(for: store)
+            requests += billRequests(for: store, redacted: redacted)
         }
-        if defaults.object(forKey: morningKey) as? Bool ?? true, let morning = morningRequest(for: store) {
+        if defaults.object(forKey: morningKey) as? Bool ?? true, let morning = morningRequest(for: store, redacted: redacted) {
             requests.append(morning)
         }
         return requests
     }
 
     /// "Rent is due tomorrow. £550 is already counted in your daily number."
-    static func billRequests(for store: MoneyStore) -> [UNNotificationRequest] {
+    static func billRequests(for store: MoneyStore, redacted: Bool = isPrivacyRedacted()) -> [UNNotificationRequest] {
         let unpaid = store.bills
             .filter { !$0.isPaid && $0.dueDate >= store.startOfToday }
             .sorted { $0.dueDate < $1.dueDate }
@@ -202,9 +207,14 @@ enum Reminders {
             else { return nil }
 
             let content = UNMutableNotificationContent()
-            content.title = String(localized: "\(bill.name) is due tomorrow")
-            let amount = bill.amount.formatted()
-            content.body = String(localized: "\(amount) is due tomorrow.")
+            if redacted {
+                content.title = String(localized: "Bill due tomorrow")
+                content.body = String(localized: "Open Koppi to review your upcoming bill.")
+            } else {
+                content.title = String(localized: "\(bill.name) is due tomorrow")
+                let amount = bill.amount.formatted()
+                content.body = String(localized: "\(amount) is due tomorrow.")
+            }
             content.sound = .default
             content.threadIdentifier = "bills"
             content.interruptionLevel = .active
@@ -216,7 +226,7 @@ enum Reminders {
     }
 
     /// "Good morning. You can spend £53 today." Quiet: no sound, doesn't light the screen.
-    static func morningRequest(for store: MoneyStore) -> UNNotificationRequest? {
+    static func morningRequest(for store: MoneyStore, redacted: Bool = isPrivacyRedacted()) -> UNNotificationRequest? {
         let calendar = store.calendar
         guard let todayAtEight = calendar.date(bySettingHour: morningHour, minute: 0, second: 0, of: store.now) else { return nil }
 
@@ -226,19 +236,34 @@ enum Reminders {
             fireDate = todayAtEight
             amount = store.allowance.remainingToday
         } else {
-            guard let tomorrowAtEight = calendar.date(byAdding: .day, value: 1, to: todayAtEight),
-                  let tomorrow = store.widgetSnapshot.tomorrowAmount
-            else { return nil }
+            guard let tomorrowAtEight = calendar.date(byAdding: .day, value: 1, to: todayAtEight) else { return nil }
+            let tomorrowStart = calendar.date(byAdding: .day, value: 1, to: store.startOfToday) ?? store.startOfToday
+            guard tomorrowStart < store.plan.end else { return nil }
             fireDate = tomorrowAtEight
-            amount = tomorrow
+            if redacted {
+                amount = 0
+            } else {
+                amount = AllowanceCalculator.compute(
+                    plan: store.plan,
+                    payments: store.payments,
+                    bills: store.bills,
+                    now: tomorrowStart,
+                    calendar: calendar,
+                    rates: store.rates
+                ).dailyAmount
+            }
         }
 
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Good morning")
-        let formatted = Money(minorUnits: amount, currencyCode: store.currencyCode).formatted()
-        content.body = amount > 0
-            ? String(localized: "You can spend \(formatted) today.")
-            : String(localized: "Nothing left to spend today. Tomorrow's number is in the app.")
+        if redacted {
+            content.body = String(localized: "Open Koppi to check today's allowance.")
+        } else {
+            let formatted = Money(minorUnits: amount, currencyCode: store.currencyCode).formatted()
+            content.body = amount > 0
+                ? String(localized: "You can spend \(formatted) today.")
+                : String(localized: "Nothing left to spend today. Tomorrow's number is in the app.")
+        }
         content.threadIdentifier = "daily"
         content.interruptionLevel = .passive
         content.relevanceScore = 0.3

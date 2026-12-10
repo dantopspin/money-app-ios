@@ -80,6 +80,7 @@ extension MoneyStore {
         }
         if payment.date < plan.start || (old.map { $0.date < plan.start } ?? false) {
             refreshOpeningCash()
+            clampSetAsideToAvailable()
         }
         saveProblem = nil
         persist()
@@ -210,6 +211,7 @@ extension MoneyStore {
         }
         if payment.date < plan.start {
             refreshOpeningCash()
+            clampSetAsideToAvailable()
         }
         if offersUndo {
             offerUndo(.deleted(payment, billPaidOn: billPaidOn, place: place))
@@ -236,7 +238,7 @@ extension MoneyStore {
 
     /// Reverses the last save or delete: from the tab bar's Undo, or a shake.
     func undoLastChange() {
-        guard let change = lastChange else { return }
+        guard !isWriteBlocked, let change = lastChange else { return }
         clearUndo()
         switch change {
         case .saved(let payment), .quickLogged(let payment):
@@ -303,15 +305,16 @@ extension MoneyStore {
     /// "Save all": payments said out loud. Repeating ones also become bills,
     /// next due one period from now.
     @discardableResult
-    func saveSpoken(_ items: [SpokenPayment], cardID: Card.ID) -> Bool {
+    func saveSpoken(_ items: [SpokenPayment], cardID: Card.ID, persistImmediately: Bool = true) -> Bool {
         refreshTransactionClock()
         // Said out loud, an amount is in the currency of the card it goes on.
-        guard !isWriteBlocked, let code = card(id: cardID)?.currencyCode, !items.isEmpty,
+        guard !isWriteBlocked, let targetCard = card(id: cardID), targetCard.isActive, !items.isEmpty,
               items.allSatisfy({ $0.minorUnits > 0 && $0.kind != .move }),
               items.allSatisfy({ item in
-                  item.repeats == nil || item.kind != .moneyOut || toPlanCurrency(Money(minorUnits: item.minorUnits, currencyCode: code)) != nil
+                  item.repeats == nil || item.kind != .moneyOut || toPlanCurrency(Money(minorUnits: item.minorUnits, currencyCode: targetCard.currencyCode)) != nil
               })
         else { post(.paymentNeedsMatchingCard); return false }
+        let code = targetCard.currencyCode
         for item in items {
             let amount = Money(minorUnits: item.minorUnits, currencyCode: code)
             payments.append(withPlanAmount(Payment(kind: item.kind, amount: amount, category: item.category, cardID: cardID, note: item.note, date: now)))
@@ -321,7 +324,7 @@ extension MoneyStore {
                 bills.append(bill)
             }
         }
-        persist()
+        if persistImmediately { persist() }
         return true
     }
 
@@ -331,7 +334,13 @@ extension MoneyStore {
 
     /// Siri / Shortcuts: a payment caught from Apple Pay or a bank alert waits in the Check list.
     @discardableResult
-    func catchPayment(amount: Money, merchant: String, source: CheckItem.Source = .applePay, cardLastFour: String? = nil) -> Bool {
+    func catchPayment(
+        amount: Money,
+        merchant: String,
+        source: CheckItem.Source = .applePay,
+        cardLastFour: String? = nil,
+        persistImmediately: Bool = true
+    ) -> Bool {
         refreshTransactionClock()
         guard !isWriteBlocked, amount.minorUnits > 0 else { return false }
         let matchingCurrencyCards = activeCards.filter { $0.currencyCode == amount.currencyCode }
@@ -373,7 +382,8 @@ extension MoneyStore {
             $0.merchant.caseInsensitiveCompare(merchant) == .orderedSame &&
             abs(now.timeIntervalSince($0.date)) <= dedupWindow
         }) { return true }
-        let category = SpokenPaymentParser.guessCategory(for: merchant.lowercased())
+        let category = MerchantRule.match(note: merchant, kind: .moneyOut, rules: merchantRules)
+            ?? SpokenPaymentParser.guessCategory(for: merchant.lowercased())
         let duplicate = checkItems.contains {
             $0.amount == amount && ($0.merchant.caseInsensitiveCompare(merchant) == .orderedSame || source == .bankAlert || $0.source == .bankAlert)
                 && calendar.isDate($0.date, inSameDayAs: now)
@@ -391,7 +401,7 @@ extension MoneyStore {
             isMaybeDuplicate: duplicate,
             needsCardSelection: needsCardSelection ? true : nil
         ))
-        persist()
+        if persistImmediately { persist() }
         return true
     }
 
@@ -501,14 +511,21 @@ extension MoneyStore {
         guard !isWriteBlocked else { return }
         let items = checkItems.filter { $0.source != .bankAlert && !$0.isMaybeDuplicate }
         var confirmed = Set<UUID>()
+        var touchedPreCycle = false
         for item in items {
-            guard let payment = validatedPayment(item.asPayment) else { continue }
+            guard let payment = validatedPayment(item.asPayment),
+                  card(id: payment.cardID)?.isActive == true else { continue }
             if !payments.contains(where: { $0.id == payment.id }) {
                 payments.append(withPlanAmount(payment))
+                if payment.date < plan.start { touchedPreCycle = true }
             }
             confirmed.insert(item.id)
         }
         checkItems.removeAll { confirmed.contains($0.id) }
+        if touchedPreCycle {
+            refreshOpeningCash()
+            clampSetAsideToAvailable()
+        }
         if !confirmed.isEmpty { persist() }
     }
 

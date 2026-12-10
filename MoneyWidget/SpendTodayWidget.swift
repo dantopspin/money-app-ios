@@ -25,12 +25,16 @@ struct SpendTodayWidgetView: View {
         if entry.isCycleOver {
             unavailable(symbol: "arrow.clockwise.circle", short: "New cycle · Open Koppi", detail: "Payday's been. Open the app for your new number.")
         } else if let snapshot = entry.snapshot {
-            switch family {
-            case .systemMedium: MediumView(snapshot: snapshot)
-            case .accessoryCircular: CircularView(snapshot: snapshot)
-            case .accessoryRectangular: RectangularView(snapshot: snapshot)
-            case .accessoryInline: Text(inlineText(snapshot)).privacySensitive()
-            default: SmallView(snapshot: snapshot)
+            if snapshot.isBiometricLockEnabled == true {
+                unavailable(symbol: "lock.fill", short: "Koppi locked", detail: "Open Koppi to view your numbers")
+            } else {
+                switch family {
+                case .systemMedium: MediumView(snapshot: snapshot)
+                case .accessoryCircular: CircularView(snapshot: snapshot)
+                case .accessoryRectangular: RectangularView(snapshot: snapshot)
+                case .accessoryInline: Text(inlineText(snapshot)).privacySensitive()
+                default: SmallView(snapshot: snapshot)
+                }
             }
         } else {
             unavailable(symbol: "circle.dashed", short: "Set up Koppi", detail: "Open the app to set up your plan")

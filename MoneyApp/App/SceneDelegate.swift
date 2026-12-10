@@ -57,7 +57,10 @@ final class LockLifecycle {
     }
 
     func cover(_ scene: UIWindowScene) {
-        guard AppLock.shared.isEnabled || AppLock.shared.isBusy else { return }
+        let shouldCover = AppLock.shared.isEnabled
+            || AppLock.shared.isBusy
+            || UserDefaults.standard.bool(forKey: "today.maskBalances")
+        guard shouldCover else { return }
         epoch &+= 1
         layoutEpoch = nil
         stopWaiting()

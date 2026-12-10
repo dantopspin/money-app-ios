@@ -41,8 +41,12 @@ struct TodayCardStack<Hero: View>: View {
     @State private var heroHits = 0
     /// The pile's size, for where a finger is on it.
     @State private var pileSize: CGSize = .zero
-    /// +1 each time the pile is picked up, for its haptic.
-    @State private var lifts = 0
+    /// Interactive downward drag distance on the raised card (drives continuous 0...1 dismiss progress).
+    @State private var dismissDragY: CGFloat = 0
+    /// Continuous 3D Y-axis spin angle (degrees) for the raised individual card.
+    @State private var flipAngle: Double = 0
+    @State private var flipBaseAngle: Double = 0
+    @State private var activeGestureAxis: CardStackPhysics.GestureAxis?
     @Environment(\.deviceTilt) private var tilt
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
@@ -147,10 +151,13 @@ struct TodayCardStack<Hero: View>: View {
                         .layoutValue(key: StackDeckTop.self, value: heroTop)
                 }
                 if let raised {
+                    let reveal = CardStackPhysics.panelReveal(progress: raiseProgress)
                     RaisedCardPayments(filter: raised, isMasked: isMasked)
                         .layoutValue(key: StackDeckPanel.self, value: true)
                         .zIndex(75)
                         .accessibilitySortPriority(75)
+                        .opacity(Double(reveal))
+                        .offset(y: reduceMotion ? 0 : (1 - reveal) * -18)
                         .transition(reduceMotion ? .opacity : .offset(y: -18).combined(with: .opacity))
                 }
             }
@@ -160,8 +167,8 @@ struct TodayCardStack<Hero: View>: View {
             // Hold on the pile to pick it up, then move: it leans toward the finger,
             // and the sheen and shadow follow. Taps and swipes work as before.
             .onGeometryChange(for: CGSize.self) { $0.size } action: { pileSize = $0 }
-            .gesture(TouchLean(isEnabled: tilt != nil && !reduceMotion && raised == nil && !stretch.isInteracting) {
-                lifts += 1
+            .gesture(TouchLean(isEnabled: tilt != nil && !reduceMotion && raised == nil && !stretch.isInteracting && !UIAccessibility.isVoiceOverRunning) {
+                // Touch-down on `.cardPressable` already emits the single light haptic.
             } onChange: { location in
                 guard let tilt else { return }
                 if let location {
@@ -170,10 +177,17 @@ struct TodayCardStack<Hero: View>: View {
                     withAnimation(.appCard) { tilt.release() }
                 }
             })
-            // One light tick as the stack lifts: tilting has started.
-            .haptic(.impact(weight: .light), trigger: lifts)
         }
         .onAppear { assembleIfArriving() }
+        .onChange(of: raised) { _, _ in
+            dismissDragY = 0
+            flipAngle = 0
+            flipBaseAngle = 0
+            activeGestureAxis = nil
+            if UIAccessibility.isVoiceOverRunning {
+                UIAccessibility.post(notification: .layoutChanged, argument: nil)
+            }
+        }
         .onChange(of: impact?.id) { _, id in
             guard id != nil, let impact else { return }
             hits[.card(impact.cardID), default: 0] += 1
@@ -181,79 +195,194 @@ struct TodayCardStack<Hero: View>: View {
         }
     }
 
+    private var raiseProgress: CGFloat {
+        guard raised != nil else { return 0 }
+        return CardStackPhysics.dismissProgress(dragY: dismissDragY)
+    }
+
     private var header: some View {
-        HStack {
-            ZStack(alignment: .leading) {
-                Text(raisedName ?? String(localized: "Cards"))
-                    .font(.sectionTitle)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .id(raised)
-                    .transition(.opacity)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                headerTitle
+                Spacer(minLength: 8)
+                headerControls
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .clipped()
-            .animation(reduceMotion ? nil : .appSmooth, value: raised)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(raisedName ?? String(localized: "Cards")))
-            .accessibilityAddTraits(.isHeader)
-            Spacer()
-            if let raised, raised != .all {
-                Button { onEdit(raised) } label: {
-                    Label { Text("Edit") } icon: { Image.app("pencil") }
-                        .font(.rowDetail)
-                        .foregroundStyle(Palette.violetText)
-                        .frame(minHeight: Metrics.minTapTarget)
+            VStack(alignment: .leading, spacing: 8) {
+                headerTitle
+                HStack(spacing: 12) {
+                    headerControls
                 }
-                .buttonStyle(.pressable)
             }
-            Button {
-                if raised == nil { onNewCard() } else { select(nil) }
-            } label: {
-                Group {
-                    if raised == nil {
-                        Label { Text(canAddCard ? "Card" : "Card · Pro") } icon: { Image.app(canAddCard ? "plus" : "lock") }
-                            .transition(.opacity)
-                    } else {
-                        Text("Done")
-                            .transition(.opacity)
-                    }
-                }
-                .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
-                .foregroundStyle(Palette.violetText)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 34)
-                .background(Palette.lavender, in: .capsule)
-                .frame(minHeight: Metrics.minTapTarget)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.pressable)
-            .matchedTransitionSource(id: ZoomSource.card("new"), in: zoom)
-            .accessibilityLabel(raised == nil ? Text(canAddCard ? "New card" : "New card · Pro") : Text("Done"))
         }
     }
 
-    private func cardButton(_ card: CardSummary, index: Int, position: (top: CGFloat, scale: CGFloat, z: Double)) -> some View {
-        return Button {
-            select(raised == card.id ? nil : card.id)
+    private var headerTitle: some View {
+        ZStack(alignment: .leading) {
+            Text(raisedName ?? String(localized: "Cards"))
+                .font(.sectionTitle)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .id(raised)
+                .transition(.opacity)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .clipped()
+        .animation(reduceMotion ? nil : .appSmooth, value: raised)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(raisedName ?? String(localized: "Cards")))
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder
+    private var headerControls: some View {
+        if let raised, raised != .all {
+            Button {
+                toggleFlip()
+            } label: {
+                Image.app("arrow.triangle.2.circlepath")
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.violetText)
+                    .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel(Text(CardStackPhysics.isBackFace(angle: flipAngle) ? "Show card front" : "Show card details"))
+
+            Button { onEdit(raised) } label: {
+                Label { Text("Edit") } icon: { Image.app("pencil") }
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.violetText)
+                    .frame(minHeight: Metrics.minTapTarget)
+            }
+            .buttonStyle(.pressable)
+        }
+        Button {
+            if raised == nil { onNewCard() } else { select(nil) }
         } label: {
-            StackCardFace(
-                card: card,
-                height: cardHeight,
-                peek: peek,
-                isExpanded: raised == card.id,
-                showsFullFace: raised == card.id || (card.id == .all && aggregateHasFace),
-                flow: cycleFlow(for: card),
-                isMasked: isMasked,
-                aggregateKeepsFace: aggregateHasFace,
-                widthScale: position.scale,
-                allowsLiveShadow: raised == nil
+            Group {
+                if raised == nil {
+                    Label { Text(canAddCard ? "Card" : "Card · Pro") } icon: { Image.app(canAddCard ? "plus" : "lock") }
+                        .transition(.opacity)
+                } else {
+                    Text("Done")
+                        .transition(.opacity)
+                }
+            }
+            .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+            .foregroundStyle(Palette.violetText)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 34)
+            .background(Palette.lavender, in: .capsule)
+            .frame(minHeight: Metrics.minTapTarget)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
+        .matchedTransitionSource(id: ZoomSource.card("new"), in: zoom)
+        .accessibilityLabel(raised == nil ? Text(canAddCard ? "New card" : "New card · Pro") : Text("Done"))
+    }
+
+    private func toggleFlip() {
+        let next = CardStackPhysics.isBackFace(angle: flipAngle) ? 0.0 : 180.0
+        withAnimation(reduceMotion ? .appSmooth : .appCard) {
+            flipAngle = next
+            flipBaseAngle = next
+        }
+    }
+
+    private func raisedCardGesture(canFlip: Bool) -> some Gesture {
+        DragGesture(minimumDistance: 12, coordinateSpace: .local)
+            .onChanged { value in
+                let dx = value.translation.width
+                let dy = value.translation.height
+                if activeGestureAxis == nil {
+                    activeGestureAxis = CardStackPhysics.gestureAxis(dx: dx, dy: dy)
+                }
+                switch activeGestureAxis {
+                case .vertical:
+                    dismissDragY = max(0, dy)
+                case .horizontal where canFlip && !reduceMotion:
+                    flipAngle = flipBaseAngle + Double(dx) * 0.85
+                default:
+                    break
+                }
+            }
+            .onEnded { value in
+                let axis = activeGestureAxis
+                activeGestureAxis = nil
+                switch axis {
+                case .vertical:
+                    if CardStackPhysics.shouldDismiss(dragY: value.translation.height, predictedEndY: value.predictedEndTranslation.height) {
+                        withAnimation(stackAnimation) {
+                            dismissDragY = 0
+                            raised = nil
+                        }
+                    } else {
+                        withAnimation(stackAnimation) {
+                            dismissDragY = 0
+                        }
+                    }
+                case .horizontal where canFlip && !reduceMotion:
+                    let snapped = CardStackPhysics.snappedFlipAngle(
+                        current: flipAngle,
+                        predictedEndWidth: value.predictedEndTranslation.width,
+                        baseAngle: flipBaseAngle
+                    )
+                    withAnimation(stackAnimation) {
+                        flipAngle = snapped
+                        flipBaseAngle = snapped
+                    }
+                default:
+                    if dismissDragY != 0 {
+                        withAnimation(stackAnimation) { dismissDragY = 0 }
+                    }
+                }
+            }
+    }
+
+    private func cardButton(_ card: CardSummary, index: Int, position: (top: CGFloat, scale: CGFloat, z: Double)) -> some View {
+        let isThisRaised = raised == card.id
+        let canFlip = isThisRaised && card.id != .all
+        let showingBack = canFlip && CardStackPhysics.isBackFace(angle: flipAngle)
+        return Button {
+            select(isThisRaised ? nil : card.id)
+        } label: {
+            ZStack {
+                if showingBack {
+                    StackCardBackFace(
+                        card: card,
+                        height: cardHeight,
+                        flow: cycleFlow(for: card),
+                        isMasked: isMasked
+                    )
+                    .rotation3DEffect(.degrees(reduceMotion ? 0 : 180), axis: (x: 0, y: 1, z: 0))
+                } else {
+                    StackCardFace(
+                        card: card,
+                        height: cardHeight,
+                        peek: peek,
+                        isExpanded: isThisRaised,
+                        showsFullFace: isThisRaised || (card.id == .all && aggregateHasFace),
+                        flow: cycleFlow(for: card),
+                        isMasked: isMasked,
+                        aggregateKeepsFace: aggregateHasFace,
+                        widthScale: position.scale,
+                        allowsLiveShadow: raised == nil
+                    )
+                }
+            }
+            .rotation3DEffect(
+                .degrees(canFlip && !reduceMotion ? flipAngle : 0),
+                axis: (x: 0, y: 1, z: 0),
+                perspective: 0.45
             )
+            .offset(y: isThisRaised ? dismissDragY * 0.45 : 0)
+            .scaleEffect(isThisRaised ? (1 - (1 - raiseProgress) * 0.03) : 1)
         }
         .buttonStyle(.cardPressable)
+        .simultaneousGesture(isThisRaised ? raisedCardGesture(canFlip: canFlip) : nil)
         .matchedTransitionSource(id: ZoomSource.card(editorID(of: card)), in: zoom)
-        // Leans with the phone; deeper cards lean less.
-        .modifier(CardTilt(depth: raised == card.id ? 0 : max(0, pileCount - 1 - index)))
+        // Leans with the phone; deeper cards lean less. Off while raised so 3D flip never stacks transforms.
+        .modifier(CardTilt(depth: isThisRaised ? 0 : max(0, pileCount - 1 - index)))
         // A payment from this card: it dips under the hit and springs back.
         .modifier(StackHit(trigger: hits[card.id, default: 0], kind: .dip, reduceMotion: reduceMotion))
         .overlay(alignment: .topTrailing) {
@@ -281,6 +410,9 @@ struct TodayCardStack<Hero: View>: View {
         .accessibilityValue(Text(accessibilityValue(for: card)))
         .accessibilityHint(raised == card.id ? Text("Puts the card back") : Text("Shows its payments"))
         .accessibilityAddTraits(raised == card.id ? .isSelected : [])
+        .accessibilityAction(named: Text("Edit card")) {
+            if card.id != .all { onEdit(card.id) }
+        }
     }
 
     /// In front at rest, read first by VoiceOver. While a card is raised it steps
@@ -296,8 +428,9 @@ struct TodayCardStack<Hero: View>: View {
             // Gives a little as a payment lands, then springs back.
             .modifier(StackHit(trigger: heroHits, kind: .give, reduceMotion: reduceMotion))
             // Keep the hero below the selected card and panel in both states.
-            // It fades in the same transaction and never crosses the raised deck.
-            .opacity(isAway ? 0 : 1)
+            // It fades smoothly along the unified progress curve and never crosses the raised deck.
+            .opacity(CardStackPhysics.heroOpacity(progress: raiseProgress))
+            .scaleEffect(reduceMotion ? 1 : (1 - raiseProgress * 0.03))
             .zIndex(60)
             .allowsHitTesting(!isAway)
             .accessibilityHidden(isAway)
@@ -652,7 +785,7 @@ struct StackCardFace: View {
                             }
                         }
                         .contentTransition(isMasked || reduceMotion || isAggregate ? .identity : .numericText(value: Double(card.balance.minorUnits)))
-                        .animation(.appSmooth, value: isMasked)
+                        .animation(reduceMotion ? nil : .appSmooth, value: isMasked)
                         .animation(reduceMotion ? nil : .appSmooth, value: card.balance.minorUnits)
                         .frame(width: width, height: showsFullFace ? balanceHeight : peek, alignment: .leading)
                         .scaleEffect(showsFullFace ? 1 : compactScale, anchor: .leading)
@@ -725,7 +858,6 @@ struct StackCardFace: View {
                     .accessibilityHidden(true)
             }
             .frame(width: geometry.size.width, height: height, alignment: .topLeading)
-            .animation(.appSmooth, value: isMasked)
         }
         .frame(height: height)
         // The fixed drawing canvas and visible clip share the selection transaction.
@@ -852,6 +984,127 @@ struct StackHit: ViewModifier {
                     withAnimation(.appCard) { amount = 0 }
                 }
             }
+    }
+}
+
+/// Pure continuous physics curves and gesture arbitration shared by `TodayCardStack`
+/// and its deterministic unit tests.
+enum CardStackPhysics {
+    enum GestureAxis: Equatable {
+        case horizontal
+        case vertical
+    }
+
+    static func gestureAxis(dx: CGFloat, dy: CGFloat) -> GestureAxis? {
+        if abs(dx) > 12 && abs(dx) > abs(dy) * 1.35 {
+            return .horizontal
+        }
+        if dy > 12 && dy > abs(dx) * 1.25 {
+            return .vertical
+        }
+        return nil
+    }
+
+    static func dismissProgress(dragY: CGFloat, travel: CGFloat = 220) -> CGFloat {
+        guard dragY.isFinite, travel > 0 else { return 1 }
+        return min(1, max(0, 1 - max(0, dragY) / travel))
+    }
+
+    static func shouldDismiss(dragY: CGFloat, predictedEndY: CGFloat) -> Bool {
+        predictedEndY > 90 || dismissProgress(dragY: dragY) < 0.62
+    }
+
+    static func panelReveal(progress: CGFloat) -> CGFloat {
+        min(1, max(0, (progress - 0.25) / 0.75))
+    }
+
+    static func heroOpacity(progress: CGFloat) -> Double {
+        max(0, 1 - Double(progress) * 1.4)
+    }
+
+    static func isBackFace(angle: Double) -> Bool {
+        let normalized = angle.truncatingRemainder(dividingBy: 360)
+        let positive = normalized < 0 ? normalized + 360 : normalized
+        return positive > 90 && positive < 270
+    }
+
+    static func snappedFlipAngle(current: Double, predictedEndWidth: CGFloat, baseAngle: Double) -> Double {
+        if predictedEndWidth > 120 {
+            return baseAngle + 180
+        }
+        if predictedEndWidth < -120 {
+            return baseAngle - 180
+        }
+        return (current / 180).rounded() * 180
+    }
+}
+
+/// The raised card's optional back face (reached by horizontal drag-to-spin or the flip button).
+private struct StackCardBackFace: View {
+    let card: CardSummary
+    let height: CGFloat
+    let flow: CardCycleFlow?
+    var isMasked = false
+    @Environment(\.locale) private var locale
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private var edge: Color {
+        card.tint == .bone ? card.tint.border : card.tint.foreground.opacity(contrast == .increased ? 0.18 : 0.09)
+    }
+
+    private var secondary: Color {
+        card.tint.secondaryForeground(increasedContrast: contrast == .increased)
+    }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+                .fill(card.tint.surfaceGradient(increasedContrast: contrast == .increased))
+                .modifier(CardElevation(compact: false))
+
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(card.name)
+                        .font(.rowTitle)
+                        .foregroundStyle(card.tint.foreground)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(card.balance.currencyCode)
+                        .font(.caption)
+                        .foregroundStyle(secondary)
+                }
+
+                if let lastFour = card.lastFour {
+                    Text("•••• •••• •••• \(lastFour)")
+                        .font(.rowValue)
+                        .monospacedDigit()
+                        .foregroundStyle(card.tint.foreground)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 4)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(card.isSpendable ? "Counts toward Today" : "Tracked separately")
+                        .font(.rowDetail)
+                        .foregroundStyle(secondary)
+                    if let flow {
+                        Text(flow.caption(currencyCode: card.balance.currencyCode, locale: locale, isSpendable: card.isSpendable, isMasked: isMasked))
+                            .font(.caption)
+                            .foregroundStyle(secondary)
+                            .lineLimit(2)
+                    }
+                }
+            }
+            .padding(Metrics.cardContentInset)
+
+            RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+                .strokeBorder(edge, lineWidth: card.tint == .bone ? 1 : 0.5)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .frame(height: height)
+        .contentShape(.rect(cornerRadius: Metrics.cardRadius))
     }
 }
 

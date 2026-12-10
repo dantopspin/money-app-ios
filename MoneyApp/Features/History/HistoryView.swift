@@ -284,11 +284,13 @@ struct HistoryView: View {
                     }
                 }
                 .sheet(item: $sheet) { current in
-                    switch current {
-                    case .importFile:
-                        ImportSheet()
-                    case .edit(let payment):
-                        AddPaymentSheet(editing: payment)
+                    FinanceRevealGate {
+                        switch current {
+                        case .importFile:
+                            ImportSheet()
+                        case .edit(let payment):
+                            AddPaymentSheet(editing: payment)
+                        }
                     }
                 }
                 .haptic(.impact(weight: .medium), trigger: deletedCount)

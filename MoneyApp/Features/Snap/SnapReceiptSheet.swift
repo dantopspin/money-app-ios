@@ -75,10 +75,10 @@ struct SnapReceiptSheet: View {
                     Text("Receipts are read on your iPhone. Nothing is uploaded.")
                 }
 
-                if store.cards.count > 1 {
+                if store.activeCards.count > 1 {
                     Section {
                         Picker("Pay with", selection: $cardID) {
-                            ForEach(store.cards) { card in
+                            ForEach(store.activeCards) { card in
                                 Text("\(card.name) · \(card.currencyCode)").tag(Optional(card.id))
                             }
                         }
@@ -340,7 +340,8 @@ struct SnapReceiptSheet: View {
                     date = receiptDate
                     hasSelectedDate = true
                 }
-                category = ReceiptParser.suggestedCategory(merchant: merchant)
+                category = MerchantRule.match(note: merchant, kind: .moneyOut, rules: store.merchantRules)
+                    ?? ReceiptParser.suggestedCategory(merchant: merchant)
             }
         } catch is ProAccessError {
             guard !Task.isCancelled, scanGeneration == token else { return }
