@@ -12,11 +12,14 @@ struct EditPlanSheet: View {
 
     @State private var payday: Date
     @State private var rhythm: PayRhythm
+    @State private var reserved: Decimal?
+    @State private var saveFailed = false
     @State private var stagedSpendable: [Card.ID: Bool] = [:]
 
     init(plan: SpendingPlan) {
         _payday = State(initialValue: plan.end)
         _rhythm = State(initialValue: plan.rhythm ?? .monthly)
+        _reserved = State(initialValue: Money(minorUnits: plan.setAside ?? 0, currencyCode: plan.currencyCode).decimalValue)
     }
 
     var body: some View {
@@ -59,6 +62,15 @@ struct EditPlanSheet: View {
                 }
 
                 Section {
+                    TextField("Put aside", value: $reserved, format: .number)
+                        .keyboardType(.decimalPad)
+                        .frame(minHeight: Metrics.minTapTarget)
+                        .accessibilityIdentifier("plan.edit.reserve")
+                } footer: {
+                    Text("Reserve money before payday. Changes apply only when you save.")
+                }
+
+                Section {
                     LabeledContent("This cycle") {
                         Text(previewCycleLimit.formatted(locale: locale))
                             .font(.medeo(17, relativeTo: .body))
@@ -72,6 +84,7 @@ struct EditPlanSheet: View {
                     }
                 }
             }
+            .alert("Couldn't save", isPresented: $saveFailed) { Button("OK", role: .cancel) {} }
             .navigationTitle("Your plan")
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
@@ -80,19 +93,20 @@ struct EditPlanSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmToolbarButton("Save") {
-                        guard !store.isWriteBlocked else { return }
-                        for index in store.cards.indices {
-                            if let staged = stagedSpendable[store.cards[index].id] {
-                                store.cards[index].isSpendable = staged
-                            }
-                        }
-                        store.updatePlan(payday: payday, rhythm: rhythm)
-                        dismiss()
+                        guard let amount = reservedMoney else { return }
+                        if store.commitPlanDraft(payday: payday, rhythm: rhythm, spendable: stagedSpendable, setAside: amount.minorUnits) {
+                            dismiss()
+                        } else { saveFailed = true }
                     }
-                    .disabled(store.isWriteBlocked)
+                    .disabled(store.isWriteBlocked || reservedMoney == nil)
                 }
             }
         }
+    }
+
+    private var reservedMoney: Money? {
+        guard let reserved, reserved >= 0 else { return nil }
+        return Money.checked(major: reserved, currencyCode: store.currencyCode)
     }
 
     private var stagedCards: [Card] {

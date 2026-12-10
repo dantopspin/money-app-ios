@@ -46,7 +46,7 @@ final class MoneyStore {
     private static var nextWriteSequence = 0
     /// Counts changes so a queued write can tell whether it is still the newest.
     @ObservationIgnored private var writeSequence = 0
-    @ObservationIgnored private var persistenceRevision = 0
+    @ObservationIgnored private(set) var persistenceRevision = 0
     @ObservationIgnored private var lastPersistedRevision: Int?
     @ObservationIgnored private var pendingWrite: Task<Void, Never>?
     @ObservationIgnored let writer: SnapshotWriter?
@@ -96,6 +96,7 @@ final class MoneyStore {
     /// `allowance`, `forecast` and balances many times per change (every key press
     /// in Add); with this they're worked out once per change instead.
     @ObservationIgnored var revision = 0
+    @ObservationIgnored var planHubCache: (revision: Int, persistence: Int, value: PlanHubSummary)?
     @ObservationIgnored var chartsCache: (revision: Int, offset: Int, range: HistoryDateRange?, value: ChartsModel)?
     @ObservationIgnored var todaySummariesCache: (revision: Int, locale: Locale, value: [CardSummary], ids: [CardFilter])?
     @ObservationIgnored var quickLogCache: (revision: Int, values: [String: [Int: [QuickLogItem]]])?
