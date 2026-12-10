@@ -1,10 +1,25 @@
 import Foundation
 import SwiftUI
 import Testing
+import UIKit
 @testable import MoneyApp
 
 @MainActor
 struct NavigationAndFeedbackTests {
+    @Test func tabBarUsesApprovedIconsAndSymbolsResolveOnRuntime() {
+        let iconsByTab = Dictionary(uniqueKeysWithValues: AppTabBar.tabs.map { ($0.tab, $0.icon) })
+        #expect(iconsByTab[.today] == "house.fill")
+        #expect(iconsByTab[.history] == "clock.arrow.circlepath")
+        #expect(iconsByTab[.plan] == "calendar")
+
+        #expect(AppIcons.drawnName(for: "house.fill") == nil)
+        #expect(AppIcons.drawnName(for: "clock.arrow.circlepath") == nil)
+        #expect(AppIcons.drawnName(for: "calendar") == "money.calendar")
+        #expect(UIImage(systemName: "house.fill") != nil)
+        #expect(UIImage(systemName: "clock.arrow.circlepath") != nil)
+        #expect(UIImage(systemName: "plus") != nil)
+    }
+
     @Test func pressableActionStyleConfigurationsMatchSpec() {
         let action = PressableButtonStyle.pressableAction
         #expect(action.pressedScale == 0.96)

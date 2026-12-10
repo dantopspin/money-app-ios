@@ -17,9 +17,9 @@ struct AppTabBar: View {
     @Namespace private var glass
     @Environment(\.zoomNamespace) private var zoomNamespace
 
-    private let tabs: [(tab: AppTab, title: LocalizedStringResource, icon: String)] = [
-        (.today, "Today", "circle"),
-        (.history, "History", "list.bullet"),
+    static let tabs: [(tab: AppTab, title: LocalizedStringResource, icon: String)] = [
+        (.today, "Today", "house.fill"),
+        (.history, "History", "clock.arrow.circlepath"),
         (.plan, "Plan", "calendar"),
     ]
 
@@ -30,7 +30,7 @@ struct AppTabBar: View {
             layout {
                 let tabLayout = stacked ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
                 tabLayout {
-                    ForEach(tabs, id: \.tab) { item in
+                    ForEach(Self.tabs, id: \.tab) { item in
                         tabButton(item)
                     }
                 }
