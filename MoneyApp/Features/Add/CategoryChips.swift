@@ -4,6 +4,7 @@ import SwiftUI
 /// for you from the note carries a small sparkle until you pick another.
 struct CategoryChips: View {
     @Environment(MoneyStore.self) private var store
+    @Environment(\.locale) private var locale
     @Binding var selection: SpendCategory
     var options: [SpendCategory] = SpendCategory.spending
     var suggested: SpendCategory?
@@ -17,7 +18,7 @@ struct CategoryChips: View {
                         if let onSelect { onSelect(category) } else { selection = category }
                     } label: {
                         // 36 pt pill (19.5 pt line + 8.25 pt above and below), 44 pt tap area.
-                        PillLabel(verbatim: store.categoryName(category), systemImage: store.categorySymbol(category), vertical: 8.25)
+                        PillLabel(verbatim: store.categoryName(category, locale: locale), systemImage: store.categorySymbol(category), vertical: 8.25)
                             .overlay(alignment: .topTrailing) {
                                 if isSuggested(category) {
                                     Image.app("sparkle")

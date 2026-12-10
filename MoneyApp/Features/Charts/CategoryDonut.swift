@@ -48,7 +48,7 @@ struct CategoryBreakdownCard: View {
                             .accessibilityHidden(true)
                         Image.app(store.categorySymbol(slice.category))
                             .accessibilityHidden(true)
-                        Text(store.categoryName(slice.category))
+                        Text(store.categoryName(slice.category, locale: locale))
                             .font(.rowDetail)
                         }
                         if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 4) }
@@ -97,7 +97,7 @@ private struct CategoryReadout: View {
                 .font(.caption)
                 .opacity(selected == nil ? 0 : 1)
                 .accessibilityHidden(true)
-            Text(selected.map { store.categoryName($0.category) } ?? AppLanguage.localized("Total", locale: locale))
+            Text(selected.map { store.categoryName($0.category, locale: locale) } ?? AppLanguage.localized("Total", locale: locale))
                 .font(.caption)
                 .lineLimit(1)
                 .foregroundStyle(Palette.iron)
@@ -145,7 +145,7 @@ struct CategoryDonut: View {
             SectorMark(angle: .value("Spent", slice.total), innerRadius: .ratio(0.68), angularInset: 2)
                 .cornerRadius(Metrics.chartMarkRadius)
                 .foregroundStyle(ChartStyle.fill(for: slice.category, withoutColor: withoutColor, scheme: colorScheme, custom: store.categoryDetails(slice.category)))
-                .accessibilityLabel(Text(store.categoryName(slice.category)))
+                .accessibilityLabel(Text(store.categoryName(slice.category, locale: locale)))
                 .accessibilityValue(Text(Money(minorUnits: slice.total, currencyCode: currencyCode).formatted(locale: locale)))
                 .opacity(selectedCategory == nil || selectedCategory == slice.category ? 1 : 0.28)
         }
@@ -204,7 +204,7 @@ struct LinearCategoryBar: View {
                     .font(.tileValue)
                     .fixedSize(horizontal: false, vertical: true)
                 if let selected {
-                    Label { Text("\(store.categoryName(selected.category)) · \(money(selected.total)) · \(share(selected).formatted(.percent.precision(.fractionLength(0...1))))") } icon: {
+                    Label { Text("\(store.categoryName(selected.category, locale: locale)) · \(money(selected.total)) · \(share(selected).formatted(.percent.precision(.fractionLength(0...1))))") } icon: {
                         Image.app(store.categorySymbol(selected.category))
                     }
                     .font(.rowDetail)
@@ -222,7 +222,7 @@ struct LinearCategoryBar: View {
                             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                             : AnyLayout(HStackLayout(spacing: 8))
                         layout {
-                            Label { Text(store.categoryName(slice.category)) } icon: {
+                            Label { Text(store.categoryName(slice.category, locale: locale)) } icon: {
                                 Image.app(store.categorySymbol(slice.category))
                                     .frame(width: 24)
                             }

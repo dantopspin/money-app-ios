@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PlanCategoryLimitsView: View {
     @Environment(MoneyStore.self) private var store
+    @Environment(\.locale) private var locale
     @AppStorage("today.maskBalances") private var masked = false
     @State private var category: SpendCategory?
     @State private var amount: Decimal?
@@ -21,7 +22,7 @@ struct PlanCategoryLimitsView: View {
                             if let limit = store.plan.categoryLimits[item] {
                                 CategoryLimitRow(row: CategoryLimit(category: item, limit: limit, spent: store.spent(on: item), currencyCode: store.currencyCode))
                             } else {
-                                Label { Text(store.categoryName(item)) } icon: { Image.app(store.categorySymbol(item)) }
+                                Label { Text(store.categoryName(item, locale: locale)) } icon: { Image.app(store.categorySymbol(item)) }
                                     .frame(minHeight: Metrics.minTapTarget)
                             }
                         }
@@ -44,7 +45,7 @@ struct PlanCategoryLimitsView: View {
                                 .keyboardType(.decimalPad)
                             Text("Set zero to remove the limit.").font(.rowDetail)
                         }
-                        .navigationTitle(store.categoryName(item))
+                        .navigationTitle(store.categoryName(item, locale: locale))
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { category = nil } }
                             ToolbarItem(placement: .confirmationAction) {

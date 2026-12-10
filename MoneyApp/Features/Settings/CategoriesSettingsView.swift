@@ -39,6 +39,7 @@ extension MoneyStore {
 
 struct CategoriesSettingsView: View {
     @Environment(MoneyStore.self) private var store
+    @Environment(\.locale) private var locale
     @State private var editor: CategoryEditorTarget?
 
     var body: some View {
@@ -86,7 +87,7 @@ struct CategoriesSettingsView: View {
                 .frame(width: 36, height: 36)
                 .background(Palette.paper, in: .rect(cornerRadius: Metrics.tileRadius))
                 .accessibilityHidden(true)
-            Text(store.categoryName(category))
+            Text(store.categoryName(category, locale: locale))
                 .font(.medeo(17, relativeTo: .body))
                 .foregroundStyle(Palette.ink)
             Spacer(minLength: 8)
@@ -125,6 +126,7 @@ private enum CategoryEditorTarget: Identifiable {
 
 private struct CategoryEditor: View {
     @Environment(MoneyStore.self) private var store
+    @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     let target: CategoryEditorTarget
     @State private var name: String
@@ -189,7 +191,7 @@ private struct CategoryEditor: View {
                     Section {
                         Picker("Reassign to", selection: $replacement) {
                             ForEach(store.categories(isIncome: existing.isIncome).filter { $0 != existing.category }) { category in
-                                Text(store.categoryName(category)).tag(category)
+                                Text(store.categoryName(category, locale: locale)).tag(category)
                             }
                         }
                         Button("Delete category", role: .destructive) { confirmingDelete = true }

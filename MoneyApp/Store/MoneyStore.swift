@@ -841,8 +841,8 @@ extension MoneyStore {
             + customCategories.filter { $0.isIncome == isIncome }.map(\.category)
     }
 
-    func categoryName(_ category: SpendCategory) -> String {
-        categoryDetails(category)?.name ?? String(localized: category.title)
+    func categoryName(_ category: SpendCategory, locale: Locale = .current) -> String {
+        categoryDetails(category)?.name ?? AppLanguage.localized(category.title, locale: locale)
     }
 
     func categorySymbol(_ category: SpendCategory) -> String {

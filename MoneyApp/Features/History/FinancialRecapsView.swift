@@ -52,7 +52,7 @@ struct FinancialRecapsView: View {
             if let top = current.categories.max(by: { $0.value < $1.value }) {
                 Section {
                     HStack {
-                        Text(store.categoryName(top.key))
+                        Text(store.categoryName(top.key, locale: locale))
                         Spacer()
                         Text(formatted(top.value)).monospacedDigit()
                     }
@@ -118,19 +118,19 @@ struct FinancialRecapsView: View {
             AppLanguage.localized("Spending pace is above plan", locale: locale)
         case .unusualExpense:
             if let cat = insight.category {
-                AppLanguage.localized("Unusual \(store.categoryName(cat)) expense", locale: locale)
+                AppLanguage.localized("Unusual \(store.categoryName(cat, locale: locale)) expense", locale: locale)
             } else {
                 AppLanguage.localized("Unusual expense", locale: locale)
             }
         case .categorySpike:
             if let cat = insight.category {
-                AppLanguage.localized("\(store.categoryName(cat)) spending spike", locale: locale)
+                AppLanguage.localized("\(store.categoryName(cat, locale: locale)) spending spike", locale: locale)
             } else {
                 AppLanguage.localized("Category spending spike", locale: locale)
             }
         case .categoryDrift:
             if let cat = insight.category {
-                AppLanguage.localized("\(store.categoryName(cat)) trending up", locale: locale)
+                AppLanguage.localized("\(store.categoryName(cat, locale: locale)) trending up", locale: locale)
             } else {
                 AppLanguage.localized("Category trending up", locale: locale)
             }

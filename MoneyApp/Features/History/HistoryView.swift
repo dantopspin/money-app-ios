@@ -398,7 +398,7 @@ struct HistoryView: View {
     private func conditionLabel(_ condition: NaturalLanguageSearchParser.Condition) -> String {
         switch condition {
         case .category(let cat):
-            return store.categoryName(cat)
+            return store.categoryName(cat, locale: locale)
         case .kind(let kind):
             return AppLanguage.localized(kind.title, locale: locale)
         case .dateRange(_, let label):
@@ -483,7 +483,7 @@ struct HistoryView: View {
                         reportBulkOutcome(outcome)
                         selectionMode = .browsing
                     } label: {
-                        Label { Text(store.categoryName(category)) } icon: { Image.app(store.categorySymbol(category)) }
+                        Label { Text(store.categoryName(category, locale: locale)) } icon: { Image.app(store.categorySymbol(category)) }
                     }
                 }
             } label: {

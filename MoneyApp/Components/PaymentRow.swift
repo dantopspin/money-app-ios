@@ -57,7 +57,7 @@ struct PaymentRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(title), \(spokenAmount(formatted: formatted))"))
         // The key form is the overload that takes an optional value; nil rows are left out.
-        .accessibilityCustomContent(AccessibilityCustomContentKey("What for"), Text(store.categoryName(payment.category)), importance: .high)
+        .accessibilityCustomContent(AccessibilityCustomContentKey("What for"), Text(store.categoryName(payment.category, locale: locale)), importance: .high)
         .accessibilityCustomContent(AccessibilityCustomContentKey("Card"), cardName.map { Text($0) })
         .accessibilityCustomContent(AccessibilityCustomContentKey("To card"), destinationCardName.map { Text($0) })
         .accessibilityCustomContent(AccessibilityCustomContentKey("Time"), Text(payment.date, format: .dateTime.hour().minute()))
@@ -114,7 +114,7 @@ struct PaymentRow: View {
             let to = payment.destinationCardID.flatMap { store.card(id: $0)?.name } ?? AppLanguage.localized("Unknown destination", locale: locale)
             return "\(from) → \(to)"
         }
-        let category = store.categoryName(payment.category)
+        let category = store.categoryName(payment.category, locale: locale)
         // One card means naming it on every row says nothing.
         let source = payment.addedBy ?? (store.cards.count > 1 ? cardName : nil)
         return [category, source].compactMap(\.self).formatted(.list(type: .and, width: .narrow))

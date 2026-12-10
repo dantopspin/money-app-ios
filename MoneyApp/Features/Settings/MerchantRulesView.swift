@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MerchantRulesView: View {
     @Environment(MoneyStore.self) private var store
+    @Environment(\.locale) private var locale
     @State private var draft: MerchantRule?
     @State private var failed = false
 
@@ -12,7 +13,7 @@ struct MerchantRulesView: View {
                     Button { draft = rule } label: {
                         VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
                             Text(rule.merchant).font(.rowTitle)
-                            Text(store.categoryName(rule.category)).font(.rowDetail).foregroundStyle(Palette.iron)
+                            Text(store.categoryName(rule.category, locale: locale)).font(.rowDetail).foregroundStyle(Palette.iron)
                         }
                         .frame(minHeight: Metrics.minTapTarget)
                     }
@@ -44,6 +45,7 @@ struct MerchantRulesView: View {
 
 private struct MerchantRuleEditor: View {
     @Environment(MoneyStore.self) private var store
+    @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @State var rule: MerchantRule
     @State private var failed = false
@@ -62,7 +64,7 @@ private struct MerchantRuleEditor: View {
                 }
                 Picker("Category", selection: $rule.category) {
                     ForEach(store.categories(isIncome: rule.kind == .moneyIn)) { category in
-                        Text(store.categoryName(category)).tag(category)
+                        Text(store.categoryName(category, locale: locale)).tag(category)
                     }
                 }
             }
