@@ -97,7 +97,7 @@ private struct CategoryReadout: View {
                 .font(.caption)
                 .opacity(selected == nil ? 0 : 1)
                 .accessibilityHidden(true)
-            Text(selected.map { store.categoryName($0.category) } ?? String(localized: "Total"))
+            Text(selected.map { store.categoryName($0.category) } ?? AppLanguage.localized("Total", locale: locale))
                 .font(.caption)
                 .lineLimit(1)
                 .foregroundStyle(Palette.iron)

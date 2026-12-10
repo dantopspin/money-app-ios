@@ -21,7 +21,7 @@ struct TripBudgetsView: View {
                                 .accessibilityLabel(masked ? Text("Hidden") : Text(Money(minorUnits: summary.spent, currencyCode: currency).formatted(locale: locale)))
                             if let limit = group.limit, !masked, summary.unvalued == 0 {
                                 let left = limit.minorUnits.subtractingClamped(summary.spent)
-                                Text(left >= 0 ? String(localized: "Remaining") : String(localized: "Over budget"))
+                                Text(left >= 0 ? AppLanguage.localized("Remaining", locale: locale) : AppLanguage.localized("Over budget", locale: locale))
                                     .font(.rowDetail)
                                 Text(Money(minorUnits: left, currencyCode: currency).magnitude.formatted(locale: locale))
                                     .font(.rowDetail)

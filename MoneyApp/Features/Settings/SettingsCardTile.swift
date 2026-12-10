@@ -37,7 +37,7 @@ struct SettingsCardTile: View {
         .modifier(CardSurfaceStyle(tint: card.tint, radius: Metrics.tileRadius))
         .contentShape(tileShape)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(maskBalances ? Text("\(card.name), \(String(localized: "Hidden"))") : Text("\(card.name), balance \(balance.formatted(locale: locale))"))
+        .accessibilityLabel(maskBalances ? Text("\(card.name), \(AppLanguage.localized("Hidden", locale: locale))") : Text("\(card.name), balance \(balance.formatted(locale: locale))"))
         .accessibilityHint(Text("Edit card"))
     }
 }

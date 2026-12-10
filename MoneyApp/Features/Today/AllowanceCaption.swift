@@ -19,10 +19,10 @@ struct AllowanceCaption: View {
         ZStack {
             // Two states blend into one morph (blur crossfade) instead of a hard swap.
             if allowance.isOver, let tomorrow = allowance.tomorrowAmount {
-                stableText(visible: String(localized: "Tomorrow you can spend \(format(tomorrow))."), masked: String(localized: "Tomorrow you can spend ••••••."))
+                stableText(visible: AppLanguage.localized("Tomorrow you can spend \(format(tomorrow)).", locale: locale), masked: AppLanguage.localized("Tomorrow you can spend ••••••.", locale: locale))
                     .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
             } else {
-                stableText(visible: String(localized: "\(format(allowance.dailyAmount)) a day until payday · \(format(allowance.spentToday)) spent today"), masked: String(localized: "•••••• a day until payday · •••••• spent today"))
+                stableText(visible: AppLanguage.localized("\(format(allowance.dailyAmount)) a day until payday · \(format(allowance.spentToday)) spent today", locale: locale), masked: AppLanguage.localized("•••••• a day until payday · •••••• spent today", locale: locale))
                     .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
             }
         }
@@ -41,7 +41,7 @@ struct AllowanceCaption: View {
             Text(masked).hidden().accessibilityHidden(true)
             Text(isMasked ? masked : visible)
                 .contentTransition(.opacity)
-                .accessibilityLabel(Text(isMasked ? String(localized: "Hidden") : visible))
+                .accessibilityLabel(Text(isMasked ? AppLanguage.localized("Hidden", locale: locale) : visible))
         }
         .animation(.appSmooth, value: isMasked)
     }

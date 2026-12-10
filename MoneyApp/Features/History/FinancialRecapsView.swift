@@ -115,24 +115,24 @@ struct FinancialRecapsView: View {
     private func insightTitle(_ insight: SpendingAnomalyDetector.Insight) -> String {
         switch insight.kind {
         case .unsustainablePace:
-            String(localized: "Spending pace is above plan")
+            AppLanguage.localized("Spending pace is above plan", locale: locale)
         case .unusualExpense:
             if let cat = insight.category {
-                String(localized: "Unusual \(store.categoryName(cat)) expense")
+                AppLanguage.localized("Unusual \(store.categoryName(cat)) expense", locale: locale)
             } else {
-                String(localized: "Unusual expense")
+                AppLanguage.localized("Unusual expense", locale: locale)
             }
         case .categorySpike:
             if let cat = insight.category {
-                String(localized: "\(store.categoryName(cat)) spending spike")
+                AppLanguage.localized("\(store.categoryName(cat)) spending spike", locale: locale)
             } else {
-                String(localized: "Category spending spike")
+                AppLanguage.localized("Category spending spike", locale: locale)
             }
         case .categoryDrift:
             if let cat = insight.category {
-                String(localized: "\(store.categoryName(cat)) trending up")
+                AppLanguage.localized("\(store.categoryName(cat)) trending up", locale: locale)
             } else {
-                String(localized: "Category trending up")
+                AppLanguage.localized("Category trending up", locale: locale)
             }
         }
     }
@@ -142,18 +142,18 @@ struct FinancialRecapsView: View {
         case .unsustainablePace:
             let pace = formatted(insight.primaryAmount ?? 0)
             let days = insight.projectedShortfallDays ?? 1
-            return String(localized: "Averaging \(pace)/day this cycle. At this pace, allowance may run short about ^[\(days) day](inflect: true) before payday.")
+            return AppLanguage.localized("Averaging \(pace)/day this cycle. At this pace, allowance may run short about ^[\(days) day](inflect: true) before payday.", locale: locale)
         case .unusualExpense:
             let amount = formatted(insight.primaryAmount ?? 0)
             let median = formatted(insight.baselineAmount ?? 0)
-            return String(localized: "\(amount) is well above your typical \(median) in this category.")
+            return AppLanguage.localized("\(amount) is well above your typical \(median) in this category.", locale: locale)
         case .categorySpike:
             let pct = insight.percentChange ?? 0
             let current = formatted(insight.primaryAmount ?? 0)
-            return String(localized: "Up \(pct)% over the last 30 days (\(current) total).")
+            return AppLanguage.localized("Up \(pct)% over the last 30 days (\(current) total).", locale: locale)
         case .categoryDrift:
             let pct = insight.percentChange ?? 0
-            return String(localized: "Increased for 3 consecutive 30-day periods (up \(pct)%).")
+            return AppLanguage.localized("Increased for 3 consecutive 30-day periods (up \(pct)%).", locale: locale)
         }
     }
 }

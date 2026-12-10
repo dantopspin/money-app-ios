@@ -595,8 +595,8 @@ struct AddPaymentSheet: View {
     /// "Today", "Yesterday" or "Sat 28 Nov".
     private var dayLabel: String {
         let calendar = store.calendar
-        if calendar.isDate(model.date, inSameDayAs: store.now) { return String(localized: "Today") }
-        if calendar.isDate(model.date, inSameDayAs: yesterday) { return String(localized: "Yesterday") }
+        if calendar.isDate(model.date, inSameDayAs: store.now) { return AppLanguage.localized("Today", locale: locale) }
+        if calendar.isDate(model.date, inSameDayAs: yesterday) { return AppLanguage.localized("Yesterday", locale: locale) }
         return model.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
     }
 
