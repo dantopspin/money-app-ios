@@ -3183,24 +3183,24 @@
         }
       }
     },
-    "Confirm captured payments to count them in your daily number. Review bank alerts and possible duplicates individually.": {
+    "Confirm captured payments to count them in your daily number. Bank alerts, possible duplicates and payments needing an account review are kept here for individual review.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm captured payments to count them in your daily number. Review bank alerts and possible duplicates individually."
+            "value": "Confirm captured payments to count them in your daily number. Bank alerts, possible duplicates and payments needing an account review are kept here for individual review."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Подтвердите платежи для учёта в дневном лимите. Банковские сообщения и возможные дубликаты проверяйте отдельно."
+            "value": "Подтвердите платежи для учёта в дневном лимите. Банковские сообщения, возможные дубликаты и платежи, требующие проверки счёта, остаются для отдельной проверки."
           }
         },
         "kk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Төлемдерді күндік лимитке қосу үшін растаңыз. Банк хабарламалары мен ықтимал көшірмелерді жеке тексеріңіз."
+            "value": "Төлемдерді күндік лимитке қосу үшін растаңыз. Банк хабарламалары, ықтимал қайталанған төлемдер және шотты тексеруді қажет ететін төлемдер жеке тексеру үшін осында қалады."
           }
         }
       }
@@ -6032,6 +6032,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Бұл «%@» шотыңыз ба?"
+          }
+        }
+      }
+    },
+    "Keep %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить %lld"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld сақтау"
           }
         }
       }

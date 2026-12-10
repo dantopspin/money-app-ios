@@ -22,18 +22,23 @@ struct MainTabView: View {
         // inset that a pushed NavigationStack or UIKit collection view can lose.
         VStack(spacing: 0) {
             TabView(selection: $router.selectedTab) {
-            Tab(value: AppTab.today) {
-                TodayView().toolbarVisibility(.hidden, for: .tabBar)
-            }
-            Tab(value: AppTab.history) {
-                HistoryView().toolbarVisibility(.hidden, for: .tabBar)
-            }
-            Tab(value: AppTab.plan) {
-                PlanView().toolbarVisibility(.hidden, for: .tabBar)
-            }
+                Tab(value: AppTab.today) {
+                    TodayView().toolbarVisibility(.hidden, for: .tabBar)
+                }
+                Tab(value: AppTab.history) {
+                    HistoryView().toolbarVisibility(.hidden, for: .tabBar)
+                }
+                Tab(value: AppTab.plan) {
+                    PlanView().toolbarVisibility(.hidden, for: .tabBar)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                #if DEBUG
+                LayoutGeometryProbe.tabViewportFrame = frame
+                #endif
+            }
             .environment(\.tabBarClearance, clearance)
             // Settings is a full page: no tab bar under it, and zero dead bottom space.
             if !isSettingsShown {

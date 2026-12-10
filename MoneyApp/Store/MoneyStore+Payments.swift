@@ -507,15 +507,40 @@ extension MoneyStore {
         persist()
     }
 
-    func confirmAll() {
-        guard !isWriteBlocked else { return }
-        let items = checkItems.filter { $0.source != .bankAlert && !$0.isMaybeDuplicate }
+    /// Side-effect-free eligibility shared by the button and the actual mutation.
+    var bulkConfirmableCheckItems: [CheckItem] {
+        guard !isWriteBlocked else { return [] }
+        return checkItems.filter { item in
+            guard item.source != .bankAlert, !item.isMaybeDuplicate,
+                  item.needsCardSelection != true, item.amount.minorUnits > 0,
+                  let account = card(id: item.suggestedCardID), account.isActive,
+                  account.currencyCode == item.amount.currencyCode else { return false }
+            return true
+        }
+    }
+
+    /// Confirm the eligible batch in one durable write, or leave the inbox and ledger intact.
+    @discardableResult
+    func confirmAll() -> BulkEditOutcome {
+        guard !isWriteBlocked else {
+            return BulkEditOutcome(updated: 0, skipped: checkItems.count, failed: true)
+        }
+        let items = bulkConfirmableCheckItems
+        let skipped = checkItems.count - items.count
+        guard !items.isEmpty else {
+            return BulkEditOutcome(updated: 0, skipped: skipped, failed: false)
+        }
+
+        let priorPayments = payments
+        let priorItems = checkItems
+        let priorBills = bills
+        let priorPlan = plan
         var confirmed = Set<UUID>()
+        var existing = Set(payments.map(\.id))
         var touchedPreCycle = false
         for item in items {
-            guard let payment = validatedPayment(item.asPayment),
-                  card(id: payment.cardID)?.isActive == true else { continue }
-            if !payments.contains(where: { $0.id == payment.id }) {
+            let payment = item.asPayment
+            if existing.insert(payment.id).inserted {
                 payments.append(withPlanAmount(payment))
                 if payment.date < plan.start { touchedPreCycle = true }
             }
@@ -526,7 +551,21 @@ extension MoneyStore {
             refreshOpeningCash()
             clampSetAsideToAvailable()
         }
-        if !confirmed.isEmpty { persist() }
+        // In-memory previews and fixtures follow the same derived-state rules.
+        if writer == nil {
+            persist()
+            return BulkEditOutcome(updated: confirmed.count, skipped: skipped, failed: false)
+        }
+        do {
+            try commitDurably()
+            return BulkEditOutcome(updated: confirmed.count, skipped: skipped, failed: false)
+        } catch {
+            payments = priorPayments
+            checkItems = priorItems
+            bills = priorBills
+            plan = priorPlan
+            return BulkEditOutcome(updated: 0, skipped: skipped, failed: true)
+        }
     }
 
     /// After "Fix it", drop the item if the edited payment was saved.

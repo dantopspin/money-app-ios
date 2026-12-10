@@ -34,6 +34,50 @@ struct MediumAuditRegressionTests {
         return MoneyStore(snapshot: snapshot, now: now, calendar: cal, writer: writer)
     }
 
+    @Test("Bulk checklist eligibility matches the actual durable confirmation")
+    func bulkChecklistEligibilityAndRollback() {
+        let counter = CountingWriter()
+        let store = makeStore(writer: counter.writer)
+        let card = store.cards[0]
+        let amount = Money(minorUnits: 500, currencyCode: card.currencyCode)
+        let eligible = CheckItem(amount: amount, merchant: "Coffee", source: .applePay, suggestedCategory: .eatingOut, suggestedCardID: card.id, date: store.now)
+        let another = CheckItem(amount: amount, merchant: "Lunch", source: .photo, suggestedCategory: .eatingOut, suggestedCardID: card.id, date: store.now)
+        let bank = CheckItem(amount: amount, merchant: "Bank", source: .bankAlert, suggestedCategory: .eatingOut, suggestedCardID: card.id, date: store.now)
+        let duplicate = CheckItem(amount: amount, merchant: "Duplicate", source: .applePay, suggestedCategory: .eatingOut, suggestedCardID: card.id, date: store.now, isMaybeDuplicate: true)
+        let missing = CheckItem(amount: amount, merchant: "Missing", source: .applePay, suggestedCategory: .eatingOut, suggestedCardID: UUID(), date: store.now)
+        let ambiguous = CheckItem(amount: amount, merchant: "Ambiguous", source: .applePay, suggestedCategory: .eatingOut, suggestedCardID: card.id, date: store.now, needsCardSelection: true)
+        store.checkItems = [eligible, another, bank, duplicate, missing, ambiguous]
+        let beforeItems = store.checkItems
+        let beforePayments = store.payments
+        let beforeBills = store.bills
+        let beforePlan = store.plan
+
+        #expect(store.bulkConfirmableCheckItems.map(\.id) == [eligible.id, another.id])
+        counter.writeCount = 0
+        counter.shouldFail = true
+        let failure = store.confirmAll()
+        #expect(failure.failed)
+        #expect(failure.updated == 0)
+        #expect(counter.writeCount == 1)
+        #expect(store.checkItems == beforeItems)
+        #expect(store.payments == beforePayments)
+        #expect(store.bills == beforeBills)
+        #expect(store.plan == beforePlan)
+
+        counter.shouldFail = false
+        counter.writeCount = 0
+        let success = store.confirmAll()
+        #expect(!success.failed)
+        #expect(success.updated == 2)
+        #expect(success.skipped == 4)
+        #expect(counter.writeCount == 1)
+        #expect(store.checkItems.map(\.id) == [bank.id, duplicate.id, missing.id, ambiguous.id])
+        #expect(store.payments.map(\.id) == [eligible.id, another.id])
+        #expect(store.bulkConfirmableCheckItems.isEmpty)
+        #expect(store.confirmAll().updated == 0)
+        #expect(counter.writeCount == 1)
+    }
+
     // MARK: - M1: Rollback does not enqueue redundant write
 
     @Test("M1: commitImportedPayments rollback invokes SnapshotWriter once and preserves saveError")

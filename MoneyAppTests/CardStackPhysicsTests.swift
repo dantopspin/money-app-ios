@@ -5,7 +5,8 @@ import Testing
 struct CardStackPhysicsTests {
     @Test("Normal scrolling never changes the stack's internal layout")
     func overscrollOnly() {
-        for offset: CGFloat in [0, 1, 20, 399, 400, 1000, .infinity, .nan] {
+        let offsets: [CGFloat] = [0, 1, 20, 399, 400, 1000, .infinity, .nan]
+        for offset in offsets {
             #expect(CardStackLayout.overscrollOffset(offset) == 0)
         }
         #expect(CardStackLayout.overscrollOffset(-25) == -25)

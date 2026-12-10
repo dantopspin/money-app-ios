@@ -6,6 +6,7 @@ struct CheckListSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var fixingItem: CheckItem?
     @State private var confirmedTicks = 0
+    @State private var bulkConfirmationFailed = false
 
     var body: some View {
         NavigationStack {
@@ -21,7 +22,7 @@ struct CheckListSheet: View {
                     }
                 } header: {
                     if !store.checkItems.isEmpty {
-                        Text("Confirm captured payments to count them in your daily number. Review bank alerts and possible duplicates individually.")
+                        Text("Confirm captured payments to count them in your daily number. Bank alerts, possible duplicates and payments needing an account review are kept here for individual review.")
                             .font(.rowDetail)
                             .foregroundStyle(Palette.iron)
                             .textCase(nil)
@@ -53,12 +54,17 @@ struct CheckListSheet: View {
                     CloseToolbarButton("Close") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    ConfirmToolbarButton("Keep all \(store.checkItems.filter { $0.source != .bankAlert && !$0.isMaybeDuplicate }.count)", action: confirmAll)
-                        .disabled(!store.checkItems.contains { $0.source != .bankAlert && !$0.isMaybeDuplicate })
+                    ConfirmToolbarButton("Keep \(store.bulkConfirmableCheckItems.count)", action: confirmAll)
+                        .disabled(store.bulkConfirmableCheckItems.isEmpty)
                 }
             }
             .sheet(item: $fixingItem, onDismiss: resolveFixed) { item in
                 AddPaymentSheet(editing: item.asPayment)
+            }
+            .alert("Payment not saved", isPresented: $bulkConfirmationFailed) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Try again")
             }
             .haptic(.success, trigger: confirmedTicks)
         }
@@ -79,9 +85,12 @@ struct CheckListSheet: View {
     }
 
     private func confirmAll() {
-        let before = store.checkItems.count
-        withAnimation(.appSmooth) { store.confirmAll() }
-        if store.checkItems.count < before { confirmedTicks += 1 }
+        let outcome = withAnimation(.appSmooth) { store.confirmAll() }
+        if outcome.failed {
+            bulkConfirmationFailed = true
+        } else if outcome.updated > 0 {
+            confirmedTicks += 1
+        }
     }
 
     private func resolveFixed() {

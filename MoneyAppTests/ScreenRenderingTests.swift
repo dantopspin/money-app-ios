@@ -215,6 +215,27 @@ struct ScreenRenderingTests {
         }
     }
 
+    @Test("Every tab reserves the full measured bottom bar outside its content viewport",
+          arguments: [AppTab.today, .history, .plan])
+    func tabViewportClearance(tab: AppTab) async throws {
+        UserDefaults.standard.set(true, forKey: "hasSeenTour")
+        LayoutGeometryProbe.reset()
+        let router = AppRouter()
+        router.selectedTab = tab
+        try await show(MainShell(store: MoneyStore.sample(), router: router)) { _ in
+            let measured = try await until(6) {
+                LayoutGeometryProbe.appTabBarFrame.height > 0 &&
+                LayoutGeometryProbe.tabViewportFrame.height > 0
+            }
+            #expect(measured, "The actual tab viewport and bar must both be measured")
+            let viewport = LayoutGeometryProbe.tabViewportFrame
+            let bar = LayoutGeometryProbe.appTabBarFrame
+            #expect(viewport.height > 0)
+            #expect(bar.height > 0)
+            #expect(viewport.maxY <= bar.minY + 1, "The scroll viewport must end above the bottom bar")
+        }
+    }
+
     @Test("ChartsView and pushed Lists settle with bottom content strictly above AppTabBar")
     func chartsAndPushedListBottomClearance() async throws {
         UserDefaults.standard.set(true, forKey: "hasSeenTour")

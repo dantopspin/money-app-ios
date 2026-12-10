@@ -62,76 +62,76 @@ struct AddPaymentSheet: View {
 
         NavigationStack {
             ScrollView {
-                    VStack(spacing: 12) {
-                        if dynamicTypeSize.isAccessibilitySize {
-                            if original?.kind == .move {
-                                Text("Move money").font(.rowTitle)
-                            } else {
-                                KindSwitch(kind: $model.kind, allowsMove: original == nil && selectableCards.count > 1)
-                                    .disabled(original?.billID != nil)
-                                    .containerHorizontalMargins()
-                            }
+                VStack(spacing: 12) {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        if original?.kind == .move {
+                            Text("Move money").font(.rowTitle)
+                        } else {
+                            KindSwitch(kind: $model.kind, allowsMove: original == nil && selectableCards.count > 1)
+                                .disabled(original?.billID != nil)
+                                .containerHorizontalMargins()
                         }
-
-                if selectableCards.isEmpty {
-                    NewCardTile { sheet = .newCard }
-                        .containerHorizontalMargins()
-                } else {
-                    PayWithCarousel(cards: selectableCards, selection: $model.cardID) { card, isSelected in
-                        PaymentCardFace(
-                            card: card,
-                            balance: model.balanceBefore(card, in: store),
-                            input: model.input,
-                            kind: model.kind,
-                            isSelected: isSelected
-                        )
                     }
-                }
 
-                meter
-                    .frame(minHeight: 20)
-
-                VStack(spacing: 10) {
-                    detailsRow
-                        .containerHorizontalMargins()
-
-                    if original == nil, let payoff = store.creditCardPayoffPreset {
-                        Button {
-                            model.kind = .move
-                            model.cardID = payoff.source.id
-                            model.matchCurrency(payoff.source.currencyCode)
-                            model.destinationCardID = payoff.destination.id
-                        } label: {
-                            Label("Pay off credit card", systemImage: "creditcard")
-                                .font(.rowTitle)
-                                .foregroundStyle(Palette.violetText)
-                                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
-                        }
-                        .buttonStyle(.pressable)
-                        .containerHorizontalMargins()
-                    }
-                    switch model.kind {
-                    case .moneyOut:
-                        CategoryChips(selection: $model.category, options: store.categories(isIncome: false), suggested: model.suggestedCategory, onSelect: model.selectCategory)
-                    case .moneyIn:
-                        CategoryChips(selection: $model.incomeCategory, options: store.categories(isIncome: true), suggested: model.suggestedCategory, onSelect: model.selectCategory)
-                    case .move:
-                        destinationPicker
+                    if selectableCards.isEmpty {
+                        NewCardTile { sheet = .newCard }
                             .containerHorizontalMargins()
-                    }
-                    if !matchingBills.isEmpty {
-                        billMatchPicker.containerHorizontalMargins()
-                    }
-
-                    }
-                        if dynamicTypeSize.isAccessibilitySize && !isTextEntryFocused {
-                            paymentControls
+                    } else {
+                        PayWithCarousel(cards: selectableCards, selection: $model.cardID) { card, isSelected in
+                            PaymentCardFace(
+                                card: card,
+                                balance: model.balanceBefore(card, in: store),
+                                input: model.input,
+                                kind: model.kind,
+                                isSelected: isSelected
+                            )
                         }
                     }
-                    .padding(.vertical, 8)
+
+                    meter
+                        .frame(minHeight: 20)
+
+                    VStack(spacing: 10) {
+                        detailsRow
+                            .containerHorizontalMargins()
+
+                        if original == nil, let payoff = store.creditCardPayoffPreset {
+                            Button {
+                                model.kind = .move
+                                model.cardID = payoff.source.id
+                                model.matchCurrency(payoff.source.currencyCode)
+                                model.destinationCardID = payoff.destination.id
+                            } label: {
+                                Label("Pay off credit card", systemImage: "creditcard")
+                                    .font(.rowTitle)
+                                    .foregroundStyle(Palette.violetText)
+                                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
+                            }
+                            .buttonStyle(.pressable)
+                            .containerHorizontalMargins()
+                        }
+                        switch model.kind {
+                        case .moneyOut:
+                            CategoryChips(selection: $model.category, options: store.categories(isIncome: false), suggested: model.suggestedCategory, onSelect: model.selectCategory)
+                        case .moneyIn:
+                            CategoryChips(selection: $model.incomeCategory, options: store.categories(isIncome: true), suggested: model.suggestedCategory, onSelect: model.selectCategory)
+                        case .move:
+                            destinationPicker
+                                .containerHorizontalMargins()
+                        }
+                        if !matchingBills.isEmpty {
+                            billMatchPicker.containerHorizontalMargins()
+                        }
+
+                    }
+                    if dynamicTypeSize.isAccessibilitySize && !isTextEntryFocused {
+                        paymentControls
+                    }
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .defaultScrollAnchor(.top, for: .alignment)
+                .padding(.vertical, 8)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .defaultScrollAnchor(.top, for: .alignment)
 
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !dynamicTypeSize.isAccessibilitySize && !isTextEntryFocused {

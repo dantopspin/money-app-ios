@@ -43,10 +43,12 @@ extension View {
 @MainActor
 enum LayoutGeometryProbe {
     static var appTabBarFrame: CGRect = .zero
+    static var tabViewportFrame: CGRect = .zero
     static var chartsFinalCardFrame: CGRect = .zero
 
     static func reset() {
         appTabBarFrame = .zero
+        tabViewportFrame = .zero
         chartsFinalCardFrame = .zero
     }
 }
