@@ -11,7 +11,7 @@ final class AppRouter {
     static let shared = AppRouter()
 
     enum ExternalRoute: Equatable {
-        case today, add, voice, checkList, settings
+        case today, plan, add, voice, checkList, settings
     }
     private(set) var deferredRoute: ExternalRoute?
 
@@ -46,6 +46,7 @@ final class AppRouter {
         selectedTab = .today
         switch route {
         case .today: break
+        case .plan: selectedTab = .plan
         case .add: presentAdd()
         case .voice: presentVoice()
         case .checkList: presentCheckList()
@@ -181,6 +182,7 @@ final class AppRouter {
         guard url.scheme == "moneyapp", isReady else { return }
         switch url.host() {
         case "today": receive(.today, isReady: true, locked: locked)
+        case "plan": receive(.plan, isReady: true, locked: locked)
         case "add": receive(.add, isReady: true, locked: locked)
         default: break
         }

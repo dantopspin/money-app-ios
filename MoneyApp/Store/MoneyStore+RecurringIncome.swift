@@ -31,6 +31,8 @@ extension MoneyStore {
         var normalized = income
         normalized.name = String(name.prefix(TextLimit.name))
         let prior = recurringIncomes
+        let priorPlan = plan
+        let priorBills = bills
         if let index = recurringIncomes.firstIndex(where: { $0.id == normalized.id }) {
             recurringIncomes[index] = normalized
         } else {
@@ -42,7 +44,8 @@ extension MoneyStore {
             return true
         } catch {
             recurringIncomes = prior
-            persist(syncShared: false)
+            plan = priorPlan
+            bills = priorBills
             return false
         }
     }
@@ -52,6 +55,8 @@ extension MoneyStore {
         guard !isWriteBlocked, !sharing.isActive,
               let index = recurringIncomes.firstIndex(where: { $0.id == id }) else { return false }
         let prior = recurringIncomes
+        let priorPlan = plan
+        let priorBills = bills
         recurringIncomes[index].isActive = false
         if writer == nil { persist(); return true }
         do {
@@ -59,7 +64,8 @@ extension MoneyStore {
             return true
         } catch {
             recurringIncomes = prior
-            persist(syncShared: false)
+            plan = priorPlan
+            bills = priorBills
             return false
         }
     }
@@ -94,7 +100,8 @@ extension MoneyStore {
 
         let amount = receivedAmount ?? income.amount
         let date = receivedDate ?? now
-        guard amount.minorUnits > 0, amount.currencyCode == card.currencyCode else { return false }
+        guard amount.minorUnits > 0, amount.currencyCode == card.currencyCode,
+              date <= now else { return false }
 
         // Prevent duplicate confirmation for the same scheduled occurrence.
         if let lastConfirmed = income.lastConfirmedDate,
@@ -115,10 +122,15 @@ extension MoneyStore {
         let priorIncomes = recurringIncomes
         let priorPayments = payments
         let priorPlan = plan
+        let priorBills = bills
 
         payments.append(withPlanAmount(payment))
         recurringIncomes[index].lastConfirmedDate = income.nextExpectedDate
         recurringIncomes[index].nextExpectedDate = income.nextDate(after: income.nextExpectedDate, calendar: calendar)
+        if date < plan.start {
+            refreshOpeningCash()
+            clampSetAsideToAvailable()
+        }
 
         if writer == nil {
             persist()
@@ -131,7 +143,7 @@ extension MoneyStore {
             recurringIncomes = priorIncomes
             payments = priorPayments
             plan = priorPlan
-            persist(syncShared: false)
+            bills = priorBills
             return false
         }
     }

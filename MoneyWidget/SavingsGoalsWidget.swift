@@ -25,6 +25,8 @@ private struct SavingsGoalsWidgetView: View {
     var body: some View {
         if entry.snapshot == nil {
             emptyState("Open Koppi to set up your plan", symbol: "target")
+        } else if entry.snapshot?.isBiometricLockEnabled == true {
+            emptyState("Open Koppi to view your goals", symbol: "lock.fill")
         } else if goals.isEmpty {
             emptyState("Add a savings goal in Plan", symbol: "target")
         } else {
@@ -35,6 +37,7 @@ private struct SavingsGoalsWidgetView: View {
                         Text(top.name)
                             .font(.headline)
                             .lineLimit(1)
+                            .privacySensitive()
                         ProgressView(value: top.progress)
                         Text("\(WidgetSnapshot.format(top.savedMinorUnits, currencyCode: top.currencyCode, fractionDigits: top.fractionDigits, showsFraction: false)) / \(WidgetSnapshot.format(top.targetMinorUnits, currencyCode: top.currencyCode, fractionDigits: top.fractionDigits, showsFraction: false))")
                             .font(.caption2)
@@ -67,6 +70,7 @@ private struct SavingsGoalsWidgetView: View {
                         Text(top.name)
                             .font(.headline)
                             .lineLimit(2)
+                            .privacySensitive()
                         ProgressView(value: top.progress)
                             .tint(WidgetPalette.violet)
                         Spacer(minLength: 0)
@@ -90,6 +94,7 @@ private struct SavingsGoalsWidgetView: View {
                 Text(goal.name)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
+                    .privacySensitive()
                 Spacer()
                 Text("\(WidgetSnapshot.format(goal.savedMinorUnits, currencyCode: goal.currencyCode, fractionDigits: goal.fractionDigits, showsFraction: false)) / \(WidgetSnapshot.format(goal.targetMinorUnits, currencyCode: goal.currencyCode, fractionDigits: goal.fractionDigits, showsFraction: false))")
                     .font(.caption)

@@ -25,6 +25,7 @@ extension MoneyStore {
 
         let priorPayments = payments
         let priorPlan = plan
+        let priorBills = bills
         var changed = 0
         var skipped = 0
         for i in payments.indices where paymentIDs.contains(payments[i].id) {
@@ -46,6 +47,7 @@ extension MoneyStore {
         } catch {
             payments = priorPayments
             plan = priorPlan
+            bills = priorBills
             return BulkEditOutcome(updated: 0, skipped: skipped, failed: true)
         }
     }
@@ -65,6 +67,7 @@ extension MoneyStore {
 
         let priorPayments = payments
         let priorPlan = plan
+        let priorBills = bills
         var changed = 0
         var skipped = 0
         for i in payments.indices where paymentIDs.contains(payments[i].id) {
@@ -88,6 +91,7 @@ extension MoneyStore {
         } catch {
             payments = priorPayments
             plan = priorPlan
+            bills = priorBills
             return BulkEditOutcome(updated: 0, skipped: skipped, failed: true)
         }
     }
@@ -109,20 +113,23 @@ extension MoneyStore {
         let priorPayments = payments
         let priorBills = bills
         let priorPlan = plan
+        let priorTripBudgets = tripBudgets
 
         for target in targets {
-            if let billID = target.billID, let billIndex = bills.firstIndex(where: { $0.id == billID }) {
+            if let billID = target.billID,
+               let billIndex = bills.firstIndex(where: { $0.id == billID && $0.paidOn == target.date }) {
                 bills[billIndex].paidOn = nil
             }
         }
         payments.removeAll { targetIDs.contains($0.id) }
-        if let lastID = lastChange?.payment.id, targetIDs.contains(lastID) {
-            clearUndo()
-        }
+        pruneTripBudgetPayments(targetIDs)
         refreshOpeningCash()
         clampSetAsideToAvailable()
 
         if writer == nil {
+            if let lastID = lastChange?.payment.id, targetIDs.contains(lastID) {
+                clearUndo()
+            }
             for target in targets {
                 if let file = target.attachmentFilename { AttachmentStore.delete(filename: file) }
             }
@@ -131,6 +138,9 @@ extension MoneyStore {
         }
         do {
             try commitDurably()
+            if let lastID = lastChange?.payment.id, targetIDs.contains(lastID) {
+                clearUndo()
+            }
             for target in targets {
                 if let file = target.attachmentFilename { AttachmentStore.delete(filename: file) }
             }
@@ -139,6 +149,7 @@ extension MoneyStore {
             payments = priorPayments
             bills = priorBills
             plan = priorPlan
+            restoreTripBudgets(priorTripBudgets)
             return BulkEditOutcome(updated: 0, skipped: skipped, failed: true)
         }
     }

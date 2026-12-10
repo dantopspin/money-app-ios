@@ -6,6 +6,7 @@ import SwiftUI
 struct SettingsPlanCard: View {
     @Environment(MoneyStore.self) private var store
     @Environment(PurchaseManager.self) private var purchases
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -23,7 +24,7 @@ struct SettingsPlanCard: View {
                         .font(.caption)
                         .textCase(.uppercase)
                         .foregroundStyle(Palette.iron)
-                    Text("\(store.plan.limit.formatted(locale: locale)) until \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
+                    Text("\(maskBalances ? "••••••" : store.plan.limit.formatted(locale: locale)) until \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
                         .font(.medeo(24, weight: .semibold, relativeTo: .title2))
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
@@ -47,7 +48,7 @@ struct SettingsPlanCard: View {
 
     @ViewBuilder
     private var facts: some View {
-        fact("Left today", value: Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode).formatted(locale: locale))
+        fact("Left today", value: maskBalances ? "••••••" : Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode).formatted(locale: locale))
         fact("Currency", value: store.currencyCode)
         fact("Subscription", value: purchases.isPro ? "Pro" : String(localized: "Free"))
     }

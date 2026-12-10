@@ -13676,6 +13676,996 @@
           }
         }
       }
+    },
+    "Local backup & restore": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local backup & restore"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Резервная копия и восстановление"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жергілікті көшірме және қалпына келтіру"
+          }
+        }
+      }
+    },
+    "Pending widget requests": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pending widget requests"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ожидающие запросы виджета"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виджеттің күтудегі сұраулары"
+          }
+        }
+      }
+    },
+    "Backup & restore": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup & restore"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копия и восстановление"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Көшірме және қалпына келтіру"
+          }
+        }
+      }
+    },
+    "Export backup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export backup"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Экспорт копии"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Көшірмені экспорттау"
+          }
+        }
+      }
+    },
+    "Create full backup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create full backup"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создать полную копию"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Толық көшірме жасау"
+          }
+        }
+      }
+    },
+    "Save backup file": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save backup file"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранить файл копии"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Көшірме файлын сақтау"
+          }
+        }
+      }
+    },
+    "Includes your accounts, payments, bills, goals, categories, rules and receipt photos with a SHA-256 integrity check.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Includes your accounts, payments, bills, goals, categories, rules and receipt photos with a SHA-256 integrity check."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включает счета, платежи, регулярные счета, цели, категории, правила и фото чеков с проверкой целостности SHA-256."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шоттар, төлемдер, тұрақты шоттар, мақсаттар, санаттар, ережелер және түбіртек фотолары SHA-256 бүтіндігін тексерумен бірге сақталады."
+          }
+        }
+      }
+    },
+    "Restore backup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore backup"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить копию"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Көшірмені қалпына келтіру"
+          }
+        }
+      }
+    },
+    "Choose backup file to restore": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose backup file to restore"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать файл копии"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қалпына келтіру файлын таңдау"
+          }
+        }
+      }
+    },
+    "Verifying backup integrity…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifying backup integrity…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверка целостности копии…"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Көшірменің бүтіндігі тексерілуде…"
+          }
+        }
+      }
+    },
+    "Backup verified": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup verified"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копия проверена"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Көшірме расталды"
+          }
+        }
+      }
+    },
+    "Created": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Created"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Создана"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жасалған уақыты"
+          }
+        }
+      }
+    },
+    "Accounts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accounts"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Счета"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шоттар"
+          }
+        }
+      }
+    },
+    "Payments": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payments"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Платежи"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Төлемдер"
+          }
+        }
+      }
+    },
+    "Receipt photos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Receipt photos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фото чеков"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Түбіртек фотолары"
+          }
+        }
+      }
+    },
+    "Restore this backup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore this backup"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановить эту копию"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Осы көшірмені қалпына келтіру"
+          }
+        }
+      }
+    },
+    "Backup restored (^[%lld payment](inflect: true)).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup restored (^[%lld payment](inflect: true))."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копия восстановлена (платежей: %lld)."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Көшірме қалпына келтірілді (төлемдер: %lld)."
+          }
+        }
+      }
+    },
+    "Restoring replaces all data on this iPhone after verifying the backup checksum. If writing fails, your existing data stays intact.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restoring replaces all data on this iPhone after verifying the backup checksum. If writing fails, your existing data stays intact."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Восстановление заменяет все данные на этом iPhone после проверки контрольной суммы. При ошибке записи текущие данные сохранятся."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қалпына келтіру тексеру сомасы расталғаннан кейін осы iPhone-дағы барлық деректі ауыстырады. Жазу сәтсіз болса, қазіргі деректер сақталады."
+          }
+        }
+      }
+    },
+    "Replace all data with this backup?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace all data with this backup?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заменить все данные этой копией?"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Барлық деректі осы көшірмемен ауыстыру керек пе?"
+          }
+        }
+      }
+    },
+    "Your current accounts, payments, bills and receipt photos on this iPhone will be replaced.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your current accounts, payments, bills and receipt photos on this iPhone will be replaced."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Текущие счета, платежи, регулярные счета и фото чеков на этом iPhone будут заменены."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Осы iPhone-дағы қазіргі шоттар, төлемдер, тұрақты шоттар және түбіртек фотолары ауыстырылады."
+          }
+        }
+      }
+    },
+    "This file is not a valid Koppi backup.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file is not a valid Koppi backup."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот файл не является действительной резервной копией Koppi."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бұл файл жарамды Koppi резервтік көшірмесі емес."
+          }
+        }
+      }
+    },
+    "This backup file is too large to import safely.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This backup file is too large to import safely."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Файл резервной копии слишком велик для безопасного импорта."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бұл резервтік көшірме файлы қауіпсіз импорттау үшін тым үлкен."
+          }
+        }
+      }
+    },
+    "This backup was created by a newer version of Koppi (format %lld). Update Koppi to restore it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This backup was created by a newer version of Koppi (format %lld). Update Koppi to restore it."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта копия создана более новой версией Koppi (формат %lld). Обновите Koppi для восстановления."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бұл көшірме Koppi-дің жаңарақ нұсқасында жасалған (пішім %lld). Қалпына келтіру үшін Koppi-ді жаңартыңыз."
+          }
+        }
+      }
+    },
+    "This backup was created by a newer version of Koppi (schema %lld). Update Koppi to restore it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This backup was created by a newer version of Koppi (schema %lld). Update Koppi to restore it."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта копия создана более новой версией Koppi (схема %lld). Обновите Koppi для восстановления."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бұл көшірме Koppi-дің жаңарақ нұсқасында жасалған (схема %lld). Қалпына келтіру үшін Koppi-ді жаңартыңыз."
+          }
+        }
+      }
+    },
+    "This backup failed integrity verification and cannot be restored.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This backup failed integrity verification and cannot be restored."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копия не прошла проверку целостности и не может быть восстановлена."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бұл көшірме бүтіндік тексерісінен өтпеді және қалпына келтірілмейді."
+          }
+        }
+      }
+    },
+    "An attachment inside this backup is damaged or invalid.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An attachment inside this backup is damaged or invalid."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вложение в этой резервной копии повреждено или некорректно."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бұл резервтік көшірмедегі тіркеме зақымдалған немесе жарамсыз."
+          }
+        }
+      }
+    },
+    "This backup does not contain a valid Koppi ledger.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This backup does not contain a valid Koppi ledger."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта копия не содержит корректных данных Koppi."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бұл көшірмеде жарамды Koppi деректері жоқ."
+          }
+        }
+      }
+    },
+    "Local storage is currently unavailable.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local storage is currently unavailable."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальное хранилище сейчас недоступно."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жергілікті жад қазір қолжетімсіз."
+          }
+        }
+      }
+    },
+    "Leave your shared plan before restoring a local backup.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave your shared plan before restoring a local backup."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выйдите из общего плана перед восстановлением локальной копии."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жергілікті көшірмені қалпына келтірмес бұрын ортақ жоспардан шығыңыз."
+          }
+        }
+      }
+    },
+    "No pending widget requests.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pending widget requests."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет ожидающих запросов виджета."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виджеттің күтудегі сұраулары жоқ."
+          }
+        }
+      }
+    },
+    "Discard request": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard request"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить запрос"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сұрауды өшіру"
+          }
+        }
+      }
+    },
+    "Discard request?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard request?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить запрос?"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сұрауды өшіру керек пе?"
+          }
+        }
+      }
+    },
+    "Retry pending requests": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry pending requests"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повторить запись запросов"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сұрауларды қайта жазу"
+          }
+        }
+      }
+    },
+    "Requests that cannot be safely recorded stay here. Discarding a request does not delete any recorded payment.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requests that cannot be safely recorded stay here. Discarding a request does not delete any recorded payment."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запросы, которые нельзя безопасно записать, остаются здесь. Удаление запроса не удаляет уже сохранённые платежи."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қауіпсіз жазу мүмкін емес сұраулар осында сақталады. Сұрауды өшіру сақталған төлемдерді жоймайды."
+          }
+        }
+      }
+    },
+    "Bill due tomorrow": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bill due tomorrow"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Счёт к оплате завтра"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ертең төленетін шот бар"
+          }
+        }
+      }
+    },
+    "Open Koppi to review your upcoming bill.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Koppi to review your upcoming bill."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откройте Koppi, чтобы посмотреть предстоящий счёт."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Алдағы шотты көру үшін Koppi-ді ашыңыз."
+          }
+        }
+      }
+    },
+    "Open Koppi to check today's allowance.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Koppi to check today's allowance."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откройте Koppi, чтобы узнать дневной лимит."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бүгінгі лимитті көру үшін Koppi-ді ашыңыз."
+          }
+        }
+      }
+    },
+    "Last 7 days": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last 7 days"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последние 7 дней"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Соңғы 7 күн"
+          }
+        }
+      }
+    },
+    "Unusual %@ expense": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unusual %@ expense"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Необычный расход: %@"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Әдеттен тыс %@ шығыны"
+          }
+        }
+      }
+    },
+    "%@ spending spike": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ spending spike"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скачок расходов: %@"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ шығындарының өсуі"
+          }
+        }
+      }
+    },
+    "%@ trending up": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ trending up"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рост расходов: %@"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ шығындары өсуде"
+          }
+        }
+      }
+    },
+    "Averaging %@/day this cycle. At this pace, allowance may run short about ^[%lld day](inflect: true) before payday.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Averaging %@/day this cycle. At this pace, allowance may run short about ^[%lld day](inflect: true) before payday."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В среднем %@/день в этом периоде. При таком темпе бюджета может не хватить примерно за %lld дн. до зарплаты."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Осы кезеңде орташа %@/күн. Осы қарқынмен бюджет жалақыдан шамамен %lld күн бұрын таусылуы мүмкін."
+          }
+        }
+      }
+    },
+    "%@ is well above your typical %@ in this category.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is well above your typical %@ in this category."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ заметно выше вашей обычной суммы (%@) в этой категории."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ осы санаттағы әдеттегі %@ сомасынан әлдеқайда жоғары."
+          }
+        }
+      }
+    },
+    "Up %lld%% over the last 30 days (%@ total).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up %lld%% over the last 30 days (%@ total)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рост на %lld%% за последние 30 дней (всего %@)."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Соңғы 30 күнде %lld%% өсті (барлығы %@)."
+          }
+        }
+      }
+    },
+    "Increased for 3 consecutive 30-day periods (up %lld%%).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Increased for 3 consecutive 30-day periods (up %lld%%)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рост 3 периода по 30 дней подряд (на %lld%%)."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қатарынан 3 рет 30 күндік кезеңде өсті (%lld%%)."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

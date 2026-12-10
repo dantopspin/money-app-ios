@@ -224,17 +224,19 @@ struct TodayView: View {
                 }
             }
             .sheet(item: $sheet) { sheet in
-                switch sheet {
-                case .card(let target):
-                    CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode) { card in
-                        withAnimation(reduceMotion ? .appSmooth : .appCard) { raisedCard = .card(card.id) }
+                FinanceRevealGate {
+                    switch sheet {
+                    case .card(let target):
+                        CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode) { card in
+                            withAnimation(reduceMotion ? .appSmooth : .appCard) { raisedCard = .card(card.id) }
+                        }
+                        // The editor grows out of the card it edits (or the + Card button).
+                        .navigationTransition(.zoom(sourceID: ZoomSource.card(target.id), in: zoom))
+                    case .quickLog(let template):
+                        AddPaymentSheet(template: template)
+                    case .editBill(let bill):
+                        AddBillSheet(editing: bill, nextDue: store.nextEditableDue(for: bill))
                     }
-                    // The editor grows out of the card it edits (or the + Card button).
-                    .navigationTransition(.zoom(sourceID: ZoomSource.card(target.id), in: zoom))
-                case .quickLog(let template):
-                    AddPaymentSheet(template: template)
-                case .editBill(let bill):
-                    AddBillSheet(editing: bill, nextDue: store.nextEditableDue(for: bill))
                 }
             }
             .toolbar {
@@ -330,6 +332,7 @@ struct TodayView: View {
     /// A payment that just landed on today, while its Undo is offered: the stack
     /// dips the card it came from and shows the amount on it.
     private var impact: StackImpact? {
+        guard !maskBalances else { return nil }
         let payment: Payment
         switch store.lastChange {
         case .saved(let saved)?, .quickLogged(let saved)?: payment = saved

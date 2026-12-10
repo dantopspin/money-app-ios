@@ -17,15 +17,26 @@ struct CatchBankAlertIntent: AppIntent {
               let capture = BankAlertParser.parse(message) else {
             throw CocoaError(.validationMissingMandatoryProperty)
         }
+        let priorCheckItems = store.checkItems
+        let priorPlan = store.plan
+        let priorBills = store.bills
         guard store.catchPayment(
             amount: capture.amount,
             merchant: capture.merchant ?? String(localized: "Bank alert"),
             source: .bankAlert,
-            cardLastFour: capture.cardLastFour
+            cardLastFour: capture.cardLastFour,
+            persistImmediately: false
         ) else {
             throw CocoaError(.validationMissingMandatoryProperty)
         }
-        try await store.commitInBackground(scheduleSharing: true)
+        do {
+            try await store.commitInBackground(scheduleSharing: true)
+        } catch {
+            store.checkItems = priorCheckItems
+            store.plan = priorPlan
+            store.bills = priorBills
+            throw error
+        }
         return .result()
     }
 }

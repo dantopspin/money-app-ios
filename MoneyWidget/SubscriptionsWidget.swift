@@ -25,6 +25,8 @@ private struct SubscriptionsWidgetView: View {
     var body: some View {
         if entry.snapshot == nil {
             emptyState("Open Koppi to set up your plan", symbol: "repeat")
+        } else if entry.snapshot?.isBiometricLockEnabled == true {
+            emptyState("Open Koppi to view subscriptions", symbol: "lock.fill")
         } else if renewals.isEmpty {
             emptyState("No upcoming subscriptions", symbol: "repeat")
         } else {
@@ -35,6 +37,7 @@ private struct SubscriptionsWidgetView: View {
                         Text(next.name)
                             .font(.headline)
                             .lineLimit(1)
+                            .privacySensitive()
                         Text(WidgetSnapshot.format(next.amountMinorUnits, currencyCode: next.currencyCode, fractionDigits: next.fractionDigits))
                             .font(.subheadline)
                             .privacySensitive()
@@ -54,6 +57,7 @@ private struct SubscriptionsWidgetView: View {
                                 Text(item.name)
                                     .font(.subheadline.weight(.semibold))
                                     .lineLimit(1)
+                                    .privacySensitive()
                                 Text(item.dueDate.formatted(.dateTime.day().month(.abbreviated)))
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
@@ -77,6 +81,7 @@ private struct SubscriptionsWidgetView: View {
                         Text(next.name)
                             .font(.headline)
                             .lineLimit(2)
+                            .privacySensitive()
                         Text(WidgetSnapshot.format(next.amountMinorUnits, currencyCode: next.currencyCode, fractionDigits: next.fractionDigits))
                             .font(.title3.weight(.semibold))
                             .monospacedDigit()

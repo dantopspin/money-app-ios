@@ -152,7 +152,7 @@ struct AddPaymentSheet: View {
                         if original?.kind == .move {
                             Text("Move money").font(.rowTitle)
                         } else {
-                            KindSwitch(kind: $model.kind, allowsMove: original == nil && store.cards.count > 1)
+                            KindSwitch(kind: $model.kind, allowsMove: original == nil && store.activeCards.count > 1)
                                 .disabled(original?.billID != nil)
                         }
                     }

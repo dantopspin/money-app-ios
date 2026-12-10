@@ -12,6 +12,7 @@ struct VoiceEntrySheet: View {
     @State private var items: [SpokenPayment] = []
     @State private var cardID: Card.ID?
     @State private var savedTicks = 0
+    @Environment(\.scenePhase) private var scenePhase
     @State private var saveFailed = false
     @FocusState private var isTypedFocused: Bool
 
@@ -25,9 +26,9 @@ struct VoiceEntrySheet: View {
 
                     TranscriptView(capture: capture)
 
-                    if store.cards.count > 1 {
+                    if store.activeCards.count > 1 {
                         Picker("Pay with", selection: $cardID) {
-                            ForEach(store.cards) { card in
+                            ForEach(store.activeCards) { card in
                                 Text("\(card.name) · \(card.currencyCode)").tag(Optional(card.id))
                             }
                         }
@@ -106,6 +107,9 @@ struct VoiceEntrySheet: View {
         .horizontalBarsOnly()
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { capture.cancel() }
+        }
         .onDisappear { capture.cancel() }
     }
 

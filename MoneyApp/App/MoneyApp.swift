@@ -12,6 +12,7 @@ struct MoneyApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var systemLocale
     @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @AppStorage(AppLanguage.storageKey) private var appLanguage: AppLanguage = .system
 
     init() {
@@ -88,6 +89,11 @@ struct MoneyApp: App {
                 }
                 .onChange(of: appLock.isEnabled) { _, _ in
                     store.publishWidgetSnapshot()
+                    Task { await Reminders.reschedule(for: store) }
+                }
+                .onChange(of: maskBalances) { _, _ in
+                    store.publishWidgetSnapshot()
+                    Task { await Reminders.reschedule(for: store) }
                 }
                 .onOpenURL { url in
                     guard !store.isWriteBlocked else { return }

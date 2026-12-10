@@ -40,10 +40,20 @@ struct LogPaymentIntent: AppIntent {
         guard !items.isEmpty, let cardID = store.defaultCard?.id else {
             return .result(dialog: "I didn't catch an amount. Try \"coffee 4.50\".")
         }
-        guard store.saveSpoken(items, cardID: cardID) else {
+        let priorPayments = store.payments
+        let priorBills = store.bills
+        let priorPlan = store.plan
+        guard store.saveSpoken(items, cardID: cardID, persistImmediately: false) else {
             return .result(dialog: "I couldn't save those payments. Open Koppi to check your cards and amounts.")
         }
-        try await store.commitInBackground(scheduleSharing: true)
+        do {
+            try await store.commitInBackground(scheduleSharing: true)
+        } catch {
+            store.payments = priorPayments
+            store.bills = priorBills
+            store.plan = priorPlan
+            throw error
+        }
         let left = Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode)
         let leftText = left.magnitude.formatted()
         let dialog: IntentDialog = left.isNegative

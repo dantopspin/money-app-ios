@@ -58,10 +58,24 @@ struct CatchApplePayIntent: AppIntent {
         let code = (typed?.isEmpty == false ? typed : nil)
             ?? store.defaultCard?.currencyCode
             ?? store.currencyCode
+        let priorCheckItems = store.checkItems
+        let priorPlan = store.plan
+        let priorBills = store.bills
         guard let money = Money.checked(major: decimal, currencyCode: code), money.minorUnits > 0,
-              store.catchPayment(amount: money, merchant: merchant.trimmingCharacters(in: .whitespacesAndNewlines))
+              store.catchPayment(
+                amount: money,
+                merchant: merchant.trimmingCharacters(in: .whitespacesAndNewlines),
+                persistImmediately: false
+              )
         else { throw CocoaError(.validationMissingMandatoryProperty) }
-        try await store.commitInBackground(scheduleSharing: true)
+        do {
+            try await store.commitInBackground(scheduleSharing: true)
+        } catch {
+            store.checkItems = priorCheckItems
+            store.plan = priorPlan
+            store.bills = priorBills
+            throw error
+        }
         return .result()
     }
 }
