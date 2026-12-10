@@ -49,6 +49,7 @@ struct EditPlanSheet: View {
                                     .foregroundStyle(Palette.iron)
                             }
                         }
+                        .disabled(!card.isActive || store.hasLinkedSavingsGoal(cardID: card.id))
                     }
                     LabeledContent("You can spend") {
                         Text(previewCash.formatted(locale: locale))
@@ -84,7 +85,9 @@ struct EditPlanSheet: View {
                     }
                 }
             }
-            .alert("Couldn't save", isPresented: $saveFailed) { Button("OK", role: .cancel) {} }
+            .alert("Couldn't save", isPresented: $saveFailed) { Button("OK", role: .cancel) {} } message: {
+                Text("Check the amount and available funds, then try again.")
+            }
             .navigationTitle("Your plan")
             .toolbarTitleDisplayMode(.inline)
             .toolbar {

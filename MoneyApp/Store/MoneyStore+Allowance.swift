@@ -111,6 +111,7 @@ extension MoneyStore {
     @discardableResult
     func commitPlanDraft(payday: Date, rhythm: PayRhythm, spendable: [Card.ID: Bool], setAside: Int) -> Bool {
         guard !isWriteBlocked, setAside >= 0 else { return false }
+        guard !spendable.contains(where: { id, value in value && hasLinkedSavingsGoal(cardID: id) }) else { return false }
         let priorCards = cards
         let priorPlan = plan
         let priorBills = bills
@@ -122,8 +123,11 @@ extension MoneyStore {
         let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
         if expanded != bills { bills = expanded }
         syncDerivedLimit()
-        let amount = min(setAside, maxSetAside)
-        plan.setAside = amount == 0 ? nil : amount
+        guard setAside <= maxSetAside else {
+            cards = priorCards; plan = priorPlan; bills = priorBills
+            return false
+        }
+        plan.setAside = setAside == 0 ? nil : setAside
         if writer == nil { persist(); return true }
         do { try commitDurably(); return true }
         catch { cards = priorCards; plan = priorPlan; bills = priorBills; return false }

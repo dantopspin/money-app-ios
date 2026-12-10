@@ -34,6 +34,40 @@ struct MediumAuditRegressionTests {
         return MoneyStore(snapshot: snapshot, now: now, calendar: cal, writer: writer)
     }
 
+    @Test("Plan draft saves once, rejects excessive reserves and rolls back all changes on failure")
+    func planDraftTransaction() {
+        let counter = CountingWriter()
+        let store = makeStore(writer: counter.writer)
+        let originalPlan = store.plan
+        let originalCards = store.cards
+        let originalBills = store.bills
+        let payday = store.calendar.date(byAdding: .day, value: 3, to: store.plan.end)!
+        counter.shouldFail = true
+        #expect(!store.commitPlanDraft(payday: payday, rhythm: .monthly, spendable: [:], setAside: 500))
+        #expect(store.plan == originalPlan)
+        #expect(store.cards == originalCards)
+        #expect(store.bills == originalBills)
+        #expect(counter.writeCount == 1)
+        counter.shouldFail = false
+        #expect(!store.commitPlanDraft(payday: payday, rhythm: .monthly, spendable: [:], setAside: Int.max))
+        #expect(counter.writeCount == 1)
+        #expect(store.plan == originalPlan)
+        #expect(store.commitPlanDraft(payday: payday, rhythm: .monthly, spendable: [:], setAside: 500))
+        #expect(counter.writeCount == 2)
+        #expect(store.plan.setAside == 500)
+        #expect(store.plan.end == payday)
+    }
+
+    @Test("Hub summaries invalidate when category limits change")
+    func planHubCacheInvalidation() {
+        let store = makeStore()
+        #expect(store.planHubSummary.limitCount == 0)
+        #expect(store.saveHubCategoryLimit(.groceries, amount: 500))
+        #expect(store.planHubSummary.limitCount == 1)
+        #expect(store.saveHubCategoryLimit(.groceries, amount: 0))
+        #expect(store.planHubSummary.limitCount == 0)
+    }
+
     // MARK: - M1: Rollback does not enqueue redundant write
 
     @Test("M1: commitImportedPayments rollback invokes SnapshotWriter once and preserves saveError")

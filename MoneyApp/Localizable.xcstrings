@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Check the amount and available funds, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the amount and available funds, then try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте сумму и доступные средства, затем повторите попытку."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сома мен қолжетімді қаражатты тексеріп, қайталап көріңіз."
+          }
+        }
+      }
+    },
     "Next payday · %@": {
       "localizations": {
         "en": {
