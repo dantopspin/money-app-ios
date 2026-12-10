@@ -32,7 +32,7 @@ struct CategoryChips: View {
                             .frame(minHeight: Metrics.minTapTarget)
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.pressableAction)
                     .accessibilityAddTraits(selection == category ? .isSelected : [])
                     .accessibilityHint(isSuggested(category) ? Text("Suggested from your note") : Text(""))
                 }

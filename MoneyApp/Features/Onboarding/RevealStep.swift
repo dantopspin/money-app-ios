@@ -51,7 +51,7 @@ struct RevealStep: View {
         .scrollBounceBehavior(.basedOnSize)
         .task(id: reduceMotion || voiceOver) { await play() }
         .haptic(.impact(weight: .light), trigger: beat)
-        .haptic(.success, trigger: beat == .today)
+        .haptic(.success, trigger: beat == .today) { _, isToday in isToday }
     }
 
     // MARK: The sum

@@ -245,7 +245,7 @@ struct TodayCardStack<Hero: View>: View {
                     .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
                     .contentShape(.rect)
             }
-            .buttonStyle(.pressable)
+            .buttonStyle(.pressableAction)
             .accessibilityLabel(Text(CardStackPhysics.isBackFace(angle: flipAngle) ? "Show card front" : "Show card details"))
 
             Button { onEdit(raised) } label: {
@@ -254,7 +254,7 @@ struct TodayCardStack<Hero: View>: View {
                     .foregroundStyle(Palette.violetText)
                     .frame(minHeight: Metrics.minTapTarget)
             }
-            .buttonStyle(.pressable)
+            .buttonStyle(.pressableAction)
         }
         Button {
             if raised == nil { onNewCard() } else { select(nil) }
@@ -276,7 +276,7 @@ struct TodayCardStack<Hero: View>: View {
             .frame(minHeight: Metrics.minTapTarget)
             .contentShape(.rect)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.pressableAction)
         .matchedTransitionSource(id: ZoomSource.card("new"), in: zoom)
         .accessibilityLabel(raised == nil ? Text(canAddCard ? "New card" : "New card · Pro") : Text("Done"))
     }

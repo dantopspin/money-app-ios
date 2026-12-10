@@ -42,7 +42,7 @@ struct OnboardingChip: View {
                 .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
                 .contentShape(.rect)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.pressableAction)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
@@ -87,7 +87,7 @@ struct OnboardingButton: View {
                 }
                 // The outline is the sign that it isn't available; fading it as well
                 // takes the label to 1.9:1.
-                .buttonStyle(.pressableUndimmed)
+                .buttonStyle(.pressableActionUndimmed)
                 .disabled(true)
             }
         }

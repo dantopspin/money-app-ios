@@ -60,7 +60,7 @@ struct PlanSetAsideStepper: View {
                 .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
                 .background(Palette.bone, in: .circle)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.pressableAction)
         // Hold to keep stepping, at the system's repeat rate. Each step commits and
         // ticks the selection haptic; the button disables itself at the bound, which
         // ends the repeat there.

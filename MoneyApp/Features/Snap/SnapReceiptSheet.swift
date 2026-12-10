@@ -97,6 +97,7 @@ struct SnapReceiptSheet: View {
                             Image.app("doc.text.viewfinder")
                                 .foregroundStyle(Palette.violetText)
                                 .symbolEffect(.pulse, isActive: isReading)
+                                .respectsReduceMotionSymbolEffects()
                         }
                     }
                 } else if failed {
@@ -225,7 +226,7 @@ struct SnapReceiptSheet: View {
                 beginScan { try await item.loadTransferable(type: Data.self) }
             }
             .haptic(.success, trigger: savedTicks)
-            .haptic(.impact(weight: .light), trigger: reading)
+            .haptic(.impact(weight: .light), trigger: reading) { _, new in new != nil }
             }
         }
         .onChange(of: purchases.isPro) { _, pro in

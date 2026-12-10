@@ -295,7 +295,20 @@ private struct KoppiFunctionalSurface: ViewModifier {
     }
 }
 
+private struct ReduceMotionSymbolEffectsModifier: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.symbolEffectsRemoved(reduceMotion)
+    }
+}
+
 extension View {
+    /// Suppresses decorative SF Symbol animations when Reduce Motion is enabled.
+    func respectsReduceMotionSymbolEffects() -> some View {
+        modifier(ReduceMotionSymbolEffectsModifier())
+    }
+
     func koppiFunctionalSurface(interactive: Bool = false) -> some View {
         modifier(KoppiFunctionalSurface(interactive: interactive))
     }

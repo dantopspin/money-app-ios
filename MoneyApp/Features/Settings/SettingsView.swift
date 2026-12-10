@@ -485,6 +485,7 @@ private struct SettingsCurrencyView: View {
                     } icon: {
                         Image.app("arrow.clockwise")
                             .symbolEffect(.rotate, isActive: store.isRefreshingExchangeRates)
+                            .respectsReduceMotionSymbolEffects()
                     }
                 }
                 .disabled(store.isRefreshingExchangeRates)

@@ -20,6 +20,6 @@ struct NewCardTile: View {
             }
             .contentShape(.rect(cornerRadius: Metrics.cardRadius))
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.pressableAction)
     }
 }

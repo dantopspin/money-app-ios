@@ -285,7 +285,7 @@ struct HistoryView: View {
                     }
                 }
                 .haptic(.impact(weight: .medium), trigger: deletedCount)
-                .haptic(.selection, trigger: jumpedDay)
+                .haptic(.selection, trigger: jumpedDay) { _, new in new != nil }
                 .onChange(of: router.tabRetapEvent) { _, event in
                     guard event?.tab == .history else { return }
                     if router.historyDestination != nil {

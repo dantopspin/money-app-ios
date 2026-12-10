@@ -83,7 +83,7 @@ struct AppTabBar: View {
             }
             .contentShape(.capsule)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.pressableAction)
         .accessibilityShowsLargeContentViewer { Text(item.title) }
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
     }

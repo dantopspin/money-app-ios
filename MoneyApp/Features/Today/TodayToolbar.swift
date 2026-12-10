@@ -45,6 +45,7 @@ struct TodayToolbar: ToolbarContent {
     private var checkListButton: some View {
         Button("Check list", systemImage: "tray", action: openCheckList)
             .symbolEffect(.bounce, value: checkCount)
+            .respectsReduceMotionSymbolEffects()
             .accessibilityValue(Text("\(checkCount) to check"))
             .accessibilityInputLabels([Text("Check list"), Text("Inbox"), Text("Tray")])
             // The badge goes on the item's content, not on the ToolbarItem.

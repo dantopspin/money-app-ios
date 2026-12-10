@@ -109,6 +109,7 @@ struct SharePlanSheet: View {
                     } icon: {
                         Image.app("arrow.triangle.2.circlepath")
                             .symbolEffect(.rotate, isActive: sharing.isSyncing)
+                            .respectsReduceMotionSymbolEffects()
                     }
                     Spacer()
                     if let synced = sharing.lastSynced, !sharing.isSyncing {

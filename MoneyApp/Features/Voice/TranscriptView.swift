@@ -56,6 +56,7 @@ struct TranscriptView: View {
                         .font(.title2)
                         .foregroundStyle(Palette.violetText)
                         .symbolEffect(.variableColor.iterative.reversing, isActive: capture.isListening)
+                        .respectsReduceMotionSymbolEffects()
                         .opacity(capture.isListening ? 1 : 0)
                         .accessibilityHidden(true)
                     Text(capture.transcript.isEmpty ? placeholder : capture.transcript)

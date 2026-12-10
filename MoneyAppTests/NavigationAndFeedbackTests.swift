@@ -146,4 +146,41 @@ struct NavigationAndFeedbackTests {
         router.open(URL(string: "moneyapp://add")!, isReady: false, locked: false)
         #expect(router.sheet == nil)
     }
+
+    @Test func hapticModifierConditionGatesResetTransitions() {
+        let optionalAppear = HapticModifier<Int?>(
+            feedback: .success,
+            trigger: nil,
+            condition: { _, new in (new ?? 0) > 0 }
+        )
+        #expect(optionalAppear.condition(nil, 3) == true)
+        #expect(optionalAppear.condition(3, nil) == false)
+        #expect(optionalAppear.condition(nil, 0) == false)
+
+        let boolBecomeTrue = HapticModifier<Bool>(
+            feedback: .success,
+            trigger: false,
+            condition: { _, new in new }
+        )
+        #expect(boolBecomeTrue.condition(false, true) == true)
+        #expect(boolBecomeTrue.condition(true, false) == false)
+    }
+
+    @Test func rapidExternalRoutesWhileLockedKeepOnlyLatestAndNeverDoubleReplay() {
+        let router = AppRouter()
+        router.receive(.add, isReady: true, locked: true)
+        router.receive(.voice, isReady: true, locked: true)
+        router.receive(.settings, isReady: true, locked: true)
+        #expect(router.deferredRoute == .settings)
+
+        router.replayDeferred(isReady: true, locked: false)
+        #expect(router.deferredRoute == nil)
+        #expect(router.selectedTab == .today)
+        #expect(router.todayDestination == .settings)
+
+        // Second replay is a no-op
+        router.todayDestination = nil
+        router.replayDeferred(isReady: true, locked: false)
+        #expect(router.todayDestination == nil)
+    }
 }

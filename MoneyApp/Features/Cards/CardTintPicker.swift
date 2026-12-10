@@ -24,7 +24,7 @@ struct CardTintPicker: View {
                             }
                             .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
                     }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.pressableAction)
                     .accessibilityLabel(Text(tint.title))
                     .accessibilityAddTraits(selection == tint ? .isSelected : [])
                 }

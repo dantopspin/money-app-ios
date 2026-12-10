@@ -106,7 +106,7 @@ struct BillsStep: View {
                         .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
                         .contentShape(.rect)
                     }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.pressableAction)
                     .accessibilityLabel(Text("Add \(Text(preset.title))"))
                 }
             }

@@ -215,7 +215,7 @@ struct ImportSheet: View {
                 if selectedActiveCard == nil { cardID = store.defaultCard?.id }
                 updatePreview()
             }
-            .haptic(.success, trigger: phase.importedCount)
+            .haptic(.success, trigger: phase.importedCount) { _, new in (new ?? 0) > 0 }
         }
     }
 

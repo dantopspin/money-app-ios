@@ -107,7 +107,7 @@ struct AddPaymentSheet: View {
                                     .foregroundStyle(Palette.violetText)
                                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
                             }
-                            .buttonStyle(.pressable)
+                            .buttonStyle(.pressableAction)
                             .containerHorizontalMargins()
                         }
                         switch model.kind {
@@ -355,7 +355,7 @@ struct AddPaymentSheet: View {
                         .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
                         .background(Palette.lavender, in: .circle)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.pressableAction)
                 .accessibilityLabel(Text("View receipt attachment"))
             } else {
                 PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
@@ -503,7 +503,7 @@ struct AddPaymentSheet: View {
                     .foregroundStyle(Palette.ink)
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.pressableAction)
                 .accessibilityAddTraits(selectedBillID == bill.id ? .isSelected : [])
             }
             Text("Select the bill to mark it paid when you save.")
