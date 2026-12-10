@@ -87,7 +87,7 @@ struct FeatureIntroSheet<Footer: View>: View {
                     .foregroundStyle(Palette.ink)
                 Text(point.detail)
                     .font(.rowDetail)
-                    .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                    .readingLineHeight(Metrics.readingLineHeight)
                     .foregroundStyle(Palette.iron)
                     .fixedSize(horizontal: false, vertical: true)
             }

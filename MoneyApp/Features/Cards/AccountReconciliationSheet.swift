@@ -113,7 +113,7 @@ struct AccountReconciliationSheet: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Confirm", role: .confirm) {
+                    ConfirmToolbarButton("Confirm") {
                         guard let actualMoney else { return }
                         if store.reconcileAccount(cardID: cardID, actualBalance: actualMoney, note: note) {
                             savedTicks += 1

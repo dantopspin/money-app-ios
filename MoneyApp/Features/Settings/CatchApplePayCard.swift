@@ -19,7 +19,7 @@ struct CatchApplePayCard: View {
                         .font(.rowValue)
                     Text("In Shortcuts: Automation → Transaction, then add “Catch an Apple Pay payment” with Amount and Merchant.")
                         .font(.rowDetail)
-                        .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                        .readingLineHeight(Metrics.readingLineHeight)
                         .opacity(0.8)
                 }
             }

@@ -24,7 +24,7 @@ struct AppTabBar: View {
     ]
 
     var body: some View {
-        GlassEffectContainer(spacing: 8) {
+        KoppiGlassEffectContainer(spacing: 8) {
             let stacked = dynamicTypeSize.isAccessibilitySize
             let layout = stacked ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
             layout {

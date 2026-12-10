@@ -163,7 +163,7 @@ struct CardEditorSheet: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(model.isEditing ? "Save" : "Add card", role: .confirm) {
+                    ConfirmToolbarButton(model.isEditing ? "Save" : "Add card") {
                         if let id = model.editingID, let old = store.card(id: id),
                            store.hasLinkedSavingsGoal(cardID: id),
                            old.isSpendable != model.isSpendable || old.currencyCode != model.currencyCode {

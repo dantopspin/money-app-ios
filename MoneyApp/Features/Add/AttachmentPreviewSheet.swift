@@ -33,7 +33,7 @@ struct AttachmentPreviewSheet: View {
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", role: .close) { dismiss() }
+                    CloseToolbarButton("Close") { dismiss() }
                 }
                 ToolbarItem(placement: .destructiveAction) {
                     Button("Remove", role: .destructive) {

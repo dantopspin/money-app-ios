@@ -119,7 +119,7 @@ struct RevealStep: View {
             )
             Text("Spend under it and payday comes with money left. Spend less today, and tomorrow's number goes up.")
                 .font(.rowDetail)
-                .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                .readingLineHeight(Metrics.readingLineHeight)
                 .foregroundStyle(Palette.iron)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -140,7 +140,7 @@ struct RevealStep: View {
             Text("Check the balance or the bills you added.")
         } actions: {
             Button("Change bills", action: model.goToBills)
-                .buttonStyle(.glassProminent)
+                .koppiGlassProminentButton()
         }
     }
 

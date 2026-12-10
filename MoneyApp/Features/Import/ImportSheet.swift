@@ -71,7 +71,7 @@ struct ImportSheet: View {
                         Text("They're in History and already count toward today's number.")
                     } actions: {
                         Button("Done") { dismiss() }
-                            .buttonStyle(.glassProminent)
+                            .koppiGlassProminentButton()
                     }
                 case .loading:
                     ProgressView("Reading file…")
@@ -124,7 +124,7 @@ struct ImportSheet: View {
                         Text("A CSV from your bank or another money app. It needs a date and an amount column.")
                     } actions: {
                         Button("Choose a file") { isPickerPresented = true }
-                            .buttonStyle(.glassProminent)
+                            .koppiGlassProminentButton()
                     }
                 }
             }
@@ -138,7 +138,7 @@ struct ImportSheet: View {
                 }
                 if case .preview = phase {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Add ^[\(preview.newRows.count) payment](inflect: true)", role: .confirm) { add() }
+                        ConfirmToolbarButton("Add ^[\(preview.newRows.count) payment](inflect: true)") { add() }
                             .disabled(preview.newRows.isEmpty || cardID == nil || store.isWriteBlocked)
                     }
                 }

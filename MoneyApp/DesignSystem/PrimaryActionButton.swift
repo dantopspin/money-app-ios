@@ -42,7 +42,7 @@ struct PrimaryActionButton: View {
                 .font(.buttonLabel)
                 .frame(maxWidth: .infinity, minHeight: Metrics.primaryButtonHeight - 20)
         }
-        .buttonStyle(.glassProminent)
+        .koppiGlassProminentButton()
         .tint(Palette.ink)
         .foregroundStyle(Palette.inkInverse)
         .controlSize(.large)

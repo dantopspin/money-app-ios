@@ -182,7 +182,7 @@ struct TodayView: View {
             .scrollPosition($scrollPosition)
             .tabBarScrollClearance()
             .softTopEdge()
-            .scrollEdgeEffectStyle(.soft, for: .bottom)
+            .softBottomEdge()
             // Pull past the top and the stack fans out, as in Wallet. Only the overscroll
             // is stored, in an object the stack alone reads, so Today's body doesn't rerun.
             .onScrollGeometryChange(for: CGFloat.self) { geometry in

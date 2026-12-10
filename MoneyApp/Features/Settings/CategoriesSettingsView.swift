@@ -202,9 +202,9 @@ private struct CategoryEditor: View {
             .navigationTitle(target.existing == nil ? "New category" : "Edit category")
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { ConfirmToolbarButton("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", role: .confirm, action: save)
+                    Button("Save", action: save)
                         .disabled(store.isWriteBlocked)
                 }
             }

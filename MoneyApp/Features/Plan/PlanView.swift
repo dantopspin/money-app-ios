@@ -28,7 +28,7 @@ struct PlanView: View {
 
                     if maskBalances {
                         Button("Reveal amount") { maskBalances = false }
-                            .buttonStyle(.glass)
+                            .koppiGlassButton()
                             .frame(minHeight: Metrics.minTapTarget)
                     } else {
                         PlanSplitSection()
@@ -148,7 +148,7 @@ struct PlanView: View {
                     Text("No bills before payday. Add rent, phone and the rest so they're counted before they happen.")
                         .font(.rowDetail)
                         .foregroundStyle(Palette.iron)
-                        .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                        .readingLineHeight(Metrics.readingLineHeight)
                         .padding(.vertical, Metrics.groupedRowVertical)
                 } else {
                     ForEach(bills) { bill in
@@ -303,7 +303,7 @@ private struct PlanSplitSection: View {
             Text(splitHint)
                 .font(.rowDetail)
                 .foregroundStyle(Palette.iron)
-                .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                .readingLineHeight(Metrics.readingLineHeight)
         }
     }
 

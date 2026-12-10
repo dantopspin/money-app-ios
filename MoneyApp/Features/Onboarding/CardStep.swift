@@ -59,7 +59,7 @@ struct CardStep: View {
                 .toolbarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done", systemImage: "checkmark", role: .confirm) { isCurrencyPickerShown = false }
+                        ConfirmToolbarButton("Done", systemImage: "checkmark") { isCurrencyPickerShown = false }
                     }
                 }
             }

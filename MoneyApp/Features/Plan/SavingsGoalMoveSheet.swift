@@ -69,7 +69,7 @@ struct SavingsGoalMoveSheet: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", role: .confirm) {
+                    ConfirmToolbarButton("Save") {
                         guard let otherCardID, let money else { return }
                         if store.moveGoalMoney(goalID: goal.id, otherCardID: otherCardID, amount: money, withdrawing: withdrawing) {
                             dismiss()

@@ -27,7 +27,7 @@ struct TodayPaymentsSection: View {
                             Button("Copy", systemImage: "plus.square.on.square") { store.duplicate(payment) }
                                 .tint(Palette.violetText)
                         }
-                        .appEntityIdentifier(EntityIdentifier(for: PaymentEntity.self, identifier: payment.id))
+                        .koppiPaymentEntityIdentifier(payment.id)
                         // A new payment rises into place inside the save's animation.
                         .transition(.appRise)
                 }

@@ -104,7 +104,7 @@ struct FinancialRecapsView: View {
                 Text(insightDetail(insight))
                     .font(.rowDetail)
                     .foregroundStyle(Palette.iron)
-                    .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                    .readingLineHeight(Metrics.readingLineHeight)
             }
         }
         .padding(.vertical, 2)

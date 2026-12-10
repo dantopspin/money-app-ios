@@ -33,7 +33,7 @@ struct SharePlanSheet: View {
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", role: .confirm) { dismiss() }
+                    ConfirmToolbarButton("Done") { dismiss() }
                 }
             }
             .task {
@@ -52,7 +52,7 @@ struct SharePlanSheet: View {
         .font(.rowDetail)
         // Drawn icons and SF Symbols differ in width: one icon column keeps the text aligned,
         // and only the icons take the violet.
-        .labelReservedIconWidth(28)
+        .koppiLabelReservedIconWidth(28)
         .listItemTint(Palette.violetText)
 
         Section {

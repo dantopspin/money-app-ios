@@ -174,7 +174,7 @@ struct AddPaymentSheet: View {
                             .toolbarTitleDisplayMode(.inline)
                             .toolbar {
                                 ToolbarItem(placement: .confirmationAction) {
-                                    Button("Done", role: .confirm) { self.sheet = nil }
+                                    ConfirmToolbarButton("Done") { self.sheet = nil }
                                 }
                             }
                     }

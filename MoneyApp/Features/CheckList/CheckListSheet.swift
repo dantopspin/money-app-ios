@@ -25,7 +25,7 @@ struct CheckListSheet: View {
                             .font(.rowDetail)
                             .foregroundStyle(Palette.iron)
                             .textCase(nil)
-                            .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                            .readingLineHeight(Metrics.readingLineHeight)
                     }
                 }
             }
@@ -38,7 +38,7 @@ struct CheckListSheet: View {
                             Text("All checked")
                         } icon: {
                             Image.app("checkmark.circle")
-                                .transition(.symbolEffect(.drawOn)) // design-lint: ignore — system symbol transition respects Reduce Motion.
+                                .koppiDrawOnTransition() // design-lint: ignore — system symbol transition respects Reduce Motion.
                         }
                     } description: {
                         Text("New payments the app catches will wait here.")
@@ -50,10 +50,10 @@ struct CheckListSheet: View {
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", role: .close) { dismiss() }
+                    CloseToolbarButton("Close") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Keep all \(store.checkItems.filter { $0.source != .bankAlert && !$0.isMaybeDuplicate }.count)", role: .confirm, action: confirmAll)
+                    ConfirmToolbarButton("Keep all \(store.checkItems.filter { $0.source != .bankAlert && !$0.isMaybeDuplicate }.count)", action: confirmAll)
                         .disabled(!store.checkItems.contains { $0.source != .bankAlert && !$0.isMaybeDuplicate })
                 }
             }
