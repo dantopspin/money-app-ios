@@ -31,6 +31,12 @@ struct MainTabView: View {
                 PlanView().toolbarVisibility(.hidden, for: .tabBar)
             }
         }
+        // Only the viewport suppresses tab-switch animation. The floating bar is
+        // attached outside this modifier and retains its local selection spring.
+        .transaction(value: router.selectedTab) { transaction in
+            transaction.animation = nil
+            transaction.disablesAnimations = true
+        }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
             #if DEBUG
             LayoutGeometryProbe.tabViewportFrame = frame

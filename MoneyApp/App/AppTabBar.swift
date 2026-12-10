@@ -53,9 +53,9 @@ struct AppTabBar: View {
             if isSelected {
                 onRetap(item.tab)
             } else {
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
+                // Do not disable descendant animations here: the bar owns its selection
+                // spring, while MainTabView suppresses animation on the tab viewport.
+                withTransaction(Transaction(animation: nil)) {
                     selection = item.tab
                 }
             }

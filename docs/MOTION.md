@@ -232,3 +232,17 @@ SwiftUI: only `TodayCardStack` should update per frame).
 - The + glyph settles from 88% to full size once per router lifetime using `appCard`; the 62 pt hit target stays fixed. Reduce Motion skips the settle. No repeating pulse.
 - Card sheen is a static, low-opacity top-edge stroke; increased contrast and Bone retain their existing border. Peeks show name and balance, and editing is available only on the settled raised face.
 - Settings uses the native push rather than a leading toolbar zoom that can hide Back.
+
+### Liquid Glass interaction reference
+
+[Liquid Glass UI](https://liquidglass.onemorethink.dev/docs) is a web interaction
+reference, not a dependency. Its [Tabs](https://liquidglass.onemorethink.dev/docs/tabs)
+illustrate a moving selection highlight independent of the content. Koppi keeps
+its existing capsule, local `appSnappy` spring and instant tab viewport switch;
+transaction suppression belongs to the viewport, not the entire button action.
+Keep the approved icons, fixed hit areas, AX layout and Reduce Motion static pill.
+Native menus, sheet zoom, card materials, hold confirmation and independent Undo
+accessories remain unchanged. Do not import WebGL, hover/pull gestures, shaders,
+new spring constants or custom menu replacements. Native visual verification:
+rapid alternating tabs, retap, external routes, AX stacked layout and Reduce Motion;
+verify that only the selection highlight travels and the viewport never slides.
