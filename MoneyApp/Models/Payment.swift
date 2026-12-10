@@ -45,6 +45,83 @@ struct Payment: Identifiable, Hashable, Codable, Sendable {
     /// Local private attachment filename stored in `AttachmentStore` (never inline blob).
     var attachmentFilename: String? = nil
 
+    /// Kind-specific typed payload eliminating contradictory transfer/bill/income combinations.
+    enum Payload: Equatable, Hashable, Sendable {
+        case expense(billID: Bill.ID?)
+        case income
+        case transfer(destinationCardID: Card.ID, destinationAmount: Money, destinationPlanAmount: Money?, destinationPlanRate: Decimal?)
+        case legacyOneSidedTransfer
+
+        var kind: Kind {
+            switch self {
+            case .expense: .moneyOut
+            case .income: .moneyIn
+            case .transfer, .legacyOneSidedTransfer: .move
+            }
+        }
+    }
+
+    /// Typed view of this payment's kind-specific payload.
+    var payload: Payload {
+        switch kind {
+        case .moneyOut:
+            .expense(billID: billID)
+        case .moneyIn:
+            .income
+        case .move:
+            if let destinationCardID, let destinationAmount {
+                .transfer(
+                    destinationCardID: destinationCardID,
+                    destinationAmount: destinationAmount,
+                    destinationPlanAmount: destinationPlanAmount,
+                    destinationPlanRate: destinationPlanRate
+                )
+            } else {
+                .legacyOneSidedTransfer
+            }
+        }
+    }
+
+    init(
+        id: UUID = UUID(),
+        payload: Payload,
+        amount: Money,
+        planAmount: Money? = nil,
+        category: SpendCategory,
+        cardID: Card.ID,
+        note: String = "",
+        date: Date = .now
+    ) {
+        self.id = id
+        self.kind = payload.kind
+        self.amount = amount
+        self.planAmount = planAmount ?? amount
+        self.category = category
+        self.cardID = cardID
+        self.note = note
+        self.date = date
+        switch payload {
+        case .expense(let billID):
+            self.billID = billID
+            self.destinationCardID = nil
+            self.destinationAmount = nil
+            self.destinationPlanAmount = nil
+            self.destinationPlanRate = nil
+        case .income, .legacyOneSidedTransfer:
+            self.billID = nil
+            self.destinationCardID = nil
+            self.destinationAmount = nil
+            self.destinationPlanAmount = nil
+            self.destinationPlanRate = nil
+        case .transfer(let destCardID, let destAmount, let destPlanAmount, let destPlanRate):
+            self.billID = nil
+            self.destinationCardID = destCardID
+            self.destinationAmount = destAmount
+            self.destinationPlanAmount = destPlanAmount
+            self.destinationPlanRate = destPlanRate
+        }
+    }
+
     init(
         id: UUID = UUID(),
         kind: Kind = .moneyOut,
@@ -66,9 +143,9 @@ struct Payment: Identifiable, Hashable, Codable, Sendable {
         self.cardID = cardID
         self.note = note
         self.date = date
-        self.billID = billID
-        self.destinationCardID = destinationCardID
-        self.destinationAmount = destinationAmount
+        self.billID = kind == .moneyOut ? billID : nil
+        self.destinationCardID = kind == .move ? destinationCardID : nil
+        self.destinationAmount = kind == .move ? destinationAmount : nil
     }
 
     func touchesCard(_ id: Card.ID) -> Bool {

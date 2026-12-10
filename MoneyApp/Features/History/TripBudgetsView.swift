@@ -66,6 +66,7 @@ private struct TripBudgetEditor: View {
     @State private var group: TripBudget
     @State private var limit: Decimal?
     @State private var query = ""
+    @State private var indexedExpenses: [(payment: Payment, foldedNote: String)] = []
     @State private var failed = false
 
     init(group: TripBudget) {
@@ -86,10 +87,7 @@ private struct TripBudgetEditor: View {
                 }
                 Section {
                     TextField("Search payments", text: $query)
-                    ForEach(store.payments.filter {
-                        $0.isSpending && $0.addedBy == nil &&
-                        (query.isEmpty || $0.note.localizedStandardContains(query))
-                    }) { payment in
+                    ForEach(filteredExpenses) { payment in
                         Button {
                             if group.paymentIDs.contains(payment.id) { group.paymentIDs.remove(payment.id) }
                             else { group.paymentIDs.insert(payment.id) }
@@ -104,6 +102,8 @@ private struct TripBudgetEditor: View {
                     }
                 } header: { Text("Choose expenses") }
             }
+            .onAppear(perform: rebuildExpenseIndex)
+            .onChange(of: store.revision) { _, _ in rebuildExpenseIndex() }
             .navigationTitle("Tags & trip budgets")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -119,6 +119,21 @@ private struct TripBudgetEditor: View {
                 }
             }
             .alert("Couldn't save", isPresented: $failed) { Button("OK", role: .cancel) {} }
+        }
+    }
+
+    private var filteredExpenses: [Payment] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return indexedExpenses.map(\.payment) }
+        let foldedQuery = trimmed.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        return indexedExpenses.compactMap { $0.foldedNote.contains(foldedQuery) ? $0.payment : nil }
+    }
+
+    private func rebuildExpenseIndex() {
+        indexedExpenses = store.payments.compactMap { payment in
+            guard payment.isSpending, payment.addedBy == nil else { return nil }
+            let folded = payment.note.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            return (payment, folded)
         }
     }
 }

@@ -242,6 +242,11 @@ enum Reminders {
             fireDate = tomorrowAtEight
             if redacted {
                 amount = 0
+            } else if let cached = store.lastWidgetSnapshot,
+                      cached.day == store.startOfToday,
+                      cached.isBiometricLockEnabled != true,
+                      let cachedTomorrow = cached.tomorrowAmount {
+                amount = cachedTomorrow
             } else {
                 amount = AllowanceCalculator.compute(
                     plan: store.plan,
