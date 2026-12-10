@@ -95,6 +95,7 @@ struct NetWorthView: View {
 
             TabBarPushedListClearance()
         }
+        .tabBarIndicatorClearance()
         .modifier(OwnedThingsReorderModifier(store: store))
         .listStyle(.insetGrouped)
         .softTopEdge()

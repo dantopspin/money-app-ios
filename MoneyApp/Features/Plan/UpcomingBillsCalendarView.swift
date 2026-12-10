@@ -69,6 +69,7 @@ struct UpcomingBillsCalendarView: View {
             }
             TabBarPushedListClearance()
         }
+        .tabBarIndicatorClearance()
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(Palette.ground)

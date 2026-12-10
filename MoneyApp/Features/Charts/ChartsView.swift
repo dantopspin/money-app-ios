@@ -96,6 +96,7 @@ struct ChartsView: View {
 
             TabBarPushedListClearance()
         }
+        .tabBarIndicatorClearance()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("charts.list")
         .softTopEdge()

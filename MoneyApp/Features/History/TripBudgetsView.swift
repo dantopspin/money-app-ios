@@ -50,6 +50,7 @@ struct TripBudgetsView: View {
             }
             TabBarPushedListClearance()
         }
+        .tabBarIndicatorClearance()
         .listStyle(.insetGrouped)
         .softTopEdge()
         .nativeInteractivePop()

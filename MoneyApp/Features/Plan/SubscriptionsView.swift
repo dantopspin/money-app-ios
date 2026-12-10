@@ -100,6 +100,7 @@ struct SubscriptionsView: View {
             }
             TabBarPushedListClearance()
         }
+        .tabBarIndicatorClearance()
         .scrollContentBackground(.hidden)
         .background(Palette.ground)
         .nativeInteractivePop()

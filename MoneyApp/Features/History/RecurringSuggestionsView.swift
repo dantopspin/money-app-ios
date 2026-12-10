@@ -32,6 +32,7 @@ struct RecurringSuggestionsView: View {
             }
             TabBarPushedListClearance()
         }
+        .tabBarIndicatorClearance()
         .listStyle(.insetGrouped)
         .nativeInteractivePop()
         .softTopEdge()

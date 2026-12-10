@@ -98,6 +98,7 @@ struct SavingsGoalsView: View {
             }
             TabBarPushedListClearance()
         }
+        .tabBarIndicatorClearance()
         .scrollContentBackground(.hidden)
         .background(Palette.ground)
         .nativeInteractivePop()

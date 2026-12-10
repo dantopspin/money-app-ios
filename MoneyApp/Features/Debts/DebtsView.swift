@@ -103,6 +103,7 @@ struct DebtsView: View {
 
             TabBarPushedListClearance()
         }
+        .tabBarIndicatorClearance()
         .listStyle(.insetGrouped)
         .softTopEdge()
         .navigationTitle("Debts")

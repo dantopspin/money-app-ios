@@ -39,6 +39,7 @@ struct SpendingCalendarView: View {
             }
             TabBarPushedListClearance()
         }
+        .tabBarIndicatorClearance()
         .listStyle(.insetGrouped)
         .softTopEdge()
         .nativeInteractivePop()
