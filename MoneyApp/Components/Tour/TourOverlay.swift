@@ -185,7 +185,7 @@ private struct TourOverlay: View {
                     .accessibilityFocused($focusedStop, equals: stop.order)
                 Text(stop.message)
                     .font(.rowDetail)
-                    .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                    .readingLineHeight(Metrics.readingLineHeight)
                     .foregroundStyle(Palette.iron)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -216,7 +216,7 @@ private struct TourOverlay: View {
             } label: {
                 isLast ? Text("Done") : Text("Next")
             }
-                .buttonStyle(.glassProminent)
+                .koppiGlassProminentButton()
                 .buttonBorderShape(.capsule)
                 .font(.buttonLabel)
                 .tint(Palette.violetText)

@@ -28,7 +28,7 @@ struct HistoryRow: View {
             Button("Copy", systemImage: "plus.square.on.square", action: copy)
                 .tint(Palette.violetText)
         }
-        .appEntityIdentifier(EntityIdentifier(for: PaymentEntity.self, identifier: payment.id))
+        .koppiPaymentEntityIdentifier(payment.id)
         .contextMenu {
             Button("Edit", systemImage: "pencil", action: edit)
             Button("Copy", systemImage: "plus.square.on.square", action: copy)

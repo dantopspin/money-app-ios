@@ -9,14 +9,14 @@ struct StepHeader: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.questionTitle)
-                .lineHeight(.multiple(factor: 1.1))
+                .readingLineHeight(1.1)
                 .foregroundStyle(Palette.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if let subtitle {
                 Text(subtitle)
                     .font(.rowTitle)
-                    .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                    .readingLineHeight(Metrics.readingLineHeight)
                     .foregroundStyle(Palette.iron)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -100,7 +100,7 @@ struct OnboardingButton: View {
                 .font(.buttonLabel)
                 .frame(maxWidth: .infinity, minHeight: Metrics.primaryButtonHeight - 20)
         }
-        .buttonStyle(.glassProminent)
+        .koppiGlassProminentButton()
         .tint(baseTint)
         .foregroundStyle(Palette.inkInverse)
         .controlSize(.large)

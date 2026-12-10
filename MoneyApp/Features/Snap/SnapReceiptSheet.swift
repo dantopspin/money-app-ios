@@ -154,7 +154,7 @@ struct SnapReceiptSheet: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
             }
-            .safeAreaBar(edge: .bottom) {
+            .koppiSafeAreaBar(edge: .bottom) {
                 if purchases.isPro, reading != nil, !isReading {
                     PrimaryActionButton("Save payment", isEnabled: canSaveReceipt && !isSaving, action: save)
                         .padding(.horizontal)

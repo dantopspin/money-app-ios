@@ -231,7 +231,7 @@ private struct SavingsGoalEditor: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", role: .confirm, action: save)
+                    ConfirmToolbarButton("Save", action: save)
                         .disabled(target == nil || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }

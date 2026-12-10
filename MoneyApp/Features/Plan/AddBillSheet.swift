@@ -88,7 +88,7 @@ struct AddBillSheet: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isSubscription ? LocalizedStringKey("Save subscription") : LocalizedStringKey("Save bill"), role: .confirm, action: save)
+                    ConfirmToolbarButton(isSubscription ? LocalizedStringKey("Save subscription") : LocalizedStringKey("Save bill"), action: save)
                         .disabled(!canSave)
                 }
             }

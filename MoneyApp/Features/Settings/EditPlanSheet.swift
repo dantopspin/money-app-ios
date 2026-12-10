@@ -79,7 +79,7 @@ struct EditPlanSheet: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", role: .confirm) {
+                    ConfirmToolbarButton("Save") {
                         guard !store.isWriteBlocked else { return }
                         for index in store.cards.indices {
                             if let staged = stagedSpendable[store.cards[index].id] {

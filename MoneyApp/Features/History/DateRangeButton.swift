@@ -69,7 +69,7 @@ private struct DateRangeForm: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm) {
+                    ConfirmToolbarButton {
                         withAnimation(.appSnappy) { range = draft }
                         dismiss()
                     } label: {

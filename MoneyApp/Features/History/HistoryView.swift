@@ -121,7 +121,7 @@ struct HistoryView: View {
                 .scrollContentBackground(.hidden)
                 .background(Palette.ground)
                 // A week of days pinned under the title, with the scroll-edge effect.
-                .safeAreaBar(edge: .top) {
+                .koppiSafeAreaBar(edge: .top) {
                     VStack(spacing: 8) {
                         filterChips
                         if !activeSearchConditions.isEmpty {
@@ -151,7 +151,7 @@ struct HistoryView: View {
                                 Text("Add your first one.")
                             } actions: {
                                 Button("Add payment", action: router.presentAdd)
-                                    .buttonStyle(.glass)
+                                    .koppiGlassButton()
                                 Button("Import from a bank or another app") { sheet = .importFile }
                             }
                         } else {
@@ -167,7 +167,7 @@ struct HistoryView: View {
                                     dateRange = nil
                                     jumpedDay = nil
                                 }
-                                .buttonStyle(.glass)
+                                .koppiGlassButton()
                             }
                         }
                     }
@@ -193,7 +193,7 @@ struct HistoryView: View {
                 // Title and the dates button share one row, as on the board.
                 .toolbarTitleDisplayMode(.inlineLarge)
                 // With dates picked, say which and what went out in them.
-                .navigationSubtitle(subtitle(for: sections))
+                .koppiNavigationSubtitle(subtitle(for: sections))
                 .toolbar {
                     if !store.payments.isEmpty {
                         ToolbarItem(placement: .topBarLeading) {
@@ -216,7 +216,7 @@ struct HistoryView: View {
                         .accessibilityLabel(Text("Charts"))
                         .accessibilityIdentifier("history.charts.button")
                     }
-                    .matchedTransitionSource(id: "history.charts", in: chartsZoom)
+                    .koppiMatchedTransitionSource(id: "history.charts", in: chartsZoom)
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
                             Button { router.historyDestination = .spendingCalendar } label: {

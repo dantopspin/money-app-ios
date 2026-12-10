@@ -16,7 +16,7 @@ struct MicButton: View {
                 .frame(width: 96, height: 96)
         }
         .buttonStyle(.pressable)
-        .glassEffect(capture.isListening ? .regular.tint(Palette.ink).interactive() : .regular.interactive(), in: .circle)
+        .koppiMicGlassSurface(isListening: capture.isListening)
         .background {
             Circle()
                 .fill(Palette.violet.opacity(0.25))

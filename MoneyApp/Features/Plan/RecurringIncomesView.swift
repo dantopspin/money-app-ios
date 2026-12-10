@@ -217,7 +217,7 @@ struct RecurringIncomeEditorSheet: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", role: .confirm) { save() }
+                    ConfirmToolbarButton("Save") { save() }
                         .disabled(parsedMoney == nil || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || selectedCard == nil)
                 }
             }

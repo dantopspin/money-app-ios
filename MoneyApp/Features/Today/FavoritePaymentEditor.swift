@@ -52,7 +52,7 @@ struct FavoritePaymentEditor: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", role: .confirm) {
+                    ConfirmToolbarButton("Save") {
                         guard let value else { return }
                         let updated = FavoritePayment(id: favorite.id, note: note.trimmingCharacters(in: .whitespacesAndNewlines), amount: value, category: category)
                         if store.saveFavorite(updated) { dismiss() } else { failed = true }

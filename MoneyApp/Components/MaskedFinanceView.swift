@@ -15,7 +15,7 @@ struct MaskedFinanceView: View {
                     Text("Reveal amounts to view this financial detail.")
                 } actions: {
                     Button("Reveal amount") { masked = false }
-                        .buttonStyle(.glass)
+                        .koppiGlassButton()
                         .frame(minHeight: Metrics.minTapTarget)
                 }
             }

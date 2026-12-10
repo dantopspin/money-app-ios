@@ -75,7 +75,7 @@ struct VoiceEntrySheet: View {
                     Button("Cancel", role: .cancel, action: close)
                 }
             }
-            .safeAreaBar(edge: .bottom) {
+            .koppiSafeAreaBar(edge: .bottom) {
                 if !items.isEmpty {
                     PrimaryActionButton(saveTitle, isEnabled: selectedCard != nil && !store.isWriteBlocked, action: saveAll)
                         .padding(.horizontal)

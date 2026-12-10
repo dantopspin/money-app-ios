@@ -92,7 +92,7 @@ private struct HoldToConfirmSheet: View {
                         .accessibilityAddTraits(.isHeader)
                     Text(phase == .failed ? confirm.failureMessage : confirm.message)
                         .font(.rowDetail)
-                        .lineHeight(.multiple(factor: Metrics.readingLineHeight))
+                        .readingLineHeight(Metrics.readingLineHeight)
                         .foregroundStyle(phase == .failed ? Palette.over : Palette.iron)
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -120,7 +120,7 @@ private struct HoldToConfirmSheet: View {
             if canLeave {
                 Button("Cancel", systemImage: "xmark") { dismiss() }
                     .labelStyle(.iconOnly)
-                    .buttonStyle(.glass)
+                    .koppiGlassButton()
                     .padding(16)
             }
         }

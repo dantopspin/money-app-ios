@@ -42,7 +42,7 @@ struct TodayToolbar: ToolbarContent {
             Button(action: openCharts) { Label { Text("Charts") } icon: { Image.app("chart.bar") } }
                 .accessibilityInputLabels([Text("Charts"), Text("Spending"), Text("Graphs")])
         }
-        .matchedTransitionSource(id: ZoomSource.charts, in: zoom)
+        .koppiMatchedTransitionSource(id: ZoomSource.charts, in: zoom)
 
         if #available(iOS 27.0, *) {
             ToolbarItem(placement: .topBarTrailing) {
@@ -54,7 +54,7 @@ struct TodayToolbar: ToolbarContent {
             ToolbarItem(placement: .topBarTrailing) {
                 checkListButton
             }
-            .matchedTransitionSource(id: ZoomSource.checkList, in: zoom)
+            .koppiMatchedTransitionSource(id: ZoomSource.checkList, in: zoom)
         }
     }
 
