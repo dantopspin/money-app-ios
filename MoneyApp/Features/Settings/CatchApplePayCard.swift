@@ -43,27 +43,17 @@ struct CatchApplePayCard: View {
 
 /// A native, scrollable guide; no permissions or automation are created in Koppi.
 struct ShortcutsSetupGuide: View {
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         ProFeatureGate(feature: .applePayCapture) {
         Form {
             Section {
-                Text("Log after Apple Pay")
-                    .font(.sectionTitle)
-                    .accessibilityAddTraits(.isHeader)
+                CatchApplePayCard()
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            } footer: {
                 Text("Set up a personal automation to send a payment to Koppi's Check list.")
-                    .font(.rowDetail)
-                Button {
-                    if let url = URL(string: "shortcuts://") { openURL(url) }
-                } label: {
-                    Label { Text("Open Shortcuts") } icon: { Image.app("arrow.up.right") }
-                        .font(.buttonLabel)
-                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                        .foregroundStyle(Palette.violetText)
-                        .background(Palette.lavender, in: .capsule)
-                }
-                .buttonStyle(.pressable)
             }
             Section {
                 step("1", "Open Automation in Shortcuts and tap +.")

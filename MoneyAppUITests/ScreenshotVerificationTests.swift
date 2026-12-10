@@ -83,16 +83,25 @@ final class ScreenshotVerificationTests: XCTestCase {
                     guard waitFor(membership, "Membership shortcut missing") else { return }
                     membership.tap()
                     guard waitFor(app.staticTexts["Every tap, caught."], "Membership shortcut did not open Pro") else { return }
-                    app.navigationBars.buttons.firstMatch.tap()
-                    let captureRow = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Apple Pay capture")).firstMatch
+                    app.terminate()
+                    let todayShortcutApp = launch("settings", appearance: appearance)
+                    let todayShortcut = todayShortcutApp.buttons["settings.shortcut.today"]
+                    guard waitFor(todayShortcut, "Today shortcut missing") else { return }
+                    todayShortcut.tap()
+                    guard waitFor(todayShortcutApp.navigationBars["Today"], "Today shortcut did not return to Today") else { return }
+                    todayShortcutApp.terminate()
+                    let captureApp = launch("settings", appearance: appearance)
+                    let captureRow = captureApp.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Apple Pay capture")).firstMatch
                     for _ in 0..<8 {
                         if captureRow.isHittable { break }
-                        app.swipeUp()
+                        captureApp.swipeUp()
                     }
                     guard waitFor(captureRow, "Apple Pay locked entry is missing") else { return }
                     captureRow.tap()
-                    guard waitFor(app.staticTexts["Every tap, caught."], "Apple Pay must route to Pro") else { return }
+                    guard waitFor(captureApp.staticTexts["Every tap, caught."], "Apple Pay must route to Pro") else { return }
                     capture("locked-applepay-\(appearance)")
+                    captureApp.terminate()
+                    continue
                 }
                 app.terminate()
             }

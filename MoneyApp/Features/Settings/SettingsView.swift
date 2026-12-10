@@ -33,7 +33,11 @@ struct SettingsView: View {
                 }
             }
             Section {
-                SettingsPlanCard(onToday: { dismiss() }, onCurrency: { destination = .currency }, onMembership: { destination = .membership })
+                SettingsPlanCard(
+                    onToday: { dismiss() },
+                    onCurrency: { destination = .currency },
+                    onMembership: { destination = .membership }
+                )
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -141,6 +145,7 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.menu)
                     .labelsHidden()
+                    .accessibilityLabel(Text("Appearance"))
                 }
                 Toggle(isOn: $hapticsEnabled) {
                     Label { Text("Haptics") } icon: { Image.app("waveform.path") }

@@ -77,22 +77,22 @@ struct SettingsPlanCard: View {
     private func fact(_ title: LocalizedStringResource, value: String, hint: LocalizedStringResource, identifier: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(Palette.iron)
-                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
-            Text(value)
-                .font(.rowValue)
-                .monospacedDigit()
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(Palette.bone, in: .rect(cornerRadius: Metrics.tileRadius))
-        .contentShape(.rect)
-        .frame(minHeight: Metrics.minTapTarget)
+                Text(title)
+                    .font(.caption)
+                    .foregroundStyle(Palette.iron)
+                    .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
+                Text(value)
+                    .font(.rowValue)
+                    .monospacedDigit()
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                    .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(Palette.bone, in: .rect(cornerRadius: Metrics.tileRadius))
+            .contentShape(.rect)
+            .frame(minHeight: Metrics.minTapTarget)
         }
         .buttonStyle(.pressable)
         .accessibilityElement(children: .combine)
