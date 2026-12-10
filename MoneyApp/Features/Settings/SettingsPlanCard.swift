@@ -24,7 +24,7 @@ struct SettingsPlanCard: View {
                         .font(.caption)
                         .textCase(.uppercase)
                         .foregroundStyle(Palette.iron)
-                    Text("\(maskBalances ? "••••••" : store.plan.limit.formatted(locale: locale)) until \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))")
+                    Text("\(maskBalances ? "••••••" : store.plan.limit.formatted(locale: locale)) until \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale)))")
                         .font(.medeo(24, weight: .semibold, relativeTo: .title2))
                         .lineLimit(2)
                         .minimumScaleFactor(0.8)
@@ -36,7 +36,9 @@ struct SettingsPlanCard: View {
                 VStack(spacing: 8) { facts }
             } else {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { facts }
+                    Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                        GridRow { facts }
+                    }
                     VStack(spacing: 8) { facts }
                 }
             }
@@ -50,7 +52,7 @@ struct SettingsPlanCard: View {
     private var facts: some View {
         fact("Left today", value: maskBalances ? "••••••" : Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode).formatted(locale: locale))
         fact("Currency", value: store.currencyCode)
-        fact("Subscription", value: purchases.isPro ? "Pro" : String(localized: "Free"))
+        fact("settings.membership.plan", value: purchases.isPro ? "Pro" : AppLanguage.localized("Free", locale: locale))
     }
 
     private func fact(_ title: LocalizedStringResource, value: String) -> some View {
@@ -58,13 +60,14 @@ struct SettingsPlanCard: View {
             Text(title)
                 .font(.caption)
                 .foregroundStyle(Palette.iron)
+                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
             Text(value)
                 .font(.rowValue)
                 .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background(Palette.bone, in: .rect(cornerRadius: Metrics.tileRadius))
