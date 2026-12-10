@@ -1,8 +1,6 @@
 import SwiftUI
 
-/// The top of Settings, as on the board: your plan in one line, then three facts
-/// on small tiles (left today, currency, Free or Pro). Read-only: each fact is
-/// changed further down the page.
+/// Compact membership overview with three contextual shortcuts.
 struct SettingsPlanCard: View {
     @Environment(MoneyStore.self) private var store
     @Environment(PurchaseManager.self) private var purchases
@@ -10,9 +8,16 @@ struct SettingsPlanCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    var onToday: () -> Void = {}
+    var onCurrency: () -> Void = {}
+    var onMembership: () -> Void = {}
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 14) {
+            let headerLayout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.rowSpacing))
+                : AnyLayout(HStackLayout(spacing: Metrics.rowSpacing))
+            headerLayout {
                 Image.app("person")
                     .font(.title3)
                     .foregroundStyle(Palette.violetText)
@@ -20,17 +25,26 @@ struct SettingsPlanCard: View {
                     .background(Palette.lavender, in: .circle)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Your plan")
-                        .font(.caption)
-                        .textCase(.uppercase)
+                    Text(verbatim: "Koppi")
+                        .font(.sectionTitle)
+                    Text(membershipStatus)
+                        .font(.rowDetail)
                         .foregroundStyle(Palette.iron)
-                    Text("\(maskBalances ? "••••••" : store.plan.limit.formatted(locale: locale)) until \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale)))")
-                        .font(.medeo(24, weight: .semibold, relativeTo: .title2))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.8)
+                }
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                if !purchases.isPro {
+                    Button(action: onMembership) {
+                        Text("Explore Pro")
+                            .font(.rowTitle)
+                            .foregroundStyle(Palette.violetText)
+                            .padding(.horizontal, Metrics.rowSpacing)
+                            .frame(minHeight: Metrics.minTapTarget)
+                            .background(Palette.lavender, in: .capsule)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("settings.explorePro")
                 }
             }
-            .accessibilityElement(children: .combine)
 
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(spacing: 8) { facts }
@@ -50,13 +64,19 @@ struct SettingsPlanCard: View {
 
     @ViewBuilder
     private var facts: some View {
-        fact("Left today", value: maskBalances ? "••••••" : Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode).formatted(locale: locale))
-        fact("Currency", value: store.currencyCode)
-        fact("settings.membership.plan", value: purchases.isPro ? "Pro" : AppLanguage.localized("Free", locale: locale))
+        fact("Left today", value: maskBalances ? "••••••" : Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode).formatted(locale: locale), hint: "Return to Today", identifier: "settings.shortcut.today", action: onToday)
+        fact("Currency", value: store.currencyCode, hint: "Open currency settings", identifier: "settings.shortcut.currency", action: onCurrency)
+        fact("settings.membership.plan", value: membershipStatus, hint: "Open membership settings", identifier: "settings.shortcut.membership", action: onMembership)
     }
 
-    private func fact(_ title: LocalizedStringResource, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+    private var membershipStatus: String {
+        if purchases.isLifetime { return AppLanguage.localized("Lifetime", locale: locale) }
+        return purchases.isPro ? "Pro" : AppLanguage.localized("Free", locale: locale)
+    }
+
+    private func fact(_ title: LocalizedStringResource, value: String, hint: LocalizedStringResource, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 2) {
             Text(title)
                 .font(.caption)
                 .foregroundStyle(Palette.iron)
@@ -71,6 +91,12 @@ struct SettingsPlanCard: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background(Palette.bone, in: .rect(cornerRadius: Metrics.tileRadius))
+        .contentShape(.rect)
+        .frame(minHeight: Metrics.minTapTarget)
+        }
+        .buttonStyle(.pressable)
         .accessibilityElement(children: .combine)
+        .accessibilityHint(Text(hint))
+        .accessibilityIdentifier(identifier)
     }
 }

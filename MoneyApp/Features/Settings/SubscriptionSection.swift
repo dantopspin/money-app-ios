@@ -4,6 +4,7 @@ import SwiftUI
 /// Plan status, direct purchase, restore and manage.
 struct SubscriptionSection: View {
     @Environment(PurchaseManager.self) private var purchases
+    @Environment(\.locale) private var locale
     @State private var isManagePresented = false
     @State private var isRestoring = false
     @State private var restoreMessage: String?
@@ -32,16 +33,16 @@ struct SubscriptionSection: View {
                     do {
                         try await purchases.restoreWithFeedback()
                         restoreMessage = purchases.isPro
-                            ? String(localized: "Your Pro access is active.")
-                            : String(localized: "No active Pro purchase was found.")
+                            ? AppLanguage.localized("Your Pro access is active.", locale: locale)
+                            : AppLanguage.localized("No active Pro purchase was found.", locale: locale)
                     } catch {
-                        restoreMessage = String(localized: "Couldn't restore purchases. Please try again.")
+                        restoreMessage = AppLanguage.localized("Couldn't restore purchases. Please try again.", locale: locale)
                     }
                 }
             }
             .disabled(isRestoring)
         } header: {
-            SettingsHeader("Subscription")
+            SettingsHeader("Membership")
         }
         .manageSubscriptionsSheet(isPresented: $isManagePresented)
         .alert("Restore purchases", isPresented: Binding(

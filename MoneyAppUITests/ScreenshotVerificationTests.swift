@@ -74,7 +74,21 @@ final class ScreenshotVerificationTests: XCTestCase {
                     app.buttons["Cancel"].tap()
                 }
                 if screen == "settings" {
+                    let currency = app.buttons["settings.shortcut.currency"]
+                    guard waitFor(currency, "Currency shortcut missing") else { return }
+                    currency.tap()
+                    guard waitFor(app.navigationBars["Currency & exchange rates"], "Currency shortcut did not navigate") else { return }
+                    app.navigationBars["Currency & exchange rates"].buttons.firstMatch.tap()
+                    let membership = app.buttons["settings.shortcut.membership"]
+                    guard waitFor(membership, "Membership shortcut missing") else { return }
+                    membership.tap()
+                    guard waitFor(app.staticTexts["Every tap, caught."], "Membership shortcut did not open Pro") else { return }
+                    app.navigationBars.buttons.firstMatch.tap()
                     let captureRow = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Apple Pay capture")).firstMatch
+                    for _ in 0..<8 {
+                        if captureRow.isHittable { break }
+                        app.swipeUp()
+                    }
                     guard waitFor(captureRow, "Apple Pay locked entry is missing") else { return }
                     captureRow.tap()
                     guard waitFor(app.staticTexts["Every tap, caught."], "Apple Pay must route to Pro") else { return }
