@@ -15,8 +15,8 @@ struct SettingsPlanCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             let headerLayout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.rowSpacing))
-                : AnyLayout(HStackLayout(spacing: Metrics.rowSpacing))
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+                : AnyLayout(HStackLayout(spacing: 14))
             headerLayout {
                 Image.app("person")
                     .font(.title3)
@@ -26,20 +26,24 @@ struct SettingsPlanCard: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: "Koppi")
-                        .font(.sectionTitle)
+                        .font(.medeo(24, weight: .semibold, relativeTo: .title2))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
                     Text(membershipStatus)
-                        .font(.rowDetail)
+                        .font(.caption)
                         .foregroundStyle(Palette.iron)
                 }
                 if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 if !purchases.isPro {
                     Button(action: onMembership) {
                         Text("Explore Pro")
-                            .font(.rowTitle)
+                            .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
                             .foregroundStyle(Palette.violetText)
-                            .padding(.horizontal, Metrics.rowSpacing)
-                            .frame(minHeight: Metrics.minTapTarget)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 34)
                             .background(Palette.lavender, in: .capsule)
+                            .frame(minHeight: Metrics.minTapTarget)
+                            .contentShape(.rect)
                     }
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("settings.explorePro")

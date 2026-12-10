@@ -143,7 +143,8 @@ struct SettingsView: View {
                             Text(option.title).tag(option)
                         }
                     }
-                    .pickerStyle(.menu)
+                    .pickerStyle(.segmented)
+                    .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
                     .labelsHidden()
                     .accessibilityLabel(Text("Appearance"))
                 }
@@ -202,11 +203,32 @@ struct SettingsView: View {
 
             Section {
                 NavigationLink {
-                    ShortcutsSetupGuide().nativeInteractivePop()
+                    SettingsApplePayView().nativeInteractivePop()
                 } label: {
-                    SettingsValueRow(icon: "wave.3.right", title: "Apple Pay capture", value: purchases.isPro ? "" : "Pro")
+                    if ProFeature.applePayCapture.allows(isPro: purchases.isPro) {
+                        Label { Text("Apple Pay capture") } icon: { Image.app("bolt") }
+                            .labelStyle(.settingsRow)
+                            .frame(minHeight: Metrics.minTapTarget)
+                    } else {
+                        Label {
+                            let layout = dynamicTypeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                : AnyLayout(HStackLayout(spacing: 6))
+                            layout {
+                                Text("Apple Pay capture")
+                                Text("Pro")
+                                    .font(.caption)
+                                    .foregroundStyle(Palette.violetText)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Palette.lavender, in: .capsule)
+                            }
+                        } icon: { Image.app("lock") }
                         .frame(minHeight: Metrics.minTapTarget)
+                    }
                 }
+                .listRowBackground(Palette.paper)
+                .listRowInsets(EdgeInsets(top: Metrics.groupedVertical, leading: Metrics.groupedHorizontal, bottom: Metrics.groupedVertical, trailing: Metrics.groupedHorizontal))
                 NavigationLink {
                     ProFeatureGate(feature: .applePayCapture) {
                         BankAlertSetupGuide()
@@ -389,6 +411,36 @@ struct SettingsView: View {
 
 private enum SettingsDestination: Hashable {
     case currency, membership
+}
+
+/// Keeps both existing Apple Pay components intact on their dedicated Settings page.
+private struct SettingsApplePayView: View {
+    var body: some View {
+        ProFeatureGate(feature: .applePayCapture) {
+            Form {
+                Section {
+                    CatchApplePayCard()
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                    NavigationLink {
+                        ShortcutsSetupGuide().nativeInteractivePop()
+                    } label: {
+                        Label { Text("Shortcuts setup guide") } icon: { Image.app("bolt") }
+                            .labelStyle(.settingsRow)
+                            .frame(minHeight: Metrics.minTapTarget)
+                    }
+                }
+                .listRowBackground(Palette.paper)
+                .listRowInsets(EdgeInsets(top: Metrics.groupedVertical, leading: Metrics.groupedHorizontal, bottom: Metrics.groupedVertical, trailing: Metrics.groupedHorizontal))
+            }
+            .labelStyle(.settingsRow)
+            .scrollContentBackground(.hidden)
+            .background(Palette.ground)
+            .softTopEdge()
+            .navigationTitle("Apple Pay capture")
+            .toolbarTitleDisplayMode(.inlineLarge)
+        }
+    }
 }
 
 private struct SettingsCurrencyView: View {
