@@ -28,6 +28,16 @@ extension View {
         scrollEdgeEffectStyle(.soft, for: .top)
     }
 
+    /// Swipe actions on rows inside a `ScrollView` (iOS 27+).
+    @ViewBuilder
+    func koppiSwipeActionsContainer() -> some View {
+        if #available(iOS 27.0, *) {
+            swipeActionsContainer()
+        } else {
+            self
+        }
+    }
+
     /// For sheets that are a full-width control at the bottom (the Add keypad,
     /// the voice sheet) with only a Cancel action: keep the bar horizontal on
     /// iPhone Duo instead of moving it to a vertical side bar. iOS 27.1+.

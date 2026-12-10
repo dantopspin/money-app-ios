@@ -56,8 +56,8 @@ struct PlanView: View {
             }
             .scrollPosition($scrollPosition)
             .tabBarScrollClearance()
-            // Swipe actions on the bill rows outside a List (iOS 27).
-            .swipeActionsContainer()
+            // Swipe actions on the bill rows outside a List (iOS 27+).
+            .koppiSwipeActionsContainer()
             .background(Palette.ground)
             .nativeInteractivePop()
             .scrollIndicators(.hidden)

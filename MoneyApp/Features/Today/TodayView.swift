@@ -202,8 +202,8 @@ struct TodayView: View {
             .refreshable {
                 await refresh()
             }
-            // Swipe actions on bill and payment rows outside a List (iOS 27).
-            .swipeActionsContainer()
+            // Swipe actions on bill and payment rows outside a List (iOS 27+).
+            .koppiSwipeActionsContainer()
             .background(Palette.ground)
             // VoiceOver's two-finger double-tap does the screen's main job: add a payment.
             .accessibilityAction(.magicTap, router.presentAdd)

@@ -44,15 +44,26 @@ struct TodayToolbar: ToolbarContent {
         }
         .matchedTransitionSource(id: ZoomSource.charts, in: zoom)
 
-        ToolbarItem(placement: .topBarTrailing) {
-            Button("Check list", systemImage: "tray", action: openCheckList)
-                .symbolEffect(.bounce, value: checkCount)
-                .accessibilityValue(Text("\(checkCount) to check"))
-                .accessibilityInputLabels([Text("Check list"), Text("Inbox"), Text("Tray")])
-                // The badge goes on the item's content, not on the ToolbarItem.
-                .badge(checkCount)
+        if #available(iOS 27.0, *) {
+            ToolbarItem(placement: .topBarTrailing) {
+                checkListButton
+            }
+            .visibilityPriority(.high)
+            .matchedTransitionSource(id: ZoomSource.checkList, in: zoom)
+        } else {
+            ToolbarItem(placement: .topBarTrailing) {
+                checkListButton
+            }
+            .matchedTransitionSource(id: ZoomSource.checkList, in: zoom)
         }
-        .visibilityPriority(.high)
-        .matchedTransitionSource(id: ZoomSource.checkList, in: zoom)
+    }
+
+    private var checkListButton: some View {
+        Button("Check list", systemImage: "tray", action: openCheckList)
+            .symbolEffect(.bounce, value: checkCount)
+            .accessibilityValue(Text("\(checkCount) to check"))
+            .accessibilityInputLabels([Text("Check list"), Text("Inbox"), Text("Tray")])
+            // The badge goes on the item's content, not on the ToolbarItem.
+            .badge(checkCount)
     }
 }

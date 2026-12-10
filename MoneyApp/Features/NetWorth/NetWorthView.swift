@@ -63,19 +63,21 @@ struct NetWorthView: View {
             }
 
             Section {
-                ForEach(store.things) { thing in
-                    Button {
-                        editing = .thing(OwnedThingDraft(thing: thing))
-                    } label: {
-                        LabeledContent(thing.name, value: thing.value.formatted(locale: locale))
+                if #available(iOS 27.0, *) {
+                    ForEach(store.things) { thing in
+                        thingRow(thing)
                     }
-                    .tint(Palette.ink)
-                    .swipeActions {
-                            Button(role: .destructive) { store.deleteThing(thing) } label: { Label { Text("Delete") } icon: { Image.app("trash") } }
-                        }
+                    // Drag to put the things you own in your own order; no Edit mode.
+                    .reorderable()
+                } else {
+                    ForEach(store.things) { thing in
+                        thingRow(thing)
+                    }
+                    .onMove { offsets, destination in
+                        store.things.move(fromOffsets: offsets, toOffset: destination)
+                        store.save()
+                    }
                 }
-                // Drag to put the things you own in your own order; no Edit mode.
-                .reorderable()
                 Button("Add something you own", systemImage: "plus") {
                     editing = .thing(OwnedThingDraft(currencyCode: store.currencyCode))
                 }
@@ -93,10 +95,7 @@ struct NetWorthView: View {
 
             TabBarPushedListClearance()
         }
-        .reorderContainer(for: OwnedThing.self) { change in
-            change.apply(to: &store.things)
-            store.save()
-        }
+        .modifier(OwnedThingsReorderModifier(store: store))
         .listStyle(.insetGrouped)
         .softTopEdge()
         .navigationTitle("Your total")
@@ -109,7 +108,35 @@ struct NetWorthView: View {
         }
     }
 
+    private func thingRow(_ thing: OwnedThing) -> some View {
+        Button {
+            editing = .thing(OwnedThingDraft(thing: thing))
+        } label: {
+            LabeledContent(thing.name, value: thing.value.formatted(locale: locale))
+        }
+        .tint(Palette.ink)
+        .swipeActions {
+            Button(role: .destructive) { store.deleteThing(thing) } label: { Label { Text("Delete") } icon: { Image.app("trash") } }
+        }
+    }
+
     private func money(_ minor: Int) -> String {
         Money(minorUnits: minor, currencyCode: store.currencyCode).formatted(locale: locale)
+    }
+}
+
+private struct OwnedThingsReorderModifier: ViewModifier {
+    let store: MoneyStore
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 27.0, *) {
+            content.reorderContainer(for: OwnedThing.self) { change in
+                change.apply(to: &store.things)
+                store.save()
+            }
+        } else {
+            content
+        }
     }
 }
