@@ -11,9 +11,19 @@ struct CatchBankAlertIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        try await CatchApplePayIntent.authorizeCapture()
-        let store = MoneyStore.shared
-        guard CatchApplePayIntent.isReady(in: store),
+        try await Self.execute(message: message, store: MoneyStore.shared)
+        return .result()
+    }
+
+    @MainActor
+    static func execute(
+        message: String,
+        store: MoneyStore,
+        hasFinishedOnboarding: Bool = UserDefaults.standard.bool(forKey: "hasFinishedOnboarding"),
+        isPro: @MainActor () async -> Bool = { await PurchaseManager.hasActiveProEntitlement() }
+    ) async throws {
+        try await CatchApplePayIntent.authorizeCapture(lookup: isPro)
+        guard CatchApplePayIntent.isReady(in: store, hasFinishedOnboarding: hasFinishedOnboarding),
               let capture = BankAlertParser.parse(message) else {
             throw CocoaError(.validationMissingMandatoryProperty)
         }
@@ -22,7 +32,7 @@ struct CatchBankAlertIntent: AppIntent {
         let priorBills = store.bills
         guard store.catchPayment(
             amount: capture.amount,
-            merchant: capture.merchant ?? String(localized: "Bank alert"),
+            merchant: capture.merchant ?? AppLanguage.localized("Bank alert"),
             source: .bankAlert,
             cardLastFour: capture.cardLastFour,
             persistImmediately: false
@@ -37,6 +47,5 @@ struct CatchBankAlertIntent: AppIntent {
             store.bills = priorBills
             throw error
         }
-        return .result()
     }
 }

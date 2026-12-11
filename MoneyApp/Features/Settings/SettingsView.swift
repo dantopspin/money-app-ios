@@ -236,9 +236,27 @@ struct SettingsView: View {
                         BankAlertSetupGuide()
                     }
                 } label: {
-                    Label { Text("Bank alerts") } icon: { Image.app("bell") }
-                        .labelStyle(.settingsRow)
+                    if ProFeature.applePayCapture.allows(isPro: purchases.isPro) {
+                        Label { Text("Bank alerts") } icon: { Image.app("bell") }
+                            .labelStyle(.settingsRow)
+                            .frame(minHeight: Metrics.minTapTarget)
+                    } else {
+                        Label {
+                            let layout = dynamicTypeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                : AnyLayout(HStackLayout(spacing: 6))
+                            layout {
+                                Text("Bank alerts")
+                                Text("Pro")
+                                    .font(.caption)
+                                    .foregroundStyle(Palette.violetText)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Palette.lavender, in: .capsule)
+                            }
+                        } icon: { Image.app("lock") }
                         .frame(minHeight: Metrics.minTapTarget)
+                    }
                 }
                 NavigationLink {
                     MerchantRulesView().nativeInteractivePop()
