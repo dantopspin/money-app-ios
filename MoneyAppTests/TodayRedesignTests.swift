@@ -246,5 +246,91 @@ struct TodayRedesignTests {
         let emoji = String(repeating: "👩‍👩‍👧", count: 130)
         #expect(TextLimit.clamped(emoji, to: TextLimit.note) == String(repeating: "👩‍👩‍👧", count: TextLimit.note))
     }
+
+    @Test("Bill completion holds slot briefly, dismisses cleanly, collapses on final bill, and restores on undo")
+    func billCompletionPresentationLifecycle() throws {
+        let day: (Int) -> Date = { self.calendar.date(byAdding: .day, value: $0, to: self.now) ?? self.now }
+        let rent = Bill(name: "Rent", amount: money(100_000), dueDate: day(1), repeats: .monthly, systemImage: "house")
+        let internet = Bill(name: "Internet", amount: money(4_000), dueDate: day(3), repeats: .monthly, systemImage: "wifi")
+        let nextCycleRent = Bill(name: "Rent", amount: money(100_000), dueDate: day(31), repeats: .monthly, systemImage: "house")
+        let card = Card(name: "Main", currencyCode: "GBP", tint: .violet, openingBalance: 500_000, isSpendable: true)
+        let plan = SpendingPlan(limit: money(500_000), start: now, end: day(14), cycleOpeningCash: 500_000)
+        let store = MoneyStore(
+            snapshot: MoneySnapshot(cards: [card], payments: [], bills: [rent, internet, nextCycleRent], plan: plan, checkItems: []),
+            now: now,
+            calendar: calendar
+        )
+
+        var presentation = BillsDuePresentationState()
+
+        // 1. Multiple outstanding bills: pay Rent -> immediate commit + brief in-slot hold + repeated tap ignored
+        let visibleBefore = presentation.displayed(due: store.billsDueBeforePayday, all: store.bills, planEnd: store.plan.end)
+        #expect(visibleBefore.map(\.id) == [rent.id, internet.id])
+
+        #expect(store.markPaid(rent))
+        #expect(store.payments.count == 1)
+        let startedFirst = presentation.beginCompletion(rent.id, visibleOrder: visibleBefore.map(\.id))
+        #expect(startedFirst)
+        // Repeated tap while completing does not re-enter or duplicate payment
+        let startedDuplicate = presentation.beginCompletion(rent.id, visibleOrder: visibleBefore.map(\.id))
+        #expect(!startedDuplicate)
+        #expect(!store.markPaid(rent))
+        #expect(store.payments.count == 1)
+
+        // During acknowledgement beat, Rent stays in slot 0 as paid so Internet doesn't jump under finger
+        let duringAck = presentation.displayed(due: store.billsDueBeforePayday, all: store.bills, planEnd: store.plan.end)
+        #expect(duringAck.map(\.id) == [rent.id, internet.id])
+        #expect(duringAck.first?.isPaid == true)
+
+        // After acknowledgement beat, Rent dismisses and Internet remains; recurring next-cycle Rent stays untouched
+        presentation.finishCompletion(rent.id)
+        let afterFirst = presentation.displayed(due: store.billsDueBeforePayday, all: store.bills, planEnd: store.plan.end)
+        #expect(afterFirst.map(\.id) == [internet.id])
+        #expect(store.bills.first { $0.id == nextCycleRent.id }?.isPaid == false)
+
+        // 2. Undo / deleting Rent's payment restores Rent to slot 0 in due-date order
+        let rentPayment = try #require(store.payments.first { $0.billID == rent.id })
+        store.delete(rentPayment)
+        presentation.reconcile(unpaidDueIDs: Set(store.billsDueBeforePayday.map(\.id)))
+        let afterUndo = presentation.displayed(due: store.billsDueBeforePayday, all: store.bills, planEnd: store.plan.end)
+        #expect(afterUndo.map(\.id) == [rent.id, internet.id])
+
+        // 3. Pay both remaining bills -> final card dismissal collapses the section (empty displayed list)
+        #expect(store.markPaid(rent))
+        let startedRentAgain = presentation.beginCompletion(rent.id, visibleOrder: afterUndo.map(\.id))
+        #expect(startedRentAgain)
+        presentation.finishCompletion(rent.id)
+
+        let remainingOrder = presentation.displayed(due: store.billsDueBeforePayday, all: store.bills, planEnd: store.plan.end).map(\.id)
+        #expect(remainingOrder == [internet.id])
+        #expect(store.markPaid(internet))
+        let startedInternet = presentation.beginCompletion(internet.id, visibleOrder: remainingOrder)
+        #expect(startedInternet)
+        // Still visible during brief acknowledgement
+        #expect(presentation.displayed(due: store.billsDueBeforePayday, all: store.bills, planEnd: store.plan.end).map(\.id) == [internet.id])
+        // Collapses completely once dismissal completes
+        presentation.finishCompletion(internet.id)
+        #expect(presentation.displayed(due: store.billsDueBeforePayday, all: store.bills, planEnd: store.plan.end).isEmpty)
+    }
+
+    @Test("Failed bill payment never enters completing state or dismisses the bill")
+    func failedBillPaymentNeverDismisses() {
+        let day: (Int) -> Date = { self.calendar.date(byAdding: .day, value: $0, to: self.now) ?? self.now }
+        let eurBill = Bill(name: "Hotel", amount: Money(minorUnits: 5_000, currencyCode: "EUR"), dueDate: day(2))
+        let gbpCard = Card(name: "Main", currencyCode: "GBP", tint: .violet, openingBalance: 100_000, isSpendable: true)
+        let plan = SpendingPlan(limit: money(100_000), start: now, end: day(14), cycleOpeningCash: 100_000)
+        let store = MoneyStore(
+            snapshot: MoneySnapshot(cards: [gbpCard], payments: [], bills: [eurBill], plan: plan, checkItems: []),
+            now: now,
+            calendar: calendar
+        )
+
+        let presentation = BillsDuePresentationState()
+        // No EUR card -> markPaid fails
+        #expect(!store.markPaid(eurBill))
+        #expect(store.payments.isEmpty)
+        #expect(!presentation.isCompleting(eurBill.id))
+        #expect(presentation.displayed(due: store.billsDueBeforePayday, all: store.bills, planEnd: store.plan.end).map(\.id) == [eurBill.id])
+    }
 }
 
