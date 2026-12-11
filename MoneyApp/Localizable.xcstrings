@@ -22257,6 +22257,50 @@
           }
         }
       }
+    },
+    "Saved.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохранено."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сақталды."
+          }
+        }
+      }
+    },
+    "Open Koppi to view your finances.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Koppi to view your finances."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откройте Koppi, чтобы посмотреть свои финансы."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қаржыңызды көру үшін Koppi қолданбасын ашыңыз."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
