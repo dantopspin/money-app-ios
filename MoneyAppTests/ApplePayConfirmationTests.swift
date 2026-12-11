@@ -51,6 +51,19 @@ struct ApplePayConfirmationTests {
         #expect(ApplePayReviewMode.effectiveMode(defaults: defaults, isAppLocked: true, isBalanceMasked: false, prototypeSupported: true) == .reviewLater)
         #expect(ApplePayReviewMode.effectiveMode(defaults: defaults, isAppLocked: false, isBalanceMasked: true, prototypeSupported: true) == .reviewLater)
         #expect(ApplePayReviewMode.effectiveMode(defaults: defaults, isAppLocked: false, isBalanceMasked: false, prototypeSupported: true) == .reviewImmediately)
+
+        #if DEBUG
+        ApplePayReviewMode.persistPrototypeLaunchArgumentIfPresent(
+            arguments: ["MoneyApp", "-\(ApplePayReviewMode.prototypeGateKey)", "YES"],
+            defaults: defaults
+        )
+        #expect(ApplePayReviewMode.isImmediateReviewSupported(defaults: defaults))
+        ApplePayReviewMode.persistPrototypeLaunchArgumentIfPresent(
+            arguments: ["MoneyApp", "-\(ApplePayReviewMode.prototypeGateKey)", "NO"],
+            defaults: defaults
+        )
+        #expect(!ApplePayReviewMode.isImmediateReviewSupported(defaults: defaults))
+        #endif
     }
 
     @Test func reviewLaterQueuesSilentlyWithoutPrompting() async throws {

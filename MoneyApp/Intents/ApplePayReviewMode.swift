@@ -41,6 +41,27 @@ enum ApplePayReviewMode: String, CaseIterable, Identifiable, Codable, Sendable {
         #endif
     }
 
+    #if DEBUG
+    /// Persists the volatile `-applePay.prototype.immediateReview YES|NO` launch
+    /// argument into `UserDefaults` so subsequent Shortcuts / AppIntent invocations
+    /// (which launch without Xcode/devicectl arguments) still see the prototype flag.
+    static func persistPrototypeLaunchArgumentIfPresent(
+        arguments: [String] = ProcessInfo.processInfo.arguments,
+        defaults: UserDefaults = .standard
+    ) {
+        guard let idx = arguments.firstIndex(of: "-\(prototypeGateKey)"),
+              idx + 1 < arguments.count else { return }
+        switch arguments[idx + 1].lowercased() {
+        case "yes", "true", "1":
+            defaults.set(true, forKey: prototypeGateKey)
+        case "no", "false", "0":
+            defaults.set(false, forKey: prototypeGateKey)
+        default:
+            break
+        }
+    }
+    #endif
+
     static func stored(defaults: UserDefaults = .standard) -> ApplePayReviewMode {
         guard let raw = defaults.string(forKey: storageKey),
               let mode = ApplePayReviewMode(rawValue: raw) else {

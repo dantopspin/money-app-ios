@@ -16,6 +16,9 @@ struct MoneyApp: App {
     @AppStorage(AppLanguage.storageKey) private var appLanguage: AppLanguage = .system
 
     init() {
+        #if DEBUG
+        ApplePayReviewMode.persistPrototypeLaunchArgumentIfPresent()
+        #endif
         try? Tips.configure([.displayFrequency(.immediate)])
     }
 
