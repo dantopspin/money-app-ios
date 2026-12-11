@@ -87,10 +87,14 @@ enum LocalBackupService {
 
         let referencedNames = Set(snapshot.payments.compactMap(\.attachmentFilename)).sorted()
         var attachments: [LocalBackupArchive.AttachmentEntry] = []
+        var payloadBytes = snapshotJSON.count
+        guard payloadBytes <= LocalBackupArchive.maxArchiveBytes else { throw LocalBackupError.fileTooLarge }
         for name in referencedNames {
             guard isSafeFilename(name),
                   let data = AttachmentStore.loadData(filename: name, in: attachmentFolder),
-                  data.count <= AttachmentStore.maxStoredBytes else { continue }
+                  data.count <= AttachmentStore.maxStoredBytes else { throw LocalBackupError.invalidAttachment(name) }
+            payloadBytes += data.count
+            guard payloadBytes <= LocalBackupArchive.maxArchiveBytes else { throw LocalBackupError.fileTooLarge }
             attachments.append(
                 LocalBackupArchive.AttachmentEntry(
                     filename: name,
@@ -115,7 +119,21 @@ enum LocalBackupService {
             attachments: attachments,
             sha256: digest
         )
-        return try encoder.encode(archive)
+        let encoded = try encoder.encode(archive)
+        guard encoded.count <= LocalBackupArchive.maxArchiveBytes else { throw LocalBackupError.fileTooLarge }
+        return encoded
+    }
+
+    /// Bound allocation even if an imported file changes size after inspection.
+    static func readArchive(at url: URL, maximumBytes: Int = LocalBackupArchive.maxArchiveBytes) throws -> Data {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var data = Data()
+        while let chunk = try handle.read(upToCount: min(1_048_576, maximumBytes - data.count + 1)), !chunk.isEmpty {
+            guard chunk.count <= maximumBytes - data.count else { throw LocalBackupError.fileTooLarge }
+            data.append(chunk)
+        }
+        return data
     }
 
     /// Validates format version, SHA-256 checksum, attachment integrity, and ledger schema

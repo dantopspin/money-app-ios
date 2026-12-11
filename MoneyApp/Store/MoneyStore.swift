@@ -607,8 +607,10 @@ final class MoneyStore {
 
         do {
             for entry in preview.attachments {
-                if existingFilenames.contains(entry.filename),
-                   let originalData = AttachmentStore.loadData(filename: entry.filename, in: attachmentFolder) {
+                if existingFilenames.contains(entry.filename) {
+                    guard let originalData = AttachmentStore.loadData(filename: entry.filename, in: attachmentFolder) else {
+                        throw LocalBackupError.invalidAttachment(entry.filename)
+                    }
                     overwrittenOriginals[entry.filename] = originalData
                 } else {
                     newlyWritten.append(entry.filename)

@@ -292,10 +292,13 @@ struct LocalBackupView: View {
                 let outcome: Result<LocalBackupPreview, Error> = await Task.detached(priority: .userInitiated) {
                     let scoped = url.startAccessingSecurityScopedResource()
                     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                    guard let data = try? Data(contentsOf: url) else {
-                        return .failure(LocalBackupError.unreadableFile)
+                    return Result {
+                        let data: Data
+                        do { data = try LocalBackupService.readArchive(at: url) }
+                        catch let error as LocalBackupError { throw error }
+                        catch { throw LocalBackupError.unreadableFile }
+                        return try LocalBackupService.inspect(data)
                     }
-                    return Result { try LocalBackupService.inspect(data) }
                 }.value
                 guard !Task.isCancelled else {
                     if state.operation == .verifyingRestore(token) { state.cancelActiveOperation() }

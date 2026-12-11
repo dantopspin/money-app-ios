@@ -308,4 +308,25 @@ struct LoadingErrorRecoveryTests {
         #expect(router.sheet == nil)
     }
 
+
+    @Test func fullBackupRejectsMissingReceiptAndBoundsImportedFileRead() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = makeStore()
+        var payment = Payment(amount: Money(minorUnits: 100, currencyCode: "USD"), category: .groceries, cardID: store.cards[0].id, date: store.now)
+        payment.attachmentFilename = "missing.jpg"
+        var snapshot = store.snapshot
+        snapshot.payments.append(payment)
+        #expect(throws: LocalBackupError.invalidAttachment("missing.jpg")) {
+            _ = try LocalBackupService.createArchive(from: snapshot, attachmentFolder: folder)
+        }
+        let file = folder.appending(path: "test.json")
+        try Data([1, 2, 3]).write(to: file)
+        #expect(try LocalBackupService.readArchive(at: file, maximumBytes: 3) == Data([1, 2, 3]))
+        #expect(throws: LocalBackupError.fileTooLarge) {
+            _ = try LocalBackupService.readArchive(at: file, maximumBytes: 2)
+        }
+    }
+
 }
