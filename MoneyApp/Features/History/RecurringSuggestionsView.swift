@@ -32,10 +32,9 @@ struct RecurringSuggestionsView: View {
             }
             TabBarPushedListClearance()
         }
-        .tabBarIndicatorClearance()
+        .koppiScrollSurface(.collectionList)
         .listStyle(.insetGrouped)
         .nativeInteractivePop()
-        .softTopEdge()
         .navigationTitle("Recurring suggestions")
         .sheet(item: $selection) { candidate in
             AddBillSheet(suggestion: candidate)

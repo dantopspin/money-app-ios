@@ -98,7 +98,7 @@ struct SubscriptionsView: View {
             }
             TabBarPushedListClearance()
         }
-        .tabBarIndicatorClearance()
+        .koppiScrollSurface(.collectionList)
         .scrollContentBackground(.hidden)
         .background(Palette.ground)
         .nativeInteractivePop()

@@ -15,10 +15,9 @@ struct MaskedFinanceView: View {
             }
             TabBarPushedListClearance()
         }
-        .tabBarIndicatorClearance()
+        .koppiScrollSurface(.collectionList)
         .listStyle(.insetGrouped)
         .nativeInteractivePop()
-        .softTopEdge()
         .navigationTitle(title)
     }
 }

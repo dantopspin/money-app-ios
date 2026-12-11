@@ -69,9 +69,8 @@ struct VoiceEntrySheet: View {
                 .padding(.horizontal)
                 .padding(.bottom, Metrics.sectionSpacing)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .koppiScrollSurface(.modalForm())
             .keyboardDoneButton { isTypedFocused = false }
-            .softTopEdge()
             .navigationTitle("Say it")
             .toolbarTitleDisplayMode(.inline)
             .toolbar {

@@ -100,9 +100,8 @@ struct DebtsView: View {
 
             TabBarPushedListClearance()
         }
-        .tabBarIndicatorClearance()
+        .koppiScrollSurface(.collectionList)
         .listStyle(.insetGrouped)
-        .softTopEdge()
         .navigationTitle("Debts")
         .toolbar {
             ToolbarItem(placement: .principal) {

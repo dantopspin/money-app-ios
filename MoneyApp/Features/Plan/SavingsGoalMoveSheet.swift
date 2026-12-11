@@ -62,6 +62,7 @@ struct SavingsGoalMoveSheet: View {
                     Text("This records a transfer in Koppi. It does not move money at your bank.")
                 }
             }
+            .koppiScrollSurface(.modalForm())
             .navigationTitle(withdrawing ? "Withdraw from savings" : "Add to savings")
             .toolbarTitleDisplayMode(.inline)
             .keyboardDoneButton { amountFocused = false }

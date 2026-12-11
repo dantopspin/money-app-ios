@@ -233,11 +233,9 @@ struct LocalBackupView: View {
                         Text("Restoring replaces all data on this iPhone after verifying the backup checksum. If writing fails, your existing data stays intact.")
                     }
                 }
-
-                TabBarPushedListClearance()
             }
             .listStyle(.insetGrouped)
-            .softTopEdge()
+            .koppiScrollSurface(.detailList)
             .navigationTitle("Backup & restore")
             .toolbarTitleDisplayMode(.inlineLarge)
             .fileImporter(isPresented: $isImporterPresented, allowedContentTypes: [.json]) { result in

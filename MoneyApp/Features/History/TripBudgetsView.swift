@@ -50,9 +50,8 @@ struct TripBudgetsView: View {
             }
             TabBarPushedListClearance()
         }
-        .tabBarIndicatorClearance()
+        .koppiScrollSurface(.collectionList)
         .listStyle(.insetGrouped)
-        .softTopEdge()
         .nativeInteractivePop()
         .navigationTitle("Tags & trip budgets")
         .sheet(item: $draft) { group in TripBudgetEditor(group: group) }

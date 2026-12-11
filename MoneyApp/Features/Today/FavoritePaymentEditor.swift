@@ -48,6 +48,7 @@ struct FavoritePaymentEditor: View {
                     .frame(minHeight: Metrics.minTapTarget)
                 }
             }
+            .koppiScrollSurface(.modalForm())
             .navigationTitle("Edit favorite")
             .toolbarTitleDisplayMode(.inline)
             .keyboardDoneButton { editingNote = false; editingAmount = false }

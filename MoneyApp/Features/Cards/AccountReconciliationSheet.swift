@@ -109,6 +109,7 @@ struct AccountReconciliationSheet: View {
                     }
                 }
             }
+            .koppiScrollSurface(.modalForm())
             .navigationTitle("Reconcile account")
             .toolbarTitleDisplayMode(.inline)
             .keyboardDoneButton { amountFocused = false; noteFocused = false }

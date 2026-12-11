@@ -90,6 +90,7 @@ struct AddBillSheet: View {
                     }
                 }
             }
+            .koppiScrollSurface(.modalForm())
             .onAppear { if billCurrency.isEmpty { billCurrency = store.currencyCode } }
             .navigationTitle(isSubscription ? (editing == nil ? LocalizedStringKey("New subscription") : LocalizedStringKey("Edit subscription")) : (editing == nil ? LocalizedStringKey("New bill") : LocalizedStringKey("Edit future bills")))
             .keyboardDoneButton { isNameFocused = false; isAmountFocused = false }

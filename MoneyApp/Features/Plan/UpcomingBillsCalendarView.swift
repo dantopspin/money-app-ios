@@ -64,11 +64,10 @@ struct UpcomingBillsCalendarView: View {
             }
             TabBarPushedListClearance()
         }
-        .tabBarIndicatorClearance()
+        .koppiScrollSurface(.collectionList)
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(Palette.ground)
-        .softTopEdge()
         .nativeInteractivePop()
         .navigationTitle("Upcoming bills")
     }

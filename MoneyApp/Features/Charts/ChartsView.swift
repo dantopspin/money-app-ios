@@ -88,10 +88,9 @@ struct ChartsView: View {
 
             TabBarPushedListClearance()
         }
-        .tabBarIndicatorClearance()
+        .koppiScrollSurface(.collectionList)
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("charts.list")
-        .softTopEdge()
         .navigationTitle("Charts")
         .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {

@@ -37,6 +37,7 @@ struct MerchantRulesView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .koppiScrollSurface(.detailList)
         .navigationTitle("Transaction rules")
         .sheet(item: $draft) { rule in MerchantRuleEditor(rule: rule) }
         .alert("Couldn't save", isPresented: $failed) { Button("OK", role: .cancel) {} }
@@ -68,6 +69,7 @@ private struct MerchantRuleEditor: View {
                     }
                 }
             }
+            .koppiScrollSurface(.modalForm())
             .navigationTitle("Transaction rules")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

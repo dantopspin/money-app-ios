@@ -157,6 +157,7 @@ struct SnapReceiptSheet: View {
                     }
                 }
             }
+            .koppiScrollSurface(.modalForm())
             .navigationTitle("Snap it")
             .keyboardDoneButton { isMerchantFocused = false; isTotalFocused = false }
             .toolbarTitleDisplayMode(.inline)

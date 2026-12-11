@@ -58,6 +58,7 @@ struct DebtEditorSheet: View {
                     Text("Lending and borrowing are never money in or out, so this doesn't change your daily number.")
                 }
             }
+            .koppiScrollSurface(.modalForm())
             .navigationTitle(draft.isNew ? "New debt" : "Edit debt")
             .keyboardDoneButton { isPersonFocused = false; isAmountFocused = false; isNoteFocused = false }
             .toolbarTitleDisplayMode(.inline)
