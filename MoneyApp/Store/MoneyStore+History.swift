@@ -13,14 +13,17 @@ extension MoneyStore {
         return value
     }
 
-    /// A payment with everything History searches folded into one string: the
-    /// note, what it was for, the amount as it was typed, and the card's name.
-    struct IndexedPayment {
-        let payment: Payment
-        let dayStart: Date
-        let key: String
-        let utf8: ContiguousArray<UInt8>
-        let isASCII: Bool
+    /// Flat, pre-sorted History search index. All ASCII keys live in a single contiguous
+    /// byte buffer so warm scans run a single `withUnsafeBufferPointer` outside the loop
+    /// with zero per-item closures, zero ARC traffic, and single-pass `DaySection` emission.
+    struct SearchIndex {
+        let payments: [Payment]
+        let dayStarts: [Date]
+        let keys: [String]
+        let isASCII: [Bool]
+        let asciiBytes: ContiguousArray<UInt8>
+        let byteOffsets: [Int]
+        let byteLengths: [Int]
     }
 
     struct SearchIndexCacheKey: Equatable {
@@ -83,7 +86,7 @@ extension MoneyStore {
 
     /// The search index, rebuilt only when payments, cards, custom categories, or active
     /// app language change — never on exchange-rate refreshes or unrelated redraws.
-    private func indexedPayments(locale: Locale? = nil) -> [IndexedPayment] {
+    private func indexedPayments(locale: Locale? = nil) -> SearchIndex {
         // Read the inputs before the cache hit, so Observation still tracks them.
         let (payments, cards) = (self.payments, self.cards)
         _ = customCategories
@@ -108,7 +111,13 @@ extension MoneyStore {
         let calendar = self.calendar
         var lastDay: DateInterval?
 
-        var rawEntries: [(index: Int, entry: IndexedPayment)] = []
+        struct RawEntry {
+            let index: Int
+            let payment: Payment
+            let dayStart: Date
+            let key: String
+        }
+        var rawEntries: [RawEntry] = []
         rawEntries.reserveCapacity(payments.count)
         for (index, payment) in payments.enumerated() {
             let dayStart: Date
@@ -141,18 +150,58 @@ extension MoneyStore {
             let destination = payment.destinationCardID.flatMap { cardNames[$0] } ?? ""
             let raw = "\(payment.note)\u{1F}\(title)\u{1F}\(amountTitle)\u{1F}\(source)\u{1F}\(destination)"
             let foldedKey = Self.folded(raw, locale: resolvedLocale)
-            let bytes = ContiguousArray(foldedKey.utf8)
-            let entry = IndexedPayment(payment: payment, dayStart: dayStart, key: foldedKey, utf8: bytes, isASCII: bytes.allSatisfy { $0 < 128 && $0 != 13 })
-            rawEntries.append((index, entry))
+            rawEntries.append(RawEntry(index: index, payment: payment, dayStart: dayStart, key: foldedKey))
         }
         // Pre-sort once in exact DaySection order (dayStart desc, payment.date desc, store index desc)
         // so warm searches emit DaySections in a single linear pass with zero dictionary/sort overhead.
         rawEntries.sort { lhs, rhs in
-            if lhs.entry.dayStart != rhs.entry.dayStart { return lhs.entry.dayStart > rhs.entry.dayStart }
-            if lhs.entry.payment.date != rhs.entry.payment.date { return lhs.entry.payment.date > rhs.entry.payment.date }
+            if lhs.dayStart != rhs.dayStart { return lhs.dayStart > rhs.dayStart }
+            if lhs.payment.date != rhs.payment.date { return lhs.payment.date > rhs.payment.date }
             return lhs.index > rhs.index
         }
-        let value = rawEntries.map(\.entry)
+
+        let count = rawEntries.count
+        var sortedPayments: [Payment] = []
+        var dayStarts: [Date] = []
+        var keys: [String] = []
+        var isASCII: [Bool] = []
+        var asciiBytes = ContiguousArray<UInt8>()
+        var byteOffsets: [Int] = []
+        var byteLengths: [Int] = []
+        sortedPayments.reserveCapacity(count)
+        dayStarts.reserveCapacity(count)
+        keys.reserveCapacity(count)
+        isASCII.reserveCapacity(count)
+        byteOffsets.reserveCapacity(count)
+        byteLengths.reserveCapacity(count)
+        asciiBytes.reserveCapacity(count * 40)
+
+        for entry in rawEntries {
+            sortedPayments.append(entry.payment)
+            dayStarts.append(entry.dayStart)
+            keys.append(entry.key)
+            let utf8 = entry.key.utf8
+            let ascii = utf8.allSatisfy { $0 < 128 && $0 != 13 }
+            isASCII.append(ascii)
+            if ascii {
+                byteOffsets.append(asciiBytes.count)
+                asciiBytes.append(contentsOf: utf8)
+                byteLengths.append(asciiBytes.count - byteOffsets[byteOffsets.count - 1])
+            } else {
+                byteOffsets.append(0)
+                byteLengths.append(0)
+            }
+        }
+
+        let value = SearchIndex(
+            payments: sortedPayments,
+            dayStarts: dayStarts,
+            keys: keys,
+            isASCII: isASCII,
+            asciiBytes: asciiBytes,
+            byteOffsets: byteOffsets,
+            byteLengths: byteLengths
+        )
         searchIndexBuildCount &+= 1
         searchIndexCache = (key, value)
         return value
@@ -264,45 +313,51 @@ extension MoneyStore {
         } else {
             let foldedQuery = Self.folded(query, locale: resolvedLocale)
             let foldedNeedle = ContiguousArray(foldedQuery.utf8)
-            let indexed = indexedPayments(locale: locale)
+            let index = indexedPayments(locale: locale)
             let needleCount = foldedNeedle.count
             let asciiNeedle = foldedNeedle.allSatisfy { $0 < 128 }
             var built: [DaySection] = []
             var currentDay: Date?
             var currentItems: [Payment] = []
             var currentOut = 0
-            foldedNeedle.withUnsafeBufferPointer { nBuf in
-                for i in indexed.indices {
-                    let matched: Bool
-                    // Byte matching cannot respect extended grapheme boundaries.
-                    // Keep Swift String semantics for non-ASCII text and ASCII CRLF clusters.
-                    if asciiNeedle, indexed[i].isASCII, needleCount > 0, let nBase = nBuf.baseAddress {
-                        matched = indexed[i].utf8.withUnsafeBufferPointer { hBuf -> Bool in
-                            let hCount = hBuf.count
-                            guard hCount >= needleCount, let hBase = hBuf.baseAddress else { return false }
-                            if needleCount == 1 {
-                                return memchr(hBase, Int32(nBase[0]), hCount) != nil
-                            }
-                            return memmem(hBase, hCount, nBase, needleCount) != nil
-                        }
-                    } else {
-                        matched = indexed[i].key.contains(foldedQuery)
-                    }
-                    if matched {
-                        let payment = indexed[i].payment
-                        let dayStart = indexed[i].dayStart
-                        if passesFilters(payment), bounds?.contains(dayStart) ?? true {
-                            if currentDay != dayStart {
-                                if let day = currentDay {
-                                    built.append(DaySection(day: day, payments: currentItems, totalOut: Money(minorUnits: currentOut, currencyCode: currency)))
-                                }
-                                currentDay = dayStart
-                                currentItems = [payment]
-                                currentOut = payment.isSpending ? payment.planAmount.minorUnits : 0
+            let totalCount = index.payments.count
+            index.asciiBytes.withUnsafeBufferPointer { flatBuf in
+                foldedNeedle.withUnsafeBufferPointer { nBuf in
+                    let flatBase = flatBuf.baseAddress
+                    let nBase = nBuf.baseAddress
+                    let singleByte = needleCount == 1 ? Int32(nBase?[0] ?? 0) : 0
+                    for i in 0..<totalCount {
+                        let matched: Bool
+                        // Byte matching cannot respect extended grapheme boundaries.
+                        // Keep Swift String semantics for non-ASCII text and ASCII CRLF clusters.
+                        if asciiNeedle, index.isASCII[i], needleCount > 0, let flatBase, let nBase {
+                            let hLen = index.byteLengths[i]
+                            if hLen < needleCount {
+                                matched = false
+                            } else if needleCount == 1 {
+                                matched = memchr(flatBase + index.byteOffsets[i], singleByte, hLen) != nil
                             } else {
-                                currentItems.append(payment)
-                                if payment.isSpending {
-                                    currentOut = currentOut.addingClamped(payment.planAmount.minorUnits)
+                                matched = memmem(flatBase + index.byteOffsets[i], hLen, nBase, needleCount) != nil
+                            }
+                        } else {
+                            matched = index.keys[i].contains(foldedQuery)
+                        }
+                        if matched {
+                            let payment = index.payments[i]
+                            let dayStart = index.dayStarts[i]
+                            if passesFilters(payment), bounds?.contains(dayStart) ?? true {
+                                if currentDay != dayStart {
+                                    if let day = currentDay {
+                                        built.append(DaySection(day: day, payments: currentItems, totalOut: Money(minorUnits: currentOut, currencyCode: currency)))
+                                    }
+                                    currentDay = dayStart
+                                    currentItems = [payment]
+                                    currentOut = payment.isSpending ? payment.planAmount.minorUnits : 0
+                                } else {
+                                    currentItems.append(payment)
+                                    if payment.isSpending {
+                                        currentOut = currentOut.addingClamped(payment.planAmount.minorUnits)
+                                    }
                                 }
                             }
                         }

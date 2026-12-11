@@ -133,7 +133,7 @@ final class MoneyStore {
     @ObservationIgnored var forecastCache: (revision: Int, value: PaydayForecast)?
     @ObservationIgnored var cardCycleFlowsCache: (cardsRevision: Int, paymentsRevision: Int, planRevision: Int, value: [UUID: CardCycleFlow])?
     @ObservationIgnored var balancesCache: (paymentsRevision: Int, value: [Card.ID: Int])?
-    @ObservationIgnored var searchIndexCache: (key: SearchIndexCacheKey, value: [IndexedPayment])?
+    @ObservationIgnored var searchIndexCache: (key: SearchIndexCacheKey, value: SearchIndex)?
     @ObservationIgnored var nlSearchCache: (key: NLSearchCacheKey, value: NaturalLanguageSearchParser.ParsedQuery)?
     @ObservationIgnored var daySectionsCache: (key: DaySectionsKey, value: [DaySection])?
     @ObservationIgnored var suggestionsCache: (paymentsRevision: Int, planRevision: Int, cardsRevision: Int, chosen: [HistoryToken], value: [HistoryToken])?
