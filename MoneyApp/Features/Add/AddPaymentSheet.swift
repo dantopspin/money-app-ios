@@ -226,8 +226,12 @@ struct AddPaymentSheet: View {
             .onDisappear {
                 attachmentTask?.cancel()
                 attachmentTask = nil
-                if !didSave, let staged = model.attachmentFilename, staged != original?.attachmentFilename {
-                    AttachmentStore.delete(filename: staged)
+                if let staged = model.attachmentFilename, staged != original?.attachmentFilename {
+                    if didSave {
+                        AttachmentStore.releaseInFlight(staged)
+                    } else {
+                        AttachmentStore.delete(filename: staged)
+                    }
                 }
             }
         }

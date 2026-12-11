@@ -431,6 +431,9 @@ struct SnapReceiptSheet: View {
             alert = .saveFailed(store.saveProblem.map { AppLanguage.localized($0.message, locale: locale) } ?? AppLanguage.localized("Check the card and amount, then try again.", locale: locale))
             return
         }
+        if let file = payment.attachmentFilename {
+            AttachmentStore.releaseInFlight(file)
+        }
         savedTicks += 1
         dismiss()
         onFinish()

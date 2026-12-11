@@ -110,6 +110,8 @@ final class MoneyStore {
     @ObservationIgnored private(set) var incomesRevision = 0
     @ObservationIgnored private(set) var archivedCyclesRevision = 0
     @ObservationIgnored private(set) var clockRevision = 0
+    @ObservationIgnored private var orphanPruneTask: Task<Void, Never>?
+    @ObservationIgnored private var orphanPruneGeneration: UInt64 = 0
 
     /// Diagnostic counters incremented only on actual cache rebuilds (used by cache-coherence tests).
     @ObservationIgnored var searchIndexBuildCount = 0
@@ -596,6 +598,7 @@ final class MoneyStore {
     ) throws {
         guard !isWriteBlocked else { throw LocalBackupError.writeBlocked }
         guard !sharing.isActive else { throw LocalBackupError.activeSharedPlan }
+        cancelPendingAttachmentOrphanPrune()
 
         let prior = snapshot
         let existingFilenames: Set<String> = {
@@ -816,24 +819,64 @@ final class MoneyStore {
         }
     }
 
-    /// Removes attachment files no longer referenced by any payment or active undo window.
-    func pruneOrphanedAttachments(in folder: URL = AttachmentStore.directory) {
-        guard !isWriteBlocked else { return }
+    func cancelPendingAttachmentOrphanPrune() {
+        orphanPruneGeneration &+= 1
+        orphanPruneTask?.cancel()
+        orphanPruneTask = nil
+    }
+
+    private func currentReferencedAttachments() -> Set<String> {
         var referenced = Set(payments.compactMap(\.attachmentFilename))
         if let undoFilename = lastChange?.payment.attachmentFilename {
             referenced.insert(undoFilename)
         }
-        AttachmentStore.pruneOrphans(keeping: referenced, in: folder)
+        return referenced
+    }
+
+    /// Removes attachment files no longer referenced by any payment, active undo window,
+    /// or in-flight staging operation.
+    func pruneOrphanedAttachments(in folder: URL = AttachmentStore.directory) {
+        guard !isWriteBlocked else { return }
+        cancelPendingAttachmentOrphanPrune()
+        AttachmentStore.pruneOrphans(keeping: currentReferencedAttachments(), in: folder)
+    }
+
+    /// Coordinates directory inspection and deletion off `@MainActor` while computing
+    /// referenced filenames freshly on `@MainActor` after listing, cancelling superseded
+    /// runs, and re-checking in-flight protection under lock immediately before removal.
+    @discardableResult
+    func runAttachmentOrphanPrune(
+        in folder: URL = AttachmentStore.directory,
+        beforeDelete: (@MainActor () async -> Void)? = nil
+    ) async -> Int {
+        guard !isWriteBlocked, writer != nil else { return 0 }
+        cancelPendingAttachmentOrphanPrune()
+        let generation = orphanPruneGeneration
+
+        let onDisk = await Task.detached(priority: .utility) {
+            AttachmentStore.listFilenames(in: folder)
+        }.value
+
+        if let beforeDelete {
+            await beforeDelete()
+        }
+
+        guard !Task.isCancelled, generation == orphanPruneGeneration, !isWriteBlocked else { return 0 }
+        let referenced = currentReferencedAttachments()
+        let candidates = onDisk.filter { !referenced.contains($0) }
+        guard !candidates.isEmpty else { return 0 }
+
+        return await Task.detached(priority: .utility) {
+            AttachmentStore.removeUnprotectedFiles(candidates, in: folder)
+        }.value
     }
 
     func scheduleAttachmentOrphanPrune(in folder: URL = AttachmentStore.directory) {
         guard !isWriteBlocked, writer != nil else { return }
-        var referenced = Set(payments.compactMap(\.attachmentFilename))
-        if let undoFilename = lastChange?.payment.attachmentFilename {
-            referenced.insert(undoFilename)
-        }
-        Task.detached(priority: .utility) {
-            AttachmentStore.pruneOrphans(keeping: referenced, in: folder)
+        cancelPendingAttachmentOrphanPrune()
+        orphanPruneTask = Task { @MainActor [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            _ = await self.runAttachmentOrphanPrune(in: folder)
         }
     }
 
