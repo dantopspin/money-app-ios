@@ -87,14 +87,15 @@ enum LocalBackupService {
 
         let referencedNames = Set(snapshot.payments.compactMap(\.attachmentFilename)).sorted()
         var attachments: [LocalBackupArchive.AttachmentEntry] = []
-        var payloadBytes = snapshotJSON.count
-        guard payloadBytes <= LocalBackupArchive.maxArchiveBytes else { throw LocalBackupError.fileTooLarge }
+        // Account for JSON Base64 encoding overhead (+33%) before allocating the full archive payload.
+        var estimatedEncodedBytes = base64EncodedLength(snapshotJSON.count) + 512
+        guard estimatedEncodedBytes <= LocalBackupArchive.maxArchiveBytes else { throw LocalBackupError.fileTooLarge }
         for name in referencedNames {
             guard isSafeFilename(name),
                   let data = AttachmentStore.loadData(filename: name, in: attachmentFolder),
                   data.count <= AttachmentStore.maxStoredBytes else { throw LocalBackupError.invalidAttachment(name) }
-            payloadBytes += data.count
-            guard payloadBytes <= LocalBackupArchive.maxArchiveBytes else { throw LocalBackupError.fileTooLarge }
+            estimatedEncodedBytes += base64EncodedLength(data.count) + 160 + name.utf8.count
+            guard estimatedEncodedBytes <= LocalBackupArchive.maxArchiveBytes else { throw LocalBackupError.fileTooLarge }
             attachments.append(
                 LocalBackupArchive.AttachmentEntry(
                     filename: name,
@@ -124,8 +125,14 @@ enum LocalBackupService {
         return encoded
     }
 
-    /// Bound allocation even if an imported file changes size after inspection.
+    /// Preflights filesystem size metadata and then performs a bounded chunk read so
+    /// neither forged metadata nor a growing file can cause unbounded memory allocation.
     static func readArchive(at url: URL, maximumBytes: Int = LocalBackupArchive.maxArchiveBytes) throws -> Data {
+        if let values = try? url.resourceValues(forKeys: [.fileSizeKey]),
+           let fileSize = values.fileSize,
+           fileSize > maximumBytes {
+            throw LocalBackupError.fileTooLarge
+        }
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         var data = Data()
@@ -199,10 +206,7 @@ enum LocalBackupService {
             throw LocalBackupError.invalidSnapshot
         }
 
-        guard !snapshot.plan.currencyCode.isEmpty,
-              snapshot.cards.allSatisfy({ !$0.currencyCode.isEmpty }) else {
-            throw LocalBackupError.invalidSnapshot
-        }
+        try validateSnapshotSemantics(snapshot, bundledAttachments: seenFiles)
 
         return LocalBackupPreview(
             createdAt: archive.createdAt,
@@ -223,6 +227,115 @@ enum LocalBackupService {
         guard let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return }
         for url in files where url.lastPathComponent.hasPrefix("Koppi-Backup-") && url.pathExtension == "json" {
             try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    private static func base64EncodedLength(_ rawBytes: Int) -> Int {
+        guard rawBytes > 0 else { return 0 }
+        return ((rawBytes + 2) / 3) * 4
+    }
+
+    /// Semantic ledger validation for external backup ingestion.
+    /// Rejects duplicate IDs, non-ISO currencies, non-positive amounts, malformed transfers,
+    /// invalid plan bounds, and missing bundled attachments, while preserving legitimate
+    /// historical payments whose originating card or category was later removed.
+    static func validateSnapshotSemantics(
+        _ snapshot: MoneySnapshot,
+        bundledAttachments: Set<String>
+    ) throws {
+        let validCurrencies = Set(Locale.commonISOCurrencyCodes)
+        func isValidCurrency(_ code: String) -> Bool {
+            !code.isEmpty && validCurrencies.contains(code)
+        }
+        func hasUniqueIDs<T: Identifiable>(_ items: [T]) -> Bool {
+            var seen = Set<T.ID>()
+            for item in items {
+                if !seen.insert(item.id).inserted { return false }
+            }
+            return true
+        }
+
+        guard isValidCurrency(snapshot.plan.currencyCode),
+              snapshot.plan.start <= snapshot.plan.end,
+              snapshot.plan.limit.minorUnits >= 0,
+              (snapshot.plan.setAside ?? 0) >= 0 else {
+            throw LocalBackupError.invalidSnapshot
+        }
+
+        guard hasUniqueIDs(snapshot.cards),
+              hasUniqueIDs(snapshot.payments),
+              hasUniqueIDs(snapshot.bills),
+              hasUniqueIDs(snapshot.savingsGoals),
+              hasUniqueIDs(snapshot.recurringIncomes),
+              hasUniqueIDs(snapshot.favoritePayments),
+              hasUniqueIDs(snapshot.tripBudgets),
+              hasUniqueIDs(snapshot.debts),
+              hasUniqueIDs(snapshot.things) else {
+            throw LocalBackupError.invalidSnapshot
+        }
+
+        guard snapshot.cards.allSatisfy({ isValidCurrency($0.currencyCode) }) else {
+            throw LocalBackupError.invalidSnapshot
+        }
+
+        for payment in snapshot.payments {
+            guard isValidCurrency(payment.amount.currencyCode),
+                  payment.amount.minorUnits > 0 else {
+                throw LocalBackupError.invalidSnapshot
+            }
+            if payment.kind == .move {
+                guard let destID = payment.destinationCardID, destID != payment.cardID else {
+                    throw LocalBackupError.invalidSnapshot
+                }
+                if let destAmount = payment.destinationAmount {
+                    guard isValidCurrency(destAmount.currencyCode), destAmount.minorUnits > 0 else {
+                        throw LocalBackupError.invalidSnapshot
+                    }
+                }
+            }
+            if let filename = payment.attachmentFilename {
+                guard isSafeFilename(filename), bundledAttachments.contains(filename) else {
+                    throw LocalBackupError.invalidAttachment(filename)
+                }
+            }
+        }
+
+        for bill in snapshot.bills {
+            guard isValidCurrency(bill.amount.currencyCode), bill.amount.minorUnits > 0 else {
+                throw LocalBackupError.invalidSnapshot
+            }
+        }
+        for goal in snapshot.savingsGoals {
+            guard isValidCurrency(goal.target.currencyCode), goal.target.minorUnits > 0 else {
+                throw LocalBackupError.invalidSnapshot
+            }
+        }
+        for income in snapshot.recurringIncomes {
+            guard isValidCurrency(income.amount.currencyCode), income.amount.minorUnits > 0 else {
+                throw LocalBackupError.invalidSnapshot
+            }
+        }
+        for fav in snapshot.favoritePayments {
+            guard isValidCurrency(fav.amount.currencyCode), fav.amount.minorUnits > 0 else {
+                throw LocalBackupError.invalidSnapshot
+            }
+        }
+        for debt in snapshot.debts {
+            guard isValidCurrency(debt.amount.currencyCode), debt.amount.minorUnits > 0 else {
+                throw LocalBackupError.invalidSnapshot
+            }
+        }
+        for thing in snapshot.things {
+            guard isValidCurrency(thing.value.currencyCode), thing.value.minorUnits >= 0 else {
+                throw LocalBackupError.invalidSnapshot
+            }
+        }
+        for trip in snapshot.tripBudgets {
+            if let limit = trip.limit {
+                guard isValidCurrency(limit.currencyCode), limit.minorUnits > 0 else {
+                    throw LocalBackupError.invalidSnapshot
+                }
+            }
         }
     }
 

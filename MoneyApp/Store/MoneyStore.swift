@@ -633,6 +633,7 @@ final class MoneyStore {
             AttachmentStore.pruneOrphans(keeping: referenced, in: attachmentFolder)
         } catch {
             // Roll back in-memory ledger and any attachment mutations on failure.
+            cancelPendingAttachmentOrphanPrune()
             apply(prior)
             syncDerivedLimit()
             for filename in newlyWritten {
@@ -787,7 +788,7 @@ final class MoneyStore {
     }
 
     private func apply(_ snapshot: MoneySnapshot) {
-        clearTransientState()
+        clearTransientState(pruneOrphans: false)
         tripBudgets = snapshot.tripBudgets
         merchantRules = snapshot.merchantRules
         favoritePayments = snapshot.favoritePayments
@@ -807,14 +808,14 @@ final class MoneyStore {
         valueBills()
     }
 
-    func clearUndo() {
+    func clearUndo(pruneOrphans: Bool = true) {
         let clearedAttachment = lastChange.flatMap { change -> String? in
             if case .deleted(let payment, _, _) = change { return payment.attachmentFilename }
             return nil
         }
         undoTask?.cancel()
         lastChange = nil
-        if clearedAttachment != nil {
+        if pruneOrphans, clearedAttachment != nil {
             scheduleAttachmentOrphanPrune()
         }
     }
@@ -881,8 +882,8 @@ final class MoneyStore {
     }
 
     /// Undo and notices belong to the data they were about.
-    private func clearTransientState() {
-        clearUndo()
+    private func clearTransientState(pruneOrphans: Bool = true) {
+        clearUndo(pruneOrphans: pruneOrphans)
         clearNotice()
     }
 

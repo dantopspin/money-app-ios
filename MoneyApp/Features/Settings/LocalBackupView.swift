@@ -161,7 +161,7 @@ struct LocalBackupView: View {
                 } header: {
                     SettingsHeader("Export backup")
                 } footer: {
-                    Text("Includes your accounts, payments, bills, goals, categories, rules and receipt photos with a SHA-256 integrity check.")
+                    Text("Includes your accounts, payments, bills, goals, categories, rules and receipt photos with a SHA-256 integrity check. Exported files contain sensitive financial data and are not encrypted — store them privately.")
                 }
 
                 Section {
@@ -258,6 +258,7 @@ struct LocalBackupView: View {
                 verifyTask?.cancel()
                 verifyTask = nil
                 state.cancelActiveOperation()
+                LocalBackupService.cleanupTemporaryBackups()
             }
         }
     }

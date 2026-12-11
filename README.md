@@ -1,27 +1,27 @@
-# Money app (working name)
+# Koppi (iOS)
 
-Native SwiftUI prototype of the "How much can I spend today?" app from spec v3.1.
-Targets iOS 27 with Swift 6 and Liquid Glass. It has no third-party dependencies.
+Native SwiftUI personal finance app built around one clear daily question: *"How much can I safely spend today?"*
+Targets **iOS 18.0+** (iPhone-only, `TARGETED_DEVICE_FAMILY = 1`) with Swift 6, Liquid Glass on iOS 26+, and zero third-party dependencies.
 
 ## Run it
 
-1. Open `MoneyApp.xcodeproj` in Xcode 27 or later.
-2. Under **Signing & Capabilities**, pick your team for both the **MoneyApp** and **MoneyWidgetExtension** targets. Xcode then registers the capabilities below. If it asks, let it fix them.
-   - **App Groups** (`group.com.dantopspin.moneyapp`) on both targets. The widget reads the daily number through it.
-   - **iCloud → CloudKit** with the container `iCloud.com.dantopspin.moneyapp` on MoneyApp. Shared plans use it.
-3. Run it on your iPhone. The simulator won't give you haptics, real scroll physics or glass refraction.
-4. Run the tests with ⌘U.
+1. Open `MoneyApp.xcodeproj` in Xcode 26/27 or later.
+2. Under **Signing & Capabilities**, pick your team for both the **MoneyApp** and **MoneyWidgetExtension** targets (`com.dantopspin.moneyapp`).
+   - **App Groups** (`group.com.dantopspin.moneyapp`) on both targets for read-only widget snapshots and coordinated quick-add queue requests.
+   - Local-first JSON persistence (`money.json` + private `Attachments/` directory); private iCloud personal sync and shared plans are gated off in this release.
+3. Run on a physical iPhone for haptics, Face ID, Shortcuts/Wallet automations, and real scroll physics.
+4. Run unit & StoreKit integration tests with `⌘U` (`MoneyAppTests`) and `python3 Scripts/design_lint.py` (must report 0 problems).
 
-Purchases work from Xcode using `Products.storekit`: monthly, annual, annual welcome and non-consumable lifetime, with no introductory trials. Real prices come from App Store Connect.
+Purchases work locally from Xcode using `Products.storekit`: monthly (`com.dantopspin.moneyapp.pro.monthly`), annual (`com.dantopspin.moneyapp.pro.yearly`), welcome annual (`pro.annual.welcome`), and non-consumable lifetime (`pro.lifetime`), with no introductory trials. Real prices come from App Store Connect.
 
 The project uses synchronized folders, so new files in `MoneyApp/`, `MoneyWidget/`, `Shared/` or `MoneyAppTests/` are picked up automatically. `Shared/` builds into both the app and the widget.
 
 ## Before App Store submission
 
-- Create monthly `com.dantopspin.moneyapp.pro.monthly`, annual `com.dantopspin.moneyapp.pro.yearly` and `pro.annual.welcome` in one subscription group; create `pro.lifetime` as a non-consumable. No introductory offers.
-- Pro gates Apple Pay Auto-Catch, Receipt Snap and creation of more than two cards; existing cards remain usable.
-- Host a privacy policy and put its URL in `LegalLinks.privacy` and in App Store Connect. `PRIVACY.md` is a starting draft.
-- In the CloudKit Console, deploy the schema to Production after you've tested sharing. The record types are `Plan` and `Payment`.
+- Verify all 4 StoreKit products in App Store Connect (`com.dantopspin.moneyapp.pro.monthly`, `com.dantopspin.moneyapp.pro.yearly`, `pro.annual.welcome` in one subscription group, and `pro.lifetime` as a non-consumable).
+- Pro gates Apple Pay Auto-Catch, Bank SMS capture, Receipt Snap, and creation of more than two cards; existing cards remain editable and usable after expiration.
+- Verify legal links (`LegalLinks.privacy`, `LegalLinks.terms`), App Store Connect privacy disclosures, and physical-device QA (Face ID, Sandbox StoreKit, EN/RU/KK localization, AX1–AX5, Reduce Motion, and VoiceOver).
+- Run both Debug and Release builds with zero Swift compiler warnings and zero `Scripts/design_lint.py` problems.
 
 On first launch you go through onboarding. To see the spec's worked example instead, open **Settings** (top-left on Today) and tap **Load the sample month**. It shows a £2,000 plan with £700 spent, rent £550, phone £24 and gym £26, and 13 days left. The daily number is £53.85, and after the £12 lunch the ring shows £41.85.
 
@@ -141,13 +141,11 @@ The rules the code relies on but nothing enforced, now written down and tested.
 
 **Counterexample kept on purpose:** money put aside is checked against what's free only when you set it. Spend more afterwards and the daily number can go below 0 while money is still put aside. That matches the spec (you spent past the plan), and a test pins it so changing it is a decision.
 
-## Not built yet
+## Deferred for post-1.0
 
-- Bank-alert catching. Apple Pay works through the Shortcuts automation above.
-- Goals.
-- Backup of your own data to iCloud. Only shared plans use iCloud. Everything else is a JSON file in Documents.
-- Rates by payment date. A payment keeps the rate from the day it was saved, which is the right one for payments added on the day. Imported old payments use today's rate.
-- App icon artwork and the final app name. The display name is "Money" and the bundle ID is `com.dantopspin.moneyapp`.
+- Private iCloud personal synchronization (disabled at runtime; local backup & restore with SHA-256 verification ships in 1.0).
+- Native iPad multi-column layout (`TARGETED_DEVICE_FAMILY = 1` iPhone-only for 1.0).
+- Native Apple Pay immediate system confirmation (gated off in Release pending real-world Wallet Transaction automation validation on hardware; silent Check list capture is the default).
 
 ## Design lint
 
