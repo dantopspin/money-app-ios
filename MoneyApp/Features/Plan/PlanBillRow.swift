@@ -10,6 +10,7 @@ struct PlanBillRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmingStop = false
+    @State private var paidTrigger = 0
 
     var body: some View {
         Button { if bill.seriesClosed != true { onEdit?(bill) } } label: {
@@ -55,7 +56,7 @@ struct PlanBillRow: View {
         .background(Palette.paper)
         // Swipe right to mark paid, as on Today (PlanView's scroll view is the container).
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            if !bill.isPaid {
+            if store.canMarkPaid(bill) {
                 Button(action: markPaid) {
                     Label { Text("Mark paid") } icon: { Image.app("checkmark") }
                 }
@@ -67,7 +68,7 @@ struct PlanBillRow: View {
                 Button("Edit future bills") { onEdit?(bill) }
                 Button("Stop recurring bill", role: .destructive) { confirmingStop = true }
             }
-            if !bill.isPaid {
+            if store.canMarkPaid(bill) {
                 Button { markPaid() } label: {
                     Label { Text("Mark paid") } icon: { Image.app("checkmark") }
                 }
@@ -78,6 +79,7 @@ struct PlanBillRow: View {
         } message: {
             Text("Paid and overdue bills will be kept. Future unpaid bills will be removed.")
         }
+        .haptic(.success, trigger: paidTrigger)
         .accessibilityElement(children: .combine)
         .accessibilityActions {
             if store.canMarkPaid(bill) {
@@ -105,7 +107,9 @@ struct PlanBillRow: View {
     }
 
     private func markPaid() {
-        guard !bill.isPaid else { return }
-        _ = withAnimation(reduceMotion ? nil : .appSmooth) { store.markPaid(bill) }
+        guard store.canMarkPaid(bill) else { return }
+        if withAnimation(reduceMotion ? .appSnappy : .appSmooth, { store.markPaid(bill) }) {
+            paidTrigger += 1
+        }
     }
 }

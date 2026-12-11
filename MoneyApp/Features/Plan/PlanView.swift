@@ -129,7 +129,7 @@ struct PlanView: View {
             .contentShape(.rect)
             .accessibilityElement(children: .combine)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressableAction)
         .accessibilityIdentifier("plan.hub.netWorth")
     }
 
@@ -209,7 +209,7 @@ struct PlanView: View {
             .contentShape(.rect)
             .accessibilityElement(children: .combine)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressableAction)
         .accessibilityIdentifier("plan.hub.tile.\(index)")
     }
 

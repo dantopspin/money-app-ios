@@ -199,9 +199,14 @@ extension MoneyStore {
         return result
     }
 
+    /// Single source of truth for payment deletion permission across Today, History, and bulk actions.
+    func canDeletePayment(_ payment: Payment) -> Bool {
+        !isWriteBlocked && payment.addedBy == nil
+    }
+
     /// Removes a payment. Offers Undo unless the delete is itself an undo.
     func delete(_ payment: Payment, offersUndo: Bool = true) {
-        guard !isWriteBlocked, let payment = payments.first(where: { $0.id == payment.id }), payment.addedBy == nil else { return }
+        guard canDeletePayment(payment), let payment = payments.first(where: { $0.id == payment.id }) else { return }
         let place = UndoableChange.Place(of: payment.id, in: payments)
         payments.removeAll { $0.id == payment.id }
         var billPaidOn: Date?

@@ -2,8 +2,10 @@ import AppIntents
 import SwiftUI
 
 /// Tap: edit. Swipe left: delete. Swipe right: copy. Long press: menu.
+/// Shared transaction interaction contract used by both History and Today's payments.
 struct HistoryRow: View {
     let payment: Payment
+    var isMasked = false
     let edit: @MainActor () -> Void
     let copy: @MainActor () -> Void
     let delete: @MainActor () -> Void
@@ -12,11 +14,11 @@ struct HistoryRow: View {
     @AppStorage("today.maskBalances") private var maskBalances = false
     @State private var favoriteEditor: FavoritePayment?
 
-    private var canDelete: Bool { payment.addedBy == nil }
+    private var canDelete: Bool { store.canDeletePayment(payment) }
 
     var body: some View {
         Button(action: edit) {
-            PaymentRow(payment: payment)
+            PaymentRow(payment: payment, isMasked: isMasked)
         }
         .tint(Palette.ink)
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {

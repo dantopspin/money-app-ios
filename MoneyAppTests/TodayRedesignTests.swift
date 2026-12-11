@@ -332,5 +332,33 @@ struct TodayRedesignTests {
         #expect(!presentation.isCompleting(eurBill.id))
         #expect(presentation.displayed(due: store.billsDueBeforePayday, all: store.bills, planEnd: store.plan.end).map(\.id) == [eurBill.id])
     }
+
+    @Test("D11: Shared-plan deletion permission parity holds across UI helper and authoritative delete boundary")
+    func sharedPlanDeletionPermissionParity() {
+        let day: (Int) -> Date = { self.calendar.date(byAdding: .day, value: $0, to: self.now) ?? self.now }
+        let card = Card(name: "Main", currencyCode: "GBP", tint: .violet, openingBalance: 100_000, isSpendable: true)
+        let ownPayment = Payment(amount: money(1_200), category: .groceries, cardID: card.id, note: "Milk", date: now)
+        var partnerPayment = Payment(amount: money(3_400), category: .groceries, cardID: card.id, note: "Dinner", date: now)
+        partnerPayment.addedBy = "Partner"
+        let plan = SpendingPlan(limit: money(100_000), start: now, end: day(14), cycleOpeningCash: 100_000)
+        let store = MoneyStore(
+            snapshot: MoneySnapshot(cards: [card], payments: [ownPayment, partnerPayment], bills: [], plan: plan, checkItems: []),
+            now: now,
+            calendar: calendar
+        )
+
+        #expect(store.canDeletePayment(ownPayment))
+        #expect(!store.canDeletePayment(partnerPayment))
+
+        // Authoritative mutation boundary refuses partner payment deletion
+        store.delete(partnerPayment)
+        #expect(store.payments.contains { $0.id == partnerPayment.id })
+        #expect(store.lastChange == nil)
+
+        // Own payment deletes cleanly and offers Undo
+        store.delete(ownPayment)
+        #expect(!store.payments.contains { $0.id == ownPayment.id })
+        #expect(store.lastChange != nil)
+    }
 }
 
