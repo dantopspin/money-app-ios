@@ -5,6 +5,7 @@ import Foundation
 struct PaymentQuery: EntityQuery {
     @MainActor
     func entities(for identifiers: [PaymentEntity.ID]) async throws -> [PaymentEntity] {
+        guard ExternalFinancePrivacy.allowsDisclosure() else { return [] }
         guard !MoneyStore.shared.isWriteBlocked else { throw CocoaError(.fileReadUnknown) }
         let wanted = Set(identifiers)
         return MoneyStore.shared.payments
@@ -15,6 +16,7 @@ struct PaymentQuery: EntityQuery {
     /// The most recent payments, for pickers in Shortcuts.
     @MainActor
     func suggestedEntities() async throws -> [PaymentEntity] {
+        guard ExternalFinancePrivacy.allowsDisclosure() else { return [] }
         guard !MoneyStore.shared.isWriteBlocked else { throw CocoaError(.fileReadUnknown) }
         return MoneyStore.shared.payments
             .newestFirst()

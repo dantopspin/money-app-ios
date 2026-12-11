@@ -54,6 +54,9 @@ struct LogPaymentIntent: AppIntent {
             store.plan = priorPlan
             throw error
         }
+        guard ExternalFinancePrivacy.allowsDisclosure() else {
+            return .result(dialog: "Saved.")
+        }
         let left = Money(minorUnits: store.allowance.remainingToday, currencyCode: store.currencyCode)
         let leftText = left.magnitude.formatted()
         let dialog: IntentDialog = left.isNegative
