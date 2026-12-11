@@ -395,4 +395,35 @@ struct ApplePayConfirmationTests {
             #expect(store.checkItems.isEmpty)
         }
     }
+
+    @Test func silentCaptureWriteFailurePreservesPriorLedger() async throws {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = makeStore(failingWrites: true)
+        let priorAmount = Money(minorUnits: 700, currencyCode: "USD")
+        #expect(store.catchPayment(amount: priorAmount, merchant: "Existing", at: store.now, persistImmediately: false))
+        let priorIDs = store.checkItems.map(\.id)
+        let priorPayments = store.payments.map(\.id)
+        do {
+            _ = try await CatchApplePayIntent.execute(
+                amount: 12.50,
+                merchant: "New purchase",
+                currencyCode: "USD",
+                store: store,
+                defaults: defaults,
+                captureDate: store.now,
+                prototypeSupported: false,
+                hasFinishedOnboarding: { true },
+                isPro: { true },
+                isAppLocked: { false },
+                isBalanceMasked: { false },
+                confirmPrompt: { _, _, _ in .confirmed }
+            )
+            Issue.record("Expected silent capture write failure")
+        } catch {
+            #expect(store.checkItems.map(\.id) == priorIDs)
+            #expect(store.payments.map(\.id) == priorPayments)
+        }
+    }
+
 }

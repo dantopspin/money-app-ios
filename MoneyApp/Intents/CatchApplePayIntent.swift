@@ -193,7 +193,7 @@ struct CatchApplePayIntent: AppIntent {
                 guard Self.isReady(in: store, hasFinishedOnboarding: hasFinishedOnboarding()) else {
                     throw CocoaError(.featureUnsupported)
                 }
-                return try await queueSilently(money: money, merchant: cleanedMerchant, captureDate: captureDate, store: store)
+                return try queueSilently(money: money, merchant: cleanedMerchant, captureDate: captureDate, store: store)
             case .confirmed:
                 // Revalidate Pro, readiness, lock/masking, account eligibility, and duplicate status after await.
                 try await Self.authorizeCapture(lookup: isPro)
@@ -202,7 +202,7 @@ struct CatchApplePayIntent: AppIntent {
                     throw CocoaError(.featureUnsupported)
                 }
                 if isAppLocked() || isBalanceMasked() {
-                    return try await queueSilently(money: money, merchant: cleanedMerchant, captureDate: captureDate, store: store)
+                    return try queueSilently(money: money, merchant: cleanedMerchant, captureDate: captureDate, store: store)
                 }
                 switch store.commitImmediateApplePay(proposal: proposal) {
                 case .committed(let paymentID):
@@ -210,14 +210,14 @@ struct CatchApplePayIntent: AppIntent {
                 case .alreadyRecorded:
                     return .deduplicatedImmediate
                 case .ineligible:
-                    return try await queueSilently(money: money, merchant: cleanedMerchant, captureDate: captureDate, store: store)
+                    return try queueSilently(money: money, merchant: cleanedMerchant, captureDate: captureDate, store: store)
                 case .writeFailed:
                     throw CocoaError(.fileWriteUnknown)
                 }
             }
         }
 
-        return try await queueSilently(money: money, merchant: cleanedMerchant, captureDate: captureDate, store: store)
+        return try queueSilently(money: money, merchant: cleanedMerchant, captureDate: captureDate, store: store)
     }
 
     @MainActor
@@ -226,7 +226,7 @@ struct CatchApplePayIntent: AppIntent {
         merchant: String,
         captureDate: Date,
         store: MoneyStore
-    ) async throws -> ExecutionOutcome {
+    ) throws -> ExecutionOutcome {
         let priorCheckItems = store.checkItems
         let priorPlan = store.plan
         let priorBills = store.bills
@@ -239,7 +239,8 @@ struct CatchApplePayIntent: AppIntent {
             throw CocoaError(.validationMissingMandatoryProperty)
         }
         do {
-            try await store.commitInBackground(scheduleSharing: true)
+            // Keep mutation, durable write and rollback in one actor turn.
+            try store.commitDurably()
         } catch {
             store.checkItems = priorCheckItems
             store.plan = priorPlan

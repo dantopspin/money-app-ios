@@ -40,7 +40,8 @@ struct CatchBankAlertIntent: AppIntent {
             throw CocoaError(.validationMissingMandatoryProperty)
         }
         do {
-            try await store.commitInBackground(scheduleSharing: true)
+            // Keep mutation, durable write and rollback in one actor turn.
+            try store.commitDurably()
         } catch {
             store.checkItems = priorCheckItems
             store.plan = priorPlan

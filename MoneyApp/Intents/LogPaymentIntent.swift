@@ -47,7 +47,8 @@ struct LogPaymentIntent: AppIntent {
             return .result(dialog: "I couldn't save those payments. Open Koppi to check your cards and amounts.")
         }
         do {
-            try await store.commitInBackground(scheduleSharing: true)
+            // Keep mutation, durable write and rollback in one actor turn.
+            try store.commitDurably()
         } catch {
             store.payments = priorPayments
             store.bills = priorBills
