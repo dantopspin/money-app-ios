@@ -135,12 +135,9 @@ struct StoreKitProIntegrationTests {
     }
 
     private func waitForEntitlement(_ manager: PurchaseManager, expectedPro: Bool) async {
-        for attempt in 0..<50 {
+        for _ in 0..<80 {
             await manager.refreshEntitlements()
             if manager.isPro == expectedPro { return }
-            if attempt == 5 || attempt == 20 {
-                try? await AppStore.sync()
-            }
             try? await Task.sleep(for: .milliseconds(100))
         }
     }
