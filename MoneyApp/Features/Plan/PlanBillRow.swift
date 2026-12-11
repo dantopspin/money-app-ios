@@ -41,6 +41,9 @@ struct PlanBillRow: View {
             Text(bill.amount.formatted(locale: locale))
                 .font(.rowValue)
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .layoutPriority(1)
                 .strikethrough(bill.isPaid)
                 .foregroundStyle(bill.isPaid ? Palette.iron : Palette.ink)
             }

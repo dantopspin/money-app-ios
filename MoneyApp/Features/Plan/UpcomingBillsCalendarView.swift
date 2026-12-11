@@ -93,6 +93,10 @@ struct UpcomingBillsCalendarView: View {
             Text(entry.bill.amount.formatted(locale: locale))
                 .font(.rowValue)
                 .foregroundStyle(Palette.ink)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .layoutPriority(1)
         }
         .frame(minHeight: Metrics.minTapTarget)
         .accessibilityElement(children: .combine)
