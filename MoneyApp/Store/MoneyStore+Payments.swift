@@ -332,6 +332,128 @@ extension MoneyStore {
         CycleRoller.nextDueDate(after: date, repeats: repeats, calendar: calendar)
     }
 
+    /// Side-effect-free proposal for immediate Apple Pay confirmation.
+    struct ApplePayProposal: Equatable, Sendable {
+        let amount: Money
+        let merchant: String
+        let suggestedCategory: SpendCategory
+        let suggestedCardID: Card.ID
+        let suggestedCardName: String
+        let captureDate: Date
+        let isMaybeDuplicate: Bool
+        let canConfirmImmediately: Bool
+    }
+
+    enum ImmediateApplePayCommitResult: Equatable, Sendable {
+        case committed(Payment.ID)
+        case alreadyRecorded
+        case ineligible
+        case writeFailed
+    }
+
+    /// Computes a proposed Apple Pay expense without mutating store state.
+    func proposeApplePayCapture(
+        amount: Money,
+        merchant: String,
+        at captureDate: Date
+    ) -> ApplePayProposal? {
+        guard !isWriteBlocked, amount.minorUnits > 0 else { return nil }
+        let matchingCurrencyCards = activeCards.filter { $0.currencyCode == amount.currencyCode }
+        let matchingDefault = defaultCard.flatMap { $0.currencyCode == amount.currencyCode ? $0 : nil }
+        let resolvedCard = matchingDefault
+            ?? matchingCurrencyCards.first(where: \.isSpendable)
+            ?? matchingCurrencyCards.first
+            ?? defaultCard
+        guard let card = resolvedCard else { return nil }
+
+        let cleanedMerchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
+        let category = MerchantRule.match(note: cleanedMerchant, kind: .moneyOut, rules: merchantRules)
+            ?? SpokenPaymentParser.guessCategory(for: cleanedMerchant.lowercased())
+        let duplicate = checkItems.contains {
+            $0.amount == amount && ($0.merchant.caseInsensitiveCompare(cleanedMerchant) == .orderedSame || $0.source == .bankAlert)
+                && calendar.isDate($0.date, inSameDayAs: captureDate)
+        } || payments.contains {
+            $0.amount == amount && $0.note.caseInsensitiveCompare(cleanedMerchant) == .orderedSame
+                && calendar.isDate($0.date, inSameDayAs: captureDate)
+        }
+        let eligibleForImmediate = !sharing.isActive
+            && card.isActive
+            && card.currencyCode == amount.currencyCode
+            && !duplicate
+
+        return ApplePayProposal(
+            amount: amount,
+            merchant: cleanedMerchant,
+            suggestedCategory: category,
+            suggestedCardID: card.id,
+            suggestedCardName: card.name,
+            captureDate: captureDate,
+            isMaybeDuplicate: duplicate,
+            canConfirmImmediately: eligibleForImmediate
+        )
+    }
+
+    /// Revalidates everything after an async confirmation prompt and commits exactly one
+    /// expense via the existing durable `save(_:)` boundary without leaving a duplicate CheckItem.
+    @discardableResult
+    func commitImmediateApplePay(proposal: ApplePayProposal) -> ImmediateApplePayCommitResult {
+        guard !isWriteBlocked, !sharing.isActive, proposal.amount.minorUnits > 0 else {
+            return .ineligible
+        }
+        guard let account = card(id: proposal.suggestedCardID),
+              account.isActive,
+              account.currencyCode == proposal.amount.currencyCode else {
+            return .ineligible
+        }
+        let merchant = proposal.merchant.trimmingCharacters(in: .whitespacesAndNewlines)
+        let dedupWindow: TimeInterval = 5
+        if payments.contains(where: {
+            $0.kind == .moneyOut &&
+            $0.amount == proposal.amount &&
+            $0.cardID == account.id &&
+            $0.note.caseInsensitiveCompare(merchant) == .orderedSame &&
+            abs(proposal.captureDate.timeIntervalSince($0.date)) <= dedupWindow
+        }) {
+            return .alreadyRecorded
+        }
+
+        let rawPayment = Payment(
+            kind: .moneyOut,
+            amount: proposal.amount,
+            category: proposal.suggestedCategory,
+            cardID: account.id,
+            note: merchant,
+            date: proposal.captureDate
+        )
+        guard let validated = validatedPayment(rawPayment) else { return .ineligible }
+
+        let priorPayments = payments
+        let priorPlan = plan
+        let priorBills = bills
+        let priorCheckItems = checkItems
+
+        payments.append(validated)
+        refreshOpeningCash()
+        checkItems.removeAll {
+            $0.source == .applePay &&
+            $0.amount == proposal.amount &&
+            $0.merchant.caseInsensitiveCompare(merchant) == .orderedSame &&
+            abs(proposal.captureDate.timeIntervalSince($0.date)) <= dedupWindow
+        }
+
+        do {
+            try commitDurably()
+            publishWidgetSnapshot()
+            return .committed(validated.id)
+        } catch {
+            payments = priorPayments
+            plan = priorPlan
+            bills = priorBills
+            checkItems = priorCheckItems
+            return .writeFailed
+        }
+    }
+
     /// Siri / Shortcuts: a payment caught from Apple Pay or a bank alert waits in the Check list.
     @discardableResult
     func catchPayment(
@@ -339,9 +461,11 @@ extension MoneyStore {
         merchant: String,
         source: CheckItem.Source = .applePay,
         cardLastFour: String? = nil,
+        at captureDate: Date? = nil,
         persistImmediately: Bool = true
     ) -> Bool {
         refreshTransactionClock()
+        let eventDate = captureDate ?? now
         guard !isWriteBlocked, amount.minorUnits > 0 else { return false }
         let matchingCurrencyCards = activeCards.filter { $0.currencyCode == amount.currencyCode }
         let lastFourMatches = cardLastFour.map { suffix in
@@ -380,16 +504,16 @@ extension MoneyStore {
         if checkItems.contains(where: {
             $0.source == source && $0.amount == amount &&
             $0.merchant.caseInsensitiveCompare(merchant) == .orderedSame &&
-            abs(now.timeIntervalSince($0.date)) <= dedupWindow
+            abs(eventDate.timeIntervalSince($0.date)) <= dedupWindow
         }) { return true }
         let category = MerchantRule.match(note: merchant, kind: .moneyOut, rules: merchantRules)
             ?? SpokenPaymentParser.guessCategory(for: merchant.lowercased())
         let duplicate = checkItems.contains {
             $0.amount == amount && ($0.merchant.caseInsensitiveCompare(merchant) == .orderedSame || source == .bankAlert || $0.source == .bankAlert)
-                && calendar.isDate($0.date, inSameDayAs: now)
+                && calendar.isDate($0.date, inSameDayAs: eventDate)
         } || payments.contains {
             $0.amount == amount && ($0.note.caseInsensitiveCompare(merchant) == .orderedSame || source == .bankAlert)
-                && calendar.isDate($0.date, inSameDayAs: now)
+                && calendar.isDate($0.date, inSameDayAs: eventDate)
         }
         checkItems.append(CheckItem(
             amount: amount,
@@ -397,7 +521,7 @@ extension MoneyStore {
             source: source,
             suggestedCategory: category,
             suggestedCardID: cardID,
-            date: now,
+            date: eventDate,
             isMaybeDuplicate: duplicate,
             needsCardSelection: needsCardSelection ? true : nil
         ))

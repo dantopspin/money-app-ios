@@ -44,6 +44,8 @@ struct CatchApplePayCard: View {
 /// A native, scrollable guide; no permissions or automation are created in Koppi.
 struct ShortcutsSetupGuide: View {
     @Environment(\.openURL) private var openURL
+    @AppStorage(ApplePayReviewMode.storageKey) private var reviewMode: ApplePayReviewMode = .reviewLater
+    @AppStorage(ApplePayReviewMode.prototypeGateKey) private var prototypeEnabled = false
 
     var body: some View {
         ProFeatureGate(feature: .applePayCapture) {
@@ -64,6 +66,22 @@ struct ShortcutsSetupGuide: View {
                         .background(Palette.lavender, in: .capsule)
                 }
                 .buttonStyle(.pressableAction)
+            }
+            if ApplePayReviewMode.isImmediateReviewSupported() && prototypeEnabled {
+                Section {
+                    Picker("Review mode", selection: $reviewMode) {
+                        ForEach(ApplePayReviewMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .frame(minHeight: Metrics.minTapTarget)
+                } header: {
+                    SettingsHeader("Confirmation")
+                } footer: {
+                    Text(reviewMode == .reviewImmediately
+                         ? "iOS decides when a system prompt can appear. Cancelling does not log an expense. When App Lock or hidden balances are active, payments stay in the Check list instead."
+                         : "Captured payments wait silently in Koppi's Check list until you confirm them.")
+                }
             }
             Section {
                 step("1", "Open Automation in Shortcuts and tap +.")

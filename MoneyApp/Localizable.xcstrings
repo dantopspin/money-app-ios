@@ -22015,6 +22015,248 @@
           }
         }
       }
+    },
+    "Review mode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review mode"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Режим проверки"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тексеру режимі"
+          }
+        }
+      }
+    },
+    "Review later": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review later"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверять позже"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кейін тексеру"
+          }
+        }
+      }
+    },
+    "Review immediately": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review immediately"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтверждать сразу"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бірден растау"
+          }
+        }
+      }
+    },
+    "Confirmation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmation"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подтверждение"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Растау"
+          }
+        }
+      }
+    },
+    "New expense": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New expense"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый расход"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жаңа шығын"
+          }
+        }
+      }
+    },
+    "Proposed expense — confirm to save in Koppi.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposed expense — confirm to save in Koppi."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предварительная запись — подтвердите, чтобы сохранить в Koppi."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Алдын ала жазба — Koppi-ге сақтау үшін растаңыз."
+          }
+        }
+      }
+    },
+    "Log %@ at %@?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log %1$@ at %2$@?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записать %1$@ в «%2$@»?"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%2$@» орнында %1$@ жазу керек пе?"
+          }
+        }
+      }
+    },
+    "Saves captured payments silently to Koppi's Check list so you can confirm them later.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saves captured payments silently to Koppi's Check list so you can confirm them later."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохраняет оплаты в список проверки Koppi без прерывания, чтобы вы подтвердили их позже."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Төлемдерді үзіліссіз Koppi тексеру тізіміне сақтайды, кейін растай аласыз."
+          }
+        }
+      }
+    },
+    "Asks iOS to show a confirmation prompt right after a supported Wallet automation. Cancelling does not log an expense.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asks iOS to show a confirmation prompt right after a supported Wallet automation. Cancelling does not log an expense."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запрашивает у iOS системное подтверждение сразу после поддерживаемой автоматизации Wallet. Отмена не записывает расход."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қолдау көрсетілетін Wallet автоматизациясынан кейін iOS жүйелік растауын сұрайды. Бас тарту шығынды жазбайды."
+          }
+        }
+      }
+    },
+    "iOS decides when a system prompt can appear. Cancelling does not log an expense. When App Lock or hidden balances are active, payments stay in the Check list instead.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS decides when a system prompt can appear. Cancelling does not log an expense. When App Lock or hidden balances are active, payments stay in the Check list instead."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS сама решает, когда можно показать системный запрос. Отмена не записывает расход. При включённой блокировке или скрытых суммах оплаты остаются в списке проверки."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жүйелік сұрауды қашан көрсетуді iOS өзі шешеді. Бас тарту шығынды жазбайды. Қолданба құлпы немесе жасырын сомалар қосулы болса, төлемдер тексеру тізімінде қалады."
+          }
+        }
+      }
+    },
+    "Captured payments wait silently in Koppi's Check list until you confirm them.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Captured payments wait silently in Koppi's Check list until you confirm them."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пойманные оплаты тихо ждут в списке проверки Koppi, пока вы их не подтвердите."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ұсталған төлемдер сіз растағанша Koppi тексеру тізімінде күтеді."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
