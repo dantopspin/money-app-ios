@@ -133,7 +133,7 @@ final class MoneyStore {
     @ObservationIgnored var forecastCache: (revision: Int, value: PaydayForecast)?
     @ObservationIgnored var cardCycleFlowsCache: (cardsRevision: Int, paymentsRevision: Int, planRevision: Int, value: [UUID: CardCycleFlow])?
     @ObservationIgnored var balancesCache: (paymentsRevision: Int, value: [Card.ID: Int])?
-    @ObservationIgnored var searchIndexCache: (key: SearchIndexCacheKey, value: [IndexedPayment])?
+    @ObservationIgnored var searchIndexCache: (key: SearchIndexCacheKey, value: SearchIndex)?
     @ObservationIgnored var nlSearchCache: (key: NLSearchCacheKey, value: NaturalLanguageSearchParser.ParsedQuery)?
     @ObservationIgnored var daySectionsCache: (key: DaySectionsKey, value: [DaySection])?
     @ObservationIgnored var suggestionsCache: (paymentsRevision: Int, planRevision: Int, cardsRevision: Int, chosen: [HistoryToken], value: [HistoryToken])?
@@ -589,9 +589,12 @@ final class MoneyStore {
         }
     }
 
-    /// Atomically restores a validated local backup (snapshot + attachments).
-    /// Stages attachments first, commits the ledger durably, and rolls back both
-    /// memory and newly staged attachment files if disk persistence fails.
+    /// Transactionally restores a validated local backup (snapshot + attachments) with
+    /// in-process rollback. Stages attachments first, commits the ledger durably via
+    /// atomic file replacement, and rolls back in-memory state and newly staged/overwritten
+    /// attachment files if any step fails. (A hard process kill between attachment staging
+    /// and ledger commit leaves `money.json` intact with the prior ledger; any newly staged
+    /// files remain as harmless orphans cleaned up on the next prune.)
     func restoreFromBackup(
         _ preview: LocalBackupPreview,
         attachmentFolder: URL = AttachmentStore.directory
@@ -633,6 +636,7 @@ final class MoneyStore {
             AttachmentStore.pruneOrphans(keeping: referenced, in: attachmentFolder)
         } catch {
             // Roll back in-memory ledger and any attachment mutations on failure.
+            cancelPendingAttachmentOrphanPrune()
             apply(prior)
             syncDerivedLimit()
             for filename in newlyWritten {
@@ -787,7 +791,7 @@ final class MoneyStore {
     }
 
     private func apply(_ snapshot: MoneySnapshot) {
-        clearTransientState()
+        clearTransientState(pruneOrphans: false)
         tripBudgets = snapshot.tripBudgets
         merchantRules = snapshot.merchantRules
         favoritePayments = snapshot.favoritePayments
@@ -807,14 +811,14 @@ final class MoneyStore {
         valueBills()
     }
 
-    func clearUndo() {
+    func clearUndo(pruneOrphans: Bool = true) {
         let clearedAttachment = lastChange.flatMap { change -> String? in
             if case .deleted(let payment, _, _) = change { return payment.attachmentFilename }
             return nil
         }
         undoTask?.cancel()
         lastChange = nil
-        if clearedAttachment != nil {
+        if pruneOrphans, clearedAttachment != nil {
             scheduleAttachmentOrphanPrune()
         }
     }
@@ -881,8 +885,8 @@ final class MoneyStore {
     }
 
     /// Undo and notices belong to the data they were about.
-    private func clearTransientState() {
-        clearUndo()
+    private func clearTransientState(pruneOrphans: Bool = true) {
+        clearUndo(pruneOrphans: pruneOrphans)
         clearNotice()
     }
 

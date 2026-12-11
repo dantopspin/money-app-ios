@@ -13,19 +13,25 @@ extension MoneyStore {
         return value
     }
 
-    /// A payment with everything History searches folded into one string: the
-    /// note, what it was for, the amount as it was typed, and the card's name.
-    struct IndexedPayment {
-        let payment: Payment
-        let key: String
-        let utf8: ContiguousArray<UInt8>
-        let isASCII: Bool
+    /// Flat, pre-sorted History search index. All ASCII keys live in a single contiguous
+    /// byte buffer so warm scans run a single `withUnsafeBufferPointer` outside the loop
+    /// with zero per-item closures, zero ARC traffic, and single-pass `DaySection` emission.
+    struct SearchIndex {
+        let payments: [Payment]
+        let dayStarts: [Date]
+        let keys: [String]
+        let isASCII: [Bool]
+        let asciiBytes: ContiguousArray<UInt8>
+        let byteOffsets: [Int]
+        let byteLengths: [Int]
     }
 
     struct SearchIndexCacheKey: Equatable {
         let paymentsRevision: Int
         let cardsRevision: Int
         let categoriesRevision: Int
+        let clockRevision: Int
+        let calendar: Calendar
         let languageKey: String
     }
 
@@ -80,7 +86,7 @@ extension MoneyStore {
 
     /// The search index, rebuilt only when payments, cards, custom categories, or active
     /// app language change — never on exchange-rate refreshes or unrelated redraws.
-    private func indexedPayments(locale: Locale? = nil) -> [IndexedPayment] {
+    private func indexedPayments(locale: Locale? = nil) -> SearchIndex {
         // Read the inputs before the cache hit, so Observation still tracks them.
         let (payments, cards) = (self.payments, self.cards)
         _ = customCategories
@@ -90,6 +96,8 @@ extension MoneyStore {
             paymentsRevision: paymentsRevision,
             cardsRevision: cardsRevision,
             categoriesRevision: categoriesRevision,
+            clockRevision: clockRevision,
+            calendar: calendar,
             languageKey: languageKey
         )
         if let cached = searchIndexCache, cached.key == key { return cached.value }
@@ -100,10 +108,28 @@ extension MoneyStore {
         // A dozen categories, not ten thousand: look each title up once in the active locale.
         var categoryTitles: [SpendCategory: String] = [:]
         var amountTitles: [Money: String] = [:]
+        let calendar = self.calendar
+        var lastDay: DateInterval?
 
-        var value: [IndexedPayment] = []
-        value.reserveCapacity(payments.count)
-        for payment in payments {
+        struct RawEntry {
+            let index: Int
+            let payment: Payment
+            let dayStart: Date
+            let key: String
+        }
+        var rawEntries: [RawEntry] = []
+        rawEntries.reserveCapacity(payments.count)
+        for (index, payment) in payments.enumerated() {
+            let dayStart: Date
+            if let lastDay, payment.date >= lastDay.start, payment.date < lastDay.end {
+                dayStart = lastDay.start
+            } else if let interval = calendar.dateInterval(of: .day, for: payment.date) {
+                lastDay = interval
+                dayStart = interval.start
+            } else {
+                dayStart = calendar.startOfDay(for: payment.date)
+                lastDay = nil
+            }
             let title: String
             if let known = categoryTitles[payment.category] {
                 title = known
@@ -124,9 +150,58 @@ extension MoneyStore {
             let destination = payment.destinationCardID.flatMap { cardNames[$0] } ?? ""
             let raw = "\(payment.note)\u{1F}\(title)\u{1F}\(amountTitle)\u{1F}\(source)\u{1F}\(destination)"
             let foldedKey = Self.folded(raw, locale: resolvedLocale)
-            let bytes = ContiguousArray(foldedKey.utf8)
-            value.append(IndexedPayment(payment: payment, key: foldedKey, utf8: bytes, isASCII: bytes.allSatisfy { $0 < 128 && $0 != 13 }))
+            rawEntries.append(RawEntry(index: index, payment: payment, dayStart: dayStart, key: foldedKey))
         }
+        // Pre-sort once in exact DaySection order (dayStart desc, payment.date desc, store index desc)
+        // so warm searches emit DaySections in a single linear pass with zero dictionary/sort overhead.
+        rawEntries.sort { lhs, rhs in
+            if lhs.dayStart != rhs.dayStart { return lhs.dayStart > rhs.dayStart }
+            if lhs.payment.date != rhs.payment.date { return lhs.payment.date > rhs.payment.date }
+            return lhs.index > rhs.index
+        }
+
+        let count = rawEntries.count
+        var sortedPayments: [Payment] = []
+        var dayStarts: [Date] = []
+        var keys: [String] = []
+        var isASCII: [Bool] = []
+        var asciiBytes = ContiguousArray<UInt8>()
+        var byteOffsets: [Int] = []
+        var byteLengths: [Int] = []
+        sortedPayments.reserveCapacity(count)
+        dayStarts.reserveCapacity(count)
+        keys.reserveCapacity(count)
+        isASCII.reserveCapacity(count)
+        byteOffsets.reserveCapacity(count)
+        byteLengths.reserveCapacity(count)
+        asciiBytes.reserveCapacity(count * 40)
+
+        for entry in rawEntries {
+            sortedPayments.append(entry.payment)
+            dayStarts.append(entry.dayStart)
+            keys.append(entry.key)
+            let utf8 = entry.key.utf8
+            let ascii = utf8.allSatisfy { $0 < 128 && $0 != 13 }
+            isASCII.append(ascii)
+            if ascii {
+                byteOffsets.append(asciiBytes.count)
+                asciiBytes.append(contentsOf: utf8)
+                byteLengths.append(asciiBytes.count - byteOffsets[byteOffsets.count - 1])
+            } else {
+                byteOffsets.append(0)
+                byteLengths.append(0)
+            }
+        }
+
+        let value = SearchIndex(
+            payments: sortedPayments,
+            dayStarts: dayStarts,
+            keys: keys,
+            isASCII: isASCII,
+            asciiBytes: asciiBytes,
+            byteOffsets: byteOffsets,
+            byteLengths: byteLengths
+        )
         searchIndexBuildCount &+= 1
         searchIndexCache = (key, value)
         return value
@@ -199,64 +274,100 @@ extension MoneyStore {
                 && (effectiveAmount == nil || effectiveAmount?.matches(payment.amount) == true))
         }
 
-        // Keep store order within each bucket. Calendar day intervals handle DST
-        // and non-Gregorian calendars; sequential dates reuse the last interval.
-        var grouped: [Date: [Payment]] = [:]
-        var lastDay: DateInterval?
-        func append(_ payment: Payment) {
-            let day: Date
-            if let lastDay, payment.date >= lastDay.start, payment.date < lastDay.end {
-                day = lastDay.start
-            } else if let interval = calendar.dateInterval(of: .day, for: payment.date) {
-                lastDay = interval
-                day = interval.start
-            } else {
-                day = calendar.startOfDay(for: payment.date)
-                lastDay = nil
-            }
-            guard bounds?.contains(day) ?? true else { return }
-            grouped[day, default: []].append(payment)
-        }
+        let sections: [DaySection]
         if query.isEmpty {
-            for payment in payments where passesFilters(payment) { append(payment) }
+            // Keep store order within each bucket. Calendar day intervals handle DST
+            // and non-Gregorian calendars; sequential dates reuse the last interval.
+            var grouped: [Date: [Payment]] = [:]
+            var lastDay: DateInterval?
+            for payment in payments where passesFilters(payment) {
+                let day: Date
+                if let lastDay, payment.date >= lastDay.start, payment.date < lastDay.end {
+                    day = lastDay.start
+                } else if let interval = calendar.dateInterval(of: .day, for: payment.date) {
+                    lastDay = interval
+                    day = interval.start
+                } else {
+                    day = calendar.startOfDay(for: payment.date)
+                    lastDay = nil
+                }
+                guard bounds?.contains(day) ?? true else { continue }
+                grouped[day, default: []].append(payment)
+            }
+            sections = grouped.keys.sorted(by: >).map { day in
+                let bucket = grouped[day] ?? []
+                var ascending = true
+                if bucket.count > 1 {
+                    for j in 1..<bucket.count where bucket[j - 1].date > bucket[j].date {
+                        ascending = false
+                        break
+                    }
+                }
+                let items = ascending ? Array(bucket.reversed()) : bucket.newestFirst()
+                var out = 0
+                for p in items where p.isSpending {
+                    out = out.addingClamped(p.planAmount.minorUnits)
+                }
+                return DaySection(day: day, payments: items, totalOut: Money(minorUnits: out, currencyCode: currency))
+            }
         } else {
             let foldedQuery = Self.folded(query, locale: resolvedLocale)
             let foldedNeedle = ContiguousArray(foldedQuery.utf8)
-            let indexed = indexedPayments(locale: locale)
+            let index = indexedPayments(locale: locale)
             let needleCount = foldedNeedle.count
             let asciiNeedle = foldedNeedle.allSatisfy { $0 < 128 }
-            foldedNeedle.withUnsafeBufferPointer { nBuf in
-                for item in indexed {
-                    let matched: Bool
-                    // Byte matching cannot respect extended grapheme boundaries.
-                    // Keep Swift String semantics for non-ASCII text and ASCII CRLF clusters.
-                    if asciiNeedle, item.isASCII, needleCount > 0, let nBase = nBuf.baseAddress {
-                        matched = item.utf8.withUnsafeBufferPointer { hBuf -> Bool in
-                            let hCount = hBuf.count
-                            guard hCount >= needleCount, let hBase = hBuf.baseAddress else { return false }
-                            if needleCount == 1 {
-                                return memchr(hBase, Int32(nBase[0]), hCount) != nil
+            var built: [DaySection] = []
+            var currentDay: Date?
+            var currentItems: [Payment] = []
+            var currentOut = 0
+            let totalCount = index.payments.count
+            index.asciiBytes.withUnsafeBufferPointer { flatBuf in
+                foldedNeedle.withUnsafeBufferPointer { nBuf in
+                    let flatBase = flatBuf.baseAddress
+                    let nBase = nBuf.baseAddress
+                    let singleByte = needleCount == 1 ? Int32(nBase?[0] ?? 0) : 0
+                    for i in 0..<totalCount {
+                        let matched: Bool
+                        // Byte matching cannot respect extended grapheme boundaries.
+                        // Keep Swift String semantics for non-ASCII text and ASCII CRLF clusters.
+                        if asciiNeedle, index.isASCII[i], needleCount > 0, let flatBase, let nBase {
+                            let hLen = index.byteLengths[i]
+                            if hLen < needleCount {
+                                matched = false
+                            } else if needleCount == 1 {
+                                matched = memchr(flatBase + index.byteOffsets[i], singleByte, hLen) != nil
+                            } else {
+                                matched = memmem(flatBase + index.byteOffsets[i], hLen, nBase, needleCount) != nil
                             }
-                            return memmem(hBase, hCount, nBase, needleCount) != nil
+                        } else {
+                            matched = index.keys[i].contains(foldedQuery)
                         }
-                    } else {
-                        matched = item.key.contains(foldedQuery)
-                    }
-                    if matched && passesFilters(item.payment) {
-                        append(item.payment)
+                        if matched {
+                            let payment = index.payments[i]
+                            let dayStart = index.dayStarts[i]
+                            if passesFilters(payment), bounds?.contains(dayStart) ?? true {
+                                if currentDay != dayStart {
+                                    if let day = currentDay {
+                                        built.append(DaySection(day: day, payments: currentItems, totalOut: Money(minorUnits: currentOut, currencyCode: currency)))
+                                    }
+                                    currentDay = dayStart
+                                    currentItems = [payment]
+                                    currentOut = payment.isSpending ? payment.planAmount.minorUnits : 0
+                                } else {
+                                    currentItems.append(payment)
+                                    if payment.isSpending {
+                                        currentOut = currentOut.addingClamped(payment.planAmount.minorUnits)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
-        }
-
-        let sections = grouped.keys.sorted(by: >).map { day in
-            let bucket = grouped[day] ?? []
-            // Most buckets are already chronological. Reverse that order to
-            // preserve newest-first and reverse store order for equal dates.
-            let ascending = zip(bucket, bucket.dropFirst()).allSatisfy { $0.0.date <= $0.1.date }
-            let items = ascending ? Array(bucket.reversed()) : bucket.newestFirst()
-            let out = items.filter(\.isSpending).sum
-            return DaySection(day: day, payments: items, totalOut: Money(minorUnits: out, currencyCode: currency))
+            if let day = currentDay {
+                built.append(DaySection(day: day, payments: currentItems, totalOut: Money(minorUnits: currentOut, currencyCode: currency)))
+            }
+            sections = built
         }
         daySectionsCache = (key, sections)
         return sections

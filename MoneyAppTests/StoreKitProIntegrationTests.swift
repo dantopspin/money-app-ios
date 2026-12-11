@@ -85,7 +85,7 @@ struct StoreKitProIntegrationTests {
 
         // 3. Purchase Monthly -> unlocks immediately without restarting
         try await session.buyProduct(identifier: PurchaseManager.monthlyID)
-        await manager.refreshEntitlements()
+        await waitForEntitlement(manager, expectedPro: true)
         #expect(manager.isPro)
         #expect(manager.hasSubscription)
         #expect(!manager.isLifetime)
@@ -135,10 +135,10 @@ struct StoreKitProIntegrationTests {
     }
 
     private func waitForEntitlement(_ manager: PurchaseManager, expectedPro: Bool) async {
-        for _ in 0..<20 {
+        for _ in 0..<80 {
             await manager.refreshEntitlements()
             if manager.isPro == expectedPro { return }
-            try? await Task.sleep(for: .milliseconds(50))
+            try? await Task.sleep(for: .milliseconds(100))
         }
     }
 

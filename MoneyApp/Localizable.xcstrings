@@ -22301,6 +22301,28 @@
           }
         }
       }
+    },
+    "Includes your accounts, payments, bills, goals, categories, rules and receipt photos with a SHA-256 integrity check. Exported files contain sensitive financial data and are not encrypted — store them privately.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Includes your accounts, payments, bills, goals, categories, rules and receipt photos with a SHA-256 integrity check. Exported files contain sensitive financial data and are not encrypted — store them privately."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включает счета, платежи, регулярные счета, цели, категории, правила и фото чеков с проверкой SHA-256. Экспортированные файлы содержат личные финансовые данные и не зашифрованы — храните их в защищённом месте."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шоттарды, төлемдерді, тұрақты төлемдерді, мақсаттарды, санаттарды, ережелерді және чек фотоларын SHA-256 тексеруімен бірге сақтайды. Экспортталған файлдарда жеке қаржы деректері бар және олар шифрланбаған — оларды қауіпсіз жерде сақтаңыз."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
