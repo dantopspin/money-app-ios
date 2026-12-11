@@ -589,9 +589,12 @@ final class MoneyStore {
         }
     }
 
-    /// Atomically restores a validated local backup (snapshot + attachments).
-    /// Stages attachments first, commits the ledger durably, and rolls back both
-    /// memory and newly staged attachment files if disk persistence fails.
+    /// Transactionally restores a validated local backup (snapshot + attachments) with
+    /// in-process rollback. Stages attachments first, commits the ledger durably via
+    /// atomic file replacement, and rolls back in-memory state and newly staged/overwritten
+    /// attachment files if any step fails. (A hard process kill between attachment staging
+    /// and ledger commit leaves `money.json` intact with the prior ledger; any newly staged
+    /// files remain as harmless orphans cleaned up on the next prune.)
     func restoreFromBackup(
         _ preview: LocalBackupPreview,
         attachmentFolder: URL = AttachmentStore.directory

@@ -26,6 +26,7 @@ struct LocalBackupArchive: Codable, Sendable {
 
 /// Validated metadata shown to the user before replacing their local ledger.
 struct LocalBackupPreview: Sendable {
+    let archiveDigest: String
     let createdAt: Date
     let appVersion: String
     let currencyCode: String
@@ -91,6 +92,7 @@ enum LocalBackupService {
         var estimatedEncodedBytes = base64EncodedLength(snapshotJSON.count) + 512
         guard estimatedEncodedBytes <= LocalBackupArchive.maxArchiveBytes else { throw LocalBackupError.fileTooLarge }
         for name in referencedNames {
+            try Task.checkCancellation()
             guard isSafeFilename(name),
                   let data = AttachmentStore.loadData(filename: name, in: attachmentFolder),
                   data.count <= AttachmentStore.maxStoredBytes else { throw LocalBackupError.invalidAttachment(name) }
@@ -104,6 +106,11 @@ enum LocalBackupService {
                 )
             )
         }
+
+        // Enforce the exact same semantic contract as `inspect(_:)` so every
+        // exported archive is guaranteed to be inspectable and restorable.
+        try validateSnapshotSemantics(snapshot, bundledAttachments: Set(attachments.map(\.filename)))
+        try Task.checkCancellation()
 
         let digest = computeArchiveDigest(
             formatVersion: LocalBackupArchive.currentFormatVersion,
@@ -137,6 +144,7 @@ enum LocalBackupService {
         defer { try? handle.close() }
         var data = Data()
         while let chunk = try handle.read(upToCount: min(1_048_576, maximumBytes - data.count + 1)), !chunk.isEmpty {
+            try Task.checkCancellation()
             guard chunk.count <= maximumBytes - data.count else { throw LocalBackupError.fileTooLarge }
             data.append(chunk)
         }
@@ -188,6 +196,7 @@ enum LocalBackupService {
         // Verify every bundled attachment's filename safety, size cap, and individual checksum.
         var seenFiles = Set<String>()
         for entry in archive.attachments {
+            try Task.checkCancellation()
             guard isSafeFilename(entry.filename),
                   seenFiles.insert(entry.filename).inserted,
                   entry.data.count <= AttachmentStore.maxStoredBytes,
@@ -209,6 +218,7 @@ enum LocalBackupService {
         try validateSnapshotSemantics(snapshot, bundledAttachments: seenFiles)
 
         return LocalBackupPreview(
+            archiveDigest: archive.sha256,
             createdAt: archive.createdAt,
             appVersion: archive.appVersion,
             currencyCode: snapshot.plan.currencyCode,
@@ -222,10 +232,21 @@ enum LocalBackupService {
         )
     }
 
-    static func cleanupTemporaryBackups() {
-        let dir = FileManager.default.temporaryDirectory
-        guard let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return }
+    /// Removes stale temporary backup exports older than `maxAge` seconds so
+    /// an active ShareLink / share extension reading a freshly written export is never disrupted.
+    static func cleanupTemporaryBackups(
+        olderThan maxAge: TimeInterval = 3600,
+        now: Date = .now,
+        in directory: URL = FileManager.default.temporaryDirectory
+    ) {
+        let keys: [URLResourceKey] = [.contentModificationDateKey, .creationDateKey]
+        guard let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys) else { return }
         for url in files where url.lastPathComponent.hasPrefix("Koppi-Backup-") && url.pathExtension == "json" {
+            if maxAge > 0 {
+                let values = try? url.resourceValues(forKeys: Set(keys))
+                let modified = values?.contentModificationDate ?? values?.creationDate ?? .distantPast
+                if now.timeIntervalSince(modified) < maxAge { continue }
+            }
             try? FileManager.default.removeItem(at: url)
         }
     }
@@ -369,10 +390,20 @@ struct LocalBackupFile: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .json) { file in
-            let stamp = ISO8601DateFormatter().string(from: .now).replacingOccurrences(of: ":", with: "-")
-            let url = FileManager.default.temporaryDirectory.appending(path: "Koppi-Backup-\(stamp).json")
-            try file.data.write(to: url, options: [.atomic, .completeFileProtection])
+            let url = try writeTemporaryExport(data: file.data)
             return SentTransferredFile(url)
         }
+    }
+
+    static func writeTemporaryExport(
+        data: Data,
+        now: Date = .now,
+        in directory: URL = FileManager.default.temporaryDirectory
+    ) throws -> URL {
+        let stamp = ISO8601DateFormatter().string(from: now).replacingOccurrences(of: ":", with: "-")
+        let unique = String(UUID().uuidString.prefix(8))
+        let url = directory.appending(path: "Koppi-Backup-\(stamp)-\(unique).json")
+        try data.write(to: url, options: [.atomic, .completeFileProtection])
+        return url
     }
 }

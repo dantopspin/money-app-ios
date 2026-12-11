@@ -90,8 +90,9 @@ struct LocalBackupState {
         restoreState = .failed(message)
     }
 
-    mutating func beginRestore() -> LocalBackupPreview? {
+    mutating func beginRestore(expectedDigest: String? = nil) -> LocalBackupPreview? {
         guard !operation.isBusy, let preview = restoreState.preview else { return nil }
+        if let expectedDigest, preview.archiveDigest != expectedDigest { return nil }
         operation = .restoring
         return preview
     }
@@ -117,13 +118,13 @@ struct LocalBackupState {
     }
 }
 
-/// Full local backup creation and verified restore with pre-restore preview and atomic rollback.
+/// Full local backup creation and verified restore with pre-restore preview and transactional rollback.
 struct LocalBackupView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
     @State private var state = LocalBackupState()
     @State private var isImporterPresented = false
-    @State private var confirmRestore = false
+    @State private var pendingConfirmDigest: String?
     @State private var exportTask: Task<Void, Never>?
     @State private var verifyTask: Task<Void, Never>?
 
@@ -203,7 +204,7 @@ struct LocalBackupView: View {
                                         .foregroundStyle(Palette.over)
                                 }
                                 Button("Restore this backup", role: .destructive) {
-                                    confirmRestore = true
+                                    pendingConfirmDigest = preview.archiveDigest
                                 }
                                 .disabled(state.operation.isBusy || store.isWriteBlocked || store.sharing.isActive)
                                 .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
@@ -242,23 +243,38 @@ struct LocalBackupView: View {
             .fileImporter(isPresented: $isImporterPresented, allowedContentTypes: [.json]) { result in
                 inspectImportedFile(result)
             }
-            .confirmationDialog("Replace all data with this backup?", isPresented: $confirmRestore, titleVisibility: .visible) {
-                if state.restoreState.preview != nil, !state.operation.isBusy {
+            .confirmationDialog(
+                "Replace all data with this backup?",
+                isPresented: Binding(
+                    get: { pendingConfirmDigest != nil },
+                    set: { if !$0 { pendingConfirmDigest = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                if let digest = pendingConfirmDigest,
+                   state.restoreState.preview?.archiveDigest == digest,
+                   !state.operation.isBusy {
                     Button("Restore backup", role: .destructive) {
-                        performRestore()
+                        pendingConfirmDigest = nil
+                        performRestore(expectedDigest: digest)
                     }
                 }
-                Button("Cancel", role: .cancel) {}
+                Button("Cancel", role: .cancel) {
+                    pendingConfirmDigest = nil
+                }
             } message: {
                 Text("Your current accounts, payments, bills and receipt photos on this iPhone will be replaced.")
             }
+            .onAppear {
+                LocalBackupService.cleanupTemporaryBackups()
+            }
             .onDisappear {
+                pendingConfirmDigest = nil
                 exportTask?.cancel()
                 exportTask = nil
                 verifyTask?.cancel()
                 verifyTask = nil
                 state.cancelActiveOperation()
-                LocalBackupService.cleanupTemporaryBackups()
             }
         }
     }
@@ -268,9 +284,14 @@ struct LocalBackupView: View {
         let snapshot = store.snapshot
         exportTask?.cancel()
         exportTask = Task {
-            let result = await Task.detached(priority: .userInitiated) {
+            let worker = Task.detached(priority: .userInitiated) {
                 Result { try LocalBackupService.createArchive(from: snapshot) }
-            }.value
+            }
+            let result = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
             guard !Task.isCancelled else {
                 if state.operation == .creatingBackup(token) { state.cancelActiveOperation() }
                 return
@@ -290,17 +311,23 @@ struct LocalBackupView: View {
             guard let token = state.beginVerifyRestore() else { return }
             verifyTask?.cancel()
             verifyTask = Task {
-                let outcome: Result<LocalBackupPreview, Error> = await Task.detached(priority: .userInitiated) {
+                let worker = Task.detached(priority: .userInitiated) {
                     let scoped = url.startAccessingSecurityScopedResource()
                     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                     return Result {
                         let data: Data
                         do { data = try LocalBackupService.readArchive(at: url) }
+                        catch is CancellationError { throw CancellationError() }
                         catch let error as LocalBackupError { throw error }
                         catch { throw LocalBackupError.unreadableFile }
                         return try LocalBackupService.inspect(data)
                     }
-                }.value
+                }
+                let outcome: Result<LocalBackupPreview, Error> = await withTaskCancellationHandler {
+                    await worker.value
+                } onCancel: {
+                    worker.cancel()
+                }
                 guard !Task.isCancelled else {
                     if state.operation == .verifyingRestore(token) { state.cancelActiveOperation() }
                     return
@@ -310,8 +337,10 @@ struct LocalBackupView: View {
         }
     }
 
-    private func performRestore() {
-        guard !store.isWriteBlocked, !store.sharing.isActive, let preview = state.beginRestore() else { return }
+    private func performRestore(expectedDigest: String) {
+        guard !store.isWriteBlocked,
+              !store.sharing.isActive,
+              let preview = state.beginRestore(expectedDigest: expectedDigest) else { return }
         do {
             try store.restoreFromBackup(preview)
             state.finishRestore(result: .success(preview.paymentCount))
