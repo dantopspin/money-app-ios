@@ -108,9 +108,9 @@ extension MoneyStore {
         let calendar = self.calendar
         var lastDay: DateInterval?
 
-        var value: [IndexedPayment] = []
-        value.reserveCapacity(payments.count)
-        for payment in payments {
+        var rawEntries: [(index: Int, entry: IndexedPayment)] = []
+        rawEntries.reserveCapacity(payments.count)
+        for (index, payment) in payments.enumerated() {
             let dayStart: Date
             if let lastDay, payment.date >= lastDay.start, payment.date < lastDay.end {
                 dayStart = lastDay.start
@@ -142,8 +142,17 @@ extension MoneyStore {
             let raw = "\(payment.note)\u{1F}\(title)\u{1F}\(amountTitle)\u{1F}\(source)\u{1F}\(destination)"
             let foldedKey = Self.folded(raw, locale: resolvedLocale)
             let bytes = ContiguousArray(foldedKey.utf8)
-            value.append(IndexedPayment(payment: payment, dayStart: dayStart, key: foldedKey, utf8: bytes, isASCII: bytes.allSatisfy { $0 < 128 && $0 != 13 }))
+            let entry = IndexedPayment(payment: payment, dayStart: dayStart, key: foldedKey, utf8: bytes, isASCII: bytes.allSatisfy { $0 < 128 && $0 != 13 })
+            rawEntries.append((index, entry))
         }
+        // Pre-sort once in exact DaySection order (dayStart desc, payment.date desc, store index desc)
+        // so warm searches emit DaySections in a single linear pass with zero dictionary/sort overhead.
+        rawEntries.sort { lhs, rhs in
+            if lhs.entry.dayStart != rhs.entry.dayStart { return lhs.entry.dayStart > rhs.entry.dayStart }
+            if lhs.entry.payment.date != rhs.entry.payment.date { return lhs.entry.payment.date > rhs.entry.payment.date }
+            return lhs.index > rhs.index
+        }
+        let value = rawEntries.map(\.entry)
         searchIndexBuildCount &+= 1
         searchIndexCache = (key, value)
         return value
@@ -216,32 +225,52 @@ extension MoneyStore {
                 && (effectiveAmount == nil || effectiveAmount?.matches(payment.amount) == true))
         }
 
-        // Keep store order within each bucket. Calendar day intervals handle DST
-        // and non-Gregorian calendars; sequential dates reuse the last interval.
-        var grouped: [Date: [Payment]] = [:]
-        var lastDay: DateInterval?
-        func append(_ payment: Payment) {
-            let day: Date
-            if let lastDay, payment.date >= lastDay.start, payment.date < lastDay.end {
-                day = lastDay.start
-            } else if let interval = calendar.dateInterval(of: .day, for: payment.date) {
-                lastDay = interval
-                day = interval.start
-            } else {
-                day = calendar.startOfDay(for: payment.date)
-                lastDay = nil
-            }
-            guard bounds?.contains(day) ?? true else { return }
-            grouped[day, default: []].append(payment)
-        }
+        let sections: [DaySection]
         if query.isEmpty {
-            for payment in payments where passesFilters(payment) { append(payment) }
+            // Keep store order within each bucket. Calendar day intervals handle DST
+            // and non-Gregorian calendars; sequential dates reuse the last interval.
+            var grouped: [Date: [Payment]] = [:]
+            var lastDay: DateInterval?
+            for payment in payments where passesFilters(payment) {
+                let day: Date
+                if let lastDay, payment.date >= lastDay.start, payment.date < lastDay.end {
+                    day = lastDay.start
+                } else if let interval = calendar.dateInterval(of: .day, for: payment.date) {
+                    lastDay = interval
+                    day = interval.start
+                } else {
+                    day = calendar.startOfDay(for: payment.date)
+                    lastDay = nil
+                }
+                guard bounds?.contains(day) ?? true else { continue }
+                grouped[day, default: []].append(payment)
+            }
+            sections = grouped.keys.sorted(by: >).map { day in
+                let bucket = grouped[day] ?? []
+                var ascending = true
+                if bucket.count > 1 {
+                    for j in 1..<bucket.count where bucket[j - 1].date > bucket[j].date {
+                        ascending = false
+                        break
+                    }
+                }
+                let items = ascending ? Array(bucket.reversed()) : bucket.newestFirst()
+                var out = 0
+                for p in items where p.isSpending {
+                    out = out.addingClamped(p.planAmount.minorUnits)
+                }
+                return DaySection(day: day, payments: items, totalOut: Money(minorUnits: out, currencyCode: currency))
+            }
         } else {
             let foldedQuery = Self.folded(query, locale: resolvedLocale)
             let foldedNeedle = ContiguousArray(foldedQuery.utf8)
             let indexed = indexedPayments(locale: locale)
             let needleCount = foldedNeedle.count
             let asciiNeedle = foldedNeedle.allSatisfy { $0 < 128 }
+            var built: [DaySection] = []
+            var currentDay: Date?
+            var currentItems: [Payment] = []
+            var currentOut = 0
             foldedNeedle.withUnsafeBufferPointer { nBuf in
                 for i in indexed.indices {
                     let matched: Bool
@@ -263,30 +292,27 @@ extension MoneyStore {
                         let payment = indexed[i].payment
                         let dayStart = indexed[i].dayStart
                         if passesFilters(payment), bounds?.contains(dayStart) ?? true {
-                            grouped[dayStart, default: []].append(payment)
+                            if currentDay != dayStart {
+                                if let day = currentDay {
+                                    built.append(DaySection(day: day, payments: currentItems, totalOut: Money(minorUnits: currentOut, currencyCode: currency)))
+                                }
+                                currentDay = dayStart
+                                currentItems = [payment]
+                                currentOut = payment.isSpending ? payment.planAmount.minorUnits : 0
+                            } else {
+                                currentItems.append(payment)
+                                if payment.isSpending {
+                                    currentOut = currentOut.addingClamped(payment.planAmount.minorUnits)
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
-
-        let sections = grouped.keys.sorted(by: >).map { day in
-            let bucket = grouped[day] ?? []
-            // Most buckets are already chronological. Reverse that order to
-            // preserve newest-first and reverse store order for equal dates.
-            var ascending = true
-            if bucket.count > 1 {
-                for j in 1..<bucket.count where bucket[j - 1].date > bucket[j].date {
-                    ascending = false
-                    break
-                }
+            if let day = currentDay {
+                built.append(DaySection(day: day, payments: currentItems, totalOut: Money(minorUnits: currentOut, currencyCode: currency)))
             }
-            let items = ascending ? Array(bucket.reversed()) : bucket.newestFirst()
-            var out = 0
-            for p in items where p.isSpending {
-                out = out.addingClamped(p.planAmount.minorUnits)
-            }
-            return DaySection(day: day, payments: items, totalOut: Money(minorUnits: out, currencyCode: currency))
+            sections = built
         }
         daySectionsCache = (key, sections)
         return sections

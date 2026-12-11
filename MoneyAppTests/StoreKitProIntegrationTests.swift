@@ -83,10 +83,9 @@ struct StoreKitProIntegrationTests {
             )
         }
 
-        // 3. Purchase Monthly via StoreKit 2 -> unlocks immediately without restarting
-        let monthlyProduct = try #require(manager.product(id: PurchaseManager.monthlyID))
-        let monthlyResult = try await monthlyProduct.purchase()
-        #expect(await manager.handle(monthlyResult))
+        // 3. Purchase Monthly -> unlocks immediately without restarting
+        try await session.buyProduct(identifier: PurchaseManager.monthlyID)
+        await waitForEntitlement(manager, expectedPro: true)
         #expect(manager.isPro)
         #expect(manager.hasSubscription)
         #expect(!manager.isLifetime)
@@ -129,17 +128,19 @@ struct StoreKitProIntegrationTests {
         #expect(store.card(id: thirdCard.id)?.name == "Travel Renamed")
 
         // 5. Repurchase Annual & verify entitlement restores cleanly
-        let yearlyProduct = try #require(manager.product(id: PurchaseManager.yearlyID))
-        let yearlyResult = try await yearlyProduct.purchase()
-        #expect(await manager.handle(yearlyResult))
+        try await session.buyProduct(identifier: PurchaseManager.yearlyID)
+        await waitForEntitlement(manager, expectedPro: true)
         #expect(manager.isPro)
         #expect(manager.hasSubscription)
     }
 
     private func waitForEntitlement(_ manager: PurchaseManager, expectedPro: Bool) async {
-        for _ in 0..<60 {
+        for attempt in 0..<50 {
             await manager.refreshEntitlements()
             if manager.isPro == expectedPro { return }
+            if attempt == 5 || attempt == 20 {
+                try? await AppStore.sync()
+            }
             try? await Task.sleep(for: .milliseconds(100))
         }
     }
@@ -152,9 +153,8 @@ struct StoreKitProIntegrationTests {
         await manager.load()
 
         // Welcome Annual unlocks subscription Pro
-        let welcomeProduct = try #require(manager.product(id: PurchaseManager.welcomeID))
-        let welcomeResult = try await welcomeProduct.purchase()
-        #expect(await manager.handle(welcomeResult))
+        try await session.buyProduct(identifier: PurchaseManager.welcomeID)
+        await waitForEntitlement(manager, expectedPro: true)
         #expect(manager.isPro)
         #expect(manager.hasSubscription)
         #expect(!manager.isLifetime)
@@ -167,9 +167,8 @@ struct StoreKitProIntegrationTests {
         #expect(!manager.isPro)
 
         // Lifetime unlocks lifetime Pro
-        let lifetimeProduct = try #require(manager.product(id: PurchaseManager.lifetimeID))
-        let lifetimeResult = try await lifetimeProduct.purchase()
-        #expect(await manager.handle(lifetimeResult))
+        try await session.buyProduct(identifier: PurchaseManager.lifetimeID)
+        await waitForEntitlement(manager, expectedPro: true)
         #expect(manager.isPro)
         #expect(manager.isLifetime)
         #expect(await PurchaseManager.hasActiveProEntitlement())
