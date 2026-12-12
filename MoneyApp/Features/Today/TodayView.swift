@@ -122,8 +122,10 @@ struct TodayView: View {
 
     @ViewBuilder private func balanceActions(_ card: Card) -> some View {
         Button("Looks right") { lastCheck = store.now.timeIntervalSince1970 }
+            .font(.rowTitle)
             .frame(minHeight: Metrics.minTapTarget)
         Button("Reconcile balance") { sheet = .reconcile(card.id) }
+            .font(.rowTitle)
             .frame(minHeight: Metrics.minTapTarget)
     }
 
@@ -182,9 +184,12 @@ struct TodayView: View {
                                     isMasked: maskBalances
                                 )
                             }
-                            .buttonStyle(.pressableAction)
+                            // Presses like the cards behind it. Never fades: it can't be opened
+                            // while amounts are hidden or the tour points at it, but it's still read.
+                            .buttonStyle(PressableButtonStyle(pressedScale: Metrics.cardPressedScale, tactileCard: true, dimsWhenDisabled: false))
                             .disabled(maskBalances || isTourShown)
                             .accessibilityHint(Text("What if I spend…"))
+                            .matchedTransitionSource(id: ZoomSource.spendingPreview, in: zoom)
                             .tourStop(.todaysMoney)
                         }
                         .tourStop(.cards)
@@ -201,7 +206,7 @@ struct TodayView: View {
                     }
 
                     if !maskBalances && !isTourShown && hasFinishedOnboarding {
-                        SpendingToolsRow(openPreview: { sheet = .preview }, openRecap: { sheet = .recap })
+                        SpendingToolsRow(zoom: zoom, openPreview: { sheet = .preview }, openRecap: { sheet = .recap })
                     }
 
                     if let summary = store.unseenCycleSummary {
@@ -307,6 +312,7 @@ struct TodayView: View {
                         .navigationTransition(.zoom(sourceID: ZoomSource.card(target.id), in: zoom))
                     case .preview:
                         SpendingPreviewSheet()
+                            .navigationTransition(.zoom(sourceID: ZoomSource.spendingPreview, in: zoom))
                     case .recap:
                         NavigationStack {
                             FinancialRecapsView()
@@ -316,6 +322,7 @@ struct TodayView: View {
                                     }
                                 }
                         }
+                        .navigationTransition(.zoom(sourceID: ZoomSource.recap, in: zoom))
                     case .reconcile(let id):
                         AccountReconciliationSheet(cardID: id)
                     case .quickLog(let template):

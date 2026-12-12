@@ -3,6 +3,7 @@ import SwiftUI
 struct SpendingToolsRow: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.locale) private var locale
+    let zoom: Namespace.ID
     let openPreview: () -> Void
     let openRecap: () -> Void
 
@@ -34,12 +35,13 @@ struct SpendingToolsRow: View {
 
     @ViewBuilder private var actions: some View {
         Button(action: openPreview) {
-            Text("What if I spend…").frame(minHeight: Metrics.minTapTarget)
+            Text("What if I spend…").font(.rowTitle).frame(minHeight: Metrics.minTapTarget)
         }
         if !store.payments.isEmpty {
             Button(action: openRecap) {
-                Text("Weekly recap").frame(minHeight: Metrics.minTapTarget)
+                Text("Weekly recap").font(.rowTitle).frame(minHeight: Metrics.minTapTarget)
             }
+            .matchedTransitionSource(id: ZoomSource.recap, in: zoom)
         }
     }
 }
@@ -132,12 +134,12 @@ struct SpendingPreviewSheet: View {
         let value = Money(minorUnits: units, currencyCode: store.currencyCode).formatted(locale: locale)
         return ViewThatFits(in: .horizontal) {
             HStack {
-                Text(label)
+                // Fixed texts, flexible gap: amounts line up on the right edge.
+                Text(label).fixedSize()
                 Spacer()
-                Text(value).font(.rowValue).monospacedDigit()
+                Text(value).font(.rowValue).monospacedDigit().fixedSize()
                     .foregroundStyle(units < 0 ? Palette.careText : Palette.ink)
             }
-            .fixedSize(horizontal: true, vertical: true)
             VStack(alignment: .leading) {
                 Text(label)
                 Text(value).font(.rowValue).monospacedDigit()
