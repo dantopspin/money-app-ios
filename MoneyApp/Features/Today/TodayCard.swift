@@ -12,6 +12,7 @@ struct TodayCard: View {
     let currencyCode: String
     let daysUntilPayday: Int
     var isMasked = false
+    var flexiblePlan = false
     @Environment(\.locale) private var locale
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -140,7 +141,8 @@ struct TodayCard: View {
     }
 
     private var daysText: String {
-        switch daysUntilPayday {
+        if flexiblePlan { return AppLanguage.localized("Days left: \(daysUntilPayday)", locale: locale) }
+        return switch daysUntilPayday {
         case ...0: AppLanguage.localized("Payday today", locale: locale)
         case 1: AppLanguage.localized("Payday tomorrow", locale: locale)
         default: AppLanguage.localized("\(daysUntilPayday) days to payday", locale: locale)
@@ -149,7 +151,7 @@ struct TodayCard: View {
 
     private var caption: String {
         guard allowance.isOver else { return AppLanguage.localized("left to spend today", locale: locale) }
-        guard let tomorrow = allowance.tomorrowAmount else { return AppLanguage.localized("Payday is next. Nothing more to share out today.", locale: locale) }
+        guard let tomorrow = allowance.tomorrowAmount else { return AppLanguage.localized("This is the last day of your plan. Nothing left to spend today.", locale: locale) }
         if isMasked { return AppLanguage.localized("Tomorrow you can spend ••••••.", locale: locale) }
         return AppLanguage.localized("Tomorrow you can spend \(format(tomorrow)).", locale: locale)
     }

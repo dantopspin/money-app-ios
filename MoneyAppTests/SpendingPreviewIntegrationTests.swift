@@ -101,4 +101,50 @@ struct SpendingPreviewIntegrationTests {
         let next = RecurringSuggestions.candidates(payments: payments(dates), bills: [], today: try day(2026, 5, 2), calendar: Self.calendar).first
         #expect(try Self.calendar.isDate(#require(next).nextDue, inSameDayAs: day(2026, 5, 31)))
     }
+
+    @Test("A renewal that drifts by a day is still found")
+    func renewalWithDrift() throws {
+        // Tuesday 10 March, Saturday 11 April, Monday 11 May.
+        let dates = try [day(2026, 3, 10), day(2026, 4, 11), day(2026, 5, 11)]
+        let next = RecurringSuggestions.candidates(payments: payments(dates), bills: [], today: try day(2026, 5, 12), calendar: Self.calendar).first
+        #expect(try Self.calendar.isDate(#require(next).nextDue, inSameDayAs: day(2026, 6, 11)))
+    }
+
+    @Test("Paying off a credit card never counts the same purchase twice", arguments: 0..<300)
+    func creditCardPayoff(seed: Int) throws {
+        var random = Random(state: UInt64(seed) &+ 7_000)
+        let calendar = Self.calendar
+        let start = calendar.startOfDay(for: try day(2026, 3, 20))
+        let opening = 500_000
+        let cash = Card(name: "Cash", currencyCode: "USD", tint: .ink, openingBalance: opening, isSpendable: true)
+        let credit = Card(name: "Credit", currencyCode: "USD", tint: .ink, openingBalance: 0, isSpendable: false)
+        let plan = SpendingPlan(limit: usd(opening), start: start, end: calendar.date(byAdding: .day, value: 30, to: start)!, cycleOpeningCash: opening)
+        var payments: [Payment] = []
+        var inHand = opening
+        var owed = 0
+        for minute in 1...Int.random(in: 2...25, using: &random) {
+            let date = start.addingTimeInterval(Double(minute) * 3_600)
+            let amount = Int.random(in: 1...9_000, using: &random)
+            switch Int.random(in: 0...2, using: &random) {
+            case 0:
+                payments.append(Payment(amount: usd(amount), category: .other, cardID: cash.id, date: date))
+                inHand -= amount
+            case 1:
+                payments.append(Payment(amount: usd(amount), category: .other, cardID: credit.id, date: date))
+                owed += amount
+            default:
+                guard owed > 0 else { continue }
+                let paid = min(amount, owed)
+                payments.append(Payment(kind: .move, amount: usd(paid), category: .other, cardID: cash.id, date: date,
+                                        destinationCardID: credit.id, destinationAmount: usd(paid)))
+                inHand -= paid
+                owed -= paid
+            }
+        }
+        // Order in the file doesn't matter, only the dates.
+        payments.shuffle(using: &random)
+        let limit = try #require(CycleRoller.limit(for: plan, payments: payments, cards: [cash, credit]))
+        // What's left to plan with is the money in hand, less what's still owed on the card.
+        #expect(limit.minorUnits - payments.filter(\.isSpending).sum == inHand - owed)
+    }
 }

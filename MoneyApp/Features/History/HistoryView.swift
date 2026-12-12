@@ -158,6 +158,11 @@ struct HistoryView: View {
                             }
                         } else {
                             AppEmptyState(title: "No matching payments", description: "Try another search or change your filters.", symbol: "magnifyingglass") {
+                                if !maskBalances, tokens.isEmpty, filter == .all, dateRange == nil,
+                                   activeSearchConditions.isEmpty, let name = store.suggestedSpelling(for: searchText, locale: locale) {
+                                    Button("Search for “\(name)”") { searchText = name }
+                                        .frame(minHeight: Metrics.minTapTarget)
+                                }
                                 EmptyStateAction(title: "Clear filters") {
                                     searchText = ""
                                     tokens = []

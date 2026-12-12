@@ -79,9 +79,9 @@ struct OnboardingFooter: View {
 
     private var primaryTitle: LocalizedStringResource {
         switch model.step {
-        case .welcome: "Set up in a minute"
+        case .welcome: "See my daily budget"
         case .card, .payday: "Next"
-        case .bills: model.bills.isEmpty ? "No bills before payday" : "Next"
+        case .bills: model.bills.isEmpty ? "No bills this period" : "Next"
         case .reveal: "Go to Today"
         case .firstPayment: model.hasFirstPayment ? "Nice. Next" : "Next"
         case .reminders: "Continue"

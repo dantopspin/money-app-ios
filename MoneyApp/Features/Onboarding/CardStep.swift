@@ -44,7 +44,13 @@ struct CardStep: View {
                 if model.reserve > model.spendableCash {
                     Text("Reserve exceeds available funds").foregroundStyle(Palette.over)
                 }
-                Text("Rough is fine. You can add more cards later.")
+                Group {
+                    if !model.includePrimary && !model.additional.contains(where: \.isSpendable) {
+                        Text("No account funds your daily budget. Choose one in Accounts and reserve.")
+                    } else {
+                        Text("Rough is fine. You can add more cards later.")
+                    }
+                }
                     .font(.rowDetail)
                     .foregroundStyle(Palette.iron)
             }
@@ -163,7 +169,10 @@ struct CardStep: View {
     private var bankChips: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                ForEach(model.banks) { bank in
+                // Surface cash alongside the first bank without changing the default selection.
+                let cash = AppLanguage.localized("Cash", locale: locale)
+                let options = model.banks.filter { $0.name == cash } + model.banks.filter { $0.name != cash }
+                ForEach(options) { bank in
                     OnboardingChip(title: Text(bank.name), isOn: model.cardName == bank.name) {
                         withAnimation(.appSnappy) { model.pickBank(bank) }
                     }
@@ -217,6 +226,10 @@ private struct SetupAccounts: View {
                             Button("Savings") { add("Savings", spendable: false) }
                             Button("Business") { add("Business", spendable: false) }
                         }
+                    } else if !isPro {
+                        Text("Free includes 2 cards. Get Pro to add more.")
+                            .font(.rowDetail)
+                            .foregroundStyle(Palette.iron)
                     }
                 } footer: {
                     Text("Only include money you can spend. Add other currencies later in Settings.")

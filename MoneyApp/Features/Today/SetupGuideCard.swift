@@ -5,6 +5,7 @@ struct SetupGuideCard: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
 
+    @AppStorage("today.noBillsUntil") private var noBillsUntil = 0.0
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
             HStack {
@@ -43,8 +44,9 @@ struct SetupGuideCard: View {
 
     private var steps: [SetupStep] {
         [
-            SetupStep(title: "Tell us about payday", isDone: store.plan.end > store.plan.start),
-            SetupStep(title: "Add your bills", isDone: !store.bills.isEmpty),
+            SetupStep(title: "Choose a planning date", isDone: store.plan.end > store.plan.start),
+            SetupStep(title: store.bills.isEmpty && noBillsUntil > store.now.timeIntervalSince1970 ? "No bills this period" : "Add your bills",
+                      isDone: !store.bills.isEmpty || noBillsUntil > store.now.timeIntervalSince1970),
             SetupStep(title: "Add your first payment", isDone: !store.payments.isEmpty),
         ]
     }

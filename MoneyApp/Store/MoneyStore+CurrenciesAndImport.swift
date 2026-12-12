@@ -149,7 +149,8 @@ extension MoneyStore {
     /// Adds imported payments to a card, skipping ones that look like copies
     /// (same day, amount and note). Returns how many were added.
     @discardableResult
-    func importPayments(_ rows: [ImportedRow], into cardID: Card.ID, statementRates: ExchangeRateService.StatementRates? = nil, preserveBalance: Bool = false) -> Int {
+    func importPayments(_ rows: [ImportedRow], into cardID: Card.ID, statementRates: ExchangeRateService.StatementRates? = nil, preserveBalance: Bool = false,
+                        review: ImportReview? = nil, choices: [UUID: ImportReview.Choice] = [:]) -> Int {
         refreshTransactionClock()
         // Rows are read in the card's own currency: a statement from a dollar card
         // holds dollars, whatever the plan is in. Stamping the plan's currency on
@@ -170,7 +171,21 @@ extension MoneyStore {
             batch = ExchangeRateService.StatementRates(rows: rows, source: code, target: currencyCode, calendar: calendar)
         }
         var additions: [Payment] = []
-        for row in newImportRows(rows, currencyCode: code, cardID: cardID) {
+        var fresh = newImportRows(rows, currencyCode: code, cardID: cardID)
+        var revised: [BalanceAdjustment]?
+        if !preserveBalance, review != nil || targetCard.balanceAdjustments?.isEmpty == false {
+            let current = ImportReview(card: targetCard, balance: balance(of: targetCard),
+                planCurrency: currencyCode, rows: fresh, calendar: calendar, cutoff: effectiveDateCutoff)
+            if !current.overlaps.isEmpty || review != nil {
+                guard review == current, let resolution = current.resolve(choices) else { return 0 }
+                fresh = resolution.additions
+                if resolution.adjustments != current.corrections {
+                    guard !sharing.isActive else { return 0 }
+                    revised = resolution.adjustments
+                }
+            }
+        }
+        for row in fresh {
             let money = Money(minorUnits: row.minorUnits, currencyCode: code)
             let kind: Payment.Kind = row.isMoneyIn ? .moneyIn : .moneyOut
             let ruleCategory = MerchantRule.match(note: row.note, kind: kind, rules: merchantRules)
@@ -189,7 +204,7 @@ extension MoneyStore {
         }
         guard !additions.isEmpty else { return 0 }
         do {
-            try commitImportedPayments(additions, preservingBalanceOf: preserveBalance ? cardID : nil)
+            try commitImportedPayments(additions, preservingBalanceOf: preserveBalance ? cardID : nil, revisedAdjustments: revised)
             return additions.count
         } catch {
             saveError = error.localizedDescription

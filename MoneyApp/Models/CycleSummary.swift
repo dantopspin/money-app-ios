@@ -12,6 +12,18 @@ struct CycleSummary: Identifiable, Hashable, Codable, Sendable {
     var spent: Money
     var billsPaid: Int
     var billsDue: Int
+    /// Nil for older snapshots where completeness was not recorded.
+    var hasUnpricedPayments: Bool?
+
+    func spendingChange(from previous: CycleSummary?, calendar: Calendar) -> Money? {
+        guard let previous, previous.end == start, previous.start < previous.end, start < end,
+              days(calendar: calendar) == previous.days(calendar: calendar),
+              hasUnpricedPayments == false, previous.hasUnpricedPayments == false,
+              spent.currencyCode == previous.spent.currencyCode, previous.spent.minorUnits > 0,
+              spent.minorUnits != previous.spent.minorUnits else { return nil }
+        return Money(minorUnits: spent.minorUnits.subtractingClamped(previous.spent.minorUnits),
+                     currencyCode: spent.currencyCode)
+    }
 
     init(
         id: UUID = UUID(),

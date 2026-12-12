@@ -69,7 +69,7 @@ extension MoneyStore {
         // spent and no bill due has nothing to report, and "£700 left over, 0 of
         // 0 bills paid" is a card asking to be dismissed.
         unseenCycleSummary = result.archived.last.flatMap { summary in
-            summary.spent.minorUnits != 0 || summary.billsDue > 0 ? summary : nil
+            summary.spent.minorUnits != 0 || summary.billsDue > 0 || summary.hasUnpricedPayments == true ? summary : nil
         }
         if persistImmediately { persist() }
         return true
@@ -371,6 +371,28 @@ extension MoneyStore {
         return value
     }
 
+    /// Only reserve unpaid occurrences between the original and hypothetical
+    /// boundaries. Materialized copies stay out of the ledger.
+    func delayedBillCost(days: Int) -> Int? {
+        guard (0...14).contains(days) else { return nil }
+        if days == 0 { return 0 }
+        let (plan, bills, calendar, rates) = (self.plan, self.bills, self.calendar, self.rates)
+        if let cache = delayedBillsCache, cache.revision == revision, cache.delay == days { return cache.value }
+        guard let end = calendar.date(byAdding: .day, value: days, to: plan.end) else { return nil }
+        var total = 0
+        for bill in CycleRoller.materialize(bills, before: end, calendar: calendar)
+            where !bill.isPaid && bill.dueDate >= plan.end && bill.dueDate < end {
+            if bill.isValuationPending(planCurrency: plan.currencyCode),
+               rates?.convert(bill.amount, to: plan.currencyCode) == nil {
+                delayedBillsCache = (revision, days, nil)
+                return nil
+            }
+            total = total.addingClamped(bill.reservedUnits(in: plan.currencyCode, rates: rates))
+        }
+        delayedBillsCache = (revision, days, total)
+        return total
+    }
+
     var forecast: PaydayForecast {
         let rates = self.rates
         let (plan, payments, bills, now, calendar) = (self.plan, self.payments, self.bills, self.now, self.calendar)
@@ -460,7 +482,7 @@ extension MoneyStore {
         return value
     }
 
-    private func reserveCap(plan: SpendingPlan, payments: [Payment], bills: [Bill], rates: RateTable?) -> Int {
+    func reserveCap(plan: SpendingPlan, payments: [Payment], bills: [Bill], rates: RateTable?) -> Int {
         let billed = bills.filter { $0.dueDate < plan.end && (!$0.isPaid || plan.contains($0.dueDate) || $0.paidOn.map { plan.contains($0) } == true) }
             .map { $0.reservedUnits(in: plan.currencyCode, rates: rates, unresolvedHold: max(0, plan.spendable)) }
             .clampedSum

@@ -25,7 +25,10 @@ struct TodayView: View {
     @State private var tour = TourModel()
     @State private var isTourShown = false
     @State private var visibleFrame: CGRect = .zero
-    @AppStorage("today.balanceCheckDate") private var lastCheck = 0.0
+    @AppStorage("today.balanceCheckDate") private var later = 0.0
+    @AppStorage("today.setupDate") private var setup = 0.0
+    @AppStorage("today.noBillsUntil") private var noBillsUntil = 0.0
+    @AppStorage("today.checkedAccounts") private var checks = Data()
     @AppStorage("today.maskBalances") private var maskBalances = false
     @AppStorage("today.billsTipDismissed") private var billsTipDismissed = false
     @AppStorage("hasSeenTour") private var hasSeenTour = false
@@ -45,7 +48,7 @@ struct TodayView: View {
                 .font(.questionTitle)
                 .layoutPriority(1)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Based on income recorded in your previous cycle.")
+            Text("Based on the pay you recorded last period.")
                 .font(.rowDetail)
                 .foregroundStyle(Palette.iron)
             if let card {
@@ -66,6 +69,15 @@ struct TodayView: View {
                         .background(Palette.lavender, in: .capsule)
                 }
                 .buttonStyle(.pressableAction)
+                if !maskBalances {
+                    Button("Edit amount or account") {
+                        guard store.paydayIncomeSuggestion == amount, store.paydayIncomeCard?.id == card.id else { return }
+                        sheet = .quickLog(Payment(kind: .moneyIn, amount: amount, category: .income,
+                                                  cardID: card.id, note: AppLanguage.localized("Payday", locale: locale),
+                                                  date: store.now))
+                    }
+                    .frame(minHeight: Metrics.minTapTarget)
+                }
             } else {
                 Text("Add income manually to a card in the right currency.")
                     .font(.rowDetail)
@@ -96,7 +108,7 @@ struct TodayView: View {
                     .font(.rowTitle)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button {
-                    lastCheck = store.now.timeIntervalSince1970
+                    later = store.now.timeIntervalSince1970
                 } label: {
                     Image.app("xmark")
                         .foregroundStyle(Palette.iron)
@@ -111,6 +123,9 @@ struct TodayView: View {
             Text(store.balance(of: card).formatted(locale: locale))
                 .font(.rowValue)
                 .monospacedDigit()
+            Text("Review missing payments or import a statement before correcting the balance.")
+                .font(.rowDetail)
+                .foregroundStyle(Palette.iron)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 20) { balanceActions(card) }.fixedSize()
                 VStack(alignment: .leading) { balanceActions(card) }
@@ -121,9 +136,14 @@ struct TodayView: View {
     }
 
     @ViewBuilder private func balanceActions(_ card: Card) -> some View {
-        Button("Looks right") { lastCheck = store.now.timeIntervalSince1970 }
+        Button("Looks right") { checks = store.recordCheck(card.id, in: checks) }
             .font(.rowTitle)
             .frame(minHeight: Metrics.minTapTarget)
+        if !store.checkItems.isEmpty {
+            Button("Review payments") { openCheckList() }
+                .font(.rowTitle)
+                .frame(minHeight: Metrics.minTapTarget)
+        }
         Button("Reconcile balance") { sheet = .reconcile(card.id) }
             .font(.rowTitle)
             .frame(minHeight: Metrics.minTapTarget)
@@ -181,7 +201,8 @@ struct TodayView: View {
                                     allowance: store.allowance,
                                     currencyCode: store.currencyCode,
                                     daysUntilPayday: store.daysUntilPayday,
-                                    isMasked: maskBalances
+                                    isMasked: maskBalances,
+                                    flexiblePlan: store.plan.rhythm == .changes
                                 )
                             }
                             // Presses like the cards behind it. Never fades: it can't be opened
@@ -205,12 +226,10 @@ struct TodayView: View {
                         sheet = .quickLog(template)
                     }
 
-                    if !maskBalances && !isTourShown && hasFinishedOnboarding {
-                        SpendingToolsRow(zoom: zoom, openPreview: { sheet = .preview }, openRecap: { sheet = .recap })
-                    }
-
                     if let summary = store.unseenCycleSummary {
-                        CycleSummaryCard(summary: summary, isMasked: maskBalances) {
+                        CycleSummaryCard(summary: summary, isMasked: maskBalances,
+                                         previous: store.archivedCycles.last { $0.end == summary.start },
+                                         reviewPlan: { router.selectedTab = .plan }) {
                             withAnimation(.appSmooth) { store.dismissCycleSummary() }
                         }
                         .transition(.opacity)
@@ -244,14 +263,35 @@ struct TodayView: View {
                             .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
                     }
 
+                    if !maskBalances && !isTourShown && hasFinishedOnboarding {
+                        SpendingToolsRow(zoom: zoom, openPreview: { sheet = .preview }, openRecap: { sheet = .recap })
+                        if !store.sharing.isActive && !store.isWriteBlocked {
+                            Menu("Check my balances") {
+                                if !store.checkItems.isEmpty {
+                                    Button("Review payments") { openCheckList() }
+                                }
+                                Button("Import from a bank or another app") { router.sheet = .importFile }
+                                Button("Add a payment") { router.presentAdd() }
+                                Section("Reconcile balance") {
+                                    ForEach(store.activeCards) { card in
+                                        Button(card.name) { sheet = .reconcile(card.id) }
+                                    }
+                                }
+                            }
+                            .font(.rowTitle)
+                            .frame(minHeight: Metrics.minTapTarget)
+                        }
+                    }
+
                     TodayPaymentsSection(payments: store.todaysPayments(for: .all), isMasked: maskBalances) { payment in
                         sheet = .editPayment(payment)
                     }
 
                     if !maskBalances, !isTourShown, hasFinishedOnboarding,
-                       let card = store.balanceCheckCandidate(after: lastCheck > 0 ? Date(timeIntervalSince1970: lastCheck) : nil) {
+                       router.sheet == nil, store.paydayIncomeSuggestion == nil,
+                       let card = store.recoveryCandidate(checks: store.checkDates(checks), setup: setup, later: later) {
                         balanceCheck(for: card)
-                    } else if !billsTipDismissed && store.bills.isEmpty {
+                    } else if !billsTipDismissed && store.bills.isEmpty && noBillsUntil <= store.now.timeIntervalSince1970 {
                         TipCard { billsTipDismissed = true }
                     }
                 }

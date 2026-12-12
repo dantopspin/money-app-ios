@@ -15,6 +15,7 @@ struct FinancialRecapTotalsModel: Equatable {
     let previous: EverydayInsights.Totals
     let topCategory: SpendCategory?
     let topCategoryTotal: Int
+    var pattern: EverydayInsights.DailyPattern? = nil
 }
 
 // MARK: - Subscriptions Read Model
@@ -92,10 +93,17 @@ extension MoneyStore {
         let start = calendar.date(byAdding: .day, value: weekly ? -7 : -30, to: end) ?? end
         let previousStart = calendar.date(byAdding: .day, value: weekly ? -7 : -30, to: start) ?? start
         let currency = plan.currencyCode
+        var daily: [Date: Int] = [:]
         var current = EverydayInsights.Totals()
         var previous = EverydayInsights.Totals()
         for payment in payments where payment.date >= previousStart && payment.date < end {
-            if payment.date >= start { current.include(payment, currency: currency) }
+            if payment.date >= start {
+                current.include(payment, currency: currency)
+                if !weekly, payment.isEveryday, let amount = EverydayInsights.frozenValue(payment, currency: currency) {
+                    let day = calendar.startOfDay(for: payment.date)
+                    daily[day] = daily[day, default: 0].addingClamped(amount)
+                }
+            }
             else { previous.include(payment, currency: currency) }
         }
         let top = current.categories.max { a, b in
@@ -106,7 +114,8 @@ extension MoneyStore {
             current: current,
             previous: previous,
             topCategory: top?.key,
-            topCategoryTotal: top?.value ?? 0
+            topCategoryTotal: top?.value ?? 0,
+            pattern: current.unvalued == 0 ? EverydayInsights.pattern(daily: daily, end: end, calendar: calendar) : nil
         )
         financialRecapCache = (key, model)
         return model

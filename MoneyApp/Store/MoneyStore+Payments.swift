@@ -123,15 +123,27 @@ extension MoneyStore {
     }
 
     var paydayIncomeSuggestion: Money? {
-        guard let pending = plan.pendingPaydayIncome else { return nil }
-        let cutoff = effectiveDateCutoff
-        guard !payments.contains(where: { plan.contains($0.date) && $0.date < cutoff && $0.kind == .moneyIn }) else { return nil }
-        return pending
+        guard paydayIncomeCard != nil else { return nil }
+        return plan.pendingPaydayIncome
     }
 
     var paydayIncomeCard: Card? {
-        guard let amount = paydayIncomeSuggestion else { return nil }
-        return activeCards.first { $0.isSpendable && $0.currencyCode == amount.currencyCode }
+        guard !isWriteBlocked, !sharing.isActive, plan.contains(now),
+              let pending = plan.pendingPaydayIncome, pending.currencyCode == currencyCode,
+              let previous = archivedCycles.last, previous.end == plan.start, previous.start < previous.end else { return nil }
+        let (cards, payments) = (self.cards, self.payments)
+        if let cached = paySourceCache, cached.payments == paymentsRevision,
+           cached.cards == cardsRevision, cached.plan == planRevision, cached.archive == archivedCyclesRevision {
+            return cached.id.flatMap { card(id: $0) }
+        }
+        // Revalidate legacy prompts and edits. Even a scheduled pay entry
+        // for the current period must not be duplicated by a one-tap repeat.
+        let pay = CycleRoller.singlePay(in: previous.start..<previous.end, currency: currencyCode,
+                                         cards: cards, payments: payments)
+        let hasPay = payments.contains { $0.kind == .moneyIn && $0.category == .income && plan.contains($0.date) }
+        let id = !hasPay && pay?.amount == pending ? pay?.cardID : nil
+        paySourceCache = (paymentsRevision, cardsRevision, planRevision, archivedCyclesRevision, id)
+        return id.flatMap { card(id: $0) }
     }
 
     func dismissPaydayIncomeSuggestion() {
@@ -143,7 +155,7 @@ extension MoneyStore {
     @discardableResult
     func logPaydayIncome(cardID: Card.ID, amount: Money) -> Bool {
         refreshTransactionClock()
-        guard paydayIncomeSuggestion != nil, amount.minorUnits > 0,
+        guard paydayIncomeSuggestion == amount, paydayIncomeCard?.id == cardID, amount.minorUnits > 0,
               let card = card(id: cardID), card.isActive, card.isSpendable, card.currencyCode == amount.currencyCode else { return false }
         guard save(Payment(kind: .moneyIn, amount: amount, category: .income, cardID: cardID, note: AppLanguage.localized("Payday"), date: now)) else { return false }
         dismissPaydayIncomeSuggestion()
