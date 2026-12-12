@@ -1,6 +1,167 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "You spent %@ less on %@ (%lld%% lower).": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You spent %@ less on %@ (%lld%% lower)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы потратили на %@ меньше в категории «%@» (снижение на %lld%%)."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ аз жұмсадыңыз. «%@» санатында шығын %lld%% төмендеді."
+          }
+        }
+      }
+    },
+    "Weekend daily average": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekend daily average"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В среднем за выходной"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Демалыс күнгі орташа шығын"
+          }
+        }
+      }
+    },
+    "Weekday daily average": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekday daily average"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В среднем за будний день"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жұмыс күнгі орташа шығын"
+          }
+        }
+      }
+    },
+    "Last 30 days, including days with no spending. Bill payments are excluded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last 30 days, including days with no spending. Bill payments are excluded."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "За 30 дней, включая дни без трат. Счета не учитываются."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Соңғы 30 күн, соның ішінде шығынсыз күндер де бар. Шот төлемдері есептелмейді."
+          }
+        }
+      }
+    },
+    "Recorded pay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recorded pay"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Учтённая зарплата"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тіркелген жалақы"
+          }
+        }
+      }
+    },
+    "Bills paid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bills paid"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оплачено по счетам"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Төленген шоттар"
+          }
+        }
+      }
+    },
+    "Bills paid were %@ of recorded pay. Gifts and refunds are excluded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bills paid were %@ of recorded pay. Gifts and refunds are excluded."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На оплату счетов ушло %@ учтённой зарплаты. Подарки и возвраты не учитываются."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шот төлемдері тіркелген жалақының %@ бөлігін құрады. Сыйлықтар мен қайтарымдар есептелмейді."
+          }
+        }
+      }
+    },
     "Savings and delayed pay": {
       "extractionState": "manual",
       "localizations": {

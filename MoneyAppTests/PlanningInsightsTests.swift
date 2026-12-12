@@ -66,4 +66,37 @@ struct PlanningInsightsTests {
         store.bills[0].amount = Money(minorUnits: 5000, currencyCode: "EUR")
         #expect(store.delayedBillCost(days: 7) == nil)
     }
+    @Test func compareMeaningfulCategoriesOnly() throws {
+        var current = EverydayInsights.Totals()
+        var previous = EverydayInsights.Totals()
+        let meal = Payment(amount: usd(750), category: .eatingOut, cardID: card)
+        let old = Payment(amount: usd(1000), category: .eatingOut, cardID: card)
+        for _ in 0..<3 { previous.include(old, currency: "USD") }
+        current.include(meal, currency: "USD")
+        #expect(EverydayInsights.reduction(current: current, previous: previous) == nil)
+        for _ in 0..<2 { current.include(meal, currency: "USD") }
+        let reduction = try #require(EverydayInsights.reduction(current: current, previous: previous))
+        #expect(reduction.percent == 25 && reduction.difference == 750)
+        for category in [SpendCategory.income, .refund, .gift] {
+            current.include(Payment(kind: .moneyIn, amount: usd(1000), category: category, cardID: card), currency: "USD")
+        }
+        #expect(current.recordedPay == 1000 && current.income == 3000)
+        current.unvalued = 1
+        #expect(EverydayInsights.reduction(current: current, previous: previous) == nil)
+    }
+
+    @Test func weekendAveragesSpanDaylightSaving() throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.locale = Locale(identifier: "en_US")
+        cal.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let end = try #require(cal.date(from: DateComponents(year: 2025, month: 3, day: 25)))
+        var daily: [Date: Int] = [:]
+        for i in 1...30 {
+            let date = try #require(cal.date(byAdding: .day, value: -i, to: end))
+            daily[date] = cal.isDateInWeekend(date) ? 300 : 100
+        }
+        let result = EverydayInsights.pattern(daily: daily, end: end, calendar: cal)
+        #expect(result?.weekend == 300 && result?.weekday == 100)
+        #expect(EverydayInsights.pattern(daily: [:], end: end, calendar: cal) == nil)
+    }
 }

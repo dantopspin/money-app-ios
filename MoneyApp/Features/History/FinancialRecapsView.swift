@@ -68,6 +68,7 @@ struct FinancialRecapsView: View {
                     }
                 } header: { Text("Top spending category") }
             }
+            personalInsights(recap)
             if !anomalies.isEmpty {
                 Section {
                     ForEach(anomalies) { insight in
@@ -106,6 +107,39 @@ struct FinancialRecapsView: View {
                                 Button("Done") { showAutomation = false }
                             }
                         }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func personalInsights(_ recap: FinancialRecapTotalsModel) -> some View {
+        let current = recap.current
+        if current.unvalued == 0 {
+            if store.earliestPaymentDate.map({ $0 <= recap.previousStart }) == true,
+               let reduction = EverydayInsights.reduction(current: current, previous: recap.previous) {
+                Section {
+                    let category = store.categoryName(reduction.category, locale: locale)
+                    Text("You spent \(formatted(reduction.difference)) less on \(category) (\(reduction.percent)% lower).")
+                } header: { Text("Compared with previous period") }
+            }
+            if !weekly, let pattern = recap.pattern,
+               let start = store.calendar.date(byAdding: .day, value: 30, to: recap.previousStart),
+               store.earliestPaymentDate.map({ $0 <= start }) == true {
+                Section {
+                    valueRow("Weekend daily average", pattern.weekend)
+                    valueRow("Weekday daily average", pattern.weekday)
+                } footer: {
+                    Text("Last 30 days, including days with no spending. Bill payments are excluded.")
+                }
+            }
+            if !weekly, current.recordedPay > 0, current.paidBills > 0 {
+                Section {
+                    valueRow("Recorded pay", current.recordedPay)
+                    valueRow("Bills paid", current.paidBills)
+                } footer: {
+                    let ratio = Double(current.paidBills) / Double(current.recordedPay)
+                    let share = ratio.formatted(.percent.precision(.fractionLength(0...1)).locale(locale))
+                    Text("Bills paid were \(share) of recorded pay. Gifts and refunds are excluded.")
                 }
             }
         }
