@@ -164,7 +164,6 @@ struct BillEditorSheet: View {
                     }
                 }
             }
-            .haptic(.impact(weight: .light, intensity: 0.6), trigger: input)
         }
     }
 

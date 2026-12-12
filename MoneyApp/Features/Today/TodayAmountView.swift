@@ -69,7 +69,11 @@ struct TodayAmountView: View {
             if masked { rollTask?.cancel(); openingAmount = nil }
         }
         .onChange(of: router.opens) { rollForOpen() }
-        .onChange(of: allowance.remainingToday) { _, amount in remember(amount) }
+        .onChange(of: allowance.remainingToday) { _, amount in
+            rollTask?.cancel()
+            openingAmount = nil
+            remember(amount)
+        }
     }
 
     private var shownAmount: Int { openingAmount ?? allowance.remainingToday }
@@ -130,6 +134,8 @@ struct TodayAmountView: View {
     private func rollForOpen() {
         guard router.rolledForOpen != router.opens else { return }
         router.rolledForOpen = router.opens
+        rollTask?.cancel()
+        openingAmount = nil
         let current = allowance.remainingToday
         let lastSeen = UserDefaults.standard.object(forKey: lastSeenKey) as? Int
         remember(current)
@@ -138,17 +144,14 @@ struct TodayAmountView: View {
             UserDefaults.standard.removeObject(forKey: Self.arrivesKnownKey)
             return
         }
-        guard !reduceMotion, !isMasked else { return }
-
-        let start = lastSeen ?? 0
-        guard start != current else { return }
+        guard router.shouldRollOnOpen, !reduceMotion, !isMasked,
+              let start = lastSeen, start != current else { return }
         // Jump to the starting figure without animating, then roll to today's.
         var jump = Transaction()
         jump.disablesAnimations = true
         withTransaction(jump) { openingAmount = start }
-        rollTask?.cancel()
         rollTask = Task {
-            do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
             guard !Task.isCancelled else { return }
             openingAmount = nil
         }

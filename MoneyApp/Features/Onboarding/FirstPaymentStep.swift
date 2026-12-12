@@ -82,7 +82,7 @@ struct FirstPaymentStep: View {
                 .background(isLogged ? Palette.lavender : Palette.paper, in: .rect(cornerRadius: Metrics.tileRadius))
                 .contentShape(.rect(cornerRadius: Metrics.tileRadius))
         }
-        .buttonStyle(.pressableAction)
+        .buttonStyle(PressableButtonStyle(pressedScale: 0.96, emitsHaptic: false))
         .accessibilityLabel(Text("\(example.note), \(model.formatted(example.amount, locale: locale))"))
         .accessibilityAddTraits(isLogged ? .isSelected : [])
     }

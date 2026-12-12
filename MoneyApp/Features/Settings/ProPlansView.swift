@@ -26,6 +26,7 @@ struct ProPlansView: View {
     @State private var didClose = false
     /// Arrival sequence: the cards fan out, today's number rolls in, the catch lands,
     /// and the tiles rise one by one.
+    @State private var skipEntrance = false
     @State private var fanned = false
     @State private var shownAmount = 0
     @State private var caught = false
@@ -76,11 +77,14 @@ struct ProPlansView: View {
     /// Reduce Motion lands immediately on the end state.
     private func arrive() async {
         let amount = store.allowance.remainingToday
-        guard !reduceMotion else {
+        guard !Task.isCancelled else { return }
+        let returning = AppRouter.shared.didIntroducePlans
+        AppRouter.shared.didIntroducePlans = true
+        guard !reduceMotion, !returning else {
+            skipEntrance = true
             fanned = true; shownAmount = amount; caught = true; shownTiles = tileCount
             return
         }
-        guard !Task.isCancelled else { return }
         withAnimation(.appCard) { fanned = true }
         // Schedule overlapping beats in one pass; feature visibility never waits
         // for a spring completion or its fallback timeout.
@@ -348,7 +352,7 @@ struct ProPlansView: View {
         .background(Palette.paper, in: .rect(cornerRadius: Metrics.tileRadius))
         .opacity(index < shownTiles ? 1 : 0)
         .offset(y: index < shownTiles || reduceMotion ? 0 : 8)
-        .animation(reduceMotion ? nil : .appSnappy.delay(0.25 + Double(index) * 0.08), value: shownTiles)
+        .animation(reduceMotion || skipEntrance ? nil : .appSnappy.delay(0.25 + Double(index) * 0.08), value: shownTiles)
         .accessibilityElement(children: .combine)
     }
 

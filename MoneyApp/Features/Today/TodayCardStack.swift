@@ -58,7 +58,7 @@ struct TodayCardStack<Hero: View>: View {
     @ScaledMetric(relativeTo: .body) private var scaledPeek: CGFloat = 56
     /// The front card never changes draw order while fading; it cannot bleed through
     /// the selected card or its payments. No completion changes selection later.
-    private var stackAnimation: Animation { reduceMotion ? .appSmooth : .appCard }
+    private var stackAnimation: Animation? { reduceMotion ? nil : .appCard }
     /// Bumped once, on the first Today after onboarding: the cards rise into place one
     /// by one, the way the Card step stacked them.
     @State private var assembly = 0
@@ -283,7 +283,7 @@ struct TodayCardStack<Hero: View>: View {
 
     private func toggleFlip() {
         let next = CardStackPhysics.isBackFace(angle: flipAngle) ? 0.0 : 180.0
-        withAnimation(reduceMotion ? .appSmooth : .appCard) {
+        withAnimation(stackAnimation) {
             flipAngle = next
             flipBaseAngle = next
         }

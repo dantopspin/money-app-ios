@@ -108,7 +108,7 @@ struct CardElevation: ViewModifier {
         let contact: Double = dark ? 0.44 : 0.23
         let ambient: Double = dark ? 0.32 : 0.15
         content
-            .animation(reduceMotion ? nil : .appPress) { surface in
+            .animation(reduceMotion ? nil : (down ? .appTouchDown : .appRelease)) { surface in
                 surface
                     .shadow(color: Palette.obsidian.opacity(contact), radius: down ? 1 : 4, y: down ? 1 : 3)
                     .shadow(color: Palette.obsidian.opacity(ambient), radius: down ? 3 : (compact ? 9 : 14), y: down ? 1 : (compact ? 5 : 8))

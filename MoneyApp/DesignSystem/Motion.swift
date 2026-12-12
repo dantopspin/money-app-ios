@@ -16,7 +16,10 @@ import SwiftUI
 ///   the row or element that changed.
 /// - Test with Simulator → Debug → Slow Animations, then look again the next day.
 extension Animation {
-    /// Button press in and out: 0.15 s, no bounce.
+    /// Quick contact, then a slightly softer return. Keep the original
+    /// pulse for continuous inputs such as the microphone level.
+    static let appTouchDown = Animation.spring(duration: 0.10, bounce: 0)
+    static let appRelease = Animation.spring(duration: 0.16, bounce: 0)
     static let appPress = Animation.spring(duration: 0.15, bounce: 0)
     /// Small state changes: toggles, selection, a number updating after a save.
     static let appSnappy = Animation.spring(duration: 0.22, bounce: 0)
@@ -130,3 +133,11 @@ private struct AppRiseEffect: ViewModifier {
             .offset(y: moves ? distance : 0)
     }
 }
+
+#if DEBUG
+extension Animation {
+    static func labSpring(duration: Double, bounce: Double) -> Animation {
+        .spring(duration: duration, bounce: bounce)
+    }
+}
+#endif

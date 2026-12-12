@@ -57,7 +57,7 @@ struct RevealStep: View {
         .scrollPosition($scroll)
         .scrollBounceBehavior(.basedOnSize)
         .task(id: reduceMotion || voiceOver) { await play() }
-        .haptic(.impact(weight: .light), trigger: beat)
+        .haptic(.impact(weight: .light), trigger: beat) { _, next in next == .billsOut || next == .divided }
         .haptic(.success, trigger: beat == .today) { _, isToday in isToday }
     }
 

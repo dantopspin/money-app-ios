@@ -42,7 +42,7 @@ struct OnboardingChip: View {
                 .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
                 .contentShape(.rect)
         }
-        .buttonStyle(.pressableAction)
+        .buttonStyle(PressableButtonStyle(pressedScale: 0.96, emitsHaptic: false))
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

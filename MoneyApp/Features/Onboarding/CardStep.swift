@@ -52,7 +52,6 @@ struct CardStep: View {
         .scrollBounceBehavior(.basedOnSize)
         .padding(.horizontal)
         .padding(.bottom, 8)
-        .haptic(.impact(weight: .light, intensity: 0.6), trigger: model.balance)
         .task {
             guard !isStacked else { return }
             guard model.isFirstVisit(.card), !reduceMotion else {

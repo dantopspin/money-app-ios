@@ -349,6 +349,7 @@ struct SettingsView: View {
 
             #if DEBUG
             Section {
+                NavigationLink { MotionLab() } label: { Text("Motion Lab") }
                 Button("Load the sample month", action: store.loadSample)
                 Button("Run onboarding again", action: restartOnboarding)
             } header: {
