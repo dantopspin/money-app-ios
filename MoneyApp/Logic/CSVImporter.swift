@@ -124,15 +124,9 @@ enum CSVImporter {
             // Never infer a monetary field from an account name such as "Credit Card".
             var units: [Int: String] = [:]
             let normalized = header.enumerated().map { index, field in
-                let words = field.split { $0.isWhitespace || $0 == "_" || $0 == "-" }
-                if words.count > 1, let suffix = words.last, suffix.hasPrefix("(") || suffix.hasPrefix("[") {
-                    let code = suffix.trimmingCharacters(in: CharacterSet(charactersIn: "()[]")).uppercased()
-                    if Locale.commonISOCurrencyCodes.contains(code) {
-                        units[index] = code
-                        return words.dropLast().joined(separator: " ")
-                    }
-                }
-                return words.joined(separator: " ")
+                let (name, unit) = Self.splitUnit(field)
+                units[index] = unit
+                return name
             }
             func matches(_ names: Set<String>) -> [Int] {
                 normalized.indices.filter { names.contains(normalized[$0]) }
@@ -142,15 +136,34 @@ enum CSVImporter {
             let amounts = matches(["amount", "transaction amount", "payment amount", "signed amount", "sum", "value", "сумма", "сумма операции"])
             debit = debits.first
             credit = credits.first
-            amount = amounts.first
-            let codes = Set((debits + credits + amounts).compactMap { units[$0] })
+            // Some banks (Monzo) repeat a signed amount as an in/out pair. The pair alone
+            // says both how much and which way.
+            let hasPair = debit != nil && credit != nil
+            amount = hasPair ? nil : amounts.first
+            let used = debits + credits + (hasPair ? [] : amounts)
+            let codes = Set(used.compactMap { units[$0] })
             amountCurrency = codes.first
-            ambiguousAmounts = codes.count > 1 || debits.count > 1 || credits.count > 1 || amounts.count > 1
+            ambiguousAmounts = codes.count > 1 || debits.count > 1 || credits.count > 1 || (!hasPair && amounts.count > 1)
                 || (amount != nil && (credit != nil || debit != nil))
             note = find(["description", "merchant", "payee", "name", "note", "details", "reference", "memo", "описание", "назначение"])
             category = find(["category", "what for", "категория"])
             type = find(["type", "тип"])
             currency = header.firstIndex { ["currency", "currency code", "валюта"].contains($0) }
+        }
+
+        /// "amount (usd)", "amount usd" and "amount ($)" are all "amount"; a code also
+        /// says what the column is in. Any other suffix stays part of the name.
+        private static func splitUnit(_ field: String) -> (name: String, currency: String?) {
+            var words = field
+                .replacing("(", with: " (").replacing("[", with: " [")
+                .split { $0.isWhitespace || $0 == "_" || $0 == "-" }
+                .map(String.init)
+            guard words.count > 1, let suffix = words.last else { return (words.joined(separator: " "), nil) }
+            let unit = suffix.trimmingCharacters(in: CharacterSet(charactersIn: "()[]")).uppercased()
+            let isCode = Locale.commonISOCurrencyCodes.contains(unit)
+            let isSign = unit.count == 1 && unit.unicodeScalars.allSatisfy { $0.properties.generalCategory == .currencySymbol }
+            if isCode || isSign { words.removeLast() }
+            return (words.joined(separator: " "), isCode ? unit : nil)
         }
     }
 
