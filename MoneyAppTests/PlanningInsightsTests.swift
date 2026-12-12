@@ -30,6 +30,14 @@ struct PlanningInsightsTests {
         #expect(renewal.previousPrice == usd(1299))
         #expect(find([100,105,102]).first?.varies == true)
         #expect(find([100,500,100]).isEmpty)
+        let bills = try [day(1,1), day(2,1), day(3,3), day(4,1)]
+        let renewed = zip(bills, [1299,1299,1599,1599]).map {
+            Payment(amount: usd($0.1), category: .fun, cardID: card, note: "Cinema", date: $0.0)
+        }
+        let april = try day(4,5)
+        let next = RecurringSuggestions.candidates(payments: renewed, bills: [], today: april, calendar: cal)
+        #expect(next.first?.amount == usd(1599))
+        #expect(next.first?.previousPrice == nil)
         let change = SubscriptionPriceChange.Change(previous: usd(1299), upcoming: usd(1599))
         #expect(change.annualDifference(interval: .monthly) == usd(3600))
     }

@@ -32,9 +32,11 @@ enum RecurringSuggestions {
             let minimum = ordered.map { $0.amount.minorUnits }.min() ?? 0
             let maximum = ordered.map { $0.amount.minorUnits }.max() ?? 0
             let prior = ordered[0].amount
-            let step = last.amount != prior && ordered.dropLast().allSatisfy { $0.amount == prior }
+            let originalRun = ordered.prefix { $0.amount == prior }.count
+            let step = last.amount != prior && originalRun >= 2 &&
+                ordered.dropFirst(originalRun).allSatisfy { $0.amount == last.amount }
             // Allow 10% scatter or one change up to 30% after a stable price.
-            let tolerance = step ? (minimum / 10) * 3 + (minimum % 10) * 3 / 10 : minimum / 10
+            let tolerance = step ? (prior.minorUnits / 10) * 3 + (prior.minorUnits % 10) * 3 / 10 : minimum / 10
             guard maximum - minimum <= tolerance else { return nil }
             let days = ordered.map { calendar.startOfDay(for: $0.date) }
             let gaps = zip(days, days.dropFirst()).map { calendar.dateComponents([.day], from: $0.0, to: $0.1).day ?? 0 }
@@ -47,7 +49,7 @@ enum RecurringSuggestions {
                 repeatType = .everyTwoWeeks; component = .day; stride = 14
             } else if gaps.allSatisfy({ (26...33).contains($0) }) {
                 repeatType = .monthly; component = .month; stride = 1
-            } else if gaps.allSatisfy({ (89...93).contains($0) }) {
+            } else if gaps.allSatisfy({ (87...94).contains($0) }) {
                 repeatType = .everyThreeMonths; component = .month; stride = 3
             } else { return nil }
             let due: Date
@@ -63,7 +65,7 @@ enum RecurringSuggestions {
             guard due >= today else { return nil }
             return Candidate(id: key, name: last.note, amount: last.amount, category: last.category,
                              nextDue: due, repeats: repeatType, evidenceCount: ordered.count,
-                             varies: maximum != minimum, previousPrice: step ? prior : nil)
+                             varies: maximum != minimum, previousPrice: step && originalRun == ordered.count - 1 ? prior : nil)
         }.sorted { $0.nextDue < $1.nextDue || ($0.nextDue == $1.nextDue && $0.id < $1.id) }
     }
 
