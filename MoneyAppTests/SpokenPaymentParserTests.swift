@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import MoneyApp
 
@@ -7,6 +8,20 @@ struct SpokenPaymentParserTests {
         let items = SpokenPaymentParser.parse("кофе 4\u{202F}500 теңге және жалақы 12000", fractionDigits: 2)
         #expect(items.map(\.minorUnits) == [450_000, 1_200_000])
         #expect(items.map(\.kind) == [.moneyOut, .moneyIn])
+    }
+
+    @Test("The examples under the mic are understood in every language", arguments: ["en", "ru", "kk"])
+    func shownExamples(language: String) throws {
+        let locale = Locale(identifier: language)
+        func items(_ example: String.LocalizationValue) -> [SpokenPayment] {
+            SpokenPaymentParser.parse(AppLanguage.localized(LocalizedStringResource(example), locale: locale), fractionDigits: 2)
+        }
+        #expect(items("Coffee 4.50").map(\.category) == [.eatingOut])
+        #expect(items("Salary 2000").map(\.kind) == [.moneyIn])
+        let netflix = try #require(items("Netflix 10.99 every month").first)
+        #expect(netflix.note == "Netflix")
+        #expect(netflix.repeats == .monthly)
+        #expect(items("Lunch 9, taxi 12 and parking 3").count == 3)
     }
 
     @Test("Three payments in one sentence, one repeating")
