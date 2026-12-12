@@ -111,6 +111,9 @@ jobs:
             exit 1
           fi
 
+      - name: Check every text has Russian and Kazakh
+        run: python3 Scripts/check_extracted_strings.py build
+
       - name: Build Release configuration
         run: |
           xcodebuild build -project MoneyApp.xcodeproj -scheme MoneyApp \
