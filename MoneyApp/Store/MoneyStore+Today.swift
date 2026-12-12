@@ -26,15 +26,23 @@ extension MoneyStore {
     /// One pass per ledger revision, including transfers on both accounts.
     func checkActivity() -> [Card.ID: Date] {
         let (payments, now) = (self.payments, self.now)
-        if let cache = checkActivityCache, cache.revision == revision { return cache.dates }
+        // Clock ticks and unrelated edits don't affect this index. A future
+        // payment becoming current, a clock rewind or a ledger edit does.
+        if let cache = checkActivityCache, cache.paymentsRevision == paymentsRevision,
+           now >= cache.from, cache.until.map({ now < $0 }) ?? true { return cache.dates }
         var dates: [Card.ID: Date] = [:]
-        for item in payments where item.date <= now {
+        var next: Date?
+        for item in payments {
+            if item.date > now {
+                next = min(next ?? item.date, item.date)
+                continue
+            }
             dates[item.cardID] = max(dates[item.cardID] ?? .distantPast, item.date)
             if let id = item.destinationCardID {
                 dates[id] = max(dates[id] ?? .distantPast, item.date)
             }
         }
-        checkActivityCache = (revision, dates)
+        checkActivityCache = (paymentsRevision, now, next, dates)
         return dates
     }
 

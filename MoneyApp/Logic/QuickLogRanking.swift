@@ -56,13 +56,21 @@ enum QuickLogRanking {
                 groups[key] = (payment, 1)
             }
         }
-        return groups.values
-            .sorted { a, b in
-                if a.count != b.count { return a.count > b.count }
-                return isLater(a.latest, than: b.latest)
-            }
-            .prefix(limit)
-            .map { QuickLogItem(template: $0.latest, count: $0.count) }
+        func precedes(_ a: QuickLogItem, _ b: QuickLogItem) -> Bool {
+            if a.count != b.count { return a.count > b.count }
+            return isLater(a.template, than: b.template)
+        }
+        let candidates = groups.values.lazy.map { QuickLogItem(template: $0.latest, count: $0.count) }
+        // Today displays three pills. Keep only the leaders for small requests.
+        guard limit <= 8 else { return Array(candidates.sorted(by: precedes).prefix(limit)) }
+        var leaders: [QuickLogItem] = []
+        for item in candidates {
+            if leaders.count == limit, let last = leaders.last, !precedes(item, last) { continue }
+            let position = leaders.firstIndex { precedes(item, $0) } ?? leaders.endIndex
+            leaders.insert(item, at: position)
+            if leaders.count > limit { leaders.removeLast() }
+        }
+        return leaders
     }
 
     static func isCandidate(_ payment: Payment, currencyCode: String, from start: Date, to now: Date) -> Bool {

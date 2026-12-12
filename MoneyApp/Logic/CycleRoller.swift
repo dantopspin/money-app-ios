@@ -81,10 +81,13 @@ enum CycleRoller {
             plan.setAside = nil
             let previousIncome = payments.filter { closing.contains($0.date) && $0.kind == .moneyIn && !$0.isConversionPending(planCurrency: closing.currencyCode) }.sum
             plan.pendingPaydayIncome = previousIncome > 0 ? Money(minorUnits: previousIncome, currencyCode: closing.currencyCode) : nil
-            // Include income in each intermediate cycle before archiving it.
-            if let derived = limit(for: plan, payments: payments, cards: cards, incomeBefore: incomeCutoff) { plan.limit = derived }
         }
 
+        // Intermediate cycles get their final limit at the top of the next pass.
+        // Only the current cycle needs today's cutoff.
+        if !archived.isEmpty, let derived = limit(for: plan, payments: payments, cards: cards, incomeBefore: incomeCutoff) {
+            plan.limit = derived
+        }
         return archived.isEmpty ? nil : Result(plan: plan, bills: materialize(bills, before: plan.end, calendar: calendar), archived: archived)
     }
 
