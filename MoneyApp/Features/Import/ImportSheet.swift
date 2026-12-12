@@ -77,6 +77,7 @@ struct ImportSheet: View {
     @State private var preview = PreviewSummary()
     @State private var importTask: Task<Void, Never>?
     @State private var generation = UUID()
+    @State private var statementRates: ExchangeRateService.StatementRates?
 
     private struct PreviewSummary {
         var newRows: [ImportedRow] = []
@@ -275,13 +276,22 @@ struct ImportSheet: View {
         let token = generation
         let digits = CurrencyInfo.fractionDigits(for: importCurrencyCode)
         let categories = store.customCategories
+        let source = importCurrencyCode
+        let target = store.currencyCode
+        let calendar = store.calendar
         phase = .parsing
         updatePreview()
         importTask = Task {
-            let parsed = await Task.detached(priority: .userInitiated) {
-                Result { try CSVImporter.parse(fileText, fractionDigits: digits, customCategories: categories) }
+            let (parsed, cache) = await Task.detached(priority: .userInitiated) {
+                let result = Result { try CSVImporter.parse(fileText, fractionDigits: digits, customCategories: categories) }
+                var rates: ExchangeRateService.StatementRates?
+                if source != target, case .success(let data) = result {
+                    rates = ExchangeRateService.StatementRates(rows: data.rows, source: source, target: target, calendar: calendar)
+                }
+                return (result, rates)
             }.value
             guard !Task.isCancelled, generation == token else { return }
+            statementRates = cache
             switch parsed {
             case .success(let value):
                 phase = .preview(value)
@@ -289,6 +299,7 @@ struct ImportSheet: View {
                 let message: LocalizedStringResource = switch error as? CSVImporter.ImportError {
                 case .empty: "The file has no payments in it."
                 case .noDateColumn: "We couldn't find a date column. Check the first line has column names."
+                case .ambiguousAmounts: "Keep one amount column or a single pair of debit and credit columns, then try again."
                 case .noAmountColumn: "We couldn't find an amount column (or paid in and paid out)."
                 case .unreadableDates: "The dates are in a format we don't know yet."
                 case nil: "The file couldn't be opened. Save it as UTF-8 CSV and try again."
@@ -314,7 +325,7 @@ struct ImportSheet: View {
             return
         }
         withAnimation(.appSmooth) {
-            let count = store.importPayments(result.rows, into: card.id)
+            let count = store.importPayments(result.rows, into: card.id, statementRates: statementRates)
             phase = ImportPhase.afterCommit(
                 result: result,
                 count: count,

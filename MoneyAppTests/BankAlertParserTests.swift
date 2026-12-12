@@ -100,6 +100,11 @@ struct BankAlertParserTests {
         #expect(store.checkItems.count == 2)
         #expect(store.checkItems[1].suggestedCardID == c2.id)
         #expect(store.checkItems[1].needsCardSelection == nil)
+        #expect(store.catchPayment(amount: secondAmount, merchant: "Shop", source: .bankAlert, cardLastFour: "1111"))
+        #expect(store.checkItems.count == 3)
+        #expect(store.checkItems.last?.suggestedCardID == c1.id)
+        #expect(store.catchPayment(amount: secondAmount, merchant: "Shop", source: .bankAlert, cardLastFour: "1111"))
+        #expect(store.checkItems.count == 3)
     }
 
     @Test func boundedInputStress() {

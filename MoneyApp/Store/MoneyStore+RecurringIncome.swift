@@ -34,6 +34,9 @@ extension MoneyStore {
         let priorPlan = plan
         let priorBills = bills
         if let index = recurringIncomes.firstIndex(where: { $0.id == normalized.id }) {
+            let previous = recurringIncomes[index]
+            normalized.anchorDay = calendar.isDate(previous.nextExpectedDate, inSameDayAs: normalized.nextExpectedDate)
+                && previous.repeats == normalized.repeats ? previous.anchorDay : nil
             recurringIncomes[index] = normalized
         } else {
             recurringIncomes.append(normalized)
@@ -125,6 +128,7 @@ extension MoneyStore {
         let priorBills = bills
 
         payments.append(withPlanAmount(payment))
+        recurringIncomes[index].anchorDay = income.resolvedAnchorDay(calendar: calendar)
         recurringIncomes[index].lastConfirmedDate = income.nextExpectedDate
         recurringIncomes[index].nextExpectedDate = income.nextDate(after: income.nextExpectedDate, calendar: calendar)
         if date < plan.start {

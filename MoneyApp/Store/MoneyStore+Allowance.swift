@@ -9,15 +9,17 @@ extension MoneyStore {
     /// External flows in each card's own currency, computed once per relevant domain revision.
     var cardCycleFlows: [UUID: CardCycleFlow] {
         let (cards, payments, plan) = (self.cards, self.payments, self.plan)
+        let cutoff = effectiveDateCutoff
         if let cached = cardCycleFlowsCache,
            cached.cardsRevision == cardsRevision,
            cached.paymentsRevision == paymentsRevision,
-           cached.planRevision == planRevision {
+           cached.planRevision == planRevision,
+           cached.cutoff == cutoff {
             return cached.value
         }
         let currencies = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0.currencyCode) })
         var flows = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, CardCycleFlow()) })
-        for payment in payments where plan.contains(payment.date) {
+        for payment in payments where payment.date < cutoff && plan.contains(payment.date) {
             guard currencies[payment.cardID] == payment.amount.currencyCode else { continue }
             switch payment.kind {
             case .moneyIn:
@@ -28,7 +30,7 @@ extension MoneyStore {
                 continue
             }
         }
-        cardCycleFlowsCache = (cardsRevision, paymentsRevision, planRevision, flows)
+        cardCycleFlowsCache = (cardsRevision, paymentsRevision, planRevision, cutoff, flows)
         return flows
     }
 
@@ -41,7 +43,7 @@ extension MoneyStore {
     /// clamps to 1, every new payment falls outside the plan and stops counting,
     /// and the daily number freezes at the whole limit for ever.
     @discardableResult
-    func rollCyclesIfNeeded() -> Bool {
+    func rollCyclesIfNeeded(persistImmediately: Bool = true) -> Bool {
         guard !isWriteBlocked, !(sharing.isActive && !sharing.isOwner) else { return false }
         let currencyCode = self.currencyCode
         let rates = self.rates
@@ -69,7 +71,7 @@ extension MoneyStore {
         unseenCycleSummary = result.archived.last.flatMap { summary in
             summary.spent.minorUnits != 0 || summary.billsDue > 0 ? summary : nil
         }
-        persist()
+        if persistImmediately { persist() }
         return true
     }
 
@@ -79,10 +81,19 @@ extension MoneyStore {
         persist()
     }
 
-    /// L is derived, not typed: the cash this cycle opened with plus money that has
-    /// arrived since. Run before every save so no path can leave it stale.
+    /// The start of tomorrow. Balances and income count transactions through the end
+    /// of the local day; anything dated later waits for its own day.
+    var effectiveDateCutoff: Date {
+        // Read the clock even on a cache hit so Observation tracks midnight.
+        let (now, calendar) = (self.now, self.calendar)
+        if let cached = dateCutoffCache, cached.clockRevision == clockRevision { return cached.value }
+        let value = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
+        dateCutoffCache = (clockRevision, value)
+        return value
+    }
+
     func syncDerivedLimit() {
-        guard let derived = CycleRoller.limit(for: plan, payments: payments, cards: cards) else { return }
+        guard let derived = CycleRoller.limit(for: plan, payments: payments, cards: cards, incomeBefore: effectiveDateCutoff) else { return }
         if derived != plan.limit {
             plan.limit = derived
         }
@@ -220,7 +231,7 @@ extension MoneyStore {
                 currencyCode: currencyCode,
                 convert: convert
             )
-            previewCycleLimit = CycleRoller.limit(for: previewPlan, payments: payments, cards: displayStagedCards) ?? plan.limit
+            previewCycleLimit = CycleRoller.limit(for: previewPlan, payments: payments, cards: displayStagedCards, incomeBefore: tomorrow) ?? plan.limit
         } else {
             previewCycleLimit = plan.limit
         }
@@ -236,7 +247,7 @@ extension MoneyStore {
                 currencyCode: currencyCode,
                 convert: convert
             )
-            if let limit = CycleRoller.limit(for: draft, payments: payments, cards: commitStagedCards) {
+            if let limit = CycleRoller.limit(for: draft, payments: payments, cards: commitStagedCards, incomeBefore: tomorrow) {
                 draft.limit = limit
             }
         }
@@ -339,9 +350,8 @@ extension MoneyStore {
     var spendableCash: Money {
         let currencyCode = self.currencyCode
         let rates = self.rates
-        let tomorrow = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? now
         let value = CycleRoller.spendableCash(
-            at: tomorrow,
+            at: effectiveDateCutoff,
             cards: activeCards,
             payments: payments,
             currencyCode: currencyCode,
@@ -443,6 +453,7 @@ extension MoneyStore {
     var maxSetAside: Int {
         let rates = self.rates
         let (plan, payments, bills) = (self.plan, self.payments, self.bills)
+        _ = (now, calendar)
         if let cached = maxSetAsideCache, cached.revision == revision { return cached.value }
         let value = reserveCap(plan: plan, payments: payments, bills: bills, rates: rates)
         maxSetAsideCache = (revision, value)
@@ -453,7 +464,8 @@ extension MoneyStore {
         let billed = bills.filter { $0.dueDate < plan.end && (!$0.isPaid || plan.contains($0.dueDate) || $0.paidOn.map { plan.contains($0) } == true) }
             .map { $0.reservedUnits(in: plan.currencyCode, rates: rates, unresolvedHold: max(0, plan.spendable)) }
             .clampedSum
-        let everyday = payments.filter { plan.contains($0.date) && $0.isSpending && $0.isEveryday }
+        let cutoff = effectiveDateCutoff
+        let everyday = payments.filter { plan.contains($0.date) && $0.date < cutoff && $0.isSpending && $0.isEveryday }
             .map { $0.allowanceUnits(in: plan.currencyCode, rates: rates, unresolvedHold: max(0, plan.limit.minorUnits)) }
             .clampedSum
         return max(0, plan.limit.minorUnits.subtractingClamped(billed).subtractingClamped(everyday))
@@ -461,16 +473,18 @@ extension MoneyStore {
 
     func spent(on category: SpendCategory) -> Int {
         let (plan, payments) = (self.plan, self.payments)
+        let cutoff = effectiveDateCutoff
         if let cached = categorySpentCache,
            cached.paymentsRevision == paymentsRevision,
-           cached.planRevision == planRevision {
+           cached.planRevision == planRevision,
+           cached.cutoff == cutoff {
             return cached.value[category] ?? 0
         }
         var totals: [SpendCategory: Int] = [:]
-        for payment in payments where plan.contains(payment.date) && payment.isSpending {
+        for payment in payments where payment.date < cutoff && plan.contains(payment.date) && payment.isSpending {
             totals[payment.category, default: 0] = totals[payment.category, default: 0].addingClamped(payment.planAmount.minorUnits)
         }
-        categorySpentCache = (paymentsRevision, planRevision, totals)
+        categorySpentCache = (paymentsRevision, planRevision, cutoff, totals)
         return totals[category] ?? 0
     }
 
@@ -493,21 +507,30 @@ extension MoneyStore {
 
     func balance(of card: Card) -> Money {
         let movement = paymentMovements[card.id] ?? 0
-        return Money(minorUnits: card.openingBalance.addingClamped(movement).addingClamped((card.balanceAdjustments ?? []).map { $0.delta.minorUnits }.clampedSum), currencyCode: card.currencyCode)
+        let corrections = card.balanceAdjustments ?? []
+        var total = card.openingBalance.addingClamped(movement)
+        if !corrections.isEmpty {
+            let cutoff = effectiveDateCutoff
+            let adjustment = corrections.lazy.filter { $0.date < cutoff }.map { $0.delta.minorUnits }.clampedSum
+            total = total.addingClamped(adjustment)
+        }
+        return Money(minorUnits: total, currencyCode: card.currencyCode)
     }
 
     /// Each card's payments added up, in one pass over all payments rather than one
     /// pass per card. In the card's own currency (payments are typed in it).
-    /// Keyed strictly on `paymentsRevision` so FX/bill/plan changes reuse cached balances.
+    /// Keyed on `paymentsRevision` and the day, so FX/bill/plan changes reuse cached
+    /// balances while a payment dated tomorrow still lands at midnight.
     private var paymentMovements: [Card.ID: Int] {
         let payments = self.payments
-        if let cached = balancesCache, cached.paymentsRevision == paymentsRevision { return cached.value }
+        let cutoff = effectiveDateCutoff
+        if let cached = balancesCache, cached.paymentsRevision == paymentsRevision, cached.cutoff == cutoff { return cached.value }
         var totals: [Card.ID: Int] = [:]
-        for payment in payments {
+        for payment in payments where payment.date < cutoff {
             payment.accumulateMovements(into: &totals)
         }
         balancesBuildCount &+= 1
-        balancesCache = (paymentsRevision, totals)
+        balancesCache = (paymentsRevision, cutoff, totals)
         return totals
     }
 

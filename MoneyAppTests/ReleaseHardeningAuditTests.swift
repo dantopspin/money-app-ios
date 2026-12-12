@@ -29,7 +29,8 @@ struct ReleaseHardeningAuditTests {
 
     private func makeStore(
         now: Date = Date(timeIntervalSince1970: 1_736_942_400), // 2025-01-15 12:00 UTC
-        writer: SnapshotWriter? = nil
+        writer: SnapshotWriter? = nil,
+        receiptDirectory: URL = AttachmentStore.directory
     ) -> MoneyStore {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(secondsFromGMT: 0)!
@@ -38,7 +39,226 @@ struct ReleaseHardeningAuditTests {
         let card = Card(name: "Main", currencyCode: "USD", tint: .violet, openingBalance: 100_000)
         let plan = SpendingPlan(limit: Money(minorUnits: 100_000, currencyCode: "USD"), start: start, end: payday, cycleOpeningCash: 100_000)
         let snapshot = MoneySnapshot(cards: [card], payments: [], bills: [], plan: plan, checkItems: [])
-        return MoneyStore(snapshot: snapshot, now: now, calendar: cal, writer: writer)
+        return MoneyStore(snapshot: snapshot, now: now, calendar: cal, writer: writer, receiptDirectory: receiptDirectory)
+    }
+
+    @Test("Statement account numbers never override the amount")
+    func statementColumnIdentity() throws {
+        let rows = try CSVImporter.parse("Date,Amount,Credit Card,Description\n2026-12-01,-15.00,1234,Coffee", fractionDigits: 2).rows
+        #expect(rows.map(\.minorUnits) == [1500])
+        #expect(rows.first?.isMoneyIn == false)
+        let yen = try CSVImporter.parse("Date,Amount (JPY)\n2026-12-01,300", fractionDigits: 2)
+        #expect(yen.rows.first?.currencyCode == "JPY")
+        #expect(yen.rows.first?.minorUnits == 300)
+        #expect(throws: CSVImporter.ImportError.ambiguousAmounts) {
+            _ = try CSVImporter.parse("Date,Amount,Transaction Amount\n2026-12-01,12,45", fractionDigits: 2)
+        }
+        let invalid = try CSVImporter.parse("Date,Debit,Credit\n2026-12-01,100,40", fractionDigits: 2)
+        #expect(invalid.rows.isEmpty)
+        #expect(invalid.skippedLines == 1)
+    }
+
+    @Test("Switching accounts retains the representable fraction")
+    func currencyPrecision() {
+        let model = AddPaymentModel(editing: nil, currencyCode: "GBP")
+        model.input = AmountInput(money: Money(minorUnits: 75, currencyCode: "GBP"))
+        model.matchCurrency("KWD")
+        #expect(model.input.minorUnits == 750)
+        model.input = AmountInput(money: Money(minorUnits: 15_655, currencyCode: "KWD"))
+        model.matchCurrency("GBP")
+        #expect(model.input.minorUnits == 1_566)
+    }
+
+    @Test("A failed receipt replacement preserves the original file and ledger")
+    func receiptCommitFailure() throws {
+        let disk = ToggleWriter()
+        let folder = try makeIsolatedDir("replacement")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = makeStore(writer: disk.writer, receiptDirectory: folder)
+        let first = "\(UUID().uuidString).jpg"
+        let second = "\(UUID().uuidString).jpg"
+        try AttachmentStore.saveRawSyncedData(Data([1]), filename: first, in: folder)
+        try AttachmentStore.saveRawSyncedData(Data([2]), filename: second, in: folder)
+        var payment = Payment(amount: Money(minorUnits: 350, currencyCode: "USD"),
+                              category: .other, cardID: store.cards[0].id, date: store.now)
+        payment.attachmentFilename = first
+        #expect(store.save(payment))
+        disk.shouldFail = true
+        payment.attachmentFilename = second
+        #expect(!store.save(payment))
+        #expect(store.payments.first?.attachmentFilename == first)
+        #expect(disk.savedSnapshots.last?.payments.first?.attachmentFilename == first)
+        #expect(AttachmentStore.loadData(filename: first, in: folder) == Data([1]))
+        disk.shouldFail = false
+        #expect(store.save(payment))
+        #expect(AttachmentStore.loadData(filename: first, in: folder) == nil)
+        #expect(AttachmentStore.loadData(filename: second, in: folder) == Data([2]))
+    }
+
+    @Test("Fresh cached rates repair pending payments without a network fetch")
+    func repairCachedRate() async {
+        let store = makeStore()
+        let card = Card(name: "Euro", currencyCode: "EUR", tint: .ink, openingBalance: 0)
+        store.cards.append(card)
+        store.rates = nil
+        #expect(store.save(Payment(amount: Money(minorUnits: 500, currencyCode: "EUR"),
+                                   category: .other, cardID: card.id, date: store.now)))
+        store.rates = RateTable(base: "USD", rates: ["EUR": 2], updatedAt: store.now)
+        let success = await store.refreshRates(fetch: { throw URLError(.notConnectedToInternet) })
+        #expect(success)
+        #expect(store.pendingConversionCount == 0)
+        #expect(store.payments.first?.planAmount.minorUnits == 250)
+    }
+
+    @Test("Deleting and undoing a payment updates all trips and cached totals")
+    func tripMembershipUndo() {
+        let store = makeStore()
+        let payment = Payment(amount: Money(minorUnits: 800, currencyCode: "USD"),
+                              category: .other, cardID: store.cards[0].id, date: store.now)
+        #expect(store.save(payment))
+        for name in ["Meals", "London"] {
+            #expect(store.saveTripBudget(TripBudget(name: name, limit: nil, paymentIDs: [payment.id])))
+        }
+        #expect(store.tripSummary(store.tripBudgets[0]).spent == 800)
+        store.delete(payment)
+        #expect(store.tripBudgets.allSatisfy { $0.paymentIDs.isEmpty })
+        #expect(store.tripSummary(store.tripBudgets[0]).spent == 0)
+        store.undoLastChange()
+        #expect(store.tripBudgets.allSatisfy { $0.paymentIDs == [payment.id] })
+        #expect(store.tripSummary(store.tripBudgets[0]).spent == 800)
+    }
+
+    @Test("Reject oversized files and inconsistent backups before replacing data")
+    func backupInputValidation() throws {
+        let dir = try makeIsolatedDir("bounded")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appending(path: "oversize.json")
+        try Data().write(to: file)
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.truncate(atOffset: UInt64(LocalBackupArchive.maxArchiveBytes + 1))
+        try handle.close()
+        #expect(throws: LocalBackupError.fileTooLarge) { _ = try LocalBackupService.readArchive(at: file) }
+        var invalid = makeStore().snapshot
+        let card = invalid.cards[0]
+        invalid.cards.append(card)
+        #expect(throws: LocalBackupError.invalidSnapshot) { _ = try LocalBackupService.createArchive(from: invalid) }
+        invalid.cards = [card]
+        // A payment on a since-deleted card stays valid history; a non-positive one is corrupt.
+        invalid.payments = [Payment(amount: .zero("USD"), category: .other, cardID: card.id)]
+        #expect(throws: LocalBackupError.invalidSnapshot) { _ = try LocalBackupService.createArchive(from: invalid) }
+    }
+
+    @Test("Currency correction preserves the displayed major units")
+    func correctOpeningCurrency() {
+        let card = Card(name: "Cash", currencyCode: "GBP", tint: .violet, openingBalance: 10_000)
+        let editor = CardEditorModel(card: card, defaultCurrency: "GBP")
+        editor.currencyCode = "JPY"
+        #expect(editor.makeCard(existing: card).openingBalance == 100)
+    }
+
+    @Test("A future statement paycheck raises the limit on the receipt day")
+    func futureImportedIncome() throws {
+        let store = makeStore()
+        let initial = store.plan.limit.minorUnits
+        let payday = try #require(store.calendar.date(byAdding: .day, value: 3, to: store.now))
+        let row = ImportedRow(date: payday, minorUnits: 20_000, isMoneyIn: true, note: "Salary", category: .income)
+        #expect(store.importPayments([row], into: store.cards[0].id) == 1)
+        #expect(store.plan.limit.minorUnits == initial)
+        let card = store.cards[0]
+        #expect(store.balance(of: card).minorUnits == initial)
+        #expect(store.reconcileAccount(cardID: card.id, actualBalance: store.plan.limit))
+        #expect(store.cards[0].balanceAdjustments?.isEmpty != false)
+        store.liveClock = { payday }
+        store.refreshLiveClock()
+        #expect(store.plan.limit.minorUnits == initial + 20_000)
+        #expect(store.balance(of: card).minorUnits == initial + 20_000)
+    }
+
+    @Test("A salary due on the 31st returns to the 31st after February and a reload")
+    func monthlyIncomeAnchorSurvivesReload() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let january = try #require(calendar.date(from: DateComponents(year: 2025, month: 1, day: 31)))
+        let store = makeStore(now: january)
+        let income = RecurringIncome(name: "Salary", amount: Money(minorUnits: 500, currencyCode: "USD"),
+                                     cardID: store.cards[0].id, nextExpectedDate: january)
+        #expect(store.saveRecurringIncome(income))
+        #expect(store.confirmRecurringIncome(id: income.id, expectedDate: january))
+        let saved = try JSONDecoder().decode(MoneySnapshot.self, from: JSONEncoder().encode(store.snapshot))
+        let february = try #require(saved.recurringIncomes.first?.nextExpectedDate)
+        #expect(store.calendar.component(.day, from: february) == 28)
+        let restarted = MoneyStore(snapshot: saved, now: february, calendar: store.calendar)
+        #expect(restarted.confirmRecurringIncome(id: income.id, expectedDate: february))
+        let march = try #require(restarted.recurringIncomes.first?.nextExpectedDate)
+        #expect(store.calendar.component(.day, from: march) == 31)
+    }
+
+    @Test("Export rejects an archive even when only the JSON envelope exceeds its limit")
+    func backupCannotExceedRestoreLimit() throws {
+        let snapshot = makeStore().snapshot
+        let timestamp = Date(timeIntervalSince1970: 0)
+        let archive = try LocalBackupService.createArchive(from: snapshot, now: timestamp)
+        #expect(throws: LocalBackupError.fileTooLarge) {
+            _ = try LocalBackupService.createArchive(from: snapshot, now: timestamp, byteLimit: archive.count - 1)
+        }
+        #expect(try LocalBackupService.inspect(archive).cardCount == 1)
+    }
+
+    @Test("Undo preserves receipt bytes after queued main-actor cleanup")
+    func undoPreservesReceipt() async throws {
+        let folder = try makeIsolatedDir("undo")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = makeStore(writer: ToggleWriter().writer, receiptDirectory: folder)
+        let name = "undo-\(UUID().uuidString).jpg"
+        let data = Data([1, 2, 3])
+        try AttachmentStore.saveRawSyncedData(data, filename: name, in: folder)
+        var payment = Payment(amount: Money(minorUnits: 200, currencyCode: "USD"),
+                              category: .groceries, cardID: store.cards[0].id, date: store.now)
+        payment.attachmentFilename = name
+        #expect(store.save(payment))
+        store.delete(payment)
+        store.undoLastChange()
+        await Task.yield()
+        #expect(store.payments.first?.attachmentFilename == name)
+        #expect(AttachmentStore.loadData(filename: name, in: folder) == data)
+    }
+
+    @Test("A full backup fails when a referenced receipt cannot be read")
+    func missingReceiptFailsExport() throws {
+        let dir = try makeIsolatedDir("missing")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = makeStore()
+        var payment = Payment(amount: Money(minorUnits: 100, currencyCode: "USD"), category: .other, cardID: store.cards[0].id)
+        payment.attachmentFilename = "missing.jpg"
+        var snapshot = store.snapshot
+        snapshot.payments = [payment]
+        #expect(throws: LocalBackupError.invalidAttachment("missing.jpg")) {
+            _ = try LocalBackupService.createArchive(from: snapshot, attachmentFolder: dir)
+        }
+    }
+
+    @Test("Restore advances the cycle and discards queued taps for the replaced ledger")
+    func restoreCycleAndWidgetQueue() throws {
+        let dir = try makeIsolatedDir("restore-queue")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = makeStore()
+        var snapshot = source.snapshot
+        let preset = FavoritePayment(note: "Coffee", amount: Money(minorUnits: 450, currencyCode: "USD"), category: .eatingOut)
+        snapshot.favoritePayments = [preset]
+        let preview = try LocalBackupService.inspect(LocalBackupService.createArchive(from: snapshot))
+        let later = try #require(source.calendar.date(byAdding: .month, value: 2, to: source.now))
+        let target = makeStore(now: later)
+        let queue = dir.appending(path: "queue")
+        let request = PendingWidgetQuickAdd(id: UUID(), presetID: preset.id, title: preset.note, amountMinorUnits: 450,
+                                            currencyCode: "USD", categoryRaw: preset.category.rawValue, requestedAt: later)
+        #expect(PendingWidgetQuickAdd.enqueue(request, in: queue))
+        try target.restoreFromBackup(preview, attachmentFolder: dir.appending(path: "receipts"))
+        #expect(target.plan.contains(later))
+        #expect(target.widgetSnapshot.cycleEnd == target.plan.end)
+        #expect(target.snapshot.widgetLedgerID != nil)
+        #expect(target.drainPendingWidgetQuickAdds(in: queue, isBiometricLocked: false) == 0)
+        #expect(PendingWidgetQuickAdd.loadQueue(in: queue).isEmpty)
+        #expect(target.payments.isEmpty)
     }
 
     // MARK: - Local Backup & Restore

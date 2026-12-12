@@ -124,6 +124,33 @@ enum ExchangeRateService {
         }
     }
 
+    /// A single-card statement needs at most one lookup per local day.
+    struct StatementRates: Sendable {
+        let source: String
+        let target: String
+        let calendar: Calendar
+        private let values: [Date: Decimal]
+
+        init(rows: [ImportedRow], source: String, target: String, calendar: Calendar) {
+            self.source = source
+            self.target = target
+            self.calendar = calendar
+            let tables = ExchangeRateService.loadHistoricalCache()
+            let days = Set(rows.map { calendar.startOfDay(for: $0.date) })
+            var rates: [Date: Decimal] = [:]
+            for day in days {
+                rates[day] = ExchangeRateService.historicalRate(
+                    for: day, from: source, to: target, calendar: calendar, cache: tables
+                )
+            }
+            values = rates
+        }
+
+        func rate(on date: Date) -> Decimal? {
+            values[calendar.startOfDay(for: date)]
+        }
+    }
+
     /// Resolves a cached historical rate for a past date (exact day, or nearest cached day within ±3 days).
     /// Never fabricates rates when unavailable.
     static func cachedHistoricalRate(
@@ -134,7 +161,12 @@ enum ExchangeRateService {
         cacheURL: URL = historicalCacheURL
     ) -> Decimal? {
         if from == to { return 1 }
-        let cache = loadHistoricalCache(from: cacheURL)
+        return historicalRate(for: date, from: from, to: to, calendar: calendar,
+                              cache: loadHistoricalCache(from: cacheURL))
+    }
+
+    static func historicalRate(for date: Date, from: String, to: String, calendar: Calendar,
+                               cache: [String: RateTable]) -> Decimal? {
         guard !cache.isEmpty else { return nil }
         for offset in [0, -1, 1, -2, 2, -3, 3] {
             guard let candidate = calendar.date(byAdding: .day, value: offset, to: date) else { continue }

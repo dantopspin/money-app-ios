@@ -34,14 +34,10 @@ struct SpendTodayIntent: AppIntent {
         guard ExternalFinancePrivacy.allowsDisclosure() else {
             return .result(value: "", dialog: "Open Koppi to view your finances.")
         }
-        store.now = .now
-        if store.rollCyclesIfNeeded() {
-            try await store.commitInBackground(scheduleSharing: true)
-        }
-        // A privacy preference may have changed during the durable write.
-        guard ExternalFinancePrivacy.allowsDisclosure() else {
-            return .result(value: "", dialog: "Open Koppi to view your finances.")
-        }
+        let oldEnd = store.plan.end
+        let oldLimit = store.plan.limit
+        store.refreshLiveClock(force: true)
+        if store.plan.end != oldEnd || store.plan.limit != oldLimit { try store.commitDurably() }
         let allowance = store.allowance
         let amount = Money(minorUnits: allowance.remainingToday, currencyCode: store.currencyCode).magnitude.formatted()
         let dialog: IntentDialog = allowance.isOver

@@ -628,9 +628,6 @@ struct AddPaymentSheet: View {
         }
         if saved {
             didSave = true
-            if let oldFilename = original?.attachmentFilename, oldFilename != payment.attachmentFilename {
-                AttachmentStore.delete(filename: oldFilename)
-            }
             if original == nil, payment.kind != .move { onNewPaymentSaved(payment.id) }
             dismiss()
         } else if let saveProblem = store.saveProblem { alert = .paymentFailed(saveProblem) }

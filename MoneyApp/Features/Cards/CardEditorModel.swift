@@ -58,8 +58,8 @@ final class CardEditorModel {
         )
     }
 
-    func makeCard() -> Card {
-        Card(
+    func makeCard(existing: Card? = nil) -> Card {
+        var card = Card(
             id: editingID ?? UUID(),
             name: trimmedName,
             currencyCode: currencyCode,
@@ -68,5 +68,10 @@ final class CardEditorModel {
             openingBalance: openingMinorUnits,
             isSpendable: isSpendable
         )
+        if let existing {
+            if existing.currencyCode == currencyCode { card.openingBalance = existing.openingBalance }
+            card.balanceAdjustments = existing.balanceAdjustments
+        }
+        return card
     }
 }

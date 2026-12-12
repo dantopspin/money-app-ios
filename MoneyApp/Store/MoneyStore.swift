@@ -5,6 +5,7 @@ import Observation
 @MainActor
 @Observable
 final class MoneyStore {
+    private(set) var widgetLedgerID: UUID?
     private(set) var tripBudgets: [TripBudget] { didSet { persistenceRevision &+= 1 } }
     private(set) var merchantRules: [MerchantRule] { didSet { persistenceRevision &+= 1 } }
     private(set) var favoritePayments: [FavoritePayment] { didSet { revision &+= 1; persistenceRevision &+= 1 } }
@@ -50,6 +51,7 @@ final class MoneyStore {
     @ObservationIgnored private var lastPersistedRevision: Int?
     @ObservationIgnored private var pendingWrite: Task<Void, Never>?
     @ObservationIgnored let writer: SnapshotWriter?
+    let receiptDirectory: URL
     /// Set when the saved file was written by a newer version of the app. Nothing
     /// is written while it is on, so a downgrade can't truncate newer records.
     private(set) var isWriteBlocked = false
@@ -78,7 +80,11 @@ final class MoneyStore {
         if changedCalendar { calendar = currentCalendar }
         if force || changedCalendar || changedDay || crossedCycle {
             if now != instant { now = instant }
-            _ = rollCyclesIfNeeded()
+            if !rollCyclesIfNeeded(), !isWriteBlocked {
+                let priorLimit = plan.limit
+                syncDerivedLimit()
+                if priorLimit != plan.limit { persist() }
+            }
         }
         return instant
     }
@@ -95,6 +101,7 @@ final class MoneyStore {
     /// Bumped when anything the derived numbers read changes. Views re-read
     /// `allowance`, `forecast` and balances many times per change (every key press
     /// in Add); with this they're worked out once per change instead.
+    @ObservationIgnored private var tripIndex: (revision: Int, payments: [UUID: Payment])?
     @ObservationIgnored var revision = 0
     /// Fine-grained domain revision counters so unrelated mutations (e.g. FX rate
     /// refreshes) never invalidate independent caches (search index, raw balances, etc.).
@@ -131,8 +138,9 @@ final class MoneyStore {
     @ObservationIgnored var allowanceCache: (revision: Int, value: DailyAllowance)?
     @ObservationIgnored var allowancePreviewBasisCache: (revision: Int, value: AllowancePreviewBasis?)?
     @ObservationIgnored var forecastCache: (revision: Int, value: PaydayForecast)?
-    @ObservationIgnored var cardCycleFlowsCache: (cardsRevision: Int, paymentsRevision: Int, planRevision: Int, value: [UUID: CardCycleFlow])?
-    @ObservationIgnored var balancesCache: (paymentsRevision: Int, value: [Card.ID: Int])?
+    @ObservationIgnored var cardCycleFlowsCache: (cardsRevision: Int, paymentsRevision: Int, planRevision: Int, cutoff: Date, value: [UUID: CardCycleFlow])?
+    @ObservationIgnored var dateCutoffCache: (clockRevision: Int, value: Date)?
+    @ObservationIgnored var balancesCache: (paymentsRevision: Int, cutoff: Date, value: [Card.ID: Int])?
     @ObservationIgnored var searchIndexCache: (key: SearchIndexCacheKey, value: SearchIndex)?
     @ObservationIgnored var nlSearchCache: (key: NLSearchCacheKey, value: NaturalLanguageSearchParser.ParsedQuery)?
     @ObservationIgnored var daySectionsCache: (key: DaySectionsKey, value: [DaySection])?
@@ -140,7 +148,7 @@ final class MoneyStore {
     @ObservationIgnored var dayTotalsCache: (paymentsRevision: Int, planRevision: Int, clockRevision: Int, value: [Date: Money])?
     @ObservationIgnored var earliestPaymentCache: (paymentsRevision: Int, value: Date?)?
     @ObservationIgnored var maxSetAsideCache: (revision: Int, value: Int)?
-    @ObservationIgnored var categorySpentCache: (paymentsRevision: Int, planRevision: Int, value: [SpendCategory: Int])?
+    @ObservationIgnored var categorySpentCache: (paymentsRevision: Int, planRevision: Int, cutoff: Date, value: [SpendCategory: Int])?
     @ObservationIgnored var spendingAnomaliesCache: (revision: Int, value: [SpendingAnomalyDetector.Insight])?
     @ObservationIgnored var planDraftBasisCache: (key: PlanDraftBasisKey, value: PlanDraftBasis)?
     @ObservationIgnored var financialRecapCache: (key: FinancialRecapCacheKey, value: FinancialRecapTotalsModel)?
@@ -167,10 +175,13 @@ final class MoneyStore {
     /// A queued change was replaced by a durable write before it could ask for a sync.
     @ObservationIgnored var hasUnsyncedWrite = false
 
-    init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current, writer: SnapshotWriter? = nil, sharing: SharedPlanService? = nil, personalSync: PersonalSyncService? = nil, snapshotIsPersisted: Bool = false, loadFailure: LoadFailure? = nil) {
+    init(snapshot: MoneySnapshot, now: Date = .now, calendar: Calendar = .current, writer: SnapshotWriter? = nil, sharing: SharedPlanService? = nil, personalSync: PersonalSyncService? = nil, snapshotIsPersisted: Bool = false, loadFailure: LoadFailure? = nil,
+         receiptDirectory: URL = AttachmentStore.directory) {
         self.writer = writer
+        self.receiptDirectory = receiptDirectory
         self.loadFailure = loadFailure
         self.isWriteBlocked = loadFailure != nil
+        widgetLedgerID = snapshot.widgetLedgerID
         tripBudgets = snapshot.tripBudgets
         merchantRules = snapshot.merchantRules
         favoritePayments = snapshot.favoritePayments
@@ -200,6 +211,10 @@ final class MoneyStore {
     /// and use the same instance, so the screen updates as they save.
     static let shared: MoneyStore = {
         let store = MoneyStore.launch()
+        if let rates = store.rates, !rates.isStale(at: store.now), store.repairPendingPayments() {
+            store.syncDerivedLimit()
+            Task { @MainActor in store.persist() }
+        }
         store.liveClock = { .now }
         return store
     }()
@@ -218,6 +233,11 @@ final class MoneyStore {
             return MoneyStore(snapshot: saved, now: now, calendar: calendar, writer: .shared, snapshotIsPersisted: true)
         case .empty:
             return MoneyStore(snapshot: sampleSnapshot(now: now, calendar: calendar), now: now, calendar: calendar, writer: .shared)
+        case .erased:
+            let empty = MoneySnapshot.empty(currencyCode: Locale.current.currency?.identifier ?? "USD", now: now, calendar: calendar)
+            let store = MoneyStore(snapshot: empty, now: now, calendar: calendar, writer: .shared)
+            store.finishRecoveredErase()
+            return store
         case .tooNew(let version):
             // Their records are fine; this build is too old to read them. Start
             // empty, say so, and write nothing until they decide.
@@ -266,7 +286,27 @@ final class MoneyStore {
             loadFailure = nil
             isWriteBlocked = false
             saveError = nil
+            if repairPendingPayments() { persist() }
+        case .erased:
+            apply(.empty(currencyCode: currencyCode, now: now, calendar: calendar))
+            finishRecoveredErase()
         default: break
+        }
+    }
+
+    private func finishRecoveredErase() {
+        isWriteBlocked = false
+        loadFailure = nil
+        saveError = nil
+        UserDefaults.standard.set(false, forKey: "hasFinishedOnboarding")
+        AppLock.shared.resetAfterErase()
+        AppLock.shared.updateOnboarding(false)
+        publishWidgetSnapshot()
+        PaymentsCSVFile.cleanupTemporaryExports()
+        LocalBackupService.cleanupTemporaryBackups()
+        Task {
+            await personalSync.handleDeleteAll(clearCloud: false)
+            await Reminders.forgetFinancialReminders(for: self)
         }
     }
 
@@ -348,7 +388,16 @@ final class MoneyStore {
     func deleteAll(leavingShare: Bool = false, resetOnboarding: Bool = true, appLock: AppLock? = nil) throws {
         guard leavingShare || !sharing.isActive else { throw SharedPlanService.SharingError.leaveBeforeDeleting }
         pendingWrite?.cancel()
-        try writer?.delete(sequence: allocateWriteSequence())
+        do {
+            try writer?.delete(sequence: allocateWriteSequence())
+        } catch {
+            if writer === SnapshotWriter.shared,
+               FileManager.default.fileExists(atPath: MoneySnapshot.directory.appending(path: MoneySnapshot.erasingName).path()) {
+                isWriteBlocked = true
+                loadFailure = LoadFailure(reason: error.localizedDescription, keptAs: nil)
+            }
+            throw error
+        }
         if leavingShare { sharing.forget() }
         apply(.empty(currencyCode: currencyCode, now: now, calendar: calendar))
         loadFailure = nil
@@ -448,11 +497,10 @@ final class MoneyStore {
               !balance(of: destination).minorUnits.addingReportingOverflow(amount.minorUnits).overflow else { return false }
         var sourceMovement = 0
         var destinationMovement = 0
-        for payment in payments {
-            var legs: [Card.ID: Int] = [:]
-            payment.accumulateMovements(into: &legs)
-            let s = sourceMovement.addingReportingOverflow(legs[source.id] ?? 0)
-            let d = destinationMovement.addingReportingOverflow(legs[destination.id] ?? 0)
+        let cutoff = effectiveDateCutoff
+        for payment in payments where payment.date < cutoff {
+            let s = sourceMovement.addingReportingOverflow(payment.movement(on: source.id))
+            let d = destinationMovement.addingReportingOverflow(payment.movement(on: destination.id))
             guard !s.overflow, !d.overflow else { return false }
             sourceMovement = s.partialValue
             destinationMovement = d.partialValue
@@ -470,22 +518,17 @@ final class MoneyStore {
         payment.destinationPlanAmount = value
         payment.planRate = amount.currencyCode == currencyCode ? nil : value.decimalValue / amount.decimalValue
         payment.destinationPlanRate = payment.planRate
-        let priorPayments = payments
-        let priorPlan = plan
-        let priorBills = bills
+        guard !Task.isCancelled else { return false }
+        let prior = snapshot
         payments.append(payment)
         syncDerivedLimit()
         clampSetAsideToAvailable()
         do {
-            try Task.checkCancellation()
-            if writer != nil { try commitDurably() }
+            try commitPaymentChanges(restoring: prior)
             offerUndo(.saved(payment))
             goalMoveProblem = nil
             return true
         } catch {
-            payments = priorPayments
-            plan = priorPlan
-            bills = priorBills
             goalMoveProblem = .disk
             return false
         }
@@ -503,6 +546,12 @@ final class MoneyStore {
         guard !removedPaymentIDs.isEmpty else { return }
         for index in tripBudgets.indices {
             tripBudgets[index].paymentIDs.subtract(removedPaymentIDs)
+        }
+    }
+
+    func restoreTripMembership(_ paymentID: UUID, in tripIDs: Set<UUID>) {
+        for index in tripBudgets.indices where tripIDs.contains(tripBudgets[index].id) {
+            tripBudgets[index].paymentIDs.insert(paymentID)
         }
     }
 
@@ -544,7 +593,8 @@ final class MoneyStore {
             favoritePayments: favoritePayments,
             recurringIncomes: recurringIncomes,
             merchantRules: merchantRules,
-            tripBudgets: tripBudgets
+            tripBudgets: tripBudgets,
+            widgetLedgerID: widgetLedgerID
         )
     }
 
@@ -597,8 +647,9 @@ final class MoneyStore {
     /// files remain as harmless orphans cleaned up on the next prune.)
     func restoreFromBackup(
         _ preview: LocalBackupPreview,
-        attachmentFolder: URL = AttachmentStore.directory
+        attachmentFolder overrideFolder: URL? = nil
     ) throws {
+        let attachmentFolder = overrideFolder ?? receiptDirectory
         guard !isWriteBlocked else { throw LocalBackupError.writeBlocked }
         guard !sharing.isActive else { throw LocalBackupError.activeSharedPlan }
         cancelPendingAttachmentOrphanPrune()
@@ -625,6 +676,10 @@ final class MoneyStore {
             }
 
             apply(preview.snapshot)
+            widgetLedgerID = UUID()
+            if let liveClock { now = liveClock() }
+            repairPendingPayments()
+            rollCyclesIfNeeded(persistImmediately: false)
             syncDerivedLimit()
             if writer != nil {
                 try commitDurably()
@@ -737,7 +792,22 @@ final class MoneyStore {
         }
     }
 
-    /// Import one batch or restore the prior in-memory state if the disk refuses it.
+    /// All callers mutate and commit without suspending on the store actor.
+    /// Receipt cleanup and Undo publication happen only after this succeeds.
+    func commitPaymentChanges(restoring prior: MoneySnapshot) throws {
+        guard writer != nil else { persist(); return }
+        do {
+            try commitDurably()
+        } catch {
+            payments = prior.payments
+            bills = prior.bills
+            plan = prior.plan
+            tripBudgets = prior.tripBudgets
+            checkItems = prior.checkItems
+            throw error
+        }
+    }
+
     func commitImportedPayments(_ additions: [Payment]) throws {
         guard !isWriteBlocked else { throw CocoaError(.fileWriteUnknown) }
         let prior = snapshot
@@ -746,17 +816,7 @@ final class MoneyStore {
             refreshOpeningCash()
             clampSetAsideToAvailable()
         }
-        guard writer != nil else { persist(); return }
-        do {
-            try commitDurably()
-        } catch {
-            // Do not roll back unrelated changes from other tasks: this entire
-            // checkpoint is synchronous on the store actor.
-            payments = prior.payments
-            bills = prior.bills
-            plan = prior.plan
-            throw error
-        }
+        try commitPaymentChanges(restoring: prior)
     }
 
     func commitBillMutation(prior: [Bill], priorPlan: SpendingPlan) -> Bool {
@@ -792,6 +852,7 @@ final class MoneyStore {
 
     private func apply(_ snapshot: MoneySnapshot) {
         clearTransientState(pruneOrphans: false)
+        widgetLedgerID = snapshot.widgetLedgerID
         tripBudgets = snapshot.tripBudgets
         merchantRules = snapshot.merchantRules
         favoritePayments = snapshot.favoritePayments
@@ -839,10 +900,10 @@ final class MoneyStore {
 
     /// Removes attachment files no longer referenced by any payment, active undo window,
     /// or in-flight staging operation.
-    func pruneOrphanedAttachments(in folder: URL = AttachmentStore.directory) {
+    func pruneOrphanedAttachments(in folder: URL? = nil) {
         guard !isWriteBlocked else { return }
         cancelPendingAttachmentOrphanPrune()
-        AttachmentStore.pruneOrphans(keeping: currentReferencedAttachments(), in: folder)
+        AttachmentStore.pruneOrphans(keeping: currentReferencedAttachments(), in: folder ?? receiptDirectory)
     }
 
     /// Coordinates directory inspection and deletion off `@MainActor` while computing
@@ -850,10 +911,11 @@ final class MoneyStore {
     /// runs, and re-checking in-flight protection under lock immediately before removal.
     @discardableResult
     func runAttachmentOrphanPrune(
-        in folder: URL = AttachmentStore.directory,
+        in overrideFolder: URL? = nil,
         beforeDelete: (@MainActor () async -> Void)? = nil
     ) async -> Int {
         guard !isWriteBlocked, writer != nil else { return 0 }
+        let folder = overrideFolder ?? receiptDirectory
         cancelPendingAttachmentOrphanPrune()
         let generation = orphanPruneGeneration
 
@@ -875,7 +937,7 @@ final class MoneyStore {
         }.value
     }
 
-    func scheduleAttachmentOrphanPrune(in folder: URL = AttachmentStore.directory) {
+    func scheduleAttachmentOrphanPrune(in folder: URL? = nil) {
         guard !isWriteBlocked, writer != nil else { return }
         cancelPendingAttachmentOrphanPrune()
         orphanPruneTask = Task { @MainActor [weak self] in
@@ -1124,6 +1186,16 @@ extension MoneyStore {
 
 
 extension MoneyStore {
+    func tripSummary(_ trip: TripBudget) -> TripBudget.Summary {
+        let ledger = payments
+        if tripIndex?.revision != revision {
+            tripIndex = (revision, Dictionary(ledger.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }))
+        }
+        let index = tripIndex?.payments ?? [:]
+        return trip.summary(payments: trip.paymentIDs.compactMap { index[$0] },
+                            currency: trip.limit?.currencyCode ?? currencyCode)
+    }
+
     @discardableResult
     func saveTripBudget(_ draft: TripBudget) -> Bool {
         let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)

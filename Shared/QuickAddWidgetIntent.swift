@@ -17,6 +17,7 @@ struct PendingWidgetQuickAdd: Codable, Equatable, Sendable, Identifiable {
     let currencyCode: String
     let categoryRaw: String
     let requestedAt: Date
+    var ledgerID: UUID? = nil
 
     static var queueDirectory: URL {
         SharedContainer.url.appending(path: "QuickAddQueue", directoryHint: .isDirectory)
@@ -61,7 +62,7 @@ struct PendingWidgetQuickAdd: Codable, Equatable, Sendable, Identifiable {
                     if let data = try? Data(contentsOf: file),
                        let existing = try? decoder.decode(PendingWidgetQuickAdd.self, from: data) {
                         if existing.id == item.id ||
-                           (existing.presetID == item.presetID && abs(item.requestedAt.timeIntervalSince(existing.requestedAt)) < 5) {
+                           (existing.ledgerID == item.ledgerID && existing.presetID == item.presetID && abs(item.requestedAt.timeIntervalSince(existing.requestedAt)) < 5) {
                             return
                         }
                     }
@@ -178,7 +179,8 @@ struct QuickAddWidgetIntent: AppIntent {
             amountMinorUnits: amountMinorUnits,
             currencyCode: currencyCode,
             categoryRaw: categoryRaw,
-            requestedAt: .now
+            requestedAt: .now,
+            ledgerID: snapshot.ledgerID
         )
         if PendingWidgetQuickAdd.enqueue(item) {
             WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.quickAddWidgetKind)

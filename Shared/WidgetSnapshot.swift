@@ -74,6 +74,7 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     var upcomingSubscriptions: [SubscriptionRenewal]? = nil
     var quickAddPresets: [QuickAddPreset]? = nil
     var isBiometricLockEnabled: Bool? = nil
+    var ledgerID: UUID? = nil
 
     static let fileName = "widget.json"
 

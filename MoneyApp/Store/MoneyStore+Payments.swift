@@ -11,7 +11,10 @@ extension MoneyStore {
         refreshTransactionClock()
         saveProblem = isWriteBlocked ? .unavailable : .cardOrCurrency
         guard var payment = validatedPayment(payment) else { return false }
-        let old = payments.first(where: { $0.id == payment.id })
+        let existingIndex = payments.firstIndex { $0.id == payment.id }
+        let old = existingIndex.map { payments[$0] }
+        let attachmentChanged = old?.attachmentFilename != payment.attachmentFilename
+        let prior = attachmentChanged && writer != nil ? snapshot : nil
         if let old {
             if old.addedBy != nil { saveProblem = .addedBySomeoneElse; return false }
             if (old.kind == .move) != (payment.kind == .move) { saveProblem = .changesKind; return false }
@@ -53,12 +56,12 @@ extension MoneyStore {
             }
             }
         }
-        if let old = payments.first(where: { $0.id == payment.id }), old.amount.currencyCode == payment.amount.currencyCode, old.planAmount.currencyCode == currencyCode, old.date == payment.date {
+        if let old, old.amount.currencyCode == payment.amount.currencyCode, old.planAmount.currencyCode == currencyCode, old.date == payment.date {
             payment.planRate = old.planRate
             payment.addedBy = old.addedBy
         }
         if payment.kind == .move {
-            guard let valued = valuedTransfer(payment, previous: payments.first { $0.id == payment.id }) else {
+            guard let valued = valuedTransfer(payment, previous: old) else {
                 saveProblem = .needsRate
                 post(.paymentNeedsMatchingCard)
                 return false
@@ -67,23 +70,40 @@ extension MoneyStore {
         } else {
             payment = withPlanAmount(payment)
         }
-        if let index = payments.firstIndex(where: { $0.id == payment.id }) {
-            payments[index] = payment
-            if lastChange?.payment.id == payment.id { clearUndo() }
+        if let existingIndex {
+            payments[existingIndex] = payment
+            if !payment.isSpending { pruneTripBudgetPayments([payment.id]) }
         } else {
             payments.append(payment)
-            if isQuickLog {
-                offerUndo(.quickLogged(payment), window: Metrics.quickLogUndoWindow)
-            } else {
-                offerUndo(.saved(payment))
-            }
         }
         if payment.date < plan.start || (old.map { $0.date < plan.start } ?? false) {
             refreshOpeningCash()
             clampSetAsideToAvailable()
         }
+        if let prior {
+            do {
+                try commitPaymentChanges(restoring: prior)
+            } catch {
+                saveProblem = .unavailable
+                return false
+            }
+            if let filename = old?.attachmentFilename,
+               !payments.contains(where: { $0.attachmentFilename == filename }) {
+                AttachmentStore.delete(filename: filename, in: receiptDirectory)
+            }
+        } else {
+            persist()
+        }
+        if old == nil {
+            if isQuickLog {
+                offerUndo(.quickLogged(payment), window: Metrics.quickLogUndoWindow)
+            } else {
+                offerUndo(.saved(payment))
+            }
+        } else if lastChange?.payment.id == payment.id {
+            clearUndo()
+        }
         saveProblem = nil
-        persist()
         return true
     }
 
@@ -104,7 +124,8 @@ extension MoneyStore {
 
     var paydayIncomeSuggestion: Money? {
         guard let pending = plan.pendingPaydayIncome else { return nil }
-        guard !payments.contains(where: { plan.contains($0.date) && $0.kind == .moneyIn }) else { return nil }
+        let cutoff = effectiveDateCutoff
+        guard !payments.contains(where: { plan.contains($0.date) && $0.date < cutoff && $0.kind == .moneyIn }) else { return nil }
         return pending
     }
 
@@ -206,8 +227,11 @@ extension MoneyStore {
 
     /// Removes a payment. Offers Undo unless the delete is itself an undo.
     func delete(_ payment: Payment, offersUndo: Bool = true) {
-        guard canDeletePayment(payment), let payment = payments.first(where: { $0.id == payment.id }) else { return }
-        let place = UndoableChange.Place(of: payment.id, in: payments)
+        guard let payment = payments.first(where: { $0.id == payment.id }), canDeletePayment(payment) else { return }
+        let prior = payment.attachmentFilename != nil && writer != nil ? snapshot : nil
+        var place = UndoableChange.Place(of: payment.id, in: payments)
+        place.tripIDs = Set(tripBudgets.filter { $0.paymentIDs.contains(payment.id) }.map(\.id))
+        pruneTripBudgetPayments([payment.id])
         payments.removeAll { $0.id == payment.id }
         var billPaidOn: Date?
         if let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == payment.date }) {
@@ -218,10 +242,17 @@ extension MoneyStore {
             refreshOpeningCash()
             clampSetAsideToAvailable()
         }
+        if let prior {
+            do { try commitPaymentChanges(restoring: prior) } catch { return }
+        } else {
+            persist()
+        }
         if offersUndo {
             offerUndo(.deleted(payment, billPaidOn: billPaidOn, place: place))
+        } else if let filename = payment.attachmentFilename, writer != nil,
+                  !payments.contains(where: { $0.attachmentFilename == filename }) {
+            AttachmentStore.delete(filename: filename, in: receiptDirectory)
         }
-        persist()
     }
 
     /// Swipe right in History: copy a payment to now.
@@ -256,6 +287,7 @@ extension MoneyStore {
                       !payments.contains(where: { $0.billID == billID }) else { return }
             }
             payments.insert(payment, at: place.index(in: payments))
+            restoreTripMembership(payment.id, in: place.tripIDs)
             if let billPaidOn, let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == nil }) {
                 bills[index].paidOn = billPaidOn
             }
@@ -507,7 +539,8 @@ extension MoneyStore {
         // Wallet and Shortcuts automations can deliver the same event twice in quick succession.
         let dedupWindow: TimeInterval = source == .bankAlert ? 120 : 5
         if checkItems.contains(where: {
-            $0.source == source && $0.amount == amount &&
+            $0.source == source && $0.suggestedCardID == cardID &&
+            ($0.needsCardSelection == true) == needsCardSelection && $0.amount == amount &&
             $0.merchant.caseInsensitiveCompare(merchant) == .orderedSame &&
             abs(eventDate.timeIntervalSince($0.date)) <= dedupWindow
         }) { return true }
