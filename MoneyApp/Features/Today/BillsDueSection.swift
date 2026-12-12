@@ -121,11 +121,13 @@ struct BillsDueSection: View {
                     SectionHeader(title: "Due before payday")
 
                     LazyVGrid(columns: columns, alignment: .leading, spacing: Metrics.rowSpacing) {
+                        let isSingleCompact = bills.count == 1 && !dynamicTypeSize.isAccessibilitySize
                         ForEach(bills) { bill in
                             BillTile(
                                 bill: bill,
                                 isMasked: isMasked,
                                 isCompleting: presentation.isCompleting(bill.id),
+                                isFullWidth: isSingleCompact,
                                 onEdit: onEdit,
                                 onMarkPaid: { handleMarkPaid(bill) }
                             )
@@ -209,7 +211,7 @@ struct BillsDueSection: View {
 
     private var columns: [GridItem] {
         let column = GridItem(.flexible(), spacing: Metrics.rowSpacing, alignment: .top)
-        return dynamicTypeSize.isAccessibilitySize ? [column] : [column, column]
+        return (dynamicTypeSize.isAccessibilitySize || bills.count == 1) ? [column] : [column, column]
     }
 }
 
@@ -219,6 +221,7 @@ struct BillTile: View {
     let bill: Bill
     var isMasked = false
     var isCompleting = false
+    var isFullWidth = false
     var onEdit: ((Bill) -> Void)? = nil
     var onMarkPaid: (() -> Void)? = nil
     @Environment(MoneyStore.self) private var store
@@ -232,6 +235,69 @@ struct BillTile: View {
     }
 
     var body: some View {
+        Group {
+            if isFullWidth {
+                fullWidthContent
+            } else {
+                gridContent
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
+        .contextMenu {
+            if !showsPaidConfirmation, store.canMarkPaid(bill) {
+                Button("Mark paid", systemImage: "checkmark.circle", action: markPaid)
+            }
+            if !showsPaidConfirmation, bill.seriesClosed != true {
+                Button("Edit bill", systemImage: "pencil") { onEdit?(bill) }
+            }
+        }
+        .haptic(.success, trigger: fallbackPaidTrigger)
+    }
+
+    private var fullWidthContent: some View {
+        HStack(alignment: .center, spacing: Metrics.rowSpacing) {
+            Button { onEdit?(bill) } label: {
+                HStack(alignment: .center, spacing: Metrics.rowSpacing) {
+                    badge
+                    VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
+                        Text(bill.name)
+                            .font(.rowTitle)
+                            .foregroundStyle(Palette.ink)
+                            .lineLimit(1)
+                        Text(bill.dueDate, format: .relative(presentation: .named))
+                            .font(.rowDetail)
+                            .foregroundStyle(Palette.iron)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    Text(isMasked ? "••••••" : bill.amount.formatted(locale: locale))
+                        .font(.sectionTitle)
+                        .foregroundStyle(Palette.ink)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .layoutPriority(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .disabled(bill.seriesClosed == true || showsPaidConfirmation)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(spokenSummary))
+            .accessibilityHint(showsPaidConfirmation ? Text("") : Text("Edit bill"))
+
+            if showsPaidConfirmation {
+                paidStateCompact
+            } else if store.canMarkPaid(bill) {
+                paidButtonCompact
+            }
+        }
+    }
+
+    private var gridContent: some View {
         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
             Button { onEdit?(bill) } label: {
                 VStack(alignment: .leading, spacing: 10) {
@@ -252,6 +318,7 @@ struct BillTile: View {
                         Text(isMasked ? "••••••" : bill.amount.formatted(locale: locale))
                             .font(.sectionTitle)
                             .foregroundStyle(Palette.ink)
+                            .monospacedDigit()
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     }
@@ -273,18 +340,6 @@ struct BillTile: View {
                 paidButton
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
-        .contextMenu {
-            if !showsPaidConfirmation, store.canMarkPaid(bill) {
-                Button("Mark paid", systemImage: "checkmark.circle", action: markPaid)
-            }
-            if !showsPaidConfirmation, bill.seriesClosed != true {
-                Button("Edit bill", systemImage: "pencil") { onEdit?(bill) }
-            }
-        }
-        .haptic(.success, trigger: fallbackPaidTrigger)
     }
 
     private var badge: some View {
@@ -313,6 +368,38 @@ struct BillTile: View {
         }
         .buttonStyle(PressableButtonStyle(emitsHaptic: false))
         .accessibilityLabel(Text("Mark \(bill.name) paid"))
+    }
+
+    private var paidButtonCompact: some View {
+        Button(action: markPaid) {
+            Text("Paid")
+                .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+                .foregroundStyle(Palette.violetText)
+                .lineLimit(1)
+                .padding(.horizontal, 16)
+                .frame(minHeight: Metrics.minTapTarget)
+                .background(Palette.lavender, in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(PressableButtonStyle(emitsHaptic: false))
+        .accessibilityLabel(Text("Mark \(bill.name) paid"))
+    }
+
+    private var paidStateCompact: some View {
+        Label {
+            Text("Paid")
+        } icon: {
+            Image.app("checkmark")
+                .scaleEffect(showsPaidConfirmation ? 1 : (reduceMotion ? 1 : 0.72))
+        }
+        .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
+        .foregroundStyle(Palette.ok)
+        .lineLimit(1)
+        .padding(.horizontal, 14)
+        .frame(minHeight: Metrics.minTapTarget)
+        .background(Palette.ok.opacity(0.12), in: .capsule)
+        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
+        .accessibilityLabel(Text(verbatim: "\(bill.name), \(AppLanguage.localized("Paid", locale: locale))"))
     }
 
     /// Where the button was: the same size, so nothing moves, and it says it worked.

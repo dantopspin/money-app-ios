@@ -31,6 +31,7 @@ struct OwnedThingEditorSheet: View {
                         draft.value = nil
                     }
             }
+            .koppiScrollSurface(.modalForm())
             .navigationTitle(draft.isNew ? "Something you own" : "Edit")
             .keyboardDoneButton { isNameFocused = false; isValueFocused = false }
             .toolbarTitleDisplayMode(.inline)

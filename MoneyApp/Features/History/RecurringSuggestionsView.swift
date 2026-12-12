@@ -20,6 +20,9 @@ struct RecurringSuggestionsView: View {
                             Text(candidate.repeats.title).font(.rowDetail)
                             Text(maskBalances ? "••••••" : candidate.amount.formatted(locale: locale))
                                 .font(.rowValue)
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
                                 .accessibilityLabel(maskBalances ? Text("Hidden") : Text(candidate.amount.formatted(locale: locale)))
                             Text(candidate.nextDue, format: .dateTime.day().month()).font(.rowDetail)
                         }
@@ -32,10 +35,9 @@ struct RecurringSuggestionsView: View {
             }
             TabBarPushedListClearance()
         }
-        .tabBarIndicatorClearance()
+        .koppiScrollSurface(.collectionList)
         .listStyle(.insetGrouped)
         .nativeInteractivePop()
-        .softTopEdge()
         .navigationTitle("Recurring suggestions")
         .sheet(item: $selection) { candidate in
             AddBillSheet(suggestion: candidate)

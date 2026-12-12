@@ -6,6 +6,7 @@ struct RecurringIncomesView: View {
     @Environment(MoneyStore.self) private var store
     @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var sheet: Sheet?
     @State private var confirmedTicks = 0
     @State private var errorShown = false
@@ -53,7 +54,7 @@ struct RecurringIncomesView: View {
 
             TabBarPushedListClearance()
         }
-        .tabBarIndicatorClearance()
+        .koppiScrollSurface(.collectionList)
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(Palette.ground)
@@ -86,8 +87,11 @@ struct RecurringIncomesView: View {
     private func incomeRow(_ income: RecurringIncome) -> some View {
         let cardName = store.card(id: income.cardID)?.name ?? ""
         let isDue = store.calendar.startOfDay(for: income.nextExpectedDate) <= store.startOfToday
+        let headerLayout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.rowTextSpacing))
+            : AnyLayout(HStackLayout(spacing: Metrics.rowSpacing))
         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
-            HStack(spacing: Metrics.rowSpacing) {
+            headerLayout {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(income.name)
                         .font(.rowTitle)
@@ -99,11 +103,14 @@ struct RecurringIncomesView: View {
                         .font(.caption)
                         .foregroundStyle(isDue ? Palette.violetText : Palette.iron)
                 }
-                Spacer(minLength: 8)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
                 Text(income.amount.formatted(locale: locale))
                     .font(.rowValue)
                     .foregroundStyle(Palette.ok)
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .layoutPriority(1)
             }
 
             HStack(spacing: 8) {

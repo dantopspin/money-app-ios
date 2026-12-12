@@ -37,15 +37,13 @@ struct PlanView: View {
                 .containerHorizontalMargins()
             }
             .scrollPosition($scrollPosition)
-            .tabBarScrollClearance()
+            .koppiScrollSurface(.dashboard)
             // Swipe actions on the bill rows outside a List (iOS 27+).
             .koppiSwipeActionsContainer()
             .background(Palette.ground)
             .nativeInteractivePop()
-            .scrollIndicators(.hidden)
             .navigationTitle("Plan")
             .toolbarTitleDisplayMode(.inlineLarge)
-            .softTopEdge()
             .navigationDestination(for: PlanDestination.self) { destination in
                 switch destination {
                 case .savingsGoals: SavingsGoalsView()
@@ -131,7 +129,7 @@ struct PlanView: View {
             .contentShape(.rect)
             .accessibilityElement(children: .combine)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressableAction)
         .accessibilityIdentifier("plan.hub.netWorth")
     }
 
@@ -211,7 +209,7 @@ struct PlanView: View {
             .contentShape(.rect)
             .accessibilityElement(children: .combine)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressableAction)
         .accessibilityIdentifier("plan.hub.tile.\(index)")
     }
 

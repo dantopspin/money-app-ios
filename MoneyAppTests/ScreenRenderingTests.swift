@@ -366,4 +366,30 @@ struct ScreenRenderingTests {
             #expect(ratio >= 4.5, "\(tint) in \(trait.name): \(ContrastTests.rounded(ratio))")
         }
     }
+
+    @Test("KoppiScrollSurface policy enforces coherent clearance, edge effects, and bounce contracts")
+    func scrollSurfacePolicyContract() {
+        #expect(KoppiScrollSurface.dashboard.appliesBottomSoftEdge)
+        #expect(KoppiScrollSurface.dashboard.appliesContentTabBarClearance)
+        #expect(KoppiScrollSurface.dashboard.appliesIndicatorTabBarClearance)
+        #expect(!KoppiScrollSurface.dashboard.usesContentSizedBounce)
+
+        // Collection lists behind AppTabBar rely on TabBarPushedListClearance for content
+        // across UIKit zoom/push transitions and reserve indicator clearance + soft bottom edge.
+        #expect(KoppiScrollSurface.collectionList.appliesBottomSoftEdge)
+        #expect(!KoppiScrollSurface.collectionList.appliesContentTabBarClearance)
+        #expect(KoppiScrollSurface.collectionList.appliesIndicatorTabBarClearance)
+        #expect(!KoppiScrollSurface.collectionList.usesContentSizedBounce)
+
+        // Detail lists (Settings) and modal forms do not reserve floating tab-bar clearance.
+        #expect(!KoppiScrollSurface.detailList.appliesBottomSoftEdge)
+        #expect(!KoppiScrollSurface.detailList.appliesContentTabBarClearance)
+        #expect(!KoppiScrollSurface.detailList.appliesIndicatorTabBarClearance)
+
+        #expect(!KoppiScrollSurface.modalForm().appliesBottomSoftEdge)
+        #expect(!KoppiScrollSurface.modalForm().appliesContentTabBarClearance)
+        #expect(!KoppiScrollSurface.modalForm().appliesIndicatorTabBarClearance)
+        #expect(!KoppiScrollSurface.modalForm(bounceBasedOnSize: false).usesContentSizedBounce)
+        #expect(KoppiScrollSurface.modalForm(bounceBasedOnSize: true).usesContentSizedBounce)
+    }
 }

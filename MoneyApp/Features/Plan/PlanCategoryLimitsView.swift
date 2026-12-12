@@ -40,9 +40,8 @@ struct PlanCategoryLimitsView: View {
                 }
                 TabBarPushedListClearance()
             }
-            .tabBarIndicatorClearance()
+            .koppiScrollSurface(.collectionList)
             .listStyle(.insetGrouped)
-            .softTopEdge()
             .nativeInteractivePop()
             .navigationTitle("Category limits")
             .sheet(item: $category) { item in

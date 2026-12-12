@@ -18,6 +18,9 @@ struct TripBudgetsView: View {
                             Text(group.name).font(.rowTitle)
                             Text(masked ? "••••••" : Money(minorUnits: summary.spent, currencyCode: currency).formatted(locale: locale))
                                 .font(.rowValue)
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
                                 .accessibilityLabel(masked ? Text("Hidden") : Text(Money(minorUnits: summary.spent, currencyCode: currency).formatted(locale: locale)))
                             if let limit = group.limit, !masked, summary.unvalued == 0 {
                                 let left = limit.minorUnits.subtractingClamped(summary.spent)
@@ -50,9 +53,8 @@ struct TripBudgetsView: View {
             }
             TabBarPushedListClearance()
         }
-        .tabBarIndicatorClearance()
+        .koppiScrollSurface(.collectionList)
         .listStyle(.insetGrouped)
-        .softTopEdge()
         .nativeInteractivePop()
         .navigationTitle("Tags & trip budgets")
         .sheet(item: $draft) { group in TripBudgetEditor(group: group) }

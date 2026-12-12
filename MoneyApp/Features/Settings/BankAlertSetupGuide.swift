@@ -30,6 +30,7 @@ struct BankAlertSetupGuide: View {
             }
         }
         .font(.rowDetail)
+        .koppiScrollSurface(.detailList)
         .navigationTitle("Bank alerts")
         .nativeInteractivePop()
     }

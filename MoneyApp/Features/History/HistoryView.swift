@@ -115,8 +115,7 @@ struct HistoryView: View {
                         TabBarPushedListClearance()
                     }
                 }
-                .tabBarIndicatorClearance()
-                .softBottomEdge()
+                .koppiScrollSurface(.collectionList, reservesTabBarClearance: !isSelecting)
                 .readableContentWidth(820)
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
@@ -422,7 +421,7 @@ struct HistoryView: View {
     private func jump(to day: Date, in sections: [DaySection], proxy: ScrollViewProxy) {
         jumpedDay = day
         guard let target = sections.first(where: { $0.day <= day }) ?? sections.last else { return }
-        withAnimation(.appSmooth) {
+        withAnimation(reduceMotion ? nil : .appSmooth) {
             proxy.scrollTo(target.day, anchor: .top)
         }
     }

@@ -39,9 +39,8 @@ struct SpendingCalendarView: View {
             }
             TabBarPushedListClearance()
         }
-        .tabBarIndicatorClearance()
+        .koppiScrollSurface(.collectionList)
         .listStyle(.insetGrouped)
-        .softTopEdge()
         .nativeInteractivePop()
         .navigationTitle("Spending calendar")
     }

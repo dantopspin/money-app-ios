@@ -189,7 +189,9 @@ struct TodayView: View {
                             .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
                     }
 
-                    TodayPaymentsSection(payments: store.todaysPayments(for: .all), isMasked: maskBalances)
+                    TodayPaymentsSection(payments: store.todaysPayments(for: .all), isMasked: maskBalances) { payment in
+                        sheet = .editPayment(payment)
+                    }
 
                     if !billsTipDismissed && store.bills.isEmpty {
                         TipCard { billsTipDismissed = true }
@@ -200,9 +202,7 @@ struct TodayView: View {
                 .padding(.bottom, Metrics.sectionSpacing)
             }
             .scrollPosition($scrollPosition)
-            .tabBarScrollClearance()
-            .softTopEdge()
-            .softBottomEdge()
+            .koppiScrollSurface(.dashboard)
             // Pull past the top and the stack fans out, as in Wallet. Only the overscroll
             // is stored, in an object the stack alone reads, so Today's body doesn't rerun.
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
@@ -256,6 +256,8 @@ struct TodayView: View {
                         AddPaymentSheet(template: template)
                     case .editBill(let bill):
                         AddBillSheet(editing: bill, nextDue: store.nextEditableDue(for: bill))
+                    case .editPayment(let payment):
+                        AddPaymentSheet(editing: payment)
                     }
                 }
             }
@@ -476,12 +478,15 @@ enum TodaySheet: Identifiable {
     case quickLog(Payment)
     /// Editing a bill from Due before payday.
     case editBill(Bill)
+    /// Editing a payment from Today's payments.
+    case editPayment(Payment)
 
     var id: String {
         switch self {
         case .card(let target): "card.\(target.id)"
         case .quickLog(let template): "quickLog.\(template.id)"
         case .editBill(let bill): "bill.\(bill.id)"
+        case .editPayment(let payment): "payment.\(payment.id)"
         }
     }
 }

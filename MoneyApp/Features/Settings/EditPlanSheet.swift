@@ -110,6 +110,7 @@ struct EditPlanSheet: View {
                 case .writeFailed, .saved: Text("Could not write to storage. Your previous plan was kept.")
                 }
             }
+            .koppiScrollSurface(.modalForm())
             .navigationTitle("Your plan")
             .toolbarTitleDisplayMode(.inline)
             .keyboardDoneButton { isReserveFocused = false }

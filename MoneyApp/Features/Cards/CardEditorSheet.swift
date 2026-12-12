@@ -50,6 +50,7 @@ struct CardEditorSheet: View {
     @ScaledMetric(relativeTo: .body) private var previewHeight: CGFloat = 196
     @ScaledMetric(relativeTo: .body) private var previewPeek: CGFloat = 56
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isBalanceFocused: Bool
     @FocusState private var isLastFourFocused: Bool
 
@@ -152,8 +153,13 @@ struct CardEditorSheet: View {
                     }
                 }
             }
+            .koppiScrollSurface(.modalForm())
             .onChange(of: isBalanceFocused) { _, focused in
-                if focused { proxy.scrollTo("openingBalance", anchor: .center) }
+                if focused {
+                    withAnimation(reduceMotion ? nil : .appSnappy) {
+                        proxy.scrollTo("openingBalance", anchor: .center)
+                    }
+                }
             }
             }
             .navigationTitle(model.isEditing ? "Edit card" : "New card")

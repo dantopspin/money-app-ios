@@ -98,10 +98,9 @@ struct NetWorthView: View {
 
             TabBarPushedListClearance()
         }
-        .tabBarIndicatorClearance()
+        .koppiScrollSurface(.collectionList)
         .modifier(OwnedThingsReorderModifier(store: store))
         .listStyle(.insetGrouped)
-        .softTopEdge()
         .navigationTitle("Your total")
         .toolbarTitleDisplayMode(.inlineLarge)
         .sheet(item: $editing) { target in
