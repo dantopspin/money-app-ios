@@ -92,4 +92,44 @@ struct AuditRegressionTests {
         let rows = try CSVImporter.parse("Date,\(heading),Description\n2026-12-01,-15.00,Coffee", fractionDigits: 2).rows
         #expect(rows.map(\.minorUnits) == [1_500])
     }
+
+    /// Keys a ledger of each age didn't have yet.
+    private static let laterKeys: [Int: [String]] = [
+        0: ["version", "widgetLedgerID", "customCategories", "favoritePayments", "recurringIncomes", "merchantRules",
+            "tripBudgets", "debts", "things", "archivedCycles", "unseenCycleSummary", "defaultCardID", "savingsGoals", "checkItems"],
+        7: ["widgetLedgerID", "favoritePayments", "recurringIncomes", "merchantRules", "tripBudgets"],
+        14: ["widgetLedgerID"],
+    ]
+
+    @Test("A ledger from an older version opens, saves and reopens with the same money", arguments: [0, 7, 14])
+    func migration(version: Int) throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "audit-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var old = ledger()
+        old.payments = [
+            Payment(amount: usd(1_250), category: .groceries, cardID: old.cards[0].id, note: "Shop", date: now),
+            Payment(kind: .moneyIn, amount: usd(5_000), category: .income, cardID: old.cards[0].id, note: "Refund", date: now),
+        ]
+        var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(old)) as? [String: Any])
+        json["version"] = version
+        for key in try #require(Self.laterKeys[version]) { json[key] = nil }
+        try JSONSerialization.data(withJSONObject: json).write(to: folder.appending(path: "money.json"))
+
+        for launch in 1...2 {
+            guard case .loaded(let saved) = MoneySnapshot.load(from: folder) else {
+                Issue.record("Launch \(launch) didn't load a version \(version) ledger")
+                return
+            }
+            let store = MoneyStore(snapshot: saved, now: now, calendar: Self.calendar,
+                                   writer: SnapshotWriter(save: { try $0.save(in: folder) }, remove: {}))
+            #expect(store.payments == old.payments)
+            #expect(store.balance(of: store.cards[0]) == usd(103_750))
+            #expect(store.plan.limit == (launch == 1 ? usd(100_000) : usd(105_000)))
+            try store.commitDurably()
+            #expect(store.plan.limit == usd(105_000))
+        }
+        guard case .loaded(let final) = MoneySnapshot.load(from: folder) else { return }
+        #expect(final.version == MoneySnapshot.currentVersion)
+    }
 }
