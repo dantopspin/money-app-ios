@@ -15,6 +15,10 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
+        // Cover the switcher snapshot even when the user has no lock configured.
+        if let windowScene = scene as? UIWindowScene {
+            LockLifecycle.shared.cover(windowScene, backgrounding: true)
+        }
         LockLifecycle.shared.background()
     }
 
@@ -56,11 +60,11 @@ final class LockLifecycle {
         }
     }
 
-    func cover(_ scene: UIWindowScene) {
+    func cover(_ scene: UIWindowScene, backgrounding: Bool = false) {
         let shouldCover = AppLock.shared.isEnabled
             || AppLock.shared.isBusy
             || UserDefaults.standard.bool(forKey: "today.maskBalances")
-        guard shouldCover else { return }
+        guard backgrounding || shouldCover else { return }
         epoch &+= 1
         layoutEpoch = nil
         stopWaiting()
@@ -80,6 +84,13 @@ final class LockLifecycle {
 
     func activate() {
         AppLock.shared.foreground()
+        // A full-screen presentation may have detached the root probe. A plain
+        // switcher cover can leave on activation. Authentication still waits for layout.
+        if !AppLock.shared.isEnabled, !AppLock.shared.isBusy,
+           !UserDefaults.standard.bool(forKey: "today.maskBalances") {
+            covers.forEach { $0.removeFromSuperview() }
+            covers.removeAll()
+        }
         // Require a fresh layout after activation, never reuse a previous frame.
         marker?.setNeedsLayout()
     }

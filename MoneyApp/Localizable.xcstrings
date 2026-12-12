@@ -1,6 +1,328 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "A balance, history, savings goal or scheduled income locks this currency.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A balance, history, savings goal or scheduled income locks this currency."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Валюту нельзя изменить, если есть остаток, операции, цель накоплений или регулярный доход."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қалдық, операциялар, жинақ мақсаты немесе жоспарлы кіріс болса, валютаны өзгерту мүмкін емес."
+          }
+        }
+      }
+    },
+    "Changing the account type may pause the linked savings goal.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changing the account type may pause the linked savings goal."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "При смене типа счёта накопление на связанную цель может приостановиться."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Шот түрін өзгертсеңіз, байланысты мақсатқа ақша жинау уақытша тоқтауы мүмкін."
+          }
+        }
+      }
+    },
+    "This deletes the card, its payments, linked savings goals and scheduled income. Other cards keep their balances. This cannot be undone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This deletes the card, its payments, linked savings goals and scheduled income. Other cards keep their balances. This cannot be undone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта, её платежи, связанные цели накоплений и регулярные доходы будут удалены. Остатки на других картах не изменятся. Отменить это действие нельзя."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Карта, оның төлемдері, байланысты жинақ мақсаттары мен жоспарлы кірістері жойылады. Басқа карталардың қалдығы өзгермейді. Бұл әрекетті қайтару мүмкін емес."
+          }
+        }
+      }
+    },
+    "Couldn’t update card": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t update card"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось обновить карту"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Картаны жаңарту мүмкін болмады"
+          }
+        }
+      }
+    },
+    "Does this balance look right?": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Does this balance look right?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё сходится?"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қалдық дұрыс па?"
+          }
+        }
+      }
+    },
+    "Looks right": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looks right"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Всё верно"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дұрыс"
+          }
+        }
+      }
+    },
+    "Actual balance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actual balance"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Фактический остаток"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нақты қалдық"
+          }
+        }
+      }
+    },
+    "Balance changed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance changed"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Остаток изменился"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қалдық өзгерді"
+          }
+        }
+      }
+    },
+    "Review the updated balance and enter the actual amount again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review the updated balance and enter the actual amount again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте новый остаток и ещё раз введите фактическую сумму."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жаңарған қалдықты тексеріп, нақты соманы қайта енгізіңіз."
+          }
+        }
+      }
+    },
+    "Scan a receipt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan a receipt"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сканируйте чек"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чекті сканерлеңіз"
+          }
+        }
+      }
+    },
+    "Log Apple Pay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log Apple Pay"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Учёт Apple Pay"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Pay есебі"
+          }
+        }
+      }
+    },
+    "Add more cards": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add more cards"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Больше карт"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Көбірек карта"
+          }
+        }
+      }
+    },
+    "Take a photo, review the amount, then save.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take a photo, review the amount, then save."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сфотографируйте чек, проверьте сумму и сохраните платёж."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чекті суретке түсіріп, соманы тексеріңіз де, төлемді сақтаңыз."
+          }
+        }
+      }
+    },
+    "Send purchases to Check with a Shortcuts automation.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send purchases to Check with a Shortcuts automation."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройте автоматизацию в «Командах», чтобы отправлять покупки на проверку."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сатып алуларды тексеруге жіберу үшін «Пәрмендер» қолданбасында автоматтандыруды баптаңыз."
+          }
+        }
+      }
+    },
     "Motion Lab": {
       "extractionState": "manual",
       "localizations": {

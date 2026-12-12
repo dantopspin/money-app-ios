@@ -85,6 +85,113 @@ struct AuditRegressionTests {
         #expect(BankSuggestion.suggestions(for: "RU", locale: locale).first?.name == "Сбер")
     }
 
+    @Test("A stale balance check cannot offset an intervening payment")
+    func staleBalance() {
+        let store = MoneyStore(snapshot: ledger(), now: now, calendar: Self.calendar)
+        let id = store.cards[0].id
+        let row = ImportedRow(date: now, minorUnits: 250, isMoneyIn: false, note: "Lunch", category: .other)
+        #expect(store.importPayments([row], into: id, preserveBalance: false) == 1)
+        #expect(!store.reconcileAccount(cardID: id, actualBalance: usd(100_000), expectedRecorded: usd(100_000)))
+        #expect(store.balance(of: store.cards[0]) == usd(99_750))
+        #expect(store.cards[0].balanceAdjustments?.isEmpty != false)
+        #expect(store.reconcileAccount(cardID: id, actualBalance: usd(-50), expectedRecorded: usd(99_750)))
+        #expect(store.reconcileAccount(cardID: id, actualBalance: usd(-50), expectedRecorded: usd(-50)))
+        #expect(store.cards[0].balanceAdjustments?.count == 1)
+        #expect(store.balance(of: store.cards[0]) == usd(-50))
+        #expect(store.payments.count == 1)
+    }
+
+    @Test("Balance reminders require recent activity and respect checks and corrections")
+    func checkCadence() {
+        var snapshot = ledger()
+        let id = snapshot.cards[0].id
+        for _ in 0..<5 {
+            snapshot.payments.append(Payment(amount: usd(100), category: .other, cardID: id, date: now))
+        }
+        let store = MoneyStore(snapshot: snapshot, now: now, calendar: Self.calendar)
+        #expect(store.balanceCheckCandidate(after: nil)?.id == id)
+        #expect(store.balanceCheckCandidate(after: now) == nil)
+        #expect(store.balanceCheckCandidate(after: Self.calendar.date(byAdding: .day, value: -7, to: now))?.id == id)
+        #expect(store.reconcileAccount(cardID: id, actualBalance: usd(99_400)))
+        #expect(store.balanceCheckCandidate(after: nil) == nil)
+        snapshot.payments.removeLast()
+        let quiet = MoneyStore(snapshot: snapshot, now: now, calendar: Self.calendar)
+        #expect(quiet.balanceCheckCandidate(after: nil) == nil)
+    }
+
+    @Test("Only unlinked empty accounts can switch currencies")
+    func fundedCurrency() {
+        let store = MoneyStore(snapshot: ledger(), now: now, calendar: Self.calendar)
+        var card = store.cards[0]
+        card.currencyCode = "JPY"
+        #expect(!store.upsertCard(card))
+        #expect(store.cards[0].currencyCode == "USD")
+        let empty = Card(name: "Empty", currencyCode: "USD", tint: .mint, openingBalance: 0)
+        #expect(store.upsertCard(empty))
+        #expect(store.canChangeCurrency(of: empty))
+        let income = RecurringIncome(name: "Pay", amount: usd(200), cardID: empty.id, nextExpectedDate: now)
+        #expect(store.saveRecurringIncome(income))
+        #expect(!store.canChangeCurrency(of: empty))
+    }
+
+    @Test("An old editor cannot rewind a received salary after leap February")
+    func recurringEdit() throws {
+        let cal = Self.calendar
+        let jan = try #require(cal.date(from: DateComponents(year: 2024, month: 1, day: 31)))
+        let store = MoneyStore(snapshot: ledger(), now: now, calendar: cal)
+        let item = RecurringIncome(name: "Pay", amount: usd(200), cardID: store.cards[0].id, nextExpectedDate: jan)
+        #expect(store.saveRecurringIncome(item))
+        #expect(store.confirmRecurringIncome(id: item.id, expectedDate: jan))
+        #expect(!store.saveRecurringIncome(item))
+        let feb = try #require(store.activeRecurringIncomes.first?.nextExpectedDate)
+        #expect(cal.component(.day, from: feb) == 29)
+        #expect(store.confirmRecurringIncome(id: item.id, expectedDate: feb))
+        let march = try #require(store.activeRecurringIncomes.first?.nextExpectedDate)
+        #expect(cal.component(.day, from: march) == 31)
+        #expect(store.payments.count == 2)
+    }
+
+    @Test("Overlapping statements retain repeat purchases and partial refunds once")
+    func overlappingStatements() {
+        let store = MoneyStore(snapshot: ledger(), now: now, calendar: Self.calendar)
+        let id = store.cards[0].id
+        let coffee = ImportedRow(date: now, minorUnits: 500, isMoneyIn: false, note: "Coffee", category: .other)
+        let copy = ImportedRow(date: now, minorUnits: 500, isMoneyIn: false, note: " COFFEE ", category: .other)
+        let refund = ImportedRow(date: now, minorUnits: 100, isMoneyIn: true, note: "Coffee", category: .refund)
+        #expect(store.importPayments([coffee], into: id) == 1)
+        #expect(store.importPayments([copy, coffee, refund], into: id) == 2)
+        #expect(store.importPayments([copy, coffee, refund], into: id) == 0)
+        #expect(store.balance(of: store.cards[0]) == usd(99_100))
+        #expect(store.payments.filter { $0.category == .refund }.count == 1)
+    }
+
+    @Test("Rejected card updates restore the ledger and plan")
+    func failedCardUpdate() {
+        let snapshot = ledger()
+        let writer = SnapshotWriter(save: { _ in throw CocoaError(.fileWriteNoPermission) }, remove: {})
+        let store = MoneyStore(snapshot: snapshot, now: now, calendar: Self.calendar, writer: writer)
+        var card = store.cards[0]
+        card.isSpendable = false
+        let originalPlan = store.plan
+        #expect(!store.upsertCard(card))
+        #expect(store.cards == snapshot.cards)
+        #expect(store.plan == originalPlan)
+    }
+
+    @Test("Privacy clears remembered balances in every currency without changing other settings")
+    func clearAmounts() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(100, forKey: "today.lastSeenAmount.USD")
+        defaults.set(-20, forKey: "today.lastSeenAmount.KZT")
+        defaults.set(true, forKey: "today.maskBalances")
+        MoneyStore.clearRememberedAmounts(in: defaults)
+        #expect(defaults.object(forKey: "today.lastSeenAmount.USD") == nil)
+        #expect(defaults.object(forKey: "today.lastSeenAmount.KZT") == nil)
+        #expect(defaults.bool(forKey: "today.maskBalances"))
+    }
+
     @Test("At midnight a payment dated for the new day reaches balances, flows and categories")
     func midnightRefreshesCachedTotals() throws {
         let store = MoneyStore(snapshot: ledger(), now: now, calendar: Self.calendar)

@@ -94,26 +94,46 @@ extension MoneyStore {
         }
         try Task.checkCancellation()
         guard !isWriteBlocked else { throw CocoaError(.fileWriteUnknown) }
-        upsertCard(card)
-        guard cards.contains(where: { $0.id == card.id }) else { throw CocoaError(.validationMissingMandatoryProperty) }
+        guard upsertCard(card) else { throw CocoaError(.validationMissingMandatoryProperty) }
+    }
+
+    func canChangeCurrency(of card: Card) -> Bool {
+        card.openingBalance == 0 && (card.balanceAdjustments ?? []).isEmpty
+            && !hasLinkedSavingsGoal(cardID: card.id)
+            && !recurringIncomes.contains { $0.cardID == card.id }
+            && !payments.contains { $0.touchesCard(card.id) }
     }
 
     /// Internal ledger primitive for trusted setup, recovery and fixtures.
     /// User-created cards must go through saveCardWithEntitlement.
-    func upsertCard(_ card: Card) {
-        guard !isWriteBlocked else { return }
+    @discardableResult
+    func upsertCard(_ card: Card) -> Bool {
+        guard !isWriteBlocked else { return false }
+        let priorCards = cards
+        let priorPlan = plan
+        let priorBills = bills
         if let index = cards.firstIndex(where: { $0.id == card.id }) {
-            guard cards[index].currencyCode == card.currencyCode || !payments.contains(where: { $0.touchesCard(card.id) }) else { post(.paymentNeedsMatchingCard); return }
+            let existing = cards[index]
+            guard existing.currencyCode == card.currencyCode || canChangeCurrency(of: existing) else { return false }
             var updated = card
-            updated.balanceAdjustments = cards[index].balanceAdjustments
-            if !(updated.balanceAdjustments ?? []).isEmpty, updated.currencyCode != cards[index].currencyCode { return }
+            updated.balanceAdjustments = existing.balanceAdjustments
+            updated.isArchived = existing.isArchived
             cards[index] = updated
         } else {
             cards.append(card)
         }
         refreshOpeningCash()
         clampSetAsideToAvailable()
-        persist()
+        if writer == nil { persist(); return true }
+        do {
+            try commitDurably()
+            return true
+        } catch {
+            cards = priorCards
+            plan = priorPlan
+            bills = priorBills
+            return false
+        }
     }
 
     func canDeleteCard(id: Card.ID) -> Bool {
@@ -221,12 +241,14 @@ extension MoneyStore {
 
     /// Dated account reconciliation against an actual bank balance, outside income/expense totals.
     @discardableResult
-    func reconcileAccount(cardID: Card.ID, actualBalance target: Money, note: String? = nil) -> Bool {
+    func reconcileAccount(cardID: Card.ID, actualBalance target: Money, note: String? = nil, expectedRecorded: Money? = nil) -> Bool {
         refreshTransactionClock()
         guard !isWriteBlocked, !sharing.isActive, let index = cards.firstIndex(where: { $0.id == cardID }),
               cards[index].isActive,
               cards[index].currencyCode == target.currencyCode else { return false }
         let current = balance(of: cards[index])
+        // A widget or a day rollover can change the ledger while the sheet is open.
+        if let expectedRecorded, current != expectedRecorded { return false }
         let (delta, overflow) = target.minorUnits.subtractingReportingOverflow(current.minorUnits)
         guard !overflow else { return false }
         guard delta != 0 else { return true }
@@ -248,7 +270,10 @@ extension MoneyStore {
         let priorBills = bills
         var corrections = cards[index].balanceAdjustments ?? []
         corrections.append(adjustment)
-        cards[index].balanceAdjustments = corrections
+        var updated = cards[index]
+        updated.balanceAdjustments = corrections
+        guard balance(of: updated) == target else { return false }
+        cards[index] = updated
         if plan.cycleOpeningCash == nil, cards[index].isSpendable, let valuation {
             plan.limit = Money(minorUnits: max(0, plan.limit.minorUnits.addingClamped(valuation.minorUnits)), currencyCode: currencyCode)
         }
