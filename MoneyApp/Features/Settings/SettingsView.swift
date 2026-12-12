@@ -134,21 +134,18 @@ struct SettingsView: View {
             }
 
             Section {
-                let layout = dynamicTypeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                    : AnyLayout(HStackLayout())
-                layout {
-                    Label { Text("Appearance") } icon: { Image.app("circle.lefthalf.filled") }
-                    if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
-                    Picker("Appearance", selection: $appearance) {
-                        ForEach(Appearance.allCases) { option in
-                            Text(option.title).tag(option)
+                if dynamicTypeSize.isAccessibilitySize {
+                    stackedAppearanceRow
+                } else {
+                    // Longer languages don't fit beside the picker on every iPhone.
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            appearanceLabel.fixedSize()
+                            Spacer(minLength: 8)
+                            appearancePicker.fixedSize(horizontal: true, vertical: false)
                         }
+                        stackedAppearanceRow
                     }
-                    .pickerStyle(.segmented)
-                    .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
-                    .labelsHidden()
-                    .accessibilityLabel(Text("Appearance"))
                 }
                 Toggle(isOn: $hapticsEnabled) {
                     Label { Text("Haptics") } icon: { Image.app("waveform.path") }
@@ -417,6 +414,28 @@ struct SettingsView: View {
         let version = info?["CFBundleShortVersionString"] as? String ?? ""
         let build = info?["CFBundleVersion"] as? String ?? ""
         return "Koppi \(version) (\(build))"
+    }
+
+    private var stackedAppearanceRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            appearanceLabel
+            appearancePicker
+        }
+    }
+
+    private var appearanceLabel: some View {
+        Label { Text("Appearance") } icon: { Image.app("circle.lefthalf.filled") }
+    }
+
+    private var appearancePicker: some View {
+        Picker("Appearance", selection: $appearance) {
+            ForEach(Appearance.allCases) { option in
+                Text(option.title).tag(option)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityLabel(Text("Appearance"))
     }
 
     private func restartOnboarding() {

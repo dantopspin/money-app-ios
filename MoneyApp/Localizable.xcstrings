@@ -8081,13 +8081,13 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Внешний вид"
+            "value": "Тема"
           }
         },
         "kk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сыртқы көрініс"
+            "value": "Көрініс"
           }
         }
       }
