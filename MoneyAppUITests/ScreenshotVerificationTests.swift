@@ -109,7 +109,9 @@ final class ScreenshotVerificationTests: XCTestCase {
                     let captureApp = launch("settings", appearance: appearance)
                     let captureRow = captureApp.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Apple Pay capture")).firstMatch
                     for _ in 0..<8 {
-                        if captureRow.isHittable { break }
+                        // A sliver at the bottom edge counts as hittable, but a tap there
+                        // lands on the home indicator. Bring the whole row up first.
+                        if captureRow.isHittable, captureRow.frame.maxY < captureApp.frame.maxY - 60 { break }
                         captureApp.swipeUp()
                     }
                     guard waitFor(captureRow, "Apple Pay locked entry is missing") else { return }
