@@ -34,8 +34,8 @@ The app's state machines, so you can find them:
 - Today's stack (`TodayCardStack` with a `hero`): the Today card in front, every card a strip behind it. "To spend" is in the pile only with 2+ cards you live on (`MoneyStore.todayStackSummaries`). The header shows only while a card is raised.
 - `DeviceTilt`: on only while Today is what's on screen (`TodayView.tiltShouldRun`); `\.deviceTilt` is nil elsewhere, so cards stay still there.
 - `MainTabView.isAddMenuOpen`: the + menu. The + tab never becomes `selectedTab`; picking it toggles the menu. Any sheet opening closes it.
-- `AppRouter.opens`: 1 at launch, +1 per return from the background. Today's number rolls once per open (`rolledForOpen`), from the last figure seen.
-- `OnboardingModel.step: OnboardingStep`: welcome → card → payday → bills → reveal → first payment → reminders → trial. `next()`/`back()` ignore a second tap within 350 ms. The plan is saved (`commit`) when leaving reveal.
+- `AppRouter.opens`: 1 at launch, +1 per return from the background. Today's number rolls once per open (`rolledForOpen`), from the last figure seen, and not after less than 10 seconds away (`shouldRollOnOpen`).
+- `OnboardingModel.step: OnboardingStep`: welcome → card → payday → bills → reveal, where setup ends. First payment, reminders and trial stay for demos and screenshots. `next()`/`back()` ignore a second tap within 350 ms. The plan is saved (`commit`) by `finishReveal`, which stays on reveal if saving fails. Until then, going to the background keeps a draft in `setup-draft.json`.
 - `TourModel`: idle → playing (`begin` freezes a playlist) → idle (`end`). Present the tour only when `begin` returns true. While it plays, `AppRouter.isTouring` dims the tab bar and takes it out of hit testing and VoiceOver.
 - `AppRouter.isArrivingFromOnboarding`: set when onboarding finishes; Today's card stack plays its arrival once and clears it.
 - Onboarding heroes: `OnboardingHero` ids in `\.heroNamespace` (nil with Reduce Motion). Exactly one view per id per step, or the flight is undefined.
