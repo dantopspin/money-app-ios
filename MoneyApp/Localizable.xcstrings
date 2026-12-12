@@ -1976,9 +1976,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Соңғы %lld күн"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Соңғы %lld күн"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Соңғы %lld күн"
+                }
+              }
+            }
           }
         }
       }
@@ -6669,9 +6681,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Күніне %@ · жалақыға дейін %lld күн"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Күніне %@ · жалақыға дейін %lld күн"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Күніне %@ · жалақыға дейін %lld күн"
+                }
+              }
+            }
           }
         }
       }
@@ -6859,9 +6883,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · Жалақыға дейін %2$lld күн"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ · Жалақыға дейін %2$lld күн"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@ · Жалақыға дейін %2$lld күн"
+                }
+              }
+            }
           }
         }
       }
@@ -7049,9 +7085,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Жалақыға дейін %lld күн"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Жалақыға дейін %lld күн"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Жалақыға дейін %lld күн"
+                }
+              }
+            }
           }
         }
       }
@@ -15310,9 +15358,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Жалақыға дейін %lld күн"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Жалақыға дейін %lld күн"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Жалақыға дейін %lld күн"
+                }
+              }
+            }
           }
         }
       }
@@ -19992,9 +20052,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Басқа валютадағы %lld шот расталған бағамды күтуде."
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Басқа валютадағы %lld шот расталған бағамды күтуде."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Басқа валютадағы %lld шот расталған бағамды күтуде."
+                }
+              }
+            }
           }
         }
       }
@@ -20038,9 +20110,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Басқа валютадағы %lld төлем расталған бағамды күтуде."
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Басқа валютадағы %lld төлем расталған бағамды күтуде."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Басқа валютадағы %lld төлем расталған бағамды күтуде."
+                }
+              }
+            }
           }
         }
       }
@@ -20793,9 +20877,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Көшірме қалпына келтірілді (%lld төлем)."
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Көшірме қалпына келтірілді (%lld төлем)."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Көшірме қалпына келтірілді (%lld төлем)."
+                }
+              }
+            }
           }
         }
       }
@@ -21367,9 +21463,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Осы кезеңде орташа %@/күн. Осы қарқынмен бюджет жалақыдан шамамен %lld күн бұрын таусылуы мүмкін."
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Осы кезеңде орташа %@/күн. Осы қарқынмен бюджет жалақыдан шамамен %lld күн бұрын таусылуы мүмкін."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Осы кезеңде орташа %@/күн. Осы қарқынмен бюджет жалақыдан шамамен %lld күн бұрын таусылуы мүмкін."
+                }
+              }
+            }
           }
         }
       }
@@ -23284,9 +23392,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Шығыны бар %lld күн бойынша"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Шығыны бар %lld күн бойынша"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Шығыны бар %lld күн бойынша"
+                }
+              }
+            }
           }
         }
       }
@@ -23330,9 +23450,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld төлемді жою керек пе?"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld төлемді жою керек пе?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld төлемді жою керек пе?"
+                }
+              }
+            }
           }
         }
       }
@@ -23376,9 +23508,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld таңдалды"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld таңдалды"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld таңдалды"
+                }
+              }
+            }
           }
         }
       }
@@ -23422,9 +23566,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld төлем қосылды"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld төлем қосылды"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld төлем қосылды"
+                }
+              }
+            }
           }
         }
       }
@@ -23468,9 +23624,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld төлем қосу"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld төлем қосу"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld төлем қосу"
+                }
+              }
+            }
           }
         }
       }
@@ -23514,9 +23682,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Басқа валютадағы %lld элемент әлі есептелмеді"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Басқа валютадағы %lld элемент әлі есептелмеді"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Басқа валютадағы %lld элемент әлі есептелмеді"
+                }
+              }
+            }
           }
         }
       }
@@ -23560,9 +23740,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "· бүгіннен %lld күн кейін"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "· бүгіннен %lld күн кейін"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "· бүгіннен %lld күн кейін"
+                }
+              }
+            }
           }
         }
       }
@@ -23606,9 +23798,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · %lld күннен кейін"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ · %lld күннен кейін"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ · %lld күннен кейін"
+                }
+              }
+            }
           }
         }
       }
@@ -23652,9 +23856,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld шот"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld шот"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld шот"
+                }
+              }
+            }
           }
         }
       }
@@ -23698,9 +23914,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld күн"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld күн"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld күн"
+                }
+              }
+            }
           }
         }
       }
@@ -23744,9 +23972,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld апта"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld апта"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld апта"
+                }
+              }
+            }
           }
         }
       }
@@ -23790,9 +24030,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld ай"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ай"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ай"
+                }
+              }
+            }
           }
         }
       }
@@ -23836,9 +24088,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld жыл"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld жыл"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld жыл"
+                }
+              }
+            }
           }
         }
       }
@@ -23882,9 +24146,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld карта бағам жаңаруын күтуде"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld карта бағам жаңаруын күтуде"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld карта бағам жаңаруын күтуде"
+                }
+              }
+            }
           }
         }
       }
@@ -23928,9 +24204,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld картадағы қарыз шегерілмейді"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картадағы қарыз шегерілмейді"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld картадағы қарыз шегерілмейді"
+                }
+              }
+            }
           }
         }
       }
@@ -23974,9 +24262,21 @@
           }
         },
         "kk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld карта бақыланады, бірақ лимитке кірмейді"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld карта бақыланады, бірақ лимитке кірмейді"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld карта бақыланады, бірақ лимитке кірмейді"
+                }
+              }
+            }
           }
         }
       }
@@ -30967,13 +31267,13 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "При расчёте дневного бюджета учитываются платежи, которые вы добавите."
+            "value": "Счета, которые вы добавите, уже учтены."
           }
         },
         "kk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Күндік бюджетті есептегенде сіз енгізген төлемдер ескеріледі."
+            "value": "Сіз қосқан шоттар ескеріледі."
           }
         }
       }
@@ -31473,13 +31773,13 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пример · Сегодня"
+            "value": "Пример"
           }
         },
         "kk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Мысал · Бүгін"
+            "value": "Мысал"
           }
         }
       }

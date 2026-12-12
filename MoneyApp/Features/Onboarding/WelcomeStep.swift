@@ -37,7 +37,7 @@ struct WelcomeStep: View {
                     Text("Know what you can spend today.")
                         .font(.displayTitle)
                         .tracking(-0.5)
-                        .readingLineHeight(1.05)
+                        .readingLineHeight(1.2)
                         .foregroundStyle(Palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
