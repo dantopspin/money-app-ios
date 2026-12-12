@@ -37,11 +37,11 @@ struct WelcomeStep: View {
                     Text("Know what you can spend today.")
                         .font(.displayTitle)
                         .tracking(-0.5)
-                        .readingLineHeight(1.05)
+                        .readingLineHeight(1.2)
                         .foregroundStyle(Palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
-                    Text("One safe number every morning. Bills are set aside before they're due.")
+                    Text("Your daily estimate accounts for the bills you enter.")
                         .font(.rowTitle)
                         .readingLineHeight(Metrics.readingLineHeight)
                         .foregroundStyle(Palette.iron)
@@ -126,7 +126,7 @@ struct WelcomeStep: View {
         let shown = isCounted ? exampleMinorUnits : 0
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Text("Today")
+                Text("Example · Today")
                     .font(.rowValue)
                 Spacer(minLength: 8)
                 Text("\(Self.exampleDays) days to payday")

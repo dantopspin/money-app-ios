@@ -16,7 +16,7 @@ struct BillsStep: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 StepHeader(
-                    title: "Bills before payday",
+                    title: "Bills this period",
                     subtitle: "Only what leaves before \(model.nextPayday.formatted(.dateTime.day().month(.abbreviated).locale(locale))). Real amounts, no guesses."
                 )
                 leftStrip

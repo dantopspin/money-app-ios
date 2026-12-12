@@ -137,6 +137,9 @@ final class MoneyStore {
     @ObservationIgnored var pendingConversionCountCache: (revision: Int, value: Int)?
     @ObservationIgnored var allowanceCache: (revision: Int, value: DailyAllowance)?
     @ObservationIgnored var allowancePreviewBasisCache: (revision: Int, value: AllowancePreviewBasis?)?
+    @ObservationIgnored var paySourceCache: (payments: Int, cards: Int, plan: Int, archive: Int, id: Card.ID?)?
+    @ObservationIgnored var checkActivityCache: (paymentsRevision: Int, from: Date, until: Date?, dates: [Card.ID: Date])?
+    @ObservationIgnored var delayedBillsCache: (revision: Int, delay: Int, value: Int?)?
     @ObservationIgnored var forecastCache: (revision: Int, value: PaydayForecast)?
     @ObservationIgnored var cardCycleFlowsCache: (cardsRevision: Int, paymentsRevision: Int, planRevision: Int, cutoff: Date, value: [UUID: CardCycleFlow])?
     @ObservationIgnored var dateCutoffCache: (clockRevision: Int, value: Date)?
@@ -303,7 +306,9 @@ final class MoneyStore {
 
     private func clearDashboardPreferences() {
         Self.clearRememberedAmounts()
-        UserDefaults.standard.removeObject(forKey: "today.balanceCheckDate")
+        for key in ["today.balanceCheckDate", "today.checkedAccounts", "today.setupDate", "today.noBillsUntil", "recap.pauseProUntil"] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
     }
 
     private func finishRecoveredErase() {
@@ -831,7 +836,8 @@ final class MoneyStore {
         }
     }
 
-    func commitImportedPayments(_ additions: [Payment], preservingBalanceOf cardID: Card.ID? = nil) throws {
+    func commitImportedPayments(_ additions: [Payment], preservingBalanceOf cardID: Card.ID? = nil,
+                                revisedAdjustments: [BalanceAdjustment]? = nil) throws {
         guard !isWriteBlocked else { throw CocoaError(.fileWriteUnknown) }
         let prior = snapshot
         // Setup asks for today's balance, which already includes this history.
@@ -845,15 +851,21 @@ final class MoneyStore {
             }
             cards[index].openingBalance = opening
         }
+        if let revisedAdjustments {
+            guard cardID == nil, let target = additions.first?.cardID,
+                  additions.allSatisfy({ $0.cardID == target }),
+                  let index = cards.firstIndex(where: { $0.id == target }) else { throw CocoaError(.fileWriteUnknown) }
+            cards[index].balanceAdjustments = revisedAdjustments
+        }
         payments.append(contentsOf: additions)
-        if cardID != nil || additions.contains(where: { $0.date < plan.start }) {
+        if cardID != nil || revisedAdjustments != nil || additions.contains(where: { $0.date < plan.start }) {
             refreshOpeningCash()
             clampSetAsideToAvailable()
         }
         do {
             try commitPaymentChanges(restoring: prior)
         } catch {
-            if cardID != nil { cards = prior.cards }
+            if cardID != nil || revisedAdjustments != nil { cards = prior.cards }
             throw error
         }
     }

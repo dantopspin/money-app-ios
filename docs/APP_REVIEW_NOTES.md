@@ -1,6 +1,6 @@
 # App Review notes — Koppi 1.0
 
-No login or developer account is required. Create a card, enter the balance and payday, add bills, and see the daily allowance. Choose Continue with Free on the subscription screen; manual logging, cards, budgets and the widget remain available.
+No login or developer account is required. Enter a card or cash balance, select a planning date and add bills or choose No bills this period. Review the daily estimate and select Go to Today. Manual logging, two accounts, budgets and the widget are available for free. Open Snap from Add to inspect the optional Pro screen on a free installation.
 
 ## Daily number
 
@@ -8,11 +8,11 @@ The daily allowance is (cycle limit minus set-aside money, prior spending and bi
 
 ## Pro (StoreKit 2)
 
-Pro unlocks only Apple Pay capture using a user-created personal automation, receipt scanning, and creating more than two cards. Existing cards remain usable after access expires. All products are direct-to-paid; prices come from StoreKit. On the first explicit dismissal of the paywall by a free user, the app may display a one-time annual welcome subscription offer. It renews at the displayed welcome annual price; there is no countdown, trial, or forced purchase. Continue with Free dismisses immediately. This presentation is recorded locally (Guideline 2.5.19 review note). To test Apple Pay capture, subscribe, open Settings > Shortcuts setup guide, create a Transaction automation in Shortcuts, select supported cards and add Catch an Apple Pay payment. Map Amount, Merchant and Currency when available. The app does not read Wallet history or install automations itself. Confirm captured payments in Check. Availability depends on supported Wallet transactions and Shortcuts. To test Snap, select Snap in the add menu, choose a receipt photo and verify its recognized amount and merchant before saving. Receipt OCR uses Vision on device.
+Pro unlocks only Apple Pay capture using a user-created personal automation, receipt scanning, and creating more than two cards. Existing cards remain usable after access expires. Prices come from StoreKit. Close or Continue with Free exits directly even when prices are unavailable. If a lower annual price is available, View annual offer opens the welcome subscription details once per installation. That subscription renews at the displayed annual price. Opening the details never initiates a purchase. To test Apple Pay capture, subscribe, open Settings > Shortcuts setup guide, create a Transaction automation in Shortcuts, select supported cards and add Catch an Apple Pay payment. Map Amount, Merchant and Currency when available. The app does not read Wallet history or install automations itself. Confirm captured payments in Check. Availability depends on supported Wallet transactions and Shortcuts. To test Snap, select Snap in the add menu, choose a receipt photo and verify its recognized amount and merchant before saving. Receipt OCR uses Vision on device.
 
 ## Permission and privacy
 
-The reminders introduction has a single Continue action, which invokes the system notification permission alert if not previously decided. Declining does not block onboarding. No analytics or tracking SDK is included. Privacy manifests are included in both the app and widget. Spend Together is not exposed in 1.0.
+To test optional reminders, open Settings and select Turn on notifications. Declining permission leaves the daily plan available. No analytics or tracking SDK is included. Privacy manifests are included in both the app and widget. Spend Together is not exposed in 1.0.
 
 ## Submission configuration
 

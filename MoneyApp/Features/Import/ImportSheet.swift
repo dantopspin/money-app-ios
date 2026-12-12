@@ -83,6 +83,13 @@ struct ImportSheet: View {
     /// card changes: "1,234" is twelve pounds thirty-four and 1,234 yen.
     @State private var fileText: String?
     @State private var preview = PreviewSummary()
+    @State private var review: ImportReview?
+    @State private var choices: [UUID: ImportReview.Choice] = [:]
+
+    private var addCount: Int {
+        guard let review else { return preview.newRows.count }
+        return review.resolve(choices)?.additions.count ?? 0
+    }
     @State private var importTask: Task<Void, Never>?
     @State private var generation = UUID()
     @State private var statementRates: ExchangeRateService.StatementRates?
@@ -111,7 +118,11 @@ struct ImportSheet: View {
                     ContentUnavailableView {
                         Label("Added ^[\(addedCount) payment](inflect: true)", systemImage: "checkmark.circle.fill")
                     } description: {
-                        Text("They're in History and already count toward today's number.")
+                        if preserveBalance, let card = selectedActiveCard {
+                            Text("Saved to History. The balance you entered for \(card.name) is unchanged.")
+                        } else {
+                            Text("Review the imported payments in History.")
+                        }
                     } actions: {
                         Button("Done") { dismiss() }
                             .koppiGlassProminentButton()
@@ -139,7 +150,7 @@ struct ImportSheet: View {
                                     .font(.rowDetail)
                                     .foregroundStyle(Palette.iron)
                                 Button("Retry import") { add() }
-                                    .disabled(preview.newRows.isEmpty || selectedActiveCard == nil || store.isWriteBlocked)
+                                    .disabled(addCount == 0 || selectedActiveCard == nil || store.isWriteBlocked)
                                     .frame(minHeight: Metrics.minTapTarget)
                             }
                             .padding(.vertical, 4)
@@ -168,6 +179,9 @@ struct ImportSheet: View {
                         }
                     }
 
+                    if let review {
+                        ImportCorrectionSection(review: review, choices: $choices)
+                    }
                     if !preview.newRows.isEmpty {
                         Section {
                             ForEach(preview.newRows.prefix(30)) { row in
@@ -210,8 +224,8 @@ struct ImportSheet: View {
                 }
                 if phase.canCommit {
                     ToolbarItem(placement: .confirmationAction) {
-                        ConfirmToolbarButton("Add ^[\(preview.newRows.count) payment](inflect: true)") { add() }
-                            .disabled(preview.newRows.isEmpty || selectedActiveCard == nil || store.isWriteBlocked)
+                        ConfirmToolbarButton("Add ^[\(addCount) payment](inflect: true)") { add() }
+                            .disabled(addCount == 0 || selectedActiveCard == nil || store.isWriteBlocked)
                     }
                 }
             }
@@ -244,6 +258,15 @@ struct ImportSheet: View {
             summary.newRows = store.newImportRows(eligible, currencyCode: importCurrencyCode, cardID: selectedActiveCard?.id)
             summary.copies = max(0, eligible.count - summary.newRows.count)
         }
+        var next: ImportReview?
+        if !preserveBalance, let card = selectedActiveCard, !summary.newRows.isEmpty,
+           card.balanceAdjustments?.isEmpty == false {
+            let candidate = ImportReview(card: card, balance: store.balance(of: card),
+                planCurrency: store.currencyCode, rows: summary.newRows, calendar: store.calendar, cutoff: store.effectiveDateCutoff)
+            if !candidate.overlaps.isEmpty { next = candidate }
+        }
+        if next != review { choices = [:] }
+        review = next
         preview = summary
     }
 
@@ -334,14 +357,17 @@ struct ImportSheet: View {
             updatePreview()
             return
         }
+        let previous = review
         updatePreview()
-        let expected = preview.newRows.count
+        guard previous == review else { return }
+        let expected = addCount
         guard expected > 0 else {
             phase = .commitFailed(result, "All payments in this file are already in History.")
             return
         }
         withAnimation(.appSmooth) {
-            let count = store.importPayments(result.rows, into: card.id, statementRates: statementRates, preserveBalance: preserveBalance)
+            let count = store.importPayments(result.rows, into: card.id, statementRates: statementRates, preserveBalance: preserveBalance,
+                                             review: review, choices: choices)
             phase = ImportPhase.afterCommit(
                 result: result,
                 count: count,
@@ -375,6 +401,54 @@ private struct ImportRowView: View {
                 .font(.rowValue)
                 .foregroundStyle(row.isMoneyIn ? Palette.ok : Palette.ink)
                 .lineLimit(1)
+        }
+    }
+}
+
+private struct ImportCorrectionSection: View {
+    let review: ImportReview
+    @Binding var choices: [UUID: ImportReview.Choice]
+    @Environment(\.locale) private var locale
+    @Environment(MoneyStore.self) private var store
+
+    var body: some View {
+        Section {
+            Text("Choose whether each payment was already included in the balance you confirmed.")
+            ForEach(review.overlaps) { row in
+                VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
+                    ImportRowView(row: row, currencyCode: review.balance.currencyCode)
+                    if let index = review.indices[row.id] {
+                        let correction = review.corrections[index]
+                        Text(correction.date, format: .dateTime.day().month().year().locale(locale))
+                            .font(.rowDetail)
+                        LabeledContent("Adjustment", value: correction.delta.formatted(locale: locale))
+                        if let actual = correction.actualBalance {
+                            LabeledContent("Confirmed balance", value: actual.formatted(locale: locale))
+                        }
+                    }
+                    Picker("How to import", selection: Binding(
+                        get: { choices[row.id] }, set: { choices[row.id] = $0 }
+                    )) {
+                        Text("Choose").tag(nil as ImportReview.Choice?)
+                        if review.canCover(row) && !store.sharing.isActive {
+                            Text("Already included").tag(Optional(ImportReview.Choice.covered))
+                        }
+                        Text("Apply separately").tag(Optional(ImportReview.Choice.separate))
+                        Text("Skip this payment").tag(Optional(ImportReview.Choice.skip))
+                    }
+                    .pickerStyle(.menu)
+                }
+            }
+            if let resolved = review.resolve(choices) {
+                LabeledContent("After import", value: resolved.result.formatted(locale: locale))
+            } else if choices.count == review.overlaps.count {
+                Text("Selected payments exceed the correction. Review your choices.")
+                    .foregroundStyle(Palette.careText)
+            }
+        } header: {
+            Text("Check earlier corrections")
+        } footer: {
+            Text("Already included replaces part or all of the correction. Apply separately changes the balance again. If unsure, skip the payment.")
         }
     }
 }

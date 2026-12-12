@@ -7,6 +7,20 @@ enum SubscriptionPriceChange {
     struct Change: Equatable {
         let previous: Money
         let upcoming: Money
+        func annualDifference(interval: Bill.Repeat) -> Money? {
+            let multiplier = switch interval {
+            case .weekly: 52
+            case .everyTwoWeeks: 26
+            case .monthly: 12
+            case .everyThreeMonths: 4
+            case .yearly: 1
+            }
+            let delta = upcoming.minorUnits.subtractingClamped(previous.minorUnits)
+            let (total, overflow) = delta.multipliedReportingOverflow(by: multiplier)
+            guard !overflow else { return nil }
+            return Money(minorUnits: total, currencyCode: upcoming.currencyCode)
+        }
+
         var increased: Bool { upcoming.minorUnits > previous.minorUnits }
     }
 
@@ -29,5 +43,21 @@ enum SubscriptionPriceChange {
             result[bill.subscriptionIdentity] = Change(previous: previous.amount, upcoming: bill.amount)
         }
         return result
+    }
+
+    static func possibleDuplicates(_ active: [Bill]) -> Set<Bill.ID> {
+        struct Key: Hashable {
+            let name: String
+            let amount: Money
+            let interval: Bill.Repeat
+        }
+        let groups = Dictionary(grouping: active) {
+            Key(name: MerchantRule.normalized($0.name), amount: $0.amount, interval: $0.repeats)
+        }
+        var ids = Set<Bill.ID>()
+        for (key, group) in groups where !key.name.isEmpty && Set(group.map(\.subscriptionIdentity)).count > 1 {
+            ids.formUnion(group.map(\.id))
+        }
+        return ids
     }
 }

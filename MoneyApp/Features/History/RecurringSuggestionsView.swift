@@ -33,6 +33,14 @@ struct RecurringSuggestionsView: View {
                                 .monospacedDigit()
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.75)
+                            if let previous = candidate.previousPrice {
+                                Text("Previous charge: \(previous.formatted(locale: locale))")
+                                    .font(.rowDetail)
+                            } else if candidate.varies {
+                                Text("Amounts vary. The latest charge is shown.")
+                                    .font(.rowDetail)
+                                    .foregroundStyle(Palette.iron)
+                            }
                             Text(candidate.nextDue, format: .dateTime.day().month().locale(locale)).font(.rowDetail)
                         }
                         .frame(minHeight: Metrics.minTapTarget)

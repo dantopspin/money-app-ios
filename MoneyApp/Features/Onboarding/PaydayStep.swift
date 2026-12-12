@@ -97,7 +97,7 @@ struct PaydayStep: View {
     @ViewBuilder
     private var calendarArea: some View {
         if isCalendarOpen {
-            DatePicker("Next payday", selection: $model.nextPayday, in: model.tomorrow..., displayedComponents: .date)
+            DatePicker("Planning date", selection: $model.nextPayday, in: model.tomorrow..., displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .tint(Palette.violetText)
                 .padding(8)

@@ -8,6 +8,7 @@ final class AddPaymentModel {
     var kind: Payment.Kind {
         didSet {
             guard kind != oldValue else { return }
+            merchantSuggestion = nil
             hasManualCategory = false
             suggestedCategory = nil
         }
@@ -21,7 +22,9 @@ final class AddPaymentModel {
     /// Picked from the note (a past payment with the same note). Marked on its chip.
     private(set) var suggestedCategory: SpendCategory?
     @ObservationIgnored private var foldedNoteIndexKey: (count: Int, firstID: UUID?, lastID: UUID?, revision: Int?) = (0, nil, nil, nil)
-    @ObservationIgnored private var foldedNoteIndex: [(kind: Payment.Kind, foldedNote: String, category: SpendCategory)] = []
+    private(set) var merchantSuggestion: Payment?
+    @ObservationIgnored private var foldedNoteIndex: [(index: Int, foldedNote: String)] = []
+    @ObservationIgnored private var exactNotes: [Payment.Kind: [String: Int]] = [:]
     var cardID: Card.ID? {
         didSet {
             if cardID != oldValue {
@@ -169,17 +172,12 @@ final class AddPaymentModel {
 
     /// Picks "what for" from the note when it matches a past payment's note.
     func suggestCategory(from payments: [Payment], rules: [MerchantRule] = [], revision: Int? = nil) {
-        let trimmed = note.trimmingCharacters(in: .whitespaces)
+        let query = MerchantRule.normalized(note)
         suggestedCategory = nil
-        // A move isn't spent on anything, so it has no category to suggest.
-        guard !hasManualCategory, !trimmed.isEmpty, !isEditing, kind != .move else { return }
-        if let category = MerchantRule.match(note: note, kind: kind, rules: rules) {
-            if kind == .moneyIn { incomeCategory = category } else { self.category = category }
-            suggestedCategory = category
-            return
-        }
+        merchantSuggestion = nil
+        guard !query.isEmpty, !isEditing, kind != .move else { return }
         let key = (payments.count, payments.first?.id, payments.last?.id, revision)
-        if foldedNoteIndexKey != key {
+        if revision == nil || foldedNoteIndexKey != key {
             foldedNoteIndexKey = key
             // Keep the newest entry for each exact note before sorting and folding.
             // A repeated merchant costs one substring comparison per keystroke.
@@ -188,7 +186,7 @@ final class AddPaymentModel {
                 let note: String
             }
             var latest: [Key: Int] = [:]
-            for (index, payment) in payments.enumerated() where !payment.note.isEmpty && payment.kind != .move {
+            for (index, payment) in payments.enumerated() where !payment.note.isEmpty && payment.kind != .move && payment.addedBy == nil {
                 let item = Key(kind: payment.kind, note: payment.note)
                 if let old = latest[item], payments[old].date > payment.date { continue }
                 latest[item] = index
@@ -198,18 +196,44 @@ final class AddPaymentModel {
                 let right = payments[rhs].date
                 return left != right ? left > right : lhs > rhs
             }.map { index in
-                let payment = payments[index]
-                return (payment.kind, payment.note.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current), payment.category)
+                (index, MerchantRule.normalized(payments[index].note))
+            }
+            exactNotes = [:]
+            for item in foldedNoteIndex.reversed() {
+                exactNotes[payments[item.index].kind, default: [:]][item.foldedNote] = item.index
             }
         }
-        let foldedQuery = trimmed.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-        guard let match = foldedNoteIndex.first(where: { $0.kind == kind && $0.foldedNote.contains(foldedQuery) }) else { return }
-        if match.kind == .moneyIn {
-            incomeCategory = match.category
-        } else {
-            category = match.category
+        let exact = exactNotes[kind]?[query]
+        let prefix = exact ?? foldedNoteIndex.first {
+            payments[$0.index].kind == kind && $0.foldedNote.hasPrefix(query)
+        }?.index
+        if kind == .moneyOut, query.count >= 2 {
+            // A typo is only ever offered for explicit completion. Limit fuzzy
+            // matching to recent short notes so typing stays predictable.
+            let completion = prefix ?? foldedNoteIndex.prefix(64).first {
+                payments[$0.index].kind == kind && MerchantRule.closeSpelling(query, $0.foldedNote)
+            }?.index
+            if let completion, payments[completion].isEveryday { merchantSuggestion = payments[completion] }
         }
-        suggestedCategory = match.category
+        guard !hasManualCategory else { return }
+        let category = MerchantRule.match(note: note, kind: kind, rules: rules) ?? (prefix ??
+            foldedNoteIndex.first { payments[$0.index].kind == kind && $0.foldedNote.contains(query) }?.index)
+            .map { payments[$0].category }
+        guard let category else { return }
+        if kind == .moneyIn { incomeCategory = category } else { self.category = category }
+        suggestedCategory = category
+    }
+
+    /// Completing a merchant never copies an old amount, date or attachment.
+    func merchantChoice(in store: MoneyStore) -> (name: String, account: Card?)? {
+        guard let item = merchantSuggestion, kind == .moneyOut, !isEditing,
+              foldedNoteIndexKey.revision == store.paymentsRevision else { return nil }
+        let account = store.activeCards.first {
+            $0.id == item.cardID && $0.id != cardID && $0.isSpendable &&
+                $0.currencyCode == item.amount.currencyCode && $0.currencyCode == currencyCode(in: store)
+        }
+        guard item.note != note || account != nil else { return nil }
+        return (item.note, account)
     }
 
     /// Cards can have their own currency. When the picked card's currency has

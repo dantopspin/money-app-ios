@@ -2,6 +2,14 @@
 
 Draft, not published. Framework: Appeeky metadata-optimization, keyword-research, localization. No live search-volume/difficulty/ranking evidence; all keywords are relevance hypotheses. Do not claim ratings or installs for this app.
 
+## Daily budget positioning test
+
+Use [localized candidates](Listing-fields.csv) for the daily budget concept. The broad English alternatives below remain a reference. Keep Kazakh for in-app and campaign use pending storefront support. Run `python3 Scripts/check_release_inputs.py` before copying any fields. Verify name availability separately.
+
+For a first comprehension check, show one sequence per participant with the same fixture and captions. A starts with Today, then purchase preview, then the calculation. B swaps only the first two images. Ask how much is left today, what tomorrow allows if nothing else is spent, and whether the preview saved a payment. The seven-day example has $1,000 available before $200 bills and a $100 reserve. Today starts at $100. A hypothetical $40 purchase leaves $60 today and $110 tomorrow. Record only anonymous outcomes with consent.
+
+Use actual localized screenshots for publishing. After release, compare the two sequences with Apple Product Page Optimization. Set the minimum useful lift and duration in advance. Hold metadata, pricing and traffic sources stable. Keep the control if inconclusive. Test the recap Pro suggestion separately with eligible volunteers. Check whether people can describe the benefit, hide the suggestion and leave the paywall unaided. Apple download metrics alone cannot measure that interaction.
+
 ## English (US)
 
 | Variant | Title | Subtitle | Keywords |
@@ -24,7 +32,7 @@ Koppi turns your recorded balances, bills and spending into an estimated daily a
 
 Optional Koppi Pro adds receipt scanning, Apple Pay capture through a personal Shortcuts automation, and creation of more than two cards. Review suggested entries before saving.
 
-Your financial ledger stays on your device. No bank connection or account is required. Exchange rates and some speech recognition may need internet access.
+No bank login required. You choose what to export. Backups and optional Apple services can store data outside the app. Exchange rates and some speech recognition may need internet access.
 
 Start with your balance and next payday, add your bills, and log spending as you go. Estimates depend on the information you enter and available rates.
 

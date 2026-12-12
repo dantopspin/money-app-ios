@@ -18,6 +18,11 @@ for root in (Path("MoneyApp"), Path("MoneyWidget")):
             data = entry.get("localizations", {}).get(lang, {})
             if not data.get("variations") and not data.get("stringUnit", {}).get("value", "").strip():
                 errors.append(f"{root}: missing {lang} for {key!r}")
+    # Where English has plural forms, a Kazakh text without them shows in English.
+    for key, entry in strings.items():
+        texts = entry.get("localizations", {})
+        if any("variations" in texts.get(lang, {}) for lang in ("en", "ru")) and "variations" not in texts.get("kk", {}):
+            errors.append(f"{root}: add plural forms in kk for {key!r}")
     for path in root.rglob("*.swift"):
         for number, line in enumerate(path.read_text().splitlines(), 1):
             if line.lstrip().startswith("//"):

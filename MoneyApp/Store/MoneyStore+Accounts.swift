@@ -239,23 +239,22 @@ extension MoneyStore {
         reconcileAccount(cardID: cardID, actualBalance: target, note: nil)
     }
 
-    /// Dated account reconciliation against an actual bank balance, outside income/expense totals.
-    @discardableResult
-    func reconcileAccount(cardID: Card.ID, actualBalance target: Money, note: String? = nil, expectedRecorded: Money? = nil) -> Bool {
-        refreshTransactionClock()
+    /// Build the same ledger for the confirmation and the write. No persistence or notifications here.
+    private func correction(cardID: Card.ID, target: Money, note: String?, expectedRecorded: Money?)
+        -> (index: Int, card: Card, plan: SpendingPlan, bills: [Bill])? {
         guard !isWriteBlocked, !sharing.isActive, let index = cards.firstIndex(where: { $0.id == cardID }),
               cards[index].isActive,
-              cards[index].currencyCode == target.currencyCode else { return false }
+              cards[index].currencyCode == target.currencyCode else { return nil }
         let current = balance(of: cards[index])
         // A widget or a day rollover can change the ledger while the sheet is open.
-        if let expectedRecorded, current != expectedRecorded { return false }
+        if let expectedRecorded, current != expectedRecorded { return nil }
         let (delta, overflow) = target.minorUnits.subtractingReportingOverflow(current.minorUnits)
-        guard !overflow else { return false }
-        guard delta != 0 else { return true }
+        guard !overflow else { return nil }
+        guard delta != 0 else { return (index, cards[index], plan, bills) }
         let money = Money(minorUnits: delta, currencyCode: target.currencyCode)
         let valuation = toPlanCurrency(money)
         // Do not accept a spendable correction whose budget effect cannot be valued.
-        guard !cards[index].isSpendable || valuation != nil else { return false }
+        guard !cards[index].isSpendable || valuation != nil else { return nil }
         let cleanedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
         let adjustment = BalanceAdjustment(
             date: now,
@@ -265,19 +264,45 @@ extension MoneyStore {
             actualBalance: target,
             note: (cleanedNote?.isEmpty == false) ? cleanedNote : nil
         )
-        let priorCards = cards
-        let priorPlan = plan
-        let priorBills = bills
         var corrections = cards[index].balanceAdjustments ?? []
         corrections.append(adjustment)
         var updated = cards[index]
         updated.balanceAdjustments = corrections
-        guard balance(of: updated) == target else { return false }
-        cards[index] = updated
-        if plan.cycleOpeningCash == nil, cards[index].isSpendable, let valuation {
-            plan.limit = Money(minorUnits: max(0, plan.limit.minorUnits.addingClamped(valuation.minorUnits)), currencyCode: currencyCode)
+        guard balance(of: updated) == target else { return nil }
+        var projected = plan
+        var accounts = cards
+        accounts[index] = updated
+        if let limit = CycleRoller.limit(for: plan, payments: payments, cards: accounts, incomeBefore: effectiveDateCutoff) {
+            projected.limit = limit
+        } else if updated.isSpendable, let valuation {
+            projected.limit = Money(minorUnits: max(0, plan.limit.minorUnits.addingClamped(valuation.minorUnits)), currencyCode: currencyCode)
         }
-        clampSetAsideToAvailable()
+        let expanded = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
+        if let reserve = projected.setAside {
+            let cap = reserveCap(plan: projected, payments: payments, bills: expanded, rates: rates)
+            let amount = min(reserve, cap)
+            projected.setAside = amount == 0 ? nil : amount
+        }
+        return (index, updated, projected, expanded)
+    }
+
+    func reconciliationPreview(cardID: Card.ID, target: Money, baseline: Money) -> DailyAllowance? {
+        guard let next = correction(cardID: cardID, target: target, note: nil, expectedRecorded: baseline) else { return nil }
+        return AllowanceCalculator.compute(plan: next.plan, payments: payments, bills: next.bills, now: now, calendar: calendar, rates: rates)
+    }
+
+    /// Dated account reconciliation against an actual bank balance, outside income/expense totals.
+    @discardableResult
+    func reconcileAccount(cardID: Card.ID, actualBalance target: Money, note: String? = nil, expectedRecorded: Money? = nil) -> Bool {
+        refreshTransactionClock()
+        guard let next = correction(cardID: cardID, target: target, note: note, expectedRecorded: expectedRecorded) else { return false }
+        guard next.card != cards[next.index] else { return true }
+        let priorCards = cards
+        let priorPlan = plan
+        let priorBills = bills
+        cards[next.index] = next.card
+        plan = next.plan
+        bills = next.bills
         if writer == nil {
             persist()
             return true
