@@ -88,9 +88,9 @@ enum SpokenPaymentParser {
 
     private static let repeatRules: [(words: [String], repeats: Bill.Repeat)] = [
         (["every two weeks", "every 2 weeks", "fortnightly", "biweekly"], .everyTwoWeeks),
-        (["every week", "weekly", "a week", "каждую неделю", "еженедельно"], .weekly),
+        (["every week", "weekly", "a week", "каждую неделю", "еженедельно", "апта сайын"], .weekly),
         (["every three months", "every 3 months", "quarterly"], .everyThreeMonths),
-        (["every month", "monthly", "a month", "per month", "каждый месяц", "ежемесячно"], .monthly),
+        (["every month", "monthly", "a month", "per month", "каждый месяц", "ежемесячно", "ай сайын"], .monthly),
         (["every year", "yearly", "a year", "annually", "per year"], .yearly),
     ]
 
@@ -99,6 +99,7 @@ enum SpokenPaymentParser {
         "every two weeks", "every 2 weeks", "every three months", "every 3 months",
         "every week", "every month", "every year", "per month", "per year", "a month", "a year", "a week",
         "got paid", "paid me", "pay day", "каждую неделю", "еженедельно", "каждый месяц", "ежемесячно",
+        "апта сайын", "ай сайын",
     ]
 
     private static let fillerWords: Set<String> = [
