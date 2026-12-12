@@ -191,6 +191,7 @@ enum CycleRoller {
         // Transfers within the same spendability class do not change the budget.
         // Across the boundary they change the available pool, not income or expenses.
         let transfers = payments.filter { plan.contains($0.date) && $0.date < cutoff && $0.kind == .move }
+        let offsets = settledCharges(plan: plan, cards: cards, payments: payments, transfers: transfers, spendable: spendableIDs, cutoff: cutoff)
         let adjustment = transfers.reduce(0) { total, payment in
             guard let destination = payment.destinationCardID, payment.destinationAmount != nil,
                   payment.planAmount.currencyCode == plan.currencyCode else { return total }
@@ -199,9 +200,85 @@ enum CycleRoller {
             if sourceSpendable == destinationSpendable { return total }
             let receivedValue = payment.destinationPlanAmount ?? payment.planAmount
             guard receivedValue.currencyCode == plan.currencyCode else { return total }
-            return sourceSpendable ? total.subtractingClamped(payment.planAmount.minorUnits) : total.addingClamped(receivedValue.minorUnits)
+            let cost = payment.planAmount.minorUnits.subtractingClamped(offsets[payment.id] ?? 0)
+            return sourceSpendable ? total.subtractingClamped(cost) : total.addingClamped(receivedValue.minorUnits)
         }
         let corrections = cards.filter { $0.isActive && $0.isSpendable }.flatMap { $0.balanceAdjustments ?? [] }.filter { plan.contains($0.date) && $0.date < cutoff }.compactMap { $0.planDelta }.filter { $0.currencyCode == plan.currencyCode }.map(\.minorUnits).clampedSum
         return Money(minorUnits: max(0, opening.addingClamped(arrived).addingClamped(adjustment).addingClamped(corrections)), currencyCode: plan.currencyCode)
+    }
+}
+
+extension CycleRoller {
+    /// Rebuild from the ledger so edits, undo and a new cycle need no stored payoff flags.
+    /// Tracked accounts can be either cash or liabilities. Only debt created by
+    /// expenses already counted in this cycle can offset a spendable transfer.
+    private static func settledCharges(
+        plan: SpendingPlan, cards: [Card], payments: [Payment], transfers: [Payment],
+        spendable: Set<Card.ID>, cutoff: Date
+    ) -> [Payment.ID: Int] {
+        let targets = Set(transfers.compactMap { spendable.contains($0.cardID) ? $0.destinationCardID : nil })
+        let tracked = cards.filter { $0.isActive && !$0.isSpendable && targets.contains($0.id) }
+        guard !tracked.isEmpty else { return [:] }
+        struct Entry {
+            let date: Date
+            let change: Int
+            let payment: Payment?
+        }
+        var balances: [Card.ID: Int] = [:]
+        var entries: [Card.ID: [Entry]] = [:]
+        for card in tracked {
+            balances[card.id] = card.openingBalance
+            for item in card.balanceAdjustments ?? [] where item.date < cutoff && item.date < plan.end {
+                if item.date < plan.start {
+                    balances[card.id] = balances[card.id, default: 0].addingClamped(item.delta.minorUnits)
+                } else {
+                    entries[card.id, default: []].append(Entry(date: item.date, change: item.delta.minorUnits, payment: nil))
+                }
+            }
+        }
+        func record(_ payment: Payment, on id: Card.ID) {
+            guard let balance = balances[id] else { return }
+            let change = payment.movement(on: id)
+            if payment.date < plan.start {
+                balances[id] = balance.addingClamped(change)
+            } else {
+                entries[id, default: []].append(Entry(date: payment.date, change: change, payment: payment))
+            }
+        }
+        for payment in payments where payment.date < cutoff && payment.date < plan.end {
+            record(payment, on: payment.cardID)
+            if let id = payment.destinationCardID, id != payment.cardID { record(payment, on: id) }
+        }
+        var offsets: [Payment.ID: Int] = [:]
+        for card in tracked {
+            var balance = balances[card.id] ?? 0
+            var counted = 0
+            // Swift's stable sort preserves ledger order for equal timestamps.
+            for entry in (entries[card.id] ?? []).sorted(by: { $0.date < $1.date }) {
+                let before = max(0, 0.subtractingClamped(balance))
+                balance = balance.addingClamped(entry.change)
+                let debt = max(0, 0.subtractingClamped(balance))
+                if let charge = entry.payment, charge.isSpending {
+                    counted = counted.addingClamped(debt.subtractingClamped(before))
+                    continue
+                }
+                // Refunds extinguish current purchases first. Other credits
+                // retire older debt first, including principal from prior cycles.
+                if entry.payment?.category == .refund, entry.payment?.kind == .moneyIn {
+                    counted = max(0, counted.subtractingClamped(entry.change))
+                }
+                let covered = max(0, counted.subtractingClamped(debt))
+                counted = min(counted, debt)
+                guard covered > 0, entry.change > 0, let move = entry.payment,
+                      move.kind == .move, spendable.contains(move.cardID),
+                      move.planAmount.currencyCode == plan.currencyCode, move.planAmount.minorUnits > 0 else { continue }
+                // Apportion the actual frozen transfer cost, never a live FX quote.
+                let cost = move.planAmount.minorUnits
+                let product = cost.multipliedFullWidth(by: min(covered, entry.change))
+                let division = entry.change.dividingFullWidth(product)
+                offsets[move.id] = division.quotient + (division.remainder >= entry.change - division.remainder ? 1 : 0)
+            }
+        }
+        return offsets
     }
 }

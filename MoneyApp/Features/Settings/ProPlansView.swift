@@ -98,7 +98,7 @@ struct ProPlansView: View {
     @ViewBuilder
     private func paywallLayout(offer: Bool) -> some View {
         VStack(spacing: 0) {
-            topBar(offer: offer)
+            topBar
                 .padding(.horizontal, Metrics.groupedHorizontal)
             if dynamicTypeSize.isAccessibilitySize {
                 ScrollView { standardLayout(compact: true, offer: offer) }
@@ -140,6 +140,19 @@ struct ProPlansView: View {
             Spacer(minLength: compact ? Metrics.rowSpacing : Metrics.groupedHorizontal)
             if !offer {
                 planSwitcher(compact: compact)
+                if !hasSeenExitOffer, !purchases.isPro,
+                   let annual = purchases.product(id: PurchaseManager.yearlyID),
+                   let deal = purchases.product(id: PurchaseManager.welcomeID),
+                   deal.priceFormatStyle.currencyCode == annual.priceFormatStyle.currencyCode,
+                   deal.price < annual.price {
+                    Button("View annual offer") {
+                        hasSeenExitOffer = true
+                        welcome = true
+                    }
+                    .frame(minHeight: Metrics.minTapTarget)
+                    .tint(Palette.violetText)
+                    .disabled(busy)
+                }
             }
             priceBlock(compact: compact, offer: offer)
                 .padding(.top, compact ? 6 : 10)
@@ -149,12 +162,14 @@ struct ProPlansView: View {
         .padding(.horizontal, Metrics.groupedHorizontal)
     }
 
-    private func topBar(offer: Bool) -> some View {
+    private var topBar: some View {
         HStack {
+            Button("Continue with Free", action: close)
+                .frame(minHeight: Metrics.minTapTarget)
+                .tint(Palette.violetText)
+                .disabled(busy)
             Spacer()
-            Button {
-                if offer { close() } else { exit() }
-            } label: {
+            Button(action: close) {
                 Image.app("xmark")
                     .foregroundStyle(Palette.ink)
                     .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
@@ -504,7 +519,7 @@ struct ProPlansView: View {
     /// comes from the localized string, so word order follows the language
     /// ("£29.99 per year", "Жылына 14 990 ₸").
     private func priceLine(_ product: Product, compact: Bool) -> Text {
-        var line = AttributedString(localized: billed(product))
+        var line = AttributedString(AppLanguage.localized(billed(product), locale: locale))
         line.font = .rowTitle
         line.foregroundColor = Palette.iron
         if let range = line.range(of: product.displayPrice) {
@@ -534,19 +549,9 @@ struct ProPlansView: View {
                     Task { await buy(product) }
                 }
                 .disabled(busy)
-                if offer {
-                    Button("Continue with Free") { close() }
-                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                        .tint(Palette.iron)
-                        .disabled(busy)
-                }
                 SubscriptionTerms(product: product, compact: compact, onRestore: restore)
             } else {
                 unavailablePrices
-                Button("Continue with Free") {
-                    if offer { close() } else { exit() }
-                }
-                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                 SubscriptionTerms(product: nil, compact: compact, onRestore: restore)
             }
         }
@@ -635,15 +640,6 @@ struct ProPlansView: View {
                 else { message = "No active Pro purchase was found." }
             } catch { message = "Couldn't restore purchases. Please try again." }
         }
-    }
-
-    private func exit() {
-        guard !busy else { return }
-        if !welcome, !purchases.isPro, !hasSeenExitOffer,
-           purchases.product(id: PurchaseManager.welcomeID) != nil {
-            hasSeenExitOffer = true
-            welcome = true
-        } else { close() }
     }
 
     private func close() {

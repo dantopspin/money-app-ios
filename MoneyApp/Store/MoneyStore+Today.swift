@@ -4,7 +4,7 @@ import Foundation
 extension MoneyStore {
     /// A bounded sample keeps the dashboard independent of total history size.
     /// Require activity since the last check, even after the weekly cooldown.
-    func balanceCheckCandidate(after lastCheck: Date?) -> Card? {
+    func balanceCheckCandidate(after lastCheck: Date?, candidates: [Card]? = nil, checks: [String: Double] = [:]) -> Card? {
         guard !isWriteBlocked, !sharing.isActive,
               let start = calendar.date(byAdding: .day, value: -14, to: now),
               let cooldown = calendar.date(byAdding: .day, value: -7, to: now) else { return nil }
@@ -12,13 +12,53 @@ extension MoneyStore {
         let since = lastCheck.flatMap { $0 <= now ? max(start, $0) : nil } ?? start
         var counts: [Card.ID: Int] = [:]
         for payment in payments.suffix(50) where payment.date > since && payment.date <= now {
+            if !checks.isEmpty, let stamp = checks[checkKey(payment.cardID)],
+               stamp <= now.timeIntervalSince1970, payment.date.timeIntervalSince1970 <= stamp { continue }
             counts[payment.cardID, default: 0] += 1
         }
-        let eligible = quickLogCards.filter { card in
+        let eligible = (candidates ?? quickLogCards).filter { card in
             counts[card.id, default: 0] >= 5 &&
             !(card.balanceAdjustments ?? []).contains { $0.date > cooldown && $0.date <= now }
         }
         return eligible.first { $0.id == defaultCardID } ?? eligible.first
+    }
+
+    /// One pass per ledger revision, including transfers on both accounts.
+    func checkActivity() -> [Card.ID: Date] {
+        let (payments, now) = (self.payments, self.now)
+        if let cache = checkActivityCache, cache.revision == revision { return cache.dates }
+        var dates: [Card.ID: Date] = [:]
+        for item in payments where item.date <= now {
+            dates[item.cardID] = max(dates[item.cardID] ?? .distantPast, item.date)
+            if let id = item.destinationCardID {
+                dates[id] = max(dates[id] ?? .distantPast, item.date)
+            }
+        }
+        checkActivityCache = (revision, dates)
+        return dates
+    }
+
+    func recoveryCandidate(checks: [String: Double], setup: Double, later: Double) -> Card? {
+        guard !sharing.isActive, !isWriteBlocked, plan.contains(now),
+              let gap = calendar.date(byAdding: .day, value: -3, to: startOfToday),
+              let cooldown = calendar.date(byAdding: .day, value: -7, to: startOfToday) else { return nil }
+        if later > cooldown.timeIntervalSince1970 && later <= now.timeIntervalSince1970 { return nil }
+        let activity = checkActivity()
+        let candidates = quickLogCards.filter { card in
+            let checked = checks[checkKey(card.id)] ?? 0
+            if checked > cooldown.timeIntervalSince1970 && checked <= now.timeIntervalSince1970 { return false }
+            return !(card.balanceAdjustments ?? []).contains { $0.date > cooldown && $0.date <= now }
+        }
+        let reference = setup > 0 && setup <= now.timeIntervalSince1970 ? Date(timeIntervalSince1970: setup) : plan.start
+        if let quiet = candidates.first(where: { card in
+            let last = max(reference, activity[card.id] ?? reference)
+            return calendar.startOfDay(for: last) <= gap
+        }) { return quiet }
+        return balanceCheckCandidate(after: nil, candidates: candidates, checks: checks)
+    }
+
+    func checkKey(_ id: Card.ID) -> String {
+        (widgetLedgerID?.uuidString ?? "local") + "." + id.uuidString
     }
 
     /// The cards money can be logged to from Today: the ones you live on.
@@ -143,5 +183,18 @@ extension MoneyStore {
     /// so the two-column grid ends on a full row; Plan has the rest.
     var billsDueBeforePayday: [Bill] {
         Array(bills.filter { !$0.isPaid && $0.dueDate < plan.end }.sorted { $0.dueDate < $1.dueDate }.prefix(4))
+    }
+}
+
+extension MoneyStore {
+    func checkDates(_ data: Data) -> [String: Double] {
+        (try? JSONDecoder().decode([String: Double].self, from: data)) ?? [:]
+    }
+
+    func recordCheck(_ id: Card.ID, in data: Data) -> Data {
+        let valid = Set(cards.map { checkKey($0.id) })
+        var dates = checkDates(data).filter { valid.contains($0.key) }
+        dates[checkKey(id)] = now.timeIntervalSince1970
+        return (try? JSONEncoder().encode(dates)) ?? data
     }
 }

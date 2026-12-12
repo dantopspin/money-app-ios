@@ -6,8 +6,8 @@ import SwiftUI
 /// 1. **Arrive.** The money card from Bills lands here (`OnboardingHero.money`):
 ///    "On your card £1,240".
 /// 2. **Bills out.** The red bill segments leave the bar and the free part widens to
-///    fill it: "Bills before payday −£600".
-/// 3. **Divide.** Gaps open in what's free, one slice per day: "Days until payday ÷ 13".
+///    fill it: "Bills this period −£600".
+/// 3. **Divide.** Gaps open in what's free, one slice per day: "Days remaining ÷ 13".
 /// 4. **Today.** The first slice lifts off the bar and becomes the fill of Today's bar
 ///    (`OnboardingHero.day`) under the number, which rolls up to the daily amount. It is
 ///    drawn exactly as Today draws it, and it carries on into First payment and Today.
@@ -79,16 +79,16 @@ struct RevealStep: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 line(label: "Available for spending", value: model.formatted(model.available, locale: locale), color: Palette.ink)
-                line(label: "Bills before payday", value: "−" + model.formatted(model.billsTotal, locale: locale), color: Palette.careText)
+                line(label: "Bills this period", value: "−" + model.formatted(model.billsTotal, locale: locale), color: Palette.careText)
                     .opacity(beat >= .billsOut ? 1 : 0)
-                line(label: "Days until payday", value: "÷ \(model.daysToPayday)", color: Palette.ink)
+                line(label: "Days remaining", value: "÷ \(model.daysToPayday)", color: Palette.ink)
                     .opacity(beat >= .divided ? 1 : 0)
             }
             .accessibilityHidden(true)
         }
         // The whole sum, once, in reading order, whatever beat the picture is on.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(model.formatted(model.available, locale: locale)) on your card, minus \(model.formatted(model.billsTotal, locale: locale)) of bills before payday, over \(model.daysToPayday) days."))
+        .accessibilityLabel(Text("\(model.formatted(model.available, locale: locale)) available, minus \(model.formatted(model.billsTotal, locale: locale)) in bills, over \(model.daysToPayday) days."))
     }
 
     private var allocationStage: MoneyAllocationCard.Stage {
@@ -124,7 +124,7 @@ struct RevealStep: View {
                 showsAmount: beat >= .today,
                 barHero: beat >= .today ? heroes?.hero(OnboardingHero.day) : nil
             )
-            Text("Spend under it and payday comes with money left. Spend less today, and tomorrow's number goes up.")
+            Text("Spend less today and tomorrow’s budget can grow.")
                 .font(.rowDetail)
                 .readingLineHeight(Metrics.readingLineHeight)
                 .foregroundStyle(Palette.iron)

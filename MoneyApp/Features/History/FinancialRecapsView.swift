@@ -76,14 +76,15 @@ struct FinancialRecapsView: View {
                 } header: { Text("Spending insights") }
             }
             if !purchases.isPro && !hideProTip && !store.isWriteBlocked && !store.sharing.isActive,
+               current.unvalued == 0, store.checkItems.isEmpty, !store.allowance.isEstimate, store.forecast.afterBills >= 0,
                current.groceryEntries >= 3 || current.everydayEntries >= 6 {
                 Section {
                     if current.groceryEntries >= 3 {
                         Button("Scan grocery receipts with Pro") { showReceipt = true }
                     } else {
-                        Button("Automate Apple Pay with Pro") { showAutomation = true }
+                        Button("Use Apple Pay? See Pro setup") { showAutomation = true }
                     }
-                    Button("Hide this suggestion") { hideProTip = true }
+                    Button("Hide Pro tips in recaps") { hideProTip = true }
                         .foregroundStyle(Palette.iron)
                 } header: { Text("Spend less time logging") }
             }

@@ -171,6 +171,8 @@ struct RootView: View {
         router.resetForOnboarding()
         router.isArrivingFromOnboarding = true
         hasSeenTour = true
+        UserDefaults.standard.set(store.now.timeIntervalSince1970, forKey: "today.setupDate")
+        UserDefaults.standard.set(store.bills.isEmpty ? store.plan.end.timeIntervalSince1970 : 0, forKey: "today.noBillsUntil")
         hasFinishedOnboarding = true
         Task { await Reminders.reschedule(for: store) }
         store.publishWidgetSnapshot()
