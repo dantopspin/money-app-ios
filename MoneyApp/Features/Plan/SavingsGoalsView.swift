@@ -52,10 +52,15 @@ struct SavingsGoalsView: View {
                             ProgressView(value: fraction)
                                 .tint(Palette.violetText)
                                 .accessibilityLabel(Text("Goal progress"))
-                                .accessibilityValue(Text(fraction.formatted(.percent.precision(.fractionLength(0)))))
+                                .accessibilityValue(Text(fraction.formatted(.percent.precision(.fractionLength(0)).locale(locale))))
                             Text(goal.target.formatted(locale: locale))
                                 .font(.rowDetail)
                                 .foregroundStyle(Palette.iron)
+                            if !row.isComplete, fraction >= 0.5 {
+                                Text(fraction >= 0.75 ? "Three quarters saved" : "Halfway there")
+                                    .font(.rowDetail)
+                                    .foregroundStyle(Palette.ok)
+                            }
                             if row.isComplete {
                                 Text("Goal reached")
                                     .font(.rowDetail)

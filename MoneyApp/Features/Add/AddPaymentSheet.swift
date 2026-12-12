@@ -15,11 +15,13 @@ struct AddPaymentSheet: View {
     /// Say, Snap or New card while its sheet is up. One value, so only one can be open.
     @State private var sheet: AddSheet?
     private enum AddAlert: Identifiable {
+        case duplicate(Payment)
         case paymentFailed(PaymentProblem)
         case attachmentFailed(String)
 
         var id: String {
             switch self {
+            case .duplicate(let payment): "duplicate.\(payment.id)"
             case .paymentFailed(let p): "payment.\(p)"
             case .attachmentFailed(let m): "attachment.\(m)"
             }
@@ -27,6 +29,7 @@ struct AddPaymentSheet: View {
 
         var title: LocalizedStringKey {
             switch self {
+            case .duplicate: "Already recorded?"
             case .paymentFailed: "Payment not saved"
             case .attachmentFailed: "Attachment error"
             }
@@ -239,10 +242,16 @@ struct AddPaymentSheet: View {
             alert?.title ?? "",
             isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } },
             presenting: alert
-        ) { _ in
-            Button("OK", role: .cancel) {}
+        ) { current in
+            if case .duplicate(let payment) = current {
+                Button("Save anyway") { commit(payment) }
+                Button("Cancel", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
         } message: { current in
             switch current {
+            case .duplicate: Text("A similar payment on this account has the same date and amount. Save a second payment?")
             case .paymentFailed(let problem): Text(problem.message)
             case .attachmentFailed(let message): Text(message)
             }
@@ -275,17 +284,24 @@ struct AddPaymentSheet: View {
             updateTransferQuote()
         }
         .onChange(of: model.note) {
-            model.suggestCategory(from: store.payments, rules: store.merchantRules.filter { store.categories(isIncome: $0.kind == .moneyIn).contains($0.category) })
+            suggestCategory()
         }
         .onChange(of: model.kind) {
             selectedBillID = nil
             if model.kind != .move { isReceivedAmountFocused = false }
-            model.suggestCategory(from: store.payments, rules: store.merchantRules.filter { store.categories(isIncome: $0.kind == .moneyIn).contains($0.category) })
+            suggestCategory()
         }
         .onKeyPress { press in
             guard !isTextEntryFocused else { return .ignored }
             return handleHardwareKey(press)
         }
+    }
+
+    private func suggestCategory() {
+        guard !model.isEditing, model.kind != .move else { return }
+        let categories = Set(store.categories(isIncome: model.kind == .moneyIn))
+        let rules = store.merchantRules.filter { $0.kind == model.kind && categories.contains($0.category) }
+        model.suggestCategory(from: store.payments, rules: rules, revision: store.paymentsRevision)
     }
 
     // MARK: Pieces
@@ -616,6 +632,15 @@ struct AddPaymentSheet: View {
     private func save() {
         model.updateToday(store.refreshTransactionClock())
         guard let payment = model.makePayment(currencyCode: currencyCode, destinationCurrency: destination?.currencyCode) else { return }
+        if original == nil, selectedBillID == nil, payment.hasLikelyDuplicate(in: store.payments, calendar: store.calendar) {
+            alert = .duplicate(payment)
+            return
+        }
+        commit(payment)
+    }
+
+    private func commit(_ payment: Payment) {
+        guard !didSave else { return }
         // One transaction for every consequence, so they move together while the sheet
         // shrinks back into the +: the row rises into Today's payments, the number and
         // the card's balance roll, the bar shortens, Undo comes up. Saved first, then

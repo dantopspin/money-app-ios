@@ -92,9 +92,15 @@ extension MoneyStore {
         let start = calendar.date(byAdding: .day, value: weekly ? -7 : -30, to: end) ?? end
         let previousStart = calendar.date(byAdding: .day, value: weekly ? -7 : -30, to: start) ?? start
         let currency = plan.currencyCode
-        let current = EverydayInsights.totals(payments, in: DateInterval(start: start, end: end), currency: currency)
-        let previous = EverydayInsights.totals(payments, in: DateInterval(start: previousStart, end: start), currency: currency)
-        let top = current.categories.max(by: { $0.value < $1.value })
+        var current = EverydayInsights.Totals()
+        var previous = EverydayInsights.Totals()
+        for payment in payments where payment.date >= previousStart && payment.date < end {
+            if payment.date >= start { current.include(payment, currency: currency) }
+            else { previous.include(payment, currency: currency) }
+        }
+        let top = current.categories.max { a, b in
+            a.value == b.value ? a.key.rawValue < b.key.rawValue : a.value < b.value
+        }
         let model = FinancialRecapTotalsModel(
             previousStart: previousStart,
             current: current,

@@ -7,21 +7,32 @@ enum EverydayInsights {
         var income = 0
         var unvalued = 0
         var categories: [SpendCategory: Int] = [:]
+        var groceryEntries = 0
+        var everydayEntries = 0
+
+        mutating func include(_ payment: Payment, currency: String) {
+            guard payment.kind != .move else { return }
+            guard let amount = EverydayInsights.frozenValue(payment, currency: currency) else {
+                unvalued += 1
+                return
+            }
+            if payment.kind == .moneyOut {
+                out = out.addingClamped(amount)
+                categories[payment.category, default: 0] = categories[payment.category, default: 0].addingClamped(amount)
+                if payment.isEveryday, payment.attachmentFilename == nil, payment.addedBy == nil {
+                    everydayEntries += 1
+                    if payment.category == .groceries { groceryEntries += 1 }
+                }
+            } else {
+                income = income.addingClamped(amount)
+            }
+        }
     }
 
     static func totals(_ payments: [Payment], in interval: DateInterval, currency: String) -> Totals {
         var result = Totals()
-        for payment in payments where payment.date >= interval.start && payment.date < interval.end && payment.kind != .move {
-            guard let amount = frozenValue(payment, currency: currency) else {
-                result.unvalued += 1
-                continue
-            }
-            if payment.kind == .moneyOut {
-                result.out = result.out.addingClamped(amount)
-                result.categories[payment.category] = (result.categories[payment.category] ?? 0).addingClamped(amount)
-            } else {
-                result.income = result.income.addingClamped(amount)
-            }
+        for payment in payments where payment.date >= interval.start && payment.date < interval.end {
+            result.include(payment, currency: currency)
         }
         return result
     }

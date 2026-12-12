@@ -172,12 +172,19 @@ struct TodayView: View {
                             onEdit: editCard,
                             impact: impact
                         ) {
-                            TodayCard(
-                                allowance: store.allowance,
-                                currencyCode: store.currencyCode,
-                                daysUntilPayday: store.daysUntilPayday,
-                                isMasked: maskBalances
-                            )
+                            Button {
+                                if !isTourShown { sheet = .preview }
+                            } label: {
+                                TodayCard(
+                                    allowance: store.allowance,
+                                    currencyCode: store.currencyCode,
+                                    daysUntilPayday: store.daysUntilPayday,
+                                    isMasked: maskBalances
+                                )
+                            }
+                            .buttonStyle(.pressableAction)
+                            .disabled(maskBalances || isTourShown)
+                            .accessibilityHint(Text("What if I spend…"))
                             .tourStop(.todaysMoney)
                         }
                         .tourStop(.cards)
@@ -191,6 +198,10 @@ struct TodayView: View {
 
                     QuickLogSection(isMasked: maskBalances) { template in
                         sheet = .quickLog(template)
+                    }
+
+                    if !maskBalances && !isTourShown && hasFinishedOnboarding {
+                        SpendingToolsRow(openPreview: { sheet = .preview }, openRecap: { sheet = .recap })
                     }
 
                     if let summary = store.unseenCycleSummary {
@@ -294,6 +305,17 @@ struct TodayView: View {
                         }
                         // The editor grows out of the card it edits (or the + Card button).
                         .navigationTransition(.zoom(sourceID: ZoomSource.card(target.id), in: zoom))
+                    case .preview:
+                        SpendingPreviewSheet()
+                    case .recap:
+                        NavigationStack {
+                            FinancialRecapsView()
+                                .toolbar {
+                                    ToolbarItem(placement: .confirmationAction) {
+                                        Button("Done") { self.sheet = nil }
+                                    }
+                                }
+                        }
                     case .reconcile(let id):
                         AccountReconciliationSheet(cardID: id)
                     case .quickLog(let template):
@@ -519,6 +541,7 @@ enum TodaySheet: Identifiable {
     /// A card's editor, or a new card's.
     case card(CardEditorTarget)
     case reconcile(Card.ID)
+    case preview, recap
     /// Add, filled in from a Log again pill (its long-press → Edit amount).
     case quickLog(Payment)
     /// Editing a bill from Due before payday.
@@ -529,6 +552,8 @@ enum TodaySheet: Identifiable {
     var id: String {
         switch self {
         case .card(let target): "card.\(target.id)"
+        case .preview: "preview"
+        case .recap: "recap"
         case .reconcile(let id): "reconcile.\(id)"
         case .quickLog(let template): "quickLog.\(template.id)"
         case .editBill(let bill): "bill.\(bill.id)"

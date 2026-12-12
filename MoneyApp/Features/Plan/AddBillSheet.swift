@@ -134,7 +134,7 @@ struct AddBillSheet: View {
         if let editing {
             guard store.replaceBillSeries(editing, with: bill) else { isSaving = false; errorShown = true; return }
         } else {
-            if let suggestion, !RecurringSuggestions.candidates(payments: store.payments, bills: store.bills, today: store.startOfToday, calendar: store.calendar).contains(where: { $0.id == suggestion.id }) {
+            if let suggestion, !RecurringSuggestions.candidates(payments: store.payments, bills: store.bills, today: store.startOfToday, calendar: store.calendar).contains(suggestion) {
                 isSaving = false; errorShown = true; return
             }
             guard store.addBill(bill) else { isSaving = false; errorShown = true; return }
