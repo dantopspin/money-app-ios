@@ -18,10 +18,10 @@ struct CardStep: View {
     private let peek: CGFloat = 26
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    StepHeader(title: "What's on your main card?", subtitle: "Rough is fine. You can add more cards later.")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Group {
+                    StepHeader(title: "What's on your main card?")
                     ZStack(alignment: .top) {
                         allCardsBehind
                         cardFace
@@ -30,14 +30,15 @@ struct CardStep: View {
                     }
                     bankChips
                 }
-                .padding(.top, 8)
-                .padding(.bottom, 4)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            Keypad(allowsDecimal: model.balance.fractionDigits > 0, showsOperators: false) { key in
-                _ = model.balance.press(key)
+                Keypad(allowsDecimal: model.balance.fractionDigits > 0, showsOperators: false, compact: true) { key in
+                    _ = model.balance.press(key)
+                }
+                Text("Rough is fine. You can add more cards later.")
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.iron)
             }
         }
+        .scrollBounceBehavior(.basedOnSize)
         .padding(.horizontal)
         .padding(.bottom, 8)
         .haptic(.impact(weight: .light, intensity: 0.6), trigger: model.balance)
@@ -87,7 +88,7 @@ struct CardStep: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("Currency: \(currencyName). Change"))
             }
-            Spacer(minLength: 16)
+            Spacer(minLength: 0)
             Text(model.formatted(model.balance.minorUnits, locale: locale))
                 .font(.entryAmount)
                 .tracking(-1.0)
@@ -100,8 +101,9 @@ struct CardStep: View {
                 .font(.caption)
         }
         .foregroundStyle(model.cardTint.foreground)
-        .padding(20)
-        .frame(maxWidth: .infinity, minHeight: 190, alignment: .leading)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: 150, alignment: .leading)
         .modifier(CardSurfaceStyle(tint: model.cardTint))
         .animation(.appSmooth, value: model.cardTint)
     }

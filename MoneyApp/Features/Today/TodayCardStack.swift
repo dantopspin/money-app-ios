@@ -703,10 +703,13 @@ struct StackCardFace: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private var amount: Text {
-        if isMasked { return Text("••••••") }
-        return BalanceTypography.text(card.balance, locale: locale, primary: card.tint.foreground,
+    @ViewBuilder private var amount: some View {
+        if isMasked {
+            BalanceMask(diameter: 12)
+        } else {
+            BalanceTypography.text(card.balance, locale: locale, primary: card.tint.foreground,
                                       secondary: card.tint.secondaryForeground, increasedContrast: contrast == .increased)
+        }
     }
     private var isAggregate: Bool { card.id == .all }
 

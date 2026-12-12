@@ -149,7 +149,7 @@ extension MoneyStore {
     /// Adds imported payments to a card, skipping ones that look like copies
     /// (same day, amount and note). Returns how many were added.
     @discardableResult
-    func importPayments(_ rows: [ImportedRow], into cardID: Card.ID, statementRates: ExchangeRateService.StatementRates? = nil) -> Int {
+    func importPayments(_ rows: [ImportedRow], into cardID: Card.ID, statementRates: ExchangeRateService.StatementRates? = nil, preserveBalance: Bool = false) -> Int {
         // Rows are read in the card's own currency: a statement from a dollar card
         // holds dollars, whatever the plan is in. Stamping the plan's currency on
         // them corrupts the card's balance and misreads the decimals.
@@ -188,7 +188,7 @@ extension MoneyStore {
         }
         guard !additions.isEmpty else { return 0 }
         do {
-            try commitImportedPayments(additions)
+            try commitImportedPayments(additions, preservingBalanceOf: preserveBalance ? cardID : nil)
             return additions.count
         } catch {
             saveError = error.localizedDescription

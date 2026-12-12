@@ -30,7 +30,8 @@ struct PaydayStep: View {
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
                         ForEach(PayRhythm.allCases) { rhythm in
-                            OnboardingChip(title: Text(rhythm.title), isOn: model.rhythm == rhythm) {
+                            let title: LocalizedStringResource = rhythm == .monthly ? "Every month" : rhythm.title
+                            OnboardingChip(title: Text(AppLanguage.localized(title, locale: locale)), isOn: model.rhythm == rhythm) {
                                 withAnimation(.appSnappy) { model.rhythm = rhythm }
                             }
                         }

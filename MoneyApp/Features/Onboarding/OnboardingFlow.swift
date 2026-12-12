@@ -63,6 +63,9 @@ struct OnboardingFlow: View {
             }
         }
         .environment(\.colorScheme, model.step.isDark ? .dark : colorScheme)
+        .onChange(of: appLanguage) { _, language in
+            model.refreshBanks(locale: language.effectiveLocale())
+        }
         .onChange(of: store.now) { _, now in
             model.syncClock(to: now)
         }
@@ -86,5 +89,6 @@ struct OnboardingFlow: View {
 #Preview {
     OnboardingFlow { }
         .environment(MoneyStore.sample())
+        .environment(AppRouter())
         .environment(PurchaseManager())
 }

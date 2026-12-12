@@ -10,6 +10,9 @@ final class AppRouter {
     /// One per app: UIKit entry points (quick actions, notifications) have no environment.
     static let shared = AppRouter()
 
+    // Keep the security-scoped URL in memory only, until setup creates the card.
+    var onboardingCSV: URL?
+
     enum ExternalRoute: Equatable {
         case today, plan, add, voice, checkList, settings
     }

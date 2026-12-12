@@ -7,16 +7,35 @@ struct VoiceLanguagePicker: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        Picker(selection: $identifier) {
-            Text("Same as iPhone").tag("")
-            ForEach(VoiceLanguage.supportedIdentifiers(displayedIn: locale), id: \.self) { id in
-                Text(VoiceLanguage.name(for: id, in: locale)).tag(id)
+        NavigationLink {
+            List {
+                Picker("Voice language", selection: $identifier) {
+                    Text("Same as iPhone").tag("")
+                    ForEach(VoiceLanguage.supportedIdentifiers(displayedIn: locale), id: \.self) { id in
+                        Text(VoiceLanguage.name(for: id, in: locale)).tag(id)
+                    }
+                }
+                .pickerStyle(.inline)
             }
+            .navigationTitle("Voice language")
+            .toolbarTitleDisplayMode(.inline)
         } label: {
-            Label { Text("Voice language").layoutPriority(1) } icon: { Image.app("waveform") }
-                .labelStyle(.settingsRow)
-                .layoutPriority(1)
+            Label {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Voice language")
+                    Group {
+                        if identifier.isEmpty {
+                            Text("Same as iPhone")
+                        } else {
+                            Text(VoiceLanguage.name(for: identifier, in: locale))
+                        }
+                    }
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.iron)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            } icon: { Image.app("waveform") }
+            .labelStyle(.settingsRow)
         }
-        .pickerStyle(.navigationLink)
     }
 }

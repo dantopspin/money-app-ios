@@ -93,9 +93,10 @@ struct PlanView: View {
             if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
             Button { sheet = .payday } label: {
                 Label { Text("Edit plan") } icon: { Image.app("slider.horizontal.3") }
+                    .labelStyle(.iconOnly)
                     .font(.rowDetail)
                     .foregroundStyle(Palette.violetText)
-                    .frame(minHeight: Metrics.minTapTarget)
+                    .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
                     .contentShape(.rect)
             }
             .buttonStyle(.pressableAction)

@@ -12,7 +12,9 @@ final class OnboardingModel {
     // MARK: Card
 
     /// Card names for the phone's region, then Cash.
-    let banks: [BankSuggestion]
+    private(set) var banks: [BankSuggestion]
+    private let bankRegion: Locale.Region?
+    private var pickedBank = false
     var cardName: String
     var cardTint: Card.Tint
     var balance: AmountInput
@@ -75,6 +77,7 @@ final class OnboardingModel {
         self.now = now
         self.calendar = calendar
         self.currencyCode = currencyCode
+        bankRegion = region
         let banks = BankSuggestion.suggestions(for: region)
         self.banks = banks
         cardName = banks.first?.name ?? AppLanguage.localized("Everyday")
@@ -190,7 +193,16 @@ final class OnboardingModel {
         step = .bills
     }
 
+    func refreshBanks(locale: Locale) {
+        banks = BankSuggestion.suggestions(for: bankRegion, locale: locale)
+        if !pickedBank, let first = banks.first {
+            cardName = first.name
+            cardTint = first.tint
+        }
+    }
+
     func pickBank(_ bank: BankSuggestion) {
+        pickedBank = true
         cardName = bank.name
         cardTint = bank.tint
     }

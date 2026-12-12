@@ -41,6 +41,48 @@ struct AuditRegressionTests {
         broken.destinationAmount = usd(2_000)
         snapshot.payments = [broken]
         #expect(throws: LocalBackupError.invalidSnapshot) { _ = try LocalBackupService.createArchive(from: snapshot) }
+        let other = Card(name: "Other", currencyCode: "USD", tint: .mint, openingBalance: 0)
+        snapshot.cards.append(other)
+        broken = legacy
+        broken.destinationCardID = other.id
+        snapshot.payments = [broken]
+        #expect(throws: LocalBackupError.invalidSnapshot) { _ = try LocalBackupService.createArchive(from: snapshot) }
+    }
+
+    @Test("Onboarding history preserves the entered balance and skips duplicates")
+    func onboardingImport() {
+        let store = MoneyStore(snapshot: ledger(), now: now, calendar: Self.calendar)
+        let id = store.cards[0].id
+        let rows = [
+            ImportedRow(date: now, minorUnits: 250, isMoneyIn: false, note: "Lunch", category: .other),
+            ImportedRow(date: now, minorUnits: 100, isMoneyIn: true, note: "Refund", category: .income),
+            ImportedRow(date: now.addingTimeInterval(86400), minorUnits: 500, isMoneyIn: false, note: "Tomorrow", category: .other)
+        ]
+        #expect(store.importPayments(rows, into: id, preserveBalance: true) == 3)
+        #expect(store.cards[0].openingBalance == 100_150)
+        #expect(store.balance(of: store.cards[0]) == usd(100_000))
+        #expect(store.importPayments(rows, into: id, preserveBalance: true) == 0)
+        #expect(store.balance(of: store.cards[0]) == usd(100_000))
+    }
+
+    @Test("Failed onboarding import restores the original opening balance and payments")
+    func failedHistoryImport() {
+        let snapshot = ledger()
+        let writer = SnapshotWriter(save: { _ in throw CocoaError(.fileWriteNoPermission) }, remove: {})
+        let store = MoneyStore(snapshot: snapshot, now: now, calendar: Self.calendar, writer: writer)
+        let row = ImportedRow(date: now, minorUnits: 250, isMoneyIn: false, note: "Lunch", category: .other)
+        #expect(store.importPayments([row], into: snapshot.cards[0].id, preserveBalance: true) == 0)
+        #expect(store.cards[0].openingBalance == snapshot.cards[0].openingBalance)
+        #expect(store.payments == snapshot.payments)
+        #expect(store.plan == snapshot.plan)
+    }
+
+    @Test("Russian suggestions respect local banks without assuming a US bank")
+    func bankLanguage() {
+        let locale = Locale(identifier: "ru_US")
+        #expect(!BankSuggestion.suggestions(for: "US", locale: locale).contains { $0.name == "Chase" })
+        #expect(BankSuggestion.suggestions(for: "KZ", locale: locale).first?.name == "Kaspi Gold")
+        #expect(BankSuggestion.suggestions(for: "RU", locale: locale).first?.name == "Сбер")
     }
 
     @Test("At midnight a payment dated for the new day reaches balances, flows and categories")

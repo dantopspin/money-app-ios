@@ -808,15 +808,31 @@ final class MoneyStore {
         }
     }
 
-    func commitImportedPayments(_ additions: [Payment]) throws {
+    func commitImportedPayments(_ additions: [Payment], preservingBalanceOf cardID: Card.ID? = nil) throws {
         guard !isWriteBlocked else { throw CocoaError(.fileWriteUnknown) }
         let prior = snapshot
+        // Setup asks for today's balance, which already includes this history.
+        if let cardID {
+            guard let index = cards.firstIndex(where: { $0.id == cardID }) else { throw CocoaError(.fileWriteUnknown) }
+            var opening = cards[index].openingBalance
+            for payment in additions where payment.date < effectiveDateCutoff {
+                let (adjusted, overflow) = opening.subtractingReportingOverflow(payment.movement(on: cardID))
+                guard !overflow else { throw CocoaError(.fileWriteUnknown) }
+                opening = adjusted
+            }
+            cards[index].openingBalance = opening
+        }
         payments.append(contentsOf: additions)
-        if additions.contains(where: { $0.date < plan.start }) {
+        if cardID != nil || additions.contains(where: { $0.date < plan.start }) {
             refreshOpeningCash()
             clampSetAsideToAvailable()
         }
-        try commitPaymentChanges(restoring: prior)
+        do {
+            try commitPaymentChanges(restoring: prior)
+        } catch {
+            if cardID != nil { cards = prior.cards }
+            throw error
+        }
     }
 
     func commitBillMutation(prior: [Bill], priorPlan: SpendingPlan) -> Bool {

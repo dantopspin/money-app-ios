@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The bottom bar: one main button per screen, plus a quiet secondary link where needed.
 struct OnboardingFooter: View {
@@ -10,7 +11,10 @@ struct OnboardingFooter: View {
         let visit: UUID
     }
     @State private var reminderRequest: ReminderRequest?
-    /// "I already use another app": RootView opens Import once setup is done.
+    @Environment(AppRouter.self) private var router
+    @State private var showImportOptions = false
+    @State private var chooseCSV = false
+    @State private var pickerFailed = false
     @AppStorage("importAfterOnboarding") private var importAfterOnboarding = false
 
     var body: some View {
@@ -37,6 +41,30 @@ struct OnboardingFooter: View {
         }
         .padding(.horizontal)
         .padding(.bottom, 8)
+        .confirmationDialog("Import from another app", isPresented: $showImportOptions, titleVisibility: .visible) {
+            Button("Choose CSV file") { chooseCSV = true }
+            Button("Choose after setup") {
+                router.onboardingCSV = nil
+                importAfterOnboarding = true
+                model.next()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Export a CSV with dates and amounts. After setup, review the payments before adding them to your card.")
+        }
+        .fileImporter(isPresented: $chooseCSV, allowedContentTypes: [.commaSeparatedText, .tabSeparatedText, .plainText]) { result in
+            switch result {
+            case .success(let url):
+                router.onboardingCSV = url
+                importAfterOnboarding = true
+                model.next()
+            case .failure(let error):
+                pickerFailed = (error as? CocoaError)?.code != .userCancelled
+            }
+        }
+        .alert("Couldn’t select file", isPresented: $pickerFailed) {
+            Button("OK", role: .cancel) {}
+        }
         .onChange(of: model.visitID) { _, visit in
             if reminderRequest?.visit != visit { reminderRequest = nil }
         }
@@ -77,6 +105,7 @@ struct OnboardingFooter: View {
     private func primaryAction() {
         switch model.step {
         case .welcome:
+            router.onboardingCSV = nil
             importAfterOnboarding = false
             model.next()
         case .reveal:
@@ -109,10 +138,7 @@ struct OnboardingFooter: View {
         switch model.step {
         case .trial: finish()
         case .welcome:
-            // Setup still comes first: the number needs a card, payday and bills.
-            // Import follows, into the card you just made.
-            importAfterOnboarding = true
-            model.next()
+            showImportOptions = true
         default: model.next()
         }
     }

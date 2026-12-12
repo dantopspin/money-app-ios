@@ -68,7 +68,15 @@ struct ImportSheet: View {
     @Environment(MoneyStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
-    @State private var isPickerPresented = true
+    private let preserveBalance: Bool
+    @State private var initialURL: URL?
+    @State private var isPickerPresented: Bool
+
+    init(initialURL: URL? = nil, preserveBalance: Bool = false) {
+        self.preserveBalance = preserveBalance
+        _initialURL = State(initialValue: initialURL)
+        _isPickerPresented = State(initialValue: initialURL == nil)
+    }
     @State private var phase: ImportPhase = .idle
     @State private var cardID: Card.ID?
     /// Kept so the file can be read again in another currency's decimals when the
@@ -127,7 +135,7 @@ struct ImportSheet: View {
                                 }
                                 .font(.rowTitle)
                                 .foregroundStyle(Palette.over)
-                                Text(saveError)
+                                Text(AppLanguage.localized(saveError, locale: locale))
                                     .font(.rowDetail)
                                     .foregroundStyle(Palette.iron)
                                 Button("Retry import") { add() }
@@ -139,6 +147,10 @@ struct ImportSheet: View {
                     }
 
                     Section {
+                        if preserveBalance {
+                            Text("Importing history will keep your current card balance.")
+                                .font(.rowDetail)
+                        }
                         Picker("Add to card", selection: $cardID) {
                             ForEach(store.activeCards) { card in
                                 Text(card.name).tag(Optional(card.id))
@@ -173,7 +185,7 @@ struct ImportSheet: View {
                     ContentUnavailableView {
                         Label("Couldn't read that file", systemImage: "doc.questionmark")
                     } description: {
-                        Text(errorMessage)
+                        Text(AppLanguage.localized(errorMessage, locale: locale))
                     } actions: {
                         Button("Choose another file") { isPickerPresented = true }
                     }
@@ -208,6 +220,10 @@ struct ImportSheet: View {
             }
             .task {
                 if selectedActiveCard == nil { cardID = store.defaultCard?.id }
+                if let url = initialURL {
+                    initialURL = nil
+                    read(.success(url))
+                }
             }
             .onChange(of: cardID) { _, _ in reparse() }
             .onDisappear { importTask?.cancel(); generation = UUID() }
@@ -325,7 +341,7 @@ struct ImportSheet: View {
             return
         }
         withAnimation(.appSmooth) {
-            let count = store.importPayments(result.rows, into: card.id, statementRates: statementRates)
+            let count = store.importPayments(result.rows, into: card.id, statementRates: statementRates, preserveBalance: preserveBalance)
             phase = ImportPhase.afterCommit(
                 result: result,
                 count: count,

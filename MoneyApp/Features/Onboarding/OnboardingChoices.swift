@@ -59,20 +59,24 @@ struct BankSuggestion: Hashable, Identifiable {
 
     var id: String { name }
 
-    static func suggestions(for region: Locale.Region?) -> [BankSuggestion] {
+    static func suggestions(for region: Locale.Region?, locale: Locale = AppLanguage.activeEffectiveLocale()) -> [BankSuggestion] {
+        // Preserve local KZ suggestions. Elsewhere offer neutral names in Russian
+        // when the device region alone would pick an unrelated foreign bank.
+        let russian = locale.language.languageCode?.identifier == "ru"
+        let region = russian && region?.identifier != "KZ" && region?.identifier != "RU" ? nil : region
         let banks: [BankSuggestion] = switch region?.identifier ?? "" {
         case "KZ":
             [.init(name: "Kaspi Gold", tint: .berry), .init(name: "Halyk", tint: .mint), .init(name: "Jusan", tint: .sun), .init(name: "Freedom", tint: .ocean)]
         case "RU":
-            [.init(name: "Sber", tint: .mint), .init(name: "T-Bank", tint: .sun), .init(name: "Alfa", tint: .berry)]
+            [.init(name: russian ? "Сбер" : "Sber", tint: .mint), .init(name: russian ? "Т-Банк" : "T-Bank", tint: .sun), .init(name: russian ? "Альфа-Банк" : "Alfa", tint: .berry)]
         case "GB":
             [.init(name: "Monzo", tint: .berry), .init(name: "Revolut", tint: .ink), .init(name: "Barclays", tint: .ocean)]
         case "US":
             [.init(name: "Chase", tint: .ocean), .init(name: "Bank of America", tint: .berry), .init(name: "Wells Fargo", tint: .sun)]
         default:
-            [.init(name: AppLanguage.localized("Main card"), tint: .violet), .init(name: AppLanguage.localized("Savings"), tint: .mint)]
+            [.init(name: AppLanguage.localized("Main card", locale: locale), tint: .violet), .init(name: AppLanguage.localized("Savings", locale: locale), tint: .mint)]
         }
-        return banks + [.init(name: AppLanguage.localized("Cash"), tint: .bone)]
+        return banks + [.init(name: AppLanguage.localized("Cash", locale: locale), tint: .bone)]
     }
 }
 

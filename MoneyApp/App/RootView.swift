@@ -11,6 +11,7 @@ struct RootView: View {
     /// Pairs window-level sheets with the buttons they grow out of (`ZoomSource`).
     @Namespace private var zoom
     @State private var reviewSavedPaymentID: UUID?
+    @State private var onboardingImport = false
     @State private var confirmReset = false
     @State private var resetError: String?
     @State private var retryFeedback: LocalizedStringResource?
@@ -78,6 +79,8 @@ struct RootView: View {
         // Each sheet grows out of the control that asked for it and shrinks back into it
         // on dismiss, including an interactive swipe down. No source on screen: a plain sheet.
         .sheet(item: store.isWriteBlocked || !hasFinishedOnboarding ? .constant(nil) : $router.sheet, onDismiss: {
+            onboardingImport = false
+            router.onboardingCSV = nil
             defer { reviewSavedPaymentID = nil }
             if router.completeManualEntryHandoff(isReady: hasFinishedOnboarding && !store.isWriteBlocked, locked: AppLock.shared.isLocked) { return }
             guard router.sheet == nil, hasFinishedOnboarding, !store.isWriteBlocked else { return }
@@ -95,7 +98,7 @@ struct RootView: View {
                     SnapReceiptSheet { }
                         .navigationTransition(.zoom(sourceID: ZoomSource.add, in: zoom))
                 case .importFile:
-                    ImportSheet()
+                    ImportSheet(initialURL: onboardingImport ? router.onboardingCSV : nil, preserveBalance: onboardingImport)
                 case .checkList:
                     CheckListSheet()
                         .navigationTransition(.zoom(sourceID: ZoomSource.checkList, in: zoom))
@@ -158,6 +161,7 @@ struct RootView: View {
         store.publishWidgetSnapshot()
         // Chose "I already use another app" on Welcome. The tour waits for this sheet.
         if importAfterOnboarding {
+            onboardingImport = true
             importAfterOnboarding = false
             router.sheet = .importFile
         }

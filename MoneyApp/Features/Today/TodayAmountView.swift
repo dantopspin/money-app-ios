@@ -33,9 +33,15 @@ struct TodayAmountView: View {
                     .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
             }
 
-            amountText
-                .font(onCard ? .entryAmount : .heroAmount)
-                .tracking(-1.0)
+            Group {
+                if isMasked {
+                    BalanceMask(diameter: onCard ? 20 : 23)
+                } else {
+                    amountText
+                        .font(onCard ? .entryAmount : .heroAmount)
+                        .tracking(-1.0)
+                }
+            }
                 .foregroundStyle(primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
@@ -81,7 +87,6 @@ struct TodayAmountView: View {
     }
 
     private var amountText: Text {
-        if isMasked { return Text("••••••") }
         let money = Money(minorUnits: abs(shownAmount), currencyCode: currencyCode)
         guard onCard, shownAmount < 0 else {
             return BalanceTypography.text(money, locale: locale, primary: primary, secondary: secondary,
@@ -154,4 +159,19 @@ struct TodayAmountView: View {
 #Preview {
     TodayAmountView(allowance: DailyAllowance(dailyAmount: 5_385, spentToday: 1_200, daysLeft: 13, tomorrowAmount: nil), currencyCode: "GBP")
         .environment(AppRouter())
+}
+
+/// Draw circles independently of font bearings and numeric kerning.
+struct BalanceMask: View {
+    let diameter: CGFloat
+
+    var body: some View {
+        HStack(spacing: diameter * 0.2) {
+            ForEach(0..<6, id: \.self) { _ in
+                Circle().frame(width: diameter, height: diameter)
+            }
+        }
+        .frame(height: diameter * 3.6)
+        .accessibilityLabel(Text("Hidden"))
+    }
 }
