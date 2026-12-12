@@ -11,9 +11,10 @@ struct MoneySnapshot: Codable, Sendable {
     /// is too old to understand and refuse to touch it.
     ///
     /// Bump it when a change can't survive that round trip.
-    static let currentVersion = 14
+    static let currentVersion = 15
 
     var version: Int
+    var widgetLedgerID: UUID?
     var tripBudgets: [TripBudget]
     var merchantRules: [MerchantRule]
     var favoritePayments: [FavoritePayment]
@@ -53,8 +54,10 @@ struct MoneySnapshot: Codable, Sendable {
         favoritePayments: [FavoritePayment] = [],
         recurringIncomes: [RecurringIncome] = [],
         merchantRules: [MerchantRule] = [],
-        tripBudgets: [TripBudget] = []
+        tripBudgets: [TripBudget] = [],
+        widgetLedgerID: UUID? = nil
     ) {
+        self.widgetLedgerID = widgetLedgerID
         self.version = version
         self.merchantRules = merchantRules
         self.tripBudgets = tripBudgets
@@ -96,7 +99,7 @@ struct MoneySnapshot: Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, customCategories, favoritePayments, recurringIncomes, merchantRules, tripBudgets
+        case widgetLedgerID, version, customCategories, favoritePayments, recurringIncomes, merchantRules, tripBudgets
         case cards, payments, bills, plan, checkItems, debts, things
         case archivedCycles, unseenCycleSummary, defaultCardID, savingsGoals
     }
@@ -112,6 +115,7 @@ struct MoneySnapshot: Codable, Sendable {
         // Files written before versioning carry no number and are version 0.
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 0
         guard version <= MoneySnapshot.currentVersion else { throw TooNew(version: version) }
+        widgetLedgerID = try container.decodeIfPresent(UUID.self, forKey: .widgetLedgerID)
         tripBudgets = try container.decodeIfPresent([TripBudget].self, forKey: .tripBudgets) ?? []
         merchantRules = try container.decodeIfPresent([MerchantRule].self, forKey: .merchantRules) ?? []
         favoritePayments = try container.decodeIfPresent([FavoritePayment].self, forKey: .favoritePayments) ?? []
@@ -140,6 +144,7 @@ struct MoneySnapshot: Codable, Sendable {
     /// While it's there, nothing saved before the delete may load: a crash between
     /// removing one copy and the next would otherwise bring the other one back.
     static let erasingName = "money-erasing"
+    private static let erasedName = "money-erased"
 
     /// What `load` found. A file that is there but unreadable is never treated as
     /// "no data": that is how a person's whole history gets replaced by a blank
@@ -149,6 +154,7 @@ struct MoneySnapshot: Codable, Sendable {
         case loaded(MoneySnapshot)
         /// Nothing saved yet. A first run.
         case empty
+        case erased
         /// A file was there and could not be read. It has been kept under `keptAs`.
         case damaged(reason: String, keptAs: String?)
         /// A file written by a newer build. It is left exactly where it is: the
@@ -177,7 +183,7 @@ struct MoneySnapshot: Codable, Sendable {
             // reading what's left.
             do {
                 try finishDeleting(in: directory)
-                return .empty
+                return .erased
             } catch {
                 return .damaged(reason: error.localizedDescription, keptAs: nil)
             }
@@ -189,7 +195,7 @@ struct MoneySnapshot: Codable, Sendable {
                     if let damaged = files.first(where: { $0.lastPathComponent.hasPrefix("money-damaged-") && $0.pathExtension == "json" }) {
                         return .damaged(reason: "A recovery copy exists.", keptAs: damaged.lastPathComponent)
                     }
-                    return .empty
+                    return files.contains(where: { $0.lastPathComponent == erasedName }) ? .erased : .empty
                 }
                 return .loaded(try JSONDecoder().decode(MoneySnapshot.self, from: copy))
             }
@@ -244,30 +250,19 @@ struct MoneySnapshot: Codable, Sendable {
     }
 
     func save(in directory: URL = MoneySnapshot.directory) throws {
+        guard !FileManager.default.fileExists(atPath: directory.appending(path: Self.erasingName).path()) else {
+            throw CocoaError(.fileWriteNoPermission)
+        }
         let data = try JSONEncoder().encode(self)
         try data.write(to: directory.appending(path: "money.json"), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        // Written after a delete that failed part-way: these are the records now, so the
-        // unfinished delete must not remove them at the next launch.
-        try MoneySnapshot.removeIfPresent(directory.appending(path: MoneySnapshot.erasingName))
+        try? Self.removeIfPresent(directory.appending(path: Self.erasedName))
     }
 
-    /// Throws if a file is there and couldn't be removed; nothing saved counts as deleted.
-    ///
-    /// Crash-safe: the marker is written first, so if the app stops part-way the next
-    /// `load` finishes the delete instead of reading a copy that was left behind. If
-    /// removing fails here (not a crash), the marker goes again and what's left
-    /// stays yours, so "couldn't delete" is true.
+    /// Once deletion begins, retain the marker across failures so launch can finish it.
     static func deleteSaved(in directory: URL = MoneySnapshot.directory) throws {
         let marker = directory.appending(path: erasingName)
         try Data().write(to: marker, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        do {
-            try finishDeleting(in: directory)
-        } catch {
-            // Asked now and refused now: the main file goes last, so what's left is
-            // whole and stays yours. (Recovering at launch keeps the marker instead.)
-            try? removeIfPresent(marker)
-            throw error
-        }
+        try finishDeleting(in: directory)
     }
 
     /// Removes every saved copy and all ancillary local stores, the main file last, then the marker.
@@ -279,11 +274,15 @@ struct MoneySnapshot: Codable, Sendable {
         try removeIfPresent(directory.appending(path: "personal-sync-state.json"))
         if directory.standardizedFileURL == MoneySnapshot.directory.standardizedFileURL {
             try PendingWidgetQuickAdd.deleteAll()
+            try removeIfPresent(WidgetSnapshot.fileURL)
         }
         // The main file last: until it goes, the records are still whole.
         for url in damaged + [directory.appending(path: "money-backup.json"), directory.appending(path: "money.json")] {
             try removeIfPresent(url)
         }
+        // Remember the completed erase until a new ledger exists. A process exit
+        // before the onboarding reset must not turn this into a first-run sample.
+        try Data().write(to: directory.appending(path: erasedName), options: .atomic)
         try removeIfPresent(directory.appending(path: erasingName))
     }
 

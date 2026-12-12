@@ -11,7 +11,7 @@ extension MoneyStore {
     /// Fixes the plan-currency amount at the rate appropriate to the payment's date.
     /// Preserves any already-frozen `planRate` so historical valuations are never silently revalued.
     /// For past dates without a frozen rate, checks cached historical rates before falling back to current rates.
-    func withPlanAmount(_ payment: Payment) -> Payment {
+    func withPlanAmount(_ payment: Payment, historicalCache: [String: RateTable]? = nil) -> Payment {
         var payment = payment
         guard payment.amount.currencyCode != currencyCode else {
             payment.planAmount = payment.amount
@@ -23,11 +23,9 @@ extension MoneyStore {
         if let frozen = payment.planRate {
             resolvedRate = frozen
         } else if isPastDay,
-                  let historical = ExchangeRateService.cachedHistoricalRate(
-                    for: payment.date,
-                    from: payment.amount.currencyCode,
-                    to: currencyCode,
-                    calendar: calendar
+                  let historical = ExchangeRateService.historicalRate(
+                    for: payment.date, from: payment.amount.currencyCode, to: currencyCode,
+                    calendar: calendar, cache: historicalCache ?? ExchangeRateService.loadHistoricalCache()
                   ) {
             resolvedRate = historical
         } else {
@@ -89,14 +87,33 @@ extension MoneyStore {
         return count
     }
 
+    @discardableResult
+    func repairPendingPayments() -> Bool {
+        guard !isWriteBlocked, pendingConversionCount > 0 else { return false }
+        let cache = ExchangeRateService.loadHistoricalCache()
+        var changed = false
+        for index in payments.indices where payments[index].isConversionPending(planCurrency: currencyCode) {
+            let updated = withPlanAmount(payments[index], historicalCache: cache)
+            if updated.planRate != nil {
+                payments[index] = updated
+                changed = true
+            }
+        }
+        return changed
+    }
+
     /// Gets fresh rates (at most every 12 hours) and converts any payments that were waiting.
     /// False when a fetch was needed and failed.
     @discardableResult
     func refreshRates(force: Bool = false, fetch: () async throws -> RateTable = ExchangeRateService.fetch) async -> Bool {
         guard !isWriteBlocked else { return false }
-        if valueBills() { persist() }
         let instant = refreshLiveClock()
-        if !force, let rates, rates.isValid(at: instant), !rates.isStale(at: instant) { return true }
+        let updatedBills = valueBills()
+        if !force, let rates, rates.isValid(at: instant), !rates.isStale(at: instant) {
+            if repairPendingPayments() || updatedBills { persist() }
+            return true
+        }
+        if updatedBills { persist() }
         guard !isRefreshingExchangeRates else { return false }
         isRefreshingExchangeRates = true
         defer { isRefreshingExchangeRates = false }
@@ -116,10 +133,7 @@ extension MoneyStore {
         exchangeRateRefreshFailed = false
         rates = fresh
         let repairedBills = valueBills()
-        let repairPayments = pendingConversionCount > 0
-        if repairPayments {
-            payments = payments.map { $0.isConversionPending(planCurrency: currencyCode) ? withPlanAmount($0) : $0 }
-        }
+        let repairPayments = repairPendingPayments()
         let refreshCash = cards.contains { $0.isActive && $0.isSpendable && $0.currencyCode != currencyCode }
             && !(sharing.isActive && !sharing.isOwner)
         if refreshCash {
@@ -135,36 +149,47 @@ extension MoneyStore {
     /// Adds imported payments to a card, skipping ones that look like copies
     /// (same day, amount and note). Returns how many were added.
     @discardableResult
-    func importPayments(_ rows: [ImportedRow], into cardID: Card.ID) -> Int {
+    func importPayments(_ rows: [ImportedRow], into cardID: Card.ID, statementRates: ExchangeRateService.StatementRates? = nil) -> Int {
         // Rows are read in the card's own currency: a statement from a dollar card
         // holds dollars, whatever the plan is in. Stamping the plan's currency on
         // them corrupts the card's balance and misreads the decimals.
         guard !isWriteBlocked, let targetCard = card(id: cardID), targetCard.isActive else { post(.paymentNeedsMatchingCard); return 0 }
         let code = targetCard.currencyCode
-        var added = 0
+        let today = startOfToday
         // A file that names its own currency is read in that currency, so a row
         // in another one can't go on this card without mixing two currencies
         // into one balance. `importable(_:onto:)` is what the sheet counts.
+        let batch: ExchangeRateService.StatementRates?
+        if code == currencyCode {
+            batch = nil
+        } else if let statementRates, statementRates.source == code, statementRates.target == currencyCode,
+                  statementRates.calendar == calendar {
+            batch = statementRates
+        } else {
+            batch = ExchangeRateService.StatementRates(rows: rows, source: code, target: currencyCode, calendar: calendar)
+        }
         var additions: [Payment] = []
         for row in newImportRows(rows, currencyCode: code, cardID: cardID) {
             let money = Money(minorUnits: row.minorUnits, currencyCode: code)
             let kind: Payment.Kind = row.isMoneyIn ? .moneyIn : .moneyOut
             let ruleCategory = MerchantRule.match(note: row.note, kind: kind, rules: merchantRules)
             let candidateCategory = ruleCategory ?? row.category
-            additions.append(withPlanAmount(Payment(
+            var payment = Payment(
                 kind: kind,
                 amount: money,
                 category: categories(isIncome: kind == .moneyIn).contains(candidateCategory) ? candidateCategory : (kind == .moneyIn ? .income : .other),
                 cardID: cardID,
                 note: row.note,
                 date: row.date
-            )))
-            added += 1
+            )
+            if row.date < today { payment.planRate = batch?.rate(on: row.date) }
+            // The batch has already checked the historical cache, including misses.
+            additions.append(withPlanAmount(payment, historicalCache: [:]))
         }
         guard !additions.isEmpty else { return 0 }
         do {
             try commitImportedPayments(additions)
-            return added
+            return additions.count
         } catch {
             saveError = error.localizedDescription
             return 0

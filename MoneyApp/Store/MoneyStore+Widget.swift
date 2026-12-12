@@ -29,11 +29,16 @@ extension MoneyStore {
         }
         let today = allowance
         let tomorrowStart = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday
+        var tomorrowPlan = plan
+        if tomorrowStart < plan.end, let cutoff = calendar.date(byAdding: .day, value: 1, to: tomorrowStart),
+           let limit = CycleRoller.limit(for: plan, payments: payments, cards: cards, incomeBefore: cutoff) {
+            tomorrowPlan.limit = limit
+        }
         let tomorrow: Int? = tomorrowStart < plan.end
-            ? AllowanceCalculator.compute(plan: plan, payments: payments, bills: bills, now: tomorrowStart, calendar: calendar, rates: rates).dailyAmount
+            ? AllowanceCalculator.compute(plan: tomorrowPlan, payments: payments, bills: bills, now: tomorrowStart, calendar: calendar, rates: rates).dailyAmount
             : nil
         let tomorrowPool: Int? = tomorrowStart < plan.end
-            ? AllowanceCalculator.remainingPool(plan: plan, payments: payments, bills: bills, now: tomorrowStart, calendar: calendar, rates: rates)
+            ? AllowanceCalculator.remainingPool(plan: tomorrowPlan, payments: payments, bills: bills, now: tomorrowStart, calendar: calendar, rates: rates)
             : nil
         let nextBill = upcomingBills.first
         let goalSummaries: [WidgetSnapshot.GoalSummary] = savingsGoals.compactMap { goal -> WidgetSnapshot.GoalSummary? in
@@ -95,7 +100,8 @@ extension MoneyStore {
             goals: goalSummaries,
             upcomingSubscriptions: subscriptionRenewals,
             quickAddPresets: quickAddPresets,
-            isBiometricLockEnabled: UserDefaults.standard.bool(forKey: "appLockEnabled")
+            isBiometricLockEnabled: UserDefaults.standard.bool(forKey: "appLockEnabled"),
+            ledgerID: widgetLedgerID
         )
     }
 
@@ -149,16 +155,14 @@ extension MoneyStore {
         let queued = PendingWidgetQuickAdd.loadQueue(in: directory)
         guard !queued.isEmpty else { return 0 }
 
-        let priorPayments = payments
-        let priorPlan = plan
-        let priorBills = bills
+        let prior = snapshot
         var drainedIDs: [UUID] = []
         var alreadyRecordedIDs: [UUID] = []
         var needsOpeningCashRefresh = false
 
         for item in queued {
             // Crash-safe idempotency: if this exact request was already saved to the ledger, just remove the queue file.
-            if payments.contains(where: { $0.id == item.id }) {
+            if item.ledgerID != widgetLedgerID || payments.contains(where: { $0.id == item.id }) {
                 alreadyRecordedIDs.append(item.id)
                 continue
             }
@@ -209,29 +213,16 @@ extension MoneyStore {
             clampSetAsideToAvailable()
         }
 
-        // Single batched durable commit for all drained quick-add entries.
-        if writer == nil {
-            persist()
-            for id in drainedIDs {
-                try? PendingWidgetQuickAdd.remove(id: id, in: directory)
-            }
-            publishWidgetSnapshot()
-            return drainedIDs.count
-        } else {
-            do {
-                try commitDurably()
-                for id in drainedIDs {
-                    try? PendingWidgetQuickAdd.remove(id: id, in: directory)
-                }
-                publishWidgetSnapshot()
-                return drainedIDs.count
-            } catch {
-                // Roll back entire batch and retain all queue files intact for retry.
-                payments = priorPayments
-                plan = priorPlan
-                bills = priorBills
-                return 0
-            }
+        do {
+            try commitPaymentChanges(restoring: prior)
+        } catch {
+            // Leave the entire queue available for a retry.
+            return 0
         }
+        for id in drainedIDs {
+            try? PendingWidgetQuickAdd.remove(id: id, in: directory)
+        }
+        if writer == nil { publishWidgetSnapshot() }
+        return drainedIDs.count
     }
 }

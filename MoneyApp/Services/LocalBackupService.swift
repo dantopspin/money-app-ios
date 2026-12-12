@@ -80,8 +80,10 @@ enum LocalBackupService {
         from snapshot: MoneySnapshot,
         attachmentFolder: URL = AttachmentStore.directory,
         now: Date = .now,
-        appVersion: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        appVersion: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0",
+        byteLimit: Int = LocalBackupArchive.maxArchiveBytes
     ) throws -> Data {
+        let limit = min(byteLimit, LocalBackupArchive.maxArchiveBytes)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let snapshotJSON = try encoder.encode(snapshot)
@@ -90,14 +92,14 @@ enum LocalBackupService {
         var attachments: [LocalBackupArchive.AttachmentEntry] = []
         // Account for JSON Base64 encoding overhead (+33%) before allocating the full archive payload.
         var estimatedEncodedBytes = base64EncodedLength(snapshotJSON.count) + 512
-        guard estimatedEncodedBytes <= LocalBackupArchive.maxArchiveBytes else { throw LocalBackupError.fileTooLarge }
+        guard estimatedEncodedBytes <= limit else { throw LocalBackupError.fileTooLarge }
         for name in referencedNames {
             try Task.checkCancellation()
             guard isSafeFilename(name),
                   let data = AttachmentStore.loadData(filename: name, in: attachmentFolder),
                   data.count <= AttachmentStore.maxStoredBytes else { throw LocalBackupError.invalidAttachment(name) }
             estimatedEncodedBytes += base64EncodedLength(data.count) + 160 + name.utf8.count
-            guard estimatedEncodedBytes <= LocalBackupArchive.maxArchiveBytes else { throw LocalBackupError.fileTooLarge }
+            guard estimatedEncodedBytes <= limit else { throw LocalBackupError.fileTooLarge }
             attachments.append(
                 LocalBackupArchive.AttachmentEntry(
                     filename: name,
@@ -128,7 +130,7 @@ enum LocalBackupService {
             sha256: digest
         )
         let encoded = try encoder.encode(archive)
-        guard encoded.count <= LocalBackupArchive.maxArchiveBytes else { throw LocalBackupError.fileTooLarge }
+        guard encoded.count <= limit else { throw LocalBackupError.fileTooLarge }
         return encoded
     }
 

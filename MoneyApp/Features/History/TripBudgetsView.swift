@@ -13,7 +13,7 @@ struct TripBudgetsView: View {
                 ForEach(store.tripBudgets) { group in
                     Button { draft = group } label: {
                         let currency = group.limit?.currencyCode ?? store.currencyCode
-                        let summary = group.summary(payments: store.payments, currency: currency)
+                        let summary = store.tripSummary(group)
                         VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
                             Text(group.name).font(.rowTitle)
                             Text(masked ? "••••••" : Money(minorUnits: summary.spent, currencyCode: currency).formatted(locale: locale))

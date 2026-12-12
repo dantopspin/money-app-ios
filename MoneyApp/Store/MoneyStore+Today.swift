@@ -91,11 +91,12 @@ extension MoneyStore {
     /// matching `newestFirst()` order (including equal-date reverse store order).
     func recentPayments(for filter: CardFilter) -> [Payment] {
         let payments = self.payments
+        let cutoff = effectiveDateCutoff
         if let cached = recentPaymentsCache, cached.revision == revision,
            let value = cached.values[filter] { return value }
         var top: [(index: Int, payment: Payment)] = []
         top.reserveCapacity(4)
-        for (index, payment) in payments.enumerated() where filter.includes(payment) {
+        for (index, payment) in payments.enumerated() where payment.date < cutoff && filter.includes(payment) {
             if top.count == 3 {
                 let tail = top[2]
                 if payment.date < tail.payment.date { continue }

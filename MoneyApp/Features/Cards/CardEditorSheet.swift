@@ -252,11 +252,7 @@ struct CardEditorSheet: View {
         guard model.canSave, !store.isWriteBlocked else { return }
         guard saveGate != .checkingEntitlement else { return }
         saveGate = .checkingEntitlement
-        var card = model.makeCard()
-        if let id = model.editingID, let existing = store.card(id: id) {
-            card.openingBalance = existing.openingBalance
-            card.balanceAdjustments = existing.balanceAdjustments
-        }
+        let card = model.makeCard(existing: model.editingID.flatMap { store.card(id: $0) })
         do {
             try await store.saveCardWithEntitlement(card)
         } catch ProAccessError.subscriptionRequired {

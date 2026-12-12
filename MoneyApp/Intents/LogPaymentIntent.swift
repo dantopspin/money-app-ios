@@ -34,27 +34,17 @@ struct LogPaymentIntent: AppIntent {
         guard Self.isReady(in: store) else {
             return .result(dialog: "Open Koppi to finish setting up your plan first.")
         }
-        store.now = .now
-        store.rollCyclesIfNeeded()
+        store.refreshTransactionClock()
         let items = Self.parse(sentence, in: store)
         guard !items.isEmpty, let cardID = store.defaultCard?.id else {
             return .result(dialog: "I didn't catch an amount. Try \"coffee 4.50\".")
         }
-        let priorPayments = store.payments
-        let priorBills = store.bills
-        let priorPlan = store.plan
+        let prior = store.snapshot
         guard store.saveSpoken(items, cardID: cardID, persistImmediately: false) else {
             return .result(dialog: "I couldn't save those payments. Open Koppi to check your cards and amounts.")
         }
-        do {
-            // Keep mutation, durable write and rollback in one actor turn.
-            try store.commitDurably()
-        } catch {
-            store.payments = priorPayments
-            store.bills = priorBills
-            store.plan = priorPlan
-            throw error
-        }
+        // Keep mutation, durable write and rollback in one actor turn.
+        try store.commitPaymentChanges(restoring: prior)
         guard ExternalFinancePrivacy.allowsDisclosure() else {
             return .result(dialog: "Saved.")
         }

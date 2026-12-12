@@ -20,6 +20,7 @@ enum CSVImporter {
         case empty
         case noDateColumn
         case noAmountColumn
+        case ambiguousAmounts
         case unreadableDates
     }
 
@@ -38,6 +39,7 @@ enum CSVImporter {
             isKoppiExport ? CSVExporter.unprotectText(value) : value
         }
         guard let dateColumn = columns.date else { throw .noDateColumn }
+        guard !columns.ambiguousAmounts else { throw .ambiguousAmounts }
         guard columns.amount != nil || columns.debit != nil || columns.credit != nil else { throw .noAmountColumn }
 
         let records = lines.dropFirst().map { fields(of: $0, delimiter: delimiter) }
@@ -59,7 +61,11 @@ enum CSVImporter {
                 skipped += 1
                 continue
             }
-            let sourceCurrency = code.flatMap { $0.isEmpty ? nil : $0 }
+            if let declared = columns.amountCurrency, let code, !code.isEmpty, code != declared {
+                skipped += 1
+                continue
+            }
+            let sourceCurrency = code.flatMap { $0.isEmpty ? nil : $0 } ?? columns.amountCurrency
             let digits = sourceCurrency.map { CurrencyInfo.fractionDigits(for: $0) } ?? fractionDigits
             guard
                 let date = dateFormatter.date(from: (record[safe: dateColumn] ?? "").trimmingCharacters(in: .whitespaces)),
@@ -100,6 +106,8 @@ enum CSVImporter {
     struct Columns {
         var date: Int?
         var amount: Int?
+        var amountCurrency: String?
+        var ambiguousAmounts = false
         var debit: Int?
         var credit: Int?
         var note: Int?
@@ -113,9 +121,32 @@ enum CSVImporter {
                     ?? header.firstIndex { field in names.contains { field.contains($0) } }
             }
             date = find(["date", "transaction date", "completed date", "started date", "posted", "posting date", "дата", "дата операции"])
-            debit = find(["debit", "paid out", "money out", "withdrawal", "расход", "списание"])
-            credit = find(["credit", "paid in", "money in", "deposit", "приход", "зачисление"])
-            amount = find(["amount", "sum", "value", "сумма"])
+            // Never infer a monetary field from an account name such as "Credit Card".
+            var units: [Int: String] = [:]
+            let normalized = header.enumerated().map { index, field in
+                let words = field.split { $0.isWhitespace || $0 == "_" || $0 == "-" }
+                if words.count > 1, let suffix = words.last, suffix.hasPrefix("(") || suffix.hasPrefix("[") {
+                    let code = suffix.trimmingCharacters(in: CharacterSet(charactersIn: "()[]")).uppercased()
+                    if Locale.commonISOCurrencyCodes.contains(code) {
+                        units[index] = code
+                        return words.dropLast().joined(separator: " ")
+                    }
+                }
+                return words.joined(separator: " ")
+            }
+            func matches(_ names: Set<String>) -> [Int] {
+                normalized.indices.filter { names.contains(normalized[$0]) }
+            }
+            let debits = matches(["debit", "debit amount", "paid out", "money out", "withdrawal", "withdrawal amount", "расход", "списание", "сумма списания"])
+            let credits = matches(["credit", "credit amount", "paid in", "money in", "deposit", "deposit amount", "приход", "зачисление", "сумма зачисления"])
+            let amounts = matches(["amount", "transaction amount", "payment amount", "signed amount", "sum", "value", "сумма", "сумма операции"])
+            debit = debits.first
+            credit = credits.first
+            amount = amounts.first
+            let codes = Set((debits + credits + amounts).compactMap { units[$0] })
+            amountCurrency = codes.first
+            ambiguousAmounts = codes.count > 1 || debits.count > 1 || credits.count > 1 || amounts.count > 1
+                || (amount != nil && (credit != nil || debit != nil))
             note = find(["description", "merchant", "payee", "name", "note", "details", "reference", "memo", "описание", "назначение"])
             category = find(["category", "what for", "категория"])
             type = find(["type", "тип"])
@@ -125,11 +156,14 @@ enum CSVImporter {
 
     /// Money out is negative, money in positive.
     static func signedAmount(_ record: [String], columns: Columns, fractionDigits: Int) -> Int? {
-        if let debitIndex = columns.debit, let debit = parseAmount(record[safe: debitIndex] ?? "", fractionDigits: fractionDigits), debit != 0 {
-            return -abs(debit)
-        }
-        if let creditIndex = columns.credit, let credit = parseAmount(record[safe: creditIndex] ?? "", fractionDigits: fractionDigits), credit != 0 {
-            return abs(credit)
+        if columns.debit != nil || columns.credit != nil {
+            func value(_ index: Int?) -> Int? {
+                guard let index, let field = record[safe: index], !field.isEmpty, field != "-" else { return 0 }
+                return parseAmount(field, fractionDigits: fractionDigits)
+            }
+            guard let debit = value(columns.debit), let credit = value(columns.credit),
+                  debit == 0 || credit == 0 else { return nil }
+            return debit != 0 ? -abs(debit) : abs(credit)
         }
         guard let amountIndex = columns.amount, let amount = parseAmount(record[safe: amountIndex] ?? "", fractionDigits: fractionDigits) else {
             return nil
