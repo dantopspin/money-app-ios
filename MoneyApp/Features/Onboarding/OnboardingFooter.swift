@@ -1,8 +1,9 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The bottom bar: one main button per screen, plus a quiet secondary link where needed.
 struct OnboardingFooter: View {
-    let model: OnboardingModel
+    @Bindable var model: OnboardingModel
     let finish: @MainActor () -> Void
     @Environment(MoneyStore.self) private var store
     private struct ReminderRequest: Equatable {
@@ -10,12 +11,15 @@ struct OnboardingFooter: View {
         let visit: UUID
     }
     @State private var reminderRequest: ReminderRequest?
-    /// "I already use another app": RootView opens Import once setup is done.
+    @Environment(AppRouter.self) private var router
+    @State private var showImportOptions = false
+    @State private var chooseCSV = false
+    @State private var pickerFailed = false
     @AppStorage("importAfterOnboarding") private var importAfterOnboarding = false
 
     var body: some View {
         VStack(spacing: 4) {
-            if showsButtons {
+            if model.step != .trial {
                 OnboardingButton(
                     title: primaryTitle,
                     isDark: model.step.isDark,
@@ -25,18 +29,43 @@ struct OnboardingFooter: View {
 
                 if let secondaryTitle {
                     Button(action: secondaryAction) {
-                        Text(secondaryTitle)
+                        Text(AppLanguage.localized(secondaryTitle))
                             .font(.rowDetail)
                             .frame(minHeight: Metrics.minTapTarget)
                     }
-                    // Ash on the dark steps measured 1.6:1 — a control you could
-                    // not see, and on Welcome the only way past the paywall.
                     .tint(Palette.iron)
                 }
             }
         }
         .padding(.horizontal)
         .padding(.bottom, 8)
+        .confirmationDialog("Import from another app", isPresented: $showImportOptions, titleVisibility: .visible) {
+            Button("Choose CSV file") { chooseCSV = true }
+            Button("Choose after setup") {
+                router.onboardingCSV = nil
+                importAfterOnboarding = true
+                model.next()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Export a CSV with dates and amounts. After setup, review the payments before adding them to your card.")
+        }
+        .fileImporter(isPresented: $chooseCSV, allowedContentTypes: [.commaSeparatedText, .tabSeparatedText, .plainText]) { result in
+            switch result {
+            case .success(let url):
+                router.onboardingCSV = url
+                importAfterOnboarding = true
+                model.next()
+            case .failure(let error):
+                pickerFailed = (error as? CocoaError)?.code != .userCancelled
+            }
+        }
+        .alert("Couldn’t save your plan. Try again.", isPresented: $model.saveFailed) {
+            Button("OK", role: .cancel) {}
+        }
+        .alert("Couldn’t select file", isPresented: $pickerFailed) {
+            Button("OK", role: .cancel) {}
+        }
         .onChange(of: model.visitID) { _, visit in
             if reminderRequest?.visit != visit { reminderRequest = nil }
         }
@@ -48,17 +77,12 @@ struct OnboardingFooter: View {
             && reminderRequest?.visit != model.visitID
     }
 
-    /// The number screen hides the buttons when bills are more than the money: its own "Change bills" leads.
-    private var showsButtons: Bool {
-        !(model.step == .reveal && model.billsExceedMoney)
-    }
-
     private var primaryTitle: LocalizedStringResource {
         switch model.step {
         case .welcome: "Set up in a minute"
         case .card, .payday: "Next"
         case .bills: model.bills.isEmpty ? "No bills before payday" : "Next"
-        case .reveal: "Log a payment"
+        case .reveal: "Go to Today"
         case .firstPayment: model.hasFirstPayment ? "Nice. Next" : "Next"
         case .reminders: "Continue"
         case .trial: "Continue"
@@ -67,7 +91,7 @@ struct OnboardingFooter: View {
 
     private var secondaryTitle: LocalizedStringResource? {
         switch model.step {
-        case .welcome: "I already use another app"
+        case .welcome: "Import from another app"
         case .firstPayment where !model.hasFirstPayment: "Skip for now"
         case .trial: "Keep the free version"
         default: nil
@@ -77,10 +101,11 @@ struct OnboardingFooter: View {
     private func primaryAction() {
         switch model.step {
         case .welcome:
+            router.onboardingCSV = nil
             importAfterOnboarding = false
             model.next()
         case .reveal:
-            model.finishReveal(in: store)
+            if model.finishReveal(in: store) { finish() }
         case .reminders:
             guard reminderRequest?.visit != model.visitID else { return }
             let request = ReminderRequest(visit: model.visitID)
@@ -109,10 +134,7 @@ struct OnboardingFooter: View {
         switch model.step {
         case .trial: finish()
         case .welcome:
-            // Setup still comes first: the number needs a card, payday and bills.
-            // Import follows, into the card you just made.
-            importAfterOnboarding = true
-            model.next()
+            showImportOptions = true
         default: model.next()
         }
     }

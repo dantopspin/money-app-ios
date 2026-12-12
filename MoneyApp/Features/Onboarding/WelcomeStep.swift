@@ -14,6 +14,7 @@ struct WelcomeStep: View {
     }
 
     let model: OnboardingModel
+    @State private var showDemo = false
     @State private var phase: Phase = .initial
     private var isShown: Bool { phase >= .shown }
     private var isCounted: Bool { phase >= .counted }
@@ -45,6 +46,8 @@ struct WelcomeStep: View {
                         .readingLineHeight(Metrics.readingLineHeight)
                         .foregroundStyle(Palette.iron)
                         .fixedSize(horizontal: false, vertical: true)
+                    Button("Try a demo") { showDemo = true }
+                        .frame(minHeight: Metrics.minTapTarget)
                 }
                 .opacity(isShown ? 1 : 0)
                 .offset(y: isShown || reduceMotion ? 0 : 16)
@@ -54,6 +57,7 @@ struct WelcomeStep: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .task { await play() }
+        .sheet(isPresented: $showDemo) { SetupDemo(currency: model.currencyCode) }
     }
 
     private func play() async {
@@ -201,5 +205,23 @@ struct WelcomeStep: View {
 
     private var exampleAmount: String {
         Money(minorUnits: exampleMinorUnits, currencyCode: model.currencyCode).formatted(locale: locale)
+    }
+}
+
+private struct SetupDemo: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var demo: OnboardingModel
+
+    init(currency: String) {
+        let sample = OnboardingModel(currencyCode: currency)
+        sample.balance = AmountInput(fractionDigits: sample.balance.fractionDigits, text: "1200")
+        _demo = State(initialValue: sample)
+    }
+
+    var body: some View {
+        NavigationStack {
+            FirstPaymentStep(model: demo)
+                .toolbar { Button("Done") { dismiss() } }
+        }
     }
 }

@@ -33,14 +33,14 @@ final class DeviceTilt {
     static let pressStrength = 0.8
 
     /// A finger at `location` in a pile of `size`. Animates the initial touch-down
-    /// with `appPress`, then tracks finger movement directly with a small dead-band
+    /// with `appTouchDown`, then tracks finger movement directly with a small dead-band
     /// so 120 Hz drags never spawn 120 overlapping spring transactions per second.
     func press(at location: CGPoint, in size: CGSize) {
         guard size.width > 0, size.height > 0 else { return }
         let point = SIMD2(Double(location.x / size.width) * 2 - 1, Double(location.y / size.height) * 2 - 1)
         let target = SIMD2(min(1, max(-1, point.x)), min(1, max(-1, point.y))) * Self.pressStrength
         if press == .zero {
-            withAnimation(.appPress) { press = target }
+            withAnimation(.appTouchDown) { press = target }
         } else if abs(target.x - press.x) >= 0.015 || abs(target.y - press.y) >= 0.015 {
             press = target
         }

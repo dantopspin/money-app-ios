@@ -10,6 +10,9 @@ final class AppRouter {
     /// One per app: UIKit entry points (quick actions, notifications) have no environment.
     static let shared = AppRouter()
 
+    // Keep the security-scoped URL in memory only, until setup creates the card.
+    var onboardingCSV: URL?
+
     enum ExternalRoute: Equatable {
         case today, plan, add, voice, checkList, settings
     }
@@ -87,17 +90,20 @@ final class AppRouter {
     /// App opens this run: the cold launch is 1, each return from the background adds one.
     /// Pulling down Notification or Control Center (inactive → active) isn't an open.
     private(set) var opens = 1
-    @ObservationIgnored private var wasInBackground = false
+    @ObservationIgnored private var backgroundedAt: ContinuousClock.Instant?
+    @ObservationIgnored private(set) var shouldRollOnOpen = true
+    @ObservationIgnored var didIntroducePlans = false
     /// The open that Today's number last rolled for, so it rolls once per open.
     @ObservationIgnored var rolledForOpen = 0
 
-    func sceneDidEnterBackground() {
-        wasInBackground = true
+    func sceneDidEnterBackground(at instant: ContinuousClock.Instant = .now) {
+        if backgroundedAt == nil { backgroundedAt = instant }
     }
 
-    func sceneDidBecomeActive() {
-        guard wasInBackground else { return }
-        wasInBackground = false
+    func sceneDidBecomeActive(at instant: ContinuousClock.Instant = .now) {
+        guard let backgroundedAt else { return }
+        self.backgroundedAt = nil
+        shouldRollOnOpen = instant - backgroundedAt >= .seconds(10)
         opens += 1
     }
 

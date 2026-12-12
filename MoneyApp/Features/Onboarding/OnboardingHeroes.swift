@@ -81,7 +81,7 @@ struct MoneyAllocationCard: View {
     var dayHero: Hero?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var billsTotal: Int { bills.reduce(0) { $0 + $1.amount } }
+    private var billsTotal: Int { bills.reduce(0) { $0.addingClamped($1.amount) } }
     private var free: Int { max(0, balance - billsTotal) }
 
     var body: some View {

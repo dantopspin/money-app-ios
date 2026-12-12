@@ -84,7 +84,7 @@ extension View {
 }
 
 extension ButtonStyle where Self == PressableButtonStyle {
-    /// Finger-down 0.96 press feedback for custom ordinary action buttons using `.appPress`,
+    /// Finger-down 0.96 press feedback for custom ordinary action buttons using `.appTouchDown`,
     /// preserving protected `PressableButtonStyle.swift` untouched.
     static var pressableAction: PressableButtonStyle {
         PressableButtonStyle(pressedScale: 0.96)

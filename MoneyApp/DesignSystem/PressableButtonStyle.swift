@@ -44,10 +44,10 @@ private struct PressableLabel<Label: View>: View {
         // the label at the same moment (a selection colour, a symbol) keeps its own timing.
         return label
             .environment(\.cardSurfacePressed, tactileCard && isPressed && !reduceMotion)
-            .animation(reduceMotion ? nil : .appPress) { content in
+            .animation(reduceMotion ? nil : (isPressed ? .appTouchDown : .appRelease)) { content in
                 content
                     .scaleEffect(isPressed && !reduceMotion ? pressedScale : 1)
-                    .opacity(isPressed && reduceMotion && !tactileCard ? 0.6 : 1)
+                    .opacity(isPressed && reduceMotion ? 0.72 : 1)
             }
             .opacity(isEnabled || !dimsWhenDisabled ? 1 : 0.45)
             .hoverEffect(.highlight)

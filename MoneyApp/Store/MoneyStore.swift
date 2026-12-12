@@ -335,9 +335,11 @@ final class MoneyStore {
     // MARK: Setup
 
     /// Replaces everything with the plan built in onboarding.
-    func start(with plan: SpendingPlan, bills: [Bill], card: Card) {
-        guard !isWriteBlocked else { return }
-        clearTransientState()
+    @discardableResult
+    func start(with plan: SpendingPlan, bills: [Bill], card: Card, additional: [Card] = []) -> Bool {
+        guard !isWriteBlocked else { return false }
+        let prior = snapshot
+        clearTransientState(pruneOrphans: false)
         var plan = plan
         // The cycle opens with the cash that is on the card, and the rhythm is
         // what makes the next cycle open by itself.
@@ -353,8 +355,8 @@ final class MoneyStore {
         self.plan = plan
         self.bills = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
         savingsGoals = []
-        cards = [card]
-        defaultCardID = card.id
+        cards = [card] + additional
+        defaultCardID = cards.first(where: \.isSpendable)?.id ?? card.id
         payments = []
         tripBudgets = []
         merchantRules = []
@@ -367,7 +369,14 @@ final class MoneyStore {
         archivedCycles = []
         unseenCycleSummary = nil
         loadFailure = nil
-        persist()
+        guard writer != nil else { persist(); return true }
+        do {
+            try commitDurably()
+            return true
+        } catch {
+            apply(prior)
+            return false
+        }
     }
 
     func loadSample() {
@@ -808,15 +817,31 @@ final class MoneyStore {
         }
     }
 
-    func commitImportedPayments(_ additions: [Payment]) throws {
+    func commitImportedPayments(_ additions: [Payment], preservingBalanceOf cardID: Card.ID? = nil) throws {
         guard !isWriteBlocked else { throw CocoaError(.fileWriteUnknown) }
         let prior = snapshot
+        // Setup asks for today's balance, which already includes this history.
+        if let cardID {
+            guard let index = cards.firstIndex(where: { $0.id == cardID }) else { throw CocoaError(.fileWriteUnknown) }
+            var opening = cards[index].openingBalance
+            for payment in additions where payment.date < effectiveDateCutoff {
+                let (adjusted, overflow) = opening.subtractingReportingOverflow(payment.movement(on: cardID))
+                guard !overflow else { throw CocoaError(.fileWriteUnknown) }
+                opening = adjusted
+            }
+            cards[index].openingBalance = opening
+        }
         payments.append(contentsOf: additions)
-        if additions.contains(where: { $0.date < plan.start }) {
+        if cardID != nil || additions.contains(where: { $0.date < plan.start }) {
             refreshOpeningCash()
             clampSetAsideToAvailable()
         }
-        try commitPaymentChanges(restoring: prior)
+        do {
+            try commitPaymentChanges(restoring: prior)
+        } catch {
+            if cardID != nil { cards = prior.cards }
+            throw error
+        }
     }
 
     func commitBillMutation(prior: [Bill], priorPlan: SpendingPlan) -> Bool {

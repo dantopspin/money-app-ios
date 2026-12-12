@@ -65,7 +65,10 @@ struct SettingsValueRow: View {
 struct SettingsHeader: View {
     let title: LocalizedStringResource
 
-    init(_ title: LocalizedStringResource) {
+    private let leadingAdjustment: CGFloat
+
+    init(_ title: LocalizedStringResource, leadingAdjustment: CGFloat = -8) {
+        self.leadingAdjustment = leadingAdjustment
         self.title = title
     }
 
@@ -74,7 +77,7 @@ struct SettingsHeader: View {
             .font(.sectionTitle)
             .foregroundStyle(Palette.ink)
             .textCase(nil)
-            .padding(.leading, -8)
+            .padding(.leading, leadingAdjustment)
             .accessibilityAddTraits(.isHeader)
     }
 }

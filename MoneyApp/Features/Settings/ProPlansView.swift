@@ -26,13 +26,13 @@ struct ProPlansView: View {
     @State private var didClose = false
     /// Arrival sequence: the cards fan out, today's number rolls in, the catch lands,
     /// and the tiles rise one by one.
+    @State private var skipEntrance = false
     @State private var fanned = false
     @State private var shownAmount = 0
     @State private var caught = false
     @State private var shownTiles = 0
     @Namespace private var planSwitch
 
-    private let tiers = [PurchaseManager.yearlyID, PurchaseManager.monthlyID, PurchaseManager.lifetimeID]
     private let tileCount = 3
 
     private func selected(offer: Bool) -> Product? { purchases.product(id: offer ? PurchaseManager.welcomeID : selectedID) }
@@ -77,11 +77,14 @@ struct ProPlansView: View {
     /// Reduce Motion lands immediately on the end state.
     private func arrive() async {
         let amount = store.allowance.remainingToday
-        guard !reduceMotion else {
+        guard !Task.isCancelled else { return }
+        let returning = AppRouter.shared.didIntroducePlans
+        AppRouter.shared.didIntroducePlans = true
+        guard !reduceMotion, !returning else {
+            skipEntrance = true
             fanned = true; shownAmount = amount; caught = true; shownTiles = tileCount
             return
         }
-        guard !Task.isCancelled else { return }
         withAnimation(.appCard) { fanned = true }
         // Schedule overlapping beats in one pass; feature visibility never waits
         // for a spring completion or its fallback timeout.
@@ -349,7 +352,7 @@ struct ProPlansView: View {
         .background(Palette.paper, in: .rect(cornerRadius: Metrics.tileRadius))
         .opacity(index < shownTiles ? 1 : 0)
         .offset(y: index < shownTiles || reduceMotion ? 0 : 8)
-        .animation(reduceMotion ? nil : .appSnappy.delay(0.25 + Double(index) * 0.08), value: shownTiles)
+        .animation(reduceMotion || skipEntrance ? nil : .appSnappy.delay(0.25 + Double(index) * 0.08), value: shownTiles)
         .accessibilityElement(children: .combine)
     }
 
@@ -412,9 +415,11 @@ struct ProPlansView: View {
             ? AnyLayout(VStackLayout(spacing: 4))
             : AnyLayout(HStackLayout(spacing: 0))
         return layout {
-            ForEach(tiers, id: \.self) { id in
-                planOption(id)
-            }
+            // Keep fixed children. iOS 18 can evaluate a dynamic ForEach
+            // closure off the main actor while resolving the adaptive layout.
+            planOption(PurchaseManager.yearlyID)
+            planOption(PurchaseManager.monthlyID)
+            planOption(PurchaseManager.lifetimeID)
         }
         .padding(3)
         .background(Palette.ink.opacity(0.07), in: .capsule)
@@ -427,7 +432,7 @@ struct ProPlansView: View {
         return Button {
             withAnimation(reduceMotion ? nil : .appSnappy) { selectedID = id }
         } label: {
-            Text(title(id: id))
+            Text(AppLanguage.localized(title(id: id), locale: locale))
                 .font(.rowValue)
                 .foregroundStyle(isSelected ? Palette.ink : Palette.iron)
                 .lineLimit(1)
@@ -446,6 +451,7 @@ struct ProPlansView: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("plan-option-" + id)
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
     }
 

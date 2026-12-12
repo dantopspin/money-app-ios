@@ -102,6 +102,23 @@ struct InvariantTests {
         }
     }
 
+    @Test func openingRollSkipsBriefReturns() {
+        let router = AppRouter()
+        let start = ContinuousClock.now
+        #expect(router.shouldRollOnOpen)
+        router.sceneDidBecomeActive(at: start)
+        #expect(router.opens == 1)
+        router.sceneDidEnterBackground(at: start)
+        router.sceneDidBecomeActive(at: start + .milliseconds(9999))
+        #expect(!router.shouldRollOnOpen)
+        #expect(router.opens == 2)
+        router.sceneDidEnterBackground(at: start + .seconds(12))
+        router.sceneDidEnterBackground(at: start + .seconds(21))
+        router.sceneDidBecomeActive(at: start + .seconds(22))
+        #expect(router.shouldRollOnOpen)
+        #expect(router.opens == 3)
+    }
+
     // MARK: Money
 
     /// Days left is at least 1 and counts today, for every day of a whole year

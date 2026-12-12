@@ -11,6 +11,7 @@ struct RootView: View {
     /// Pairs window-level sheets with the buttons they grow out of (`ZoomSource`).
     @Namespace private var zoom
     @State private var reviewSavedPaymentID: UUID?
+    @State private var onboardingImport = false
     @State private var confirmReset = false
     @State private var resetError: String?
     @State private var retryFeedback: LocalizedStringResource?
@@ -68,6 +69,20 @@ struct RootView: View {
             } else if hasFinishedOnboarding {
                 MainTabView()
                     .transition(.opacity)
+            } else if store.defaultCardID != nil && store.cards.contains(where: { $0.id == store.defaultCardID }) {
+                // Build 11 saved the setup card before showing the paywall.
+                // A crash there can leave a real ledger and an unset completion flag.
+                // Never run destructive setup over it or expose balances before unlock.
+                Button("Continue with saved plan") {
+                    AppLock.shared.updateOnboarding(true)
+                    hasFinishedOnboarding = true
+                    hasSeenTour = true
+                    importAfterOnboarding = false
+                    router.onboardingCSV = nil
+                    try? FileManager.default.removeItem(at: MoneySnapshot.directory.appending(path: MoneySnapshot.setupDraftName))
+                    store.publishWidgetSnapshot()
+                }
+                .koppiGlassProminentButton()
             } else {
                 OnboardingFlow(onFinish: finishOnboarding)
                     .transition(.opacity)
@@ -78,6 +93,8 @@ struct RootView: View {
         // Each sheet grows out of the control that asked for it and shrinks back into it
         // on dismiss, including an interactive swipe down. No source on screen: a plain sheet.
         .sheet(item: store.isWriteBlocked || !hasFinishedOnboarding ? .constant(nil) : $router.sheet, onDismiss: {
+            onboardingImport = false
+            router.onboardingCSV = nil
             defer { reviewSavedPaymentID = nil }
             if router.completeManualEntryHandoff(isReady: hasFinishedOnboarding && !store.isWriteBlocked, locked: AppLock.shared.isLocked) { return }
             guard router.sheet == nil, hasFinishedOnboarding, !store.isWriteBlocked else { return }
@@ -95,7 +112,7 @@ struct RootView: View {
                     SnapReceiptSheet { }
                         .navigationTransition(.zoom(sourceID: ZoomSource.add, in: zoom))
                 case .importFile:
-                    ImportSheet()
+                    ImportSheet(initialURL: onboardingImport ? router.onboardingCSV : nil, preserveBalance: onboardingImport)
                 case .checkList:
                     CheckListSheet()
                         .navigationTransition(.zoom(sourceID: ZoomSource.checkList, in: zoom))
@@ -146,18 +163,20 @@ struct RootView: View {
         }
     }
 
-    /// A finished onboarding (first run or a re-run from Settings) is followed by the tour.
+    /// Land directly on Today or the requested import without another modal tour.
     private func finishOnboarding() {
         // Arrival on Today: the number is the one onboarding ended on, so it doesn't
         // roll up again; the card stack rises into place, as the Card step built it.
         TodayAmountView.markSeen(store.allowance.remainingToday, currencyCode: store.currencyCode)
         router.resetForOnboarding()
         router.isArrivingFromOnboarding = true
-        hasSeenTour = false
+        hasSeenTour = true
         hasFinishedOnboarding = true
+        Task { await Reminders.reschedule(for: store) }
         store.publishWidgetSnapshot()
         // Chose "I already use another app" on Welcome. The tour waits for this sheet.
         if importAfterOnboarding {
+            onboardingImport = true
             importAfterOnboarding = false
             router.sheet = .importFile
         }

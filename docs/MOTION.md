@@ -18,7 +18,7 @@ What Wallet does that we measure ourselves against:
 
 | Interaction | Range | Token |
 | --- | --- | --- |
-| Button response | 100–150 ms | `appPress` 0.15 s |
+| Button response | 100–160 ms | `appTouchDown` 0.10 s in, `appRelease` 0.16 s out; `appPress` 0.15 s for continuous input |
 | Icon state change, selection, a number after a save | 150–250 ms | `appSnappy` 0.22 s |
 | Things appearing, leaving, moving | 250–300 ms | `appSmooth` 0.30 s |
 | Menu morph (glass reshaping) | 250–400 ms | `appMorph` 0.32 s (new) |

@@ -244,10 +244,17 @@ extension HistoryScanBenchmarks {
                                           filter: .moneyOut, range: range)
                 }
             }
+            let builds = store.searchIndexBuildCount
             store.now = store.now.addingTimeInterval(1)
-            record("text-index rebuild after revision change") {
+            record("query after clock tick") {
                 _ = store.daySections(matching: "coffee", filter: .all)
             }
+            #expect(store.searchIndexBuildCount == builds)
+            var shifted = store.calendar
+            shifted.timeZone = TimeZone(secondsFromGMT: shifted.timeZone.secondsFromGMT() == 0 ? 3600 : 0) ?? .gmt
+            store.calendar = shifted
+            _ = store.daySections(matching: "coffee", filter: .all)
+            #expect(store.searchIndexBuildCount == builds + 1)
         }
         for (name, values) in samples.sorted(by: { $0.key < $1.key }) {
             let ordered = values.sorted()

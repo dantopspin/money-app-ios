@@ -41,6 +41,13 @@ struct RevealStep: View {
                 } else {
                     sum
                     figureCard
+                    if beat != .today {
+                        Button("Show result now") {
+                            playback = .finished
+                            beat = .today
+                        }
+                        .frame(minHeight: Metrics.minTapTarget)
+                    }
                 }
             }
             .padding(.horizontal)
@@ -50,7 +57,7 @@ struct RevealStep: View {
         .scrollPosition($scroll)
         .scrollBounceBehavior(.basedOnSize)
         .task(id: reduceMotion || voiceOver) { await play() }
-        .haptic(.impact(weight: .light), trigger: beat)
+        .haptic(.impact(weight: .light), trigger: beat) { _, next in next == .billsOut || next == .divided }
         .haptic(.success, trigger: beat == .today) { _, isToday in isToday }
     }
 
@@ -59,9 +66,9 @@ struct RevealStep: View {
     private var sum: some View {
         VStack(alignment: .leading, spacing: 12) {
             MoneyAllocationCard(
-                caption: AppLanguage.localized("\(model.cardName) \(model.formatted(model.balance.minorUnits, locale: locale)) − bills", locale: locale),
-                balance: model.balance.minorUnits,
-                bills: model.bills,
+                caption: AppLanguage.localized("\(AppLanguage.localized("Available for spending", locale: locale)) \(model.formatted(model.available, locale: locale)) − bills", locale: locale),
+                balance: model.available,
+                bills: model.previewBills,
                 days: model.daysToPayday,
                 format: { model.formatted($0, locale: locale) },
                 stage: allocationStage,
@@ -71,7 +78,7 @@ struct RevealStep: View {
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 6) {
-                line(label: "On your card", value: model.formatted(model.balance.minorUnits, locale: locale), color: Palette.ink)
+                line(label: "Available for spending", value: model.formatted(model.available, locale: locale), color: Palette.ink)
                 line(label: "Bills before payday", value: "−" + model.formatted(model.billsTotal, locale: locale), color: Palette.careText)
                     .opacity(beat >= .billsOut ? 1 : 0)
                 line(label: "Days until payday", value: "÷ \(model.daysToPayday)", color: Palette.ink)
@@ -81,7 +88,7 @@ struct RevealStep: View {
         }
         // The whole sum, once, in reading order, whatever beat the picture is on.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(model.formatted(model.balance.minorUnits, locale: locale)) on your card, minus \(model.formatted(model.billsTotal, locale: locale)) of bills before payday, over \(model.daysToPayday) days."))
+        .accessibilityLabel(Text("\(model.formatted(model.available, locale: locale)) on your card, minus \(model.formatted(model.billsTotal, locale: locale)) of bills before payday, over \(model.daysToPayday) days."))
     }
 
     private var allocationStage: MoneyAllocationCard.Stage {
@@ -135,10 +142,16 @@ struct RevealStep: View {
 
     private var overBudget: some View {
         ContentUnavailableView {
-            Label("Your bills are more than your money.", systemImage: "exclamationmark.triangle")
+            if model.shortfall > 0 {
+                Label("Shortfall", systemImage: "exclamationmark.triangle")
+                Text(model.formatted(model.shortfall, locale: locale))
+            } else {
+                Label("No daily spending available", systemImage: "calendar")
+            }
         } description: {
-            Text("Check the balance or the bills you added.")
+            Text("You can continue or adjust the plan.")
         } actions: {
+            Button("Change accounts", action: model.goToCards)
             Button("Change bills", action: model.goToBills)
                 .koppiGlassProminentButton()
         }
@@ -148,7 +161,7 @@ struct RevealStep: View {
 
     private func play() async {
         guard !model.billsExceedMoney else { return }
-        if reduceMotion || voiceOver {
+        if reduceMotion || voiceOver || !model.isFirstVisit(.reveal) {
             beat = .today
             playback = .finished
             return

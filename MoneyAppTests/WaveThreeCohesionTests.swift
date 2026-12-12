@@ -65,8 +65,8 @@ struct WaveThreeCohesionTests {
         #expect(model.spokenFirstPayments.count == 2)
         #expect(model.spokenFirstPayments.contains { $0.kind == .moneyIn })
         let example = try #require(model.examples.first)
-        model.logExample(example, in: store)
-        #expect(store.payments.count == 3)
+        model.logExample(example)
+        #expect(store.payments.count == 2)
         model.commit(to: store)
         #expect(!model.hasFirstPayment)
     }

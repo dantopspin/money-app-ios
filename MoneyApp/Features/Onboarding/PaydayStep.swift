@@ -19,18 +19,19 @@ struct PaydayStep: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 OnboardingMiniCard(
-                    name: model.cardName,
-                    balance: model.formatted(model.balance.minorUnits, locale: locale),
+                    name: AppLanguage.localized("Available for spending", locale: locale),
+                    balance: model.formatted(model.available, locale: locale),
                     tint: model.cardTint,
                     hero: heroes?.hero(OnboardingHero.money)
                 )
 
-                StepHeader(title: "When do you get paid next?", subtitle: "Your money has to last until then.")
+                StepHeader(title: "How long should this money last?", subtitle: "Choose your next income date or a planning date if income varies.")
 
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
                         ForEach(PayRhythm.allCases) { rhythm in
-                            OnboardingChip(title: Text(rhythm.title), isOn: model.rhythm == rhythm) {
+                            let title: LocalizedStringResource = rhythm == .monthly ? "Every month" : rhythm.title
+                            OnboardingChip(title: Text(AppLanguage.localized(title, locale: locale)), isOn: model.rhythm == rhythm) {
                                 withAnimation(.appSnappy) { model.rhythm = rhythm }
                             }
                         }
@@ -38,6 +39,18 @@ struct PaydayStep: View {
                 }
                 .scrollIndicators(.hidden)
 
+                if model.rhythm == .monthly {
+                    ScrollView(.horizontal) {
+                        HStack {
+                            ForEach([1, 5, 10, 15, 25, 31], id: \.self) { day in
+                                OnboardingChip(title: day == 31 ? Text("Last day") : Text(String(day)), isOn: model.plan.monthlyAnchorDay == day) {
+                                    model.chooseMonthlyDay(day)
+                                }
+                            }
+                        }
+                    }
+                    .scrollIndicators(.hidden)
+                }
                 calendarArea
 
                 ViewThatFits(in: .horizontal) {

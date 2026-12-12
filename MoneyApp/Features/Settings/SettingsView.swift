@@ -51,7 +51,7 @@ struct SettingsView: View {
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                         : AnyLayout(HStackLayout())
                     layout {
-                        SettingsHeader("Cards")
+                        SettingsHeader("Cards", leadingAdjustment: 0)
                         if !dynamicTypeSize.isAccessibilitySize { Spacer() }
                         // Today's "+ Card" pill. The plain Label picked up the settings rows'
                         // icon-tile style, leaving a black + in a grey box apart from its word.
@@ -349,6 +349,7 @@ struct SettingsView: View {
 
             #if DEBUG
             Section {
+                NavigationLink { MotionLab() } label: { Text("Motion Lab") }
                 Button("Load the sample month", action: store.loadSample)
                 Button("Run onboarding again", action: restartOnboarding)
             } header: {

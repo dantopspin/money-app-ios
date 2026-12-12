@@ -33,9 +33,15 @@ struct TodayAmountView: View {
                     .transition(reduceMotion ? .opacity : AnyTransition(.blurReplace))
             }
 
-            amountText
-                .font(onCard ? .entryAmount : .heroAmount)
-                .tracking(-1.0)
+            Group {
+                if isMasked {
+                    BalanceMask(diameter: onCard ? 20 : 23)
+                } else {
+                    amountText
+                        .font(onCard ? .entryAmount : .heroAmount)
+                        .tracking(-1.0)
+                }
+            }
                 .foregroundStyle(primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
@@ -63,7 +69,11 @@ struct TodayAmountView: View {
             if masked { rollTask?.cancel(); openingAmount = nil }
         }
         .onChange(of: router.opens) { rollForOpen() }
-        .onChange(of: allowance.remainingToday) { _, amount in remember(amount) }
+        .onChange(of: allowance.remainingToday) { _, amount in
+            rollTask?.cancel()
+            openingAmount = nil
+            remember(amount)
+        }
     }
 
     private var shownAmount: Int { openingAmount ?? allowance.remainingToday }
@@ -81,7 +91,6 @@ struct TodayAmountView: View {
     }
 
     private var amountText: Text {
-        if isMasked { return Text("••••••") }
         let money = Money(minorUnits: abs(shownAmount), currencyCode: currencyCode)
         guard onCard, shownAmount < 0 else {
             return BalanceTypography.text(money, locale: locale, primary: primary, secondary: secondary,
@@ -125,6 +134,8 @@ struct TodayAmountView: View {
     private func rollForOpen() {
         guard router.rolledForOpen != router.opens else { return }
         router.rolledForOpen = router.opens
+        rollTask?.cancel()
+        openingAmount = nil
         let current = allowance.remainingToday
         let lastSeen = UserDefaults.standard.object(forKey: lastSeenKey) as? Int
         remember(current)
@@ -133,17 +144,14 @@ struct TodayAmountView: View {
             UserDefaults.standard.removeObject(forKey: Self.arrivesKnownKey)
             return
         }
-        guard !reduceMotion, !isMasked else { return }
-
-        let start = lastSeen ?? 0
-        guard start != current else { return }
+        guard router.shouldRollOnOpen, !reduceMotion, !isMasked,
+              let start = lastSeen, start != current else { return }
         // Jump to the starting figure without animating, then roll to today's.
         var jump = Transaction()
         jump.disablesAnimations = true
         withTransaction(jump) { openingAmount = start }
-        rollTask?.cancel()
         rollTask = Task {
-            do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
             guard !Task.isCancelled else { return }
             openingAmount = nil
         }
@@ -154,4 +162,19 @@ struct TodayAmountView: View {
 #Preview {
     TodayAmountView(allowance: DailyAllowance(dailyAmount: 5_385, spentToday: 1_200, daysLeft: 13, tomorrowAmount: nil), currencyCode: "GBP")
         .environment(AppRouter())
+}
+
+/// Draw circles independently of font bearings and numeric kerning.
+struct BalanceMask: View {
+    let diameter: CGFloat
+
+    var body: some View {
+        HStack(spacing: diameter * 0.2) {
+            ForEach(0..<6, id: \.self) { _ in
+                Circle().frame(width: diameter, height: diameter)
+            }
+        }
+        .frame(height: diameter * 3.6)
+        .accessibilityLabel(Text("Hidden"))
+    }
 }
