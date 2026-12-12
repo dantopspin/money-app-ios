@@ -41,4 +41,29 @@ struct PlanningInsightsTests {
         #expect(SubscriptionPriceChange.possibleDuplicates([one, one]).isEmpty)
         #expect(SubscriptionPriceChange.possibleDuplicates([one, two, year]) == [one.id, two.id])
     }
+    @Test func delayExtendsBillsAndSavingsWithoutWriting() throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .gmt
+        let start = Date(timeIntervalSince1970: 1_735_689_600)
+        let end = try #require(cal.date(byAdding: .day, value: 7, to: start))
+        let plan = SpendingPlan(limit: usd(70000), start: start, end: end)
+        let bill = Bill(name: "Gym", amount: usd(5000), dueDate: end, repeats: .weekly)
+        let snapshot = MoneySnapshot(cards: [], payments: [], bills: [bill], plan: plan, checkItems: [])
+        let store = MoneyStore(snapshot: snapshot, now: start, calendar: cal)
+        let before = store.bills
+        #expect(store.delayedBillCost(days: 0) == 0)
+        #expect(store.delayedBillCost(days: 7) == 5000)
+        #expect(store.delayedBillCost(days: 8) == 10000)
+        let forecast = PaydayForecast(projectedLeft: 64000, everydayPace: 1000, trackedDays: 8, afterBills: 70000)
+        let preview = try #require(SpendingPreview(amount: 2000, allowance: store.allowance, forecast: forecast,
+                                                  setAside: 0, extraSavings: 5000, delay: 3, extraBills: 5000))
+        #expect(preview.today == 4000)
+        #expect(preview.afterBills == 58000)
+        #expect(preview.projectedLeft == 49000)
+        #expect(preview.tomorrow == 6444)
+        #expect(store.plan == plan && store.bills == before && store.payments.isEmpty)
+        store.rates = nil
+        store.bills[0].amount = Money(minorUnits: 5000, currencyCode: "EUR")
+        #expect(store.delayedBillCost(days: 7) == nil)
+    }
 }

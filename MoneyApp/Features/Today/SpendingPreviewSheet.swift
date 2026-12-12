@@ -49,9 +49,13 @@ struct SpendingPreviewSheet: View {
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismiss
     @State private var amount = ""
-    @FocusState private var focused: Bool
+    @State private var savings = ""
+    @State private var delay = 0
+    @State private var expanded = false
+    private enum Field { case purchase, savings }
+    @FocusState private var focused: Field?
 
-    private var preview: SpendingPreview? {
+    private func units(_ amount: String) -> Int? {
         // Reject partially parsed or over-precise input instead of showing stale
         // results from the last valid keystroke. Accept either decimal keyboard.
         let raw = amount.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -62,8 +66,15 @@ struct SpendingPreviewSheet: View {
               let major = Decimal(string: raw.isEmpty ? "0" : raw, locale: Locale(identifier: "en_US_POSIX")),
               let value = Money.checked(major: major, currencyCode: store.currencyCode),
               value.decimalValue == major else { return nil }
-        return SpendingPreview(amount: value.minorUnits, allowance: store.allowance,
-                               forecast: store.forecast, setAside: store.plan.setAside ?? 0)
+        return value.minorUnits
+    }
+
+    private var preview: SpendingPreview? {
+        guard let purchase = units(amount), let saved = units(savings),
+              let bills = store.delayedBillCost(days: delay) else { return nil }
+        return SpendingPreview(amount: purchase, allowance: store.allowance,
+                               forecast: store.forecast, setAside: store.plan.setAside ?? 0,
+                               extraSavings: saved, delay: delay, extraBills: bills)
     }
 
     var body: some View {
@@ -73,19 +84,46 @@ struct SpendingPreviewSheet: View {
                     HStack {
                         TextField("Purchase amount", text: $amount)
                             .keyboardType(CurrencyKeyboard.type(for: store.currencyCode))
-                            .focused($focused)
+                            .focused($focused, equals: .purchase)
                             .font(.tileValue)
                         Text(store.currencyCode).foregroundStyle(Palette.iron)
                     }
                 } footer: {
                     Text("Try a one-time purchase. Nothing will be saved.")
                 }
-                if store.allowance.isEstimate {
+                Section {
+                    DisclosureGroup("Savings and delayed pay", isExpanded: $expanded) {
+                        HStack {
+                            TextField("Extra savings", text: $savings)
+                                .keyboardType(CurrencyKeyboard.type(for: store.currencyCode))
+                                .focused($focused, equals: .savings)
+                            Text(store.currencyCode).foregroundStyle(Palette.iron)
+                        }
+                        Stepper("Extra days: \(delay)", value: $delay, in: 0...14)
+                        if delay > 0, let end = store.calendar.date(byAdding: .day, value: delay, to: store.plan.end) {
+                            LabeledContent("New planning date") {
+                                Text(end, format: .dateTime.day().month().year().locale(locale))
+                            }
+                        }
+                    }
+                    if !savings.isEmpty || delay > 0 {
+                        Button("Reset savings and delay") { savings = ""; delay = 0 }
+                    }
+                } footer: {
+                    if expanded || delay > 0 || !savings.isEmpty {
+                        Text("Extra savings stay separate. Extra days include scheduled bills and assume no new income.")
+                    }
+                }
+                if store.allowance.isEstimate || store.delayedBillCost(days: delay) == nil {
                     Text("Comparison unavailable: some exchange rates are missing.")
                 } else if !store.plan.contains(store.now) {
                     Text("Preview unavailable outside the current plan.")
                 } else if let preview {
                     Section {
+                        if let saved = units(savings), saved > 0 { row("Extra savings", saved) }
+                        if delay > 0, let bills = store.delayedBillCost(days: delay) {
+                            row("Bills during delay", bills)
+                        }
                         row("Left today", preview.today)
                         if let tomorrow = preview.tomorrow {
                             row("Tomorrow’s allowance", tomorrow)
@@ -105,7 +143,7 @@ struct SpendingPreviewSheet: View {
                             if let monthEnd = preview.monthEndLeft {
                                 row("At month-end at this pace", monthEnd)
                             }
-                            row("By payday at your current pace", preview.projectedLeft)
+                            row("At the planning date at this pace", preview.projectedLeft)
                             row("Average daily spending", store.forecast.everydayPace)
                         } footer: {
                             if store.forecast.isEarlyGuess {
@@ -120,11 +158,11 @@ struct SpendingPreviewSheet: View {
             .koppiScrollSurface(.modalForm())
             .navigationTitle("What if I spend…")
             .toolbarTitleDisplayMode(.inline)
-            .keyboardDoneButton { focused = false }
+            .keyboardDoneButton { focused = nil }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            .onChange(of: store.currencyCode) { _, _ in amount = "" }
+            .onChange(of: store.currencyCode) { _, _ in amount = ""; savings = ""; delay = 0 }
         }
     }
 

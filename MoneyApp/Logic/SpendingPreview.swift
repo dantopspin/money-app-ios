@@ -11,17 +11,23 @@ struct SpendingPreview: Equatable {
     let reserveAtRisk: Int
     let shortfall: Int
 
-    init?(amount: Int, allowance: DailyAllowance, forecast: PaydayForecast, setAside: Int) {
-        guard amount >= 0, !allowance.isEstimate else { return nil }
-        today = allowance.remainingToday.subtractingClamped(amount)
-        let left = forecast.afterBills.subtractingClamped(amount)
+    init?(amount: Int, allowance: DailyAllowance, forecast: PaydayForecast, setAside: Int,
+          extraSavings: Int = 0, delay: Int = 0, extraBills: Int = 0) {
+        guard amount >= 0, extraSavings >= 0, extraBills >= 0, (0...14).contains(delay),
+              allowance.daysLeft > 0, allowance.daysLeft <= Int.max - delay, !allowance.isEstimate else { return nil }
+        let days = allowance.daysLeft + delay
+        let funds = forecast.afterBills.subtractingClamped(extraSavings).subtractingClamped(extraBills)
+        let daily = extraSavings == 0 && delay == 0 && extraBills == 0 ? allowance.dailyAmount :
+            AllowanceCalculator.divideRounded(funds.addingClamped(allowance.spentToday), by: days)
+        today = daily.subtractingClamped(allowance.spentToday).subtractingClamped(amount)
+        let left = funds.subtractingClamped(amount)
         afterBills = left
-        tomorrow = allowance.daysLeft > 1
-            ? AllowanceCalculator.divideRounded(left, by: allowance.daysLeft - 1) : nil
-        monthEndLeft = forecast.monthEndLeft.map { $0.subtractingClamped(amount) }
-        projectedLeft = forecast.projectedLeft.subtractingClamped(amount)
+        tomorrow = days > 1 ? AllowanceCalculator.divideRounded(left, by: days - 1) : nil
+        monthEndLeft = forecast.monthEndLeft.map { $0.subtractingClamped(amount).subtractingClamped(extraSavings) }
+        projectedLeft = forecast.projectedLeft.subtractingClamped(amount).subtractingClamped(extraSavings)
+            .subtractingClamped(extraBills).subtractingClamped(forecast.everydayPace.multipliedClamped(by: delay))
         let deficit = max(0, 0.subtractingClamped(left))
-        reserveAtRisk = min(deficit, max(0, setAside))
+        reserveAtRisk = min(deficit, max(0, setAside).addingClamped(extraSavings))
         shortfall = deficit - reserveAtRisk
     }
 }
