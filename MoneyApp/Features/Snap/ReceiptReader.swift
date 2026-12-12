@@ -10,7 +10,7 @@ enum ReceiptReader {
     }
 
     private nonisolated static func downsample(_ data: Data) throws -> Data {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
@@ -26,7 +26,7 @@ enum ReceiptReader {
         return output as Data
     }
 
-    static func read(imageData: Data, fractionDigits: Int) async throws -> ReceiptReading {
+    static func read(imageData: Data, fractionDigits: Int) async throws -> (reading: ReceiptReading, attachment: Data) {
         try await authorizeScan()
         try Task.checkCancellation()
         let normalized = try await Task.detached(priority: .userInitiated) {
@@ -39,6 +39,9 @@ enum ReceiptReader {
         let observations = try await request.perform(on: normalized)
         try Task.checkCancellation()
         let lines = observations.compactMap { $0.topCandidates(1).first?.string }
-        return ReceiptParser.parse(lines: lines, fractionDigits: fractionDigits)
+        // The attachment store downscales to 1600 px. Keep the smaller source
+        // while the review sheet is open, reusing the 2400 px OCR copy if possible.
+        let reading = ReceiptParser.parse(lines: lines, fractionDigits: fractionDigits)
+        return (reading, normalized.count < imageData.count ? normalized : imageData)
     }
 }

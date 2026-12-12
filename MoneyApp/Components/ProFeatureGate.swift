@@ -41,7 +41,7 @@ struct ProFeatureGate<Content: View>: View {
                     } else {
                         dismiss()
                     }
-                }, cardLimit: feature == .additionalCards)
+                }, feature: feature)
             }
         }
         .onChange(of: purchases.isPro) { _, pro in

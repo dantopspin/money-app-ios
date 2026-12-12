@@ -5,6 +5,11 @@ struct FinancialRecapsView: View {
     @Environment(\.locale) private var locale
     @AppStorage("today.maskBalances") private var maskBalances = false
     @State private var weekly = true
+    @Environment(PurchaseManager.self) private var purchases
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("recap.hideProTip") private var hideProTip = false
+    @State private var showReceipt = false
+    @State private var showAutomation = false
 
     var body: some View {
         if maskBalances {
@@ -30,9 +35,16 @@ struct FinancialRecapsView: View {
                 .pickerStyle(.segmented)
             }
             Section {
+                if current.unvalued > 0 {
+                    Text("Totals exclude payments with missing exchange rates.")
+                        .foregroundStyle(Palette.careText)
+                }
                 valueRow("Money out", current.out)
                 valueRow("Money in", current.income)
                 valueRow("Net cash flow", current.income.subtractingClamped(current.out))
+                if current.unvalued == 0 {
+                    valueRow("Daily average including bills", AllowanceCalculator.divideRounded(current.out, by: weekly ? 7 : 30))
+                }
             } header: { Text("Recorded activity") }
             Section {
                 if current.unvalued > 0 || previous.unvalued > 0 {
@@ -47,7 +59,7 @@ struct FinancialRecapsView: View {
                     else { Text("Spending is unchanged.") }
                 }
             } header: { Text("Compared with previous period") }
-            if let topCategory = recap.topCategory {
+            if current.unvalued == 0, let topCategory = recap.topCategory {
                 Section {
                     HStack {
                         Text(store.categoryName(topCategory, locale: locale))
@@ -63,12 +75,39 @@ struct FinancialRecapsView: View {
                     }
                 } header: { Text("Spending insights") }
             }
+            if !purchases.isPro && !hideProTip && !store.isWriteBlocked && !store.sharing.isActive,
+               current.groceryEntries >= 3 || current.everydayEntries >= 6 {
+                Section {
+                    if current.groceryEntries >= 3 {
+                        Button("Scan grocery receipts with Pro") { showReceipt = true }
+                    } else {
+                        Button("Automate Apple Pay with Pro") { showAutomation = true }
+                    }
+                    Button("Hide this suggestion") { hideProTip = true }
+                        .foregroundStyle(Palette.iron)
+                } header: { Text("Spend less time logging") }
+            }
             TabBarPushedListClearance()
         }
         .koppiScrollSurface(.collectionList)
         .listStyle(.insetGrouped)
         .nativeInteractivePop()
         .navigationTitle("Financial recaps")
+        .sheet(isPresented: $showReceipt) {
+            FinanceRevealGate { SnapReceiptSheet { showReceipt = false } }
+        }
+        .sheet(isPresented: $showAutomation) {
+            FinanceRevealGate {
+                NavigationStack {
+                    ShortcutsSetupGuide()
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Done") { showAutomation = false }
+                            }
+                        }
+                }
+            }
+        }
     }
 
     private func formatted(_ units: Int) -> String {
@@ -80,6 +119,8 @@ struct FinancialRecapsView: View {
             HStack { Text(label); Spacer(); Text(formatted(units)).monospacedDigit() }
             VStack(alignment: .leading) { Text(label); Text(formatted(units)).monospacedDigit() }
         }
+        .contentTransition(reduceMotion ? .opacity : .numericText())
+        .animation(reduceMotion ? nil : .appSmooth, value: units)
         .accessibilityElement(children: .combine)
     }
 

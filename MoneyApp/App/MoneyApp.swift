@@ -87,6 +87,9 @@ struct MoneyApp: App {
                     appLock.updateOnboarding(finished)
                     if !finished { router.resetForOnboarding() }
                 }
+                .onChange(of: maskBalances || appLock.isEnabled, initial: true) { _, privateMode in
+                    if privateMode { MoneyStore.clearRememberedAmounts() }
+                }
                 .onChange(of: appLock.isLocked) { _, locked in
                     if !locked { _ = store.drainPendingWidgetQuickAdds() }
                 }

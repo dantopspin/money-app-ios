@@ -8,6 +8,9 @@ struct AccountReconciliationSheet: View {
     @Environment(\.locale) private var locale
 
     let cardID: Card.ID
+    @AppStorage("today.balanceCheckDate") private var lastCheck = 0.0
+    @State private var baseline: Money?
+    @State private var changed = false
     @State private var actualInput: Decimal?
     @State private var note: String = ""
     @State private var failed = false
@@ -39,6 +42,10 @@ struct AccountReconciliationSheet: View {
     }
 
     var body: some View {
+        FinanceRevealGate { editor }
+    }
+
+    private var editor: some View {
         NavigationStack {
             Form {
                 Section {
@@ -51,7 +58,7 @@ struct AccountReconciliationSheet: View {
                             .monospacedDigit()
                     }
 
-                    TextField("Actual bank balance", value: $actualInput, format: .number)
+                    TextField("Actual balance", value: $actualInput, format: .number)
                         .keyboardType(CurrencyKeyboard.type(for: card?.currencyCode ?? store.currencyCode, allowsNegative: true))
                         .focused($amountFocused)
 
@@ -119,23 +126,33 @@ struct AccountReconciliationSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmToolbarButton("Confirm") {
-                        guard !isSaving, let actualMoney else { return }
+                        guard !isSaving, let actualMoney, let baseline else { return }
                         isSaving = true
-                        if store.reconcileAccount(cardID: cardID, actualBalance: actualMoney, note: note) {
+                        if store.reconcileAccount(cardID: cardID, actualBalance: actualMoney, note: note, expectedRecorded: baseline) {
+                            lastCheck = store.now.timeIntervalSince1970
                             savedTicks += 1
                             dismiss()
                         } else {
                             isSaving = false
-                            failed = true
+                            if recorded != baseline {
+                                self.baseline = recorded
+                                actualInput = nil
+                                changed = true
+                            } else {
+                                failed = true
+                            }
                         }
                     }
                     .disabled(actualMoney == nil || difference == nil || store.isWriteBlocked || store.sharing.isActive || isSaving)
                 }
             }
             .onAppear {
-                if actualInput == nil {
-                    actualInput = recorded.decimalValue
-                }
+                if baseline == nil { baseline = recorded }
+            }
+            .alert("Balance changed", isPresented: $changed) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Review the updated balance and enter the actual amount again.")
             }
             .haptic(.success, trigger: savedTicks)
         }

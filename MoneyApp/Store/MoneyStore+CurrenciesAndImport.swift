@@ -150,6 +150,7 @@ extension MoneyStore {
     /// (same day, amount and note). Returns how many were added.
     @discardableResult
     func importPayments(_ rows: [ImportedRow], into cardID: Card.ID, statementRates: ExchangeRateService.StatementRates? = nil, preserveBalance: Bool = false) -> Int {
+        refreshTransactionClock()
         // Rows are read in the card's own currency: a statement from a dollar card
         // holds dollars, whatever the plan is in. Stamping the plan's currency on
         // them corrupts the card's balance and misreads the decimals.
@@ -207,7 +208,8 @@ extension MoneyStore {
         }
         func key(date: Date, minorUnits: Int, isMoneyIn: Bool, note: String) -> Signature {
             Signature(day: calendar.startOfDay(for: date), minorUnits: minorUnits, isMoneyIn: isMoneyIn,
-                      note: note.folding(options: .caseInsensitive, locale: .current))
+                      note: note.trimmingCharacters(in: .whitespacesAndNewlines)
+                        .folding(options: .caseInsensitive, locale: Locale(identifier: "en_US_POSIX")))
         }
         var counts: [Signature: Int] = [:]
         for payment in payments where (cardID == nil || payment.cardID == cardID) && payment.amount.currencyCode == code && payment.kind != .move {

@@ -201,13 +201,15 @@ enum Reminders {
         let unpaid = store.bills
             .filter { !$0.isPaid && $0.dueDate >= store.startOfToday }
             .sorted { $0.dueDate < $1.dueDate }
-        let schedulable: [UNNotificationRequest] = unpaid.compactMap { bill in
+        let locale = AppLanguage.activeEffectiveLocale()
+        var requests: [UNNotificationRequest] = []
+        for bill in unpaid {
+            if requests.count == maxBills { break }
             guard let dayBefore = store.calendar.date(byAdding: .day, value: -1, to: store.calendar.startOfDay(for: bill.dueDate)),
                   let fireDate = store.calendar.date(bySettingHour: billEveningHour, minute: 0, second: 0, of: dayBefore),
                   fireDate > store.now
-            else { return nil }
+            else { continue }
 
-            let locale = AppLanguage.activeEffectiveLocale()
             let content = UNMutableNotificationContent()
             if redacted {
                 content.title = AppLanguage.localized("Bill due tomorrow", locale: locale)
@@ -215,16 +217,20 @@ enum Reminders {
             } else {
                 content.title = AppLanguage.localized("\(bill.name) is due tomorrow", locale: locale)
                 let amount = bill.amount.formatted(locale: locale)
-                content.body = AppLanguage.localized("\(amount) is due tomorrow.", locale: locale)
+                if bill.dueDate < store.plan.end, !store.allowance.isEstimate, store.forecast.afterBills < 0 {
+                    content.body = AppLanguage.localized("\(amount) is due tomorrow. Review your plan for a shortfall.", locale: locale)
+                } else {
+                    content.body = AppLanguage.localized("\(amount) is due tomorrow.", locale: locale)
+                }
             }
             content.sound = .default
             content.threadIdentifier = "bills"
             content.interruptionLevel = .active
             content.relevanceScore = 0.8
             content.targetContentIdentifier = "today"
-            return request(id: billPrefix + bill.id.uuidString, content: content, at: fireDate, calendar: store.calendar)
+            requests.append(request(id: billPrefix + bill.id.uuidString, content: content, at: fireDate, calendar: store.calendar))
         }
-        return Array(schedulable.prefix(maxBills))
+        return requests
     }
 
     /// "Good morning. You can spend £53 today." Quiet: no sound, doesn't light the screen.

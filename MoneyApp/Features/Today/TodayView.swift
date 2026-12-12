@@ -25,6 +25,7 @@ struct TodayView: View {
     @State private var tour = TourModel()
     @State private var isTourShown = false
     @State private var visibleFrame: CGRect = .zero
+    @AppStorage("today.balanceCheckDate") private var lastCheck = 0.0
     @AppStorage("today.maskBalances") private var maskBalances = false
     @AppStorage("today.billsTipDismissed") private var billsTipDismissed = false
     @AppStorage("hasSeenTour") private var hasSeenTour = false
@@ -88,6 +89,44 @@ struct TodayView: View {
         .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
     }
 
+    private func balanceCheck(for card: Card) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Does this balance look right?")
+                    .font(.rowTitle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button {
+                    lastCheck = store.now.timeIntervalSince1970
+                } label: {
+                    Image.app("xmark")
+                        .foregroundStyle(Palette.iron)
+                        .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                }
+                .buttonStyle(.pressableAction)
+                .accessibilityLabel(Text("Dismiss tip"))
+            }
+            Text(verbatim: card.name)
+                .font(.rowDetail)
+                .foregroundStyle(Palette.iron)
+            Text(store.balance(of: card).formatted(locale: locale))
+                .font(.rowValue)
+                .monospacedDigit()
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 20) { balanceActions(card) }.fixedSize()
+                VStack(alignment: .leading) { balanceActions(card) }
+            }
+        }
+        .padding()
+        .background(Palette.lavender, in: .rect(cornerRadius: Metrics.cardRadius))
+    }
+
+    @ViewBuilder private func balanceActions(_ card: Card) -> some View {
+        Button("Looks right") { lastCheck = store.now.timeIntervalSince1970 }
+            .frame(minHeight: Metrics.minTapTarget)
+        Button("Reconcile balance") { sheet = .reconcile(card.id) }
+            .frame(minHeight: Metrics.minTapTarget)
+    }
+
     var body: some View {
         @Bindable var router = router
 
@@ -133,12 +172,19 @@ struct TodayView: View {
                             onEdit: editCard,
                             impact: impact
                         ) {
-                            TodayCard(
-                                allowance: store.allowance,
-                                currencyCode: store.currencyCode,
-                                daysUntilPayday: store.daysUntilPayday,
-                                isMasked: maskBalances
-                            )
+                            Button {
+                                if !isTourShown { sheet = .preview }
+                            } label: {
+                                TodayCard(
+                                    allowance: store.allowance,
+                                    currencyCode: store.currencyCode,
+                                    daysUntilPayday: store.daysUntilPayday,
+                                    isMasked: maskBalances
+                                )
+                            }
+                            .buttonStyle(.pressableAction)
+                            .disabled(maskBalances || isTourShown)
+                            .accessibilityHint(Text("What if I spend…"))
                             .tourStop(.todaysMoney)
                         }
                         .tourStop(.cards)
@@ -152,6 +198,10 @@ struct TodayView: View {
 
                     QuickLogSection(isMasked: maskBalances) { template in
                         sheet = .quickLog(template)
+                    }
+
+                    if !maskBalances && !isTourShown && hasFinishedOnboarding {
+                        SpendingToolsRow(openPreview: { sheet = .preview }, openRecap: { sheet = .recap })
                     }
 
                     if let summary = store.unseenCycleSummary {
@@ -193,7 +243,10 @@ struct TodayView: View {
                         sheet = .editPayment(payment)
                     }
 
-                    if !billsTipDismissed && store.bills.isEmpty {
+                    if !maskBalances, !isTourShown, hasFinishedOnboarding,
+                       let card = store.balanceCheckCandidate(after: lastCheck > 0 ? Date(timeIntervalSince1970: lastCheck) : nil) {
+                        balanceCheck(for: card)
+                    } else if !billsTipDismissed && store.bills.isEmpty {
                         TipCard { billsTipDismissed = true }
                     }
                 }
@@ -252,6 +305,19 @@ struct TodayView: View {
                         }
                         // The editor grows out of the card it edits (or the + Card button).
                         .navigationTransition(.zoom(sourceID: ZoomSource.card(target.id), in: zoom))
+                    case .preview:
+                        SpendingPreviewSheet()
+                    case .recap:
+                        NavigationStack {
+                            FinancialRecapsView()
+                                .toolbar {
+                                    ToolbarItem(placement: .confirmationAction) {
+                                        Button("Done") { self.sheet = nil }
+                                    }
+                                }
+                        }
+                    case .reconcile(let id):
+                        AccountReconciliationSheet(cardID: id)
                     case .quickLog(let template):
                         AddPaymentSheet(template: template)
                     case .editBill(let bill):
@@ -474,6 +540,8 @@ struct TodayView: View {
 enum TodaySheet: Identifiable {
     /// A card's editor, or a new card's.
     case card(CardEditorTarget)
+    case reconcile(Card.ID)
+    case preview, recap
     /// Add, filled in from a Log again pill (its long-press → Edit amount).
     case quickLog(Payment)
     /// Editing a bill from Due before payday.
@@ -484,6 +552,9 @@ enum TodaySheet: Identifiable {
     var id: String {
         switch self {
         case .card(let target): "card.\(target.id)"
+        case .preview: "preview"
+        case .recap: "recap"
+        case .reconcile(let id): "reconcile.\(id)"
         case .quickLog(let template): "quickLog.\(template.id)"
         case .editBill(let bill): "bill.\(bill.id)"
         case .editPayment(let payment): "payment.\(payment.id)"

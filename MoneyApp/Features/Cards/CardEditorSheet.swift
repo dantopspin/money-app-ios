@@ -39,6 +39,7 @@ struct CardEditorSheet: View {
     @State private var saveTask: Task<Void, Never>?
     @State private var sheet: SubSheet?
     @State private var dialog: Dialog?
+    @State private var changeFailed = false
     @FocusState private var isNameFocused: Bool
     private let onSaved: (@MainActor (Card) -> Void)?
 
@@ -51,11 +52,13 @@ struct CardEditorSheet: View {
     @ScaledMetric(relativeTo: .body) private var previewPeek: CGFloat = 56
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @FocusState private var isBalanceFocused: Bool
     @FocusState private var isLastFourFocused: Bool
 
     var body: some View {
         @Bindable var model = model
+        let currencyLocked = model.editingID.flatMap { store.card(id: $0) }.map { !store.canChangeCurrency(of: $0) } ?? false
 
         NavigationStack {
             ProFeatureGate(feature: .additionalCards, requiresPro: !model.isEditing,
@@ -63,7 +66,7 @@ struct CardEditorSheet: View {
             ScrollViewReader { proxy in
             Form {
                 Section {
-                    StackCardFace(card: model.preview(balance: model.editingID.flatMap { store.card(id: $0) }.map { store.balance(of: $0) } ?? store.balance(of: model.makeCard())), height: dynamicTypeSize.isAccessibilitySize ? max(360, previewHeight * 1.30) : min(previewHeight, 300), peek: dynamicTypeSize.isAccessibilitySize ? max(104, min(previewPeek * 1.35, 170)) : min(previewPeek, 96), isExpanded: false, showsFullFace: true)
+                    StackCardFace(card: model.preview(balance: model.editingID.flatMap { store.card(id: $0) }.map { store.balance(of: $0) } ?? store.balance(of: model.makeCard())), height: dynamicTypeSize.isAccessibilitySize ? max(360, previewHeight * 1.30) : min(previewHeight, 300), peek: dynamicTypeSize.isAccessibilitySize ? max(104, min(previewPeek * 1.35, 170)) : min(previewPeek, 96), isExpanded: false, showsFullFace: true, isMasked: maskBalances)
                         .animation(.appSnappy, value: model.tint)
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
@@ -87,7 +90,7 @@ struct CardEditorSheet: View {
                             .id("openingBalance")
                     }
                     CurrencyPicker(currencyCode: $model.currencyCode)
-                        .disabled(hasPayments || hasAdjustments)
+                        .disabled(currencyLocked)
                         .onChange(of: model.currencyCode) { old, new in
                             guard !model.isEditing, old != new else { return }
                             model.openingBalance = nil
@@ -96,8 +99,8 @@ struct CardEditorSheet: View {
                         .keyboardType(.numberPad)
                         .focused($isLastFourFocused)
                 } footer: {
-                    if hasPayments || hasAdjustments {
-                        Text("The currency is locked because this card has payments.")
+                    if currencyLocked {
+                        Text("A balance, history, savings goal or scheduled income locks this currency.")
                     } else {
                         Text("The starting money is never counted as money in.")
                     }
@@ -176,7 +179,7 @@ struct CardEditorSheet: View {
                     ConfirmToolbarButton(model.isEditing ? "Save" : "Add card") {
                         if let id = model.editingID, let old = store.card(id: id),
                            store.hasLinkedSavingsGoal(cardID: id),
-                           old.isSpendable != model.isSpendable || old.currencyCode != model.currencyCode {
+                           old.isSpendable != model.isSpendable {
                             dialog = .goalChange
                         } else {
                             beginSave()
@@ -194,7 +197,7 @@ struct CardEditorSheet: View {
                 switch current {
                 case .archive(let editingID):
                     Button("Archive card") {
-                        if store.archiveCard(id: editingID) { dismiss() }
+                        if store.archiveCard(id: editingID) { dismiss() } else { changeFailed = true }
                     }
                 case .delete:
                     Button("Delete card and its payments", role: .destructive, action: delete)
@@ -206,14 +209,13 @@ struct CardEditorSheet: View {
                 case .archive:
                     Text("Retires this card from new transactions, Quick Log, and spendable daily cash. All historical transactions, balances, and net worth stay intact. You can restore it anytime in Settings.")
                 case .delete:
-                    if let id = model.editingID, store.hasLinkedSavingsGoal(cardID: id) {
-                        Text("This card is linked to a savings goal. The goal will become inactive. Its payments and linked transfers will be deleted. This cannot be undone.")
-                    } else {
-                        Text("Its payments and both sides of any linked transfers are deleted too. This can't be undone.")
-                    }
+                    Text("This deletes the card, its payments, linked savings goals and scheduled income. Other cards keep their balances. This cannot be undone.")
                 case .goalChange:
-                    Text("Changing the account type or currency may make its savings goal inactive. The goal will be kept.")
+                    Text("Changing the account type may pause the linked savings goal.")
                 }
+            }
+            .alert("Couldn’t update card", isPresented: $changeFailed) {
+                Button("OK", role: .cancel) {}
             }
             .onDisappear {
                 saveTask?.cancel()
@@ -239,16 +241,6 @@ struct CardEditorSheet: View {
         }
     }
 
-    private var hasAdjustments: Bool {
-        guard let id = model.editingID, let card = store.card(id: id) else { return false }
-        return !(card.balanceAdjustments ?? []).isEmpty
-    }
-
-    private var hasPayments: Bool {
-        guard let id = model.editingID else { return false }
-        return store.payments.contains { $0.touchesCard(id) }
-    }
-
     private func beginSave() {
         saveTask?.cancel()
         saveTask = Task { await save() }
@@ -257,6 +249,10 @@ struct CardEditorSheet: View {
     private func save() async {
         guard model.canSave, !store.isWriteBlocked else { return }
         guard saveGate != .checkingEntitlement else { return }
+        if let id = model.editingID, store.card(id: id)?.isActive != true {
+            changeFailed = true
+            return
+        }
         saveGate = .checkingEntitlement
         let card = model.makeCard(existing: model.editingID.flatMap { store.card(id: $0) })
         do {
@@ -267,6 +263,7 @@ struct CardEditorSheet: View {
             saveGate = .blocked
             return
         } catch {
+            if !Task.isCancelled { changeFailed = true }
             saveGate = .idle
             return
         }
@@ -278,7 +275,6 @@ struct CardEditorSheet: View {
 
     private func delete() {
         guard let id = model.editingID else { return }
-        store.deleteCard(id: id)
-        dismiss()
+        if store.deleteCard(id: id) { dismiss() } else { changeFailed = true }
     }
 }
