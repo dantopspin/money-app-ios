@@ -9,7 +9,7 @@ import SwiftUI
 /// arrival and then holds still; Reduce Motion shows the finished state.
 struct ProPlansView: View {
     var onClose: (@MainActor () -> Void)? = nil
-    var cardLimit = false
+    var feature: ProFeature? = nil
     @Environment(PurchaseManager.self) private var purchases
     @Environment(MoneyStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -287,6 +287,24 @@ struct ProPlansView: View {
 
     // MARK: Headline and benefits
 
+    private var entryTitle: LocalizedStringResource {
+        switch feature {
+        case .receipt: "Scan a receipt"
+        case .applePayCapture: "Log Apple Pay"
+        case .additionalCards: "Add more cards"
+        case nil: "Every tap, caught."
+        }
+    }
+
+    private var entryDetail: LocalizedStringResource {
+        switch feature {
+        case .receipt: "Take a photo, review the amount, then save."
+        case .applePayCapture: "Send purchases to Check with a Shortcuts automation."
+        case .additionalCards: "Free includes 2 cards. Get Pro to add more."
+        case nil: "No typing. No bank logins."
+        }
+    }
+
     private func headline(compact: Bool, offer: Bool) -> some View {
         VStack(spacing: compact ? 4 : 8) {
             if offer, let product = selected(offer: true), let savings = badge(product) {
@@ -294,7 +312,7 @@ struct ProPlansView: View {
                     .font(compact ? .questionTitle : .displayTitle)
                     .accessibilityAddTraits(.isHeader)
             } else {
-                Text("Every tap, caught.")
+                Text(AppLanguage.localized(entryTitle, locale: locale))
                     .font(compact ? .questionTitle : .displayTitle)
                     // Small phones: one line, shrinking a little for long languages,
                     // rather than a second line the page has no room for.
@@ -302,14 +320,9 @@ struct ProPlansView: View {
                     .minimumScaleFactor(compact ? 0.75 : 1)
                     .accessibilityAddTraits(.isHeader)
             }
-            Text("No typing. No bank logins.")
+            Text(AppLanguage.localized(entryDetail, locale: locale))
                 .font(.rowDetail)
                 .foregroundStyle(Palette.iron)
-            if cardLimit && !offer {
-                Text("Free includes 2 cards. Get Pro to add more.")
-                    .font(.caption)
-                    .foregroundStyle(Palette.iron)
-            }
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)

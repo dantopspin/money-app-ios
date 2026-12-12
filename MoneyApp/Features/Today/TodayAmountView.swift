@@ -119,12 +119,15 @@ struct TodayAmountView: View {
     }
 
     private func remember(_ amount: Int) {
+        guard !isMasked, !AppLock.shared.isEnabled else { return }
         UserDefaults.standard.set(amount, forKey: lastSeenKey)
     }
 
     /// Onboarding ends on this exact number, so Today's first open doesn't roll it up
     /// from zero as if it were new: the figure arrives already known.
     static func markSeen(_ amount: Int, currencyCode: String) {
+        guard !UserDefaults.standard.bool(forKey: "today.maskBalances"),
+              !UserDefaults.standard.bool(forKey: AppLock.storageKey) else { return }
         UserDefaults.standard.set(amount, forKey: lastSeenKey(currencyCode))
         UserDefaults.standard.set(true, forKey: arrivesKnownKey)
     }
@@ -144,7 +147,7 @@ struct TodayAmountView: View {
             UserDefaults.standard.removeObject(forKey: Self.arrivesKnownKey)
             return
         }
-        guard router.shouldRollOnOpen, !reduceMotion, !isMasked,
+        guard router.shouldRollOnOpen, !reduceMotion, !isMasked, !AppLock.shared.isEnabled,
               let start = lastSeen, start != current else { return }
         // Jump to the starting figure without animating, then roll to today's.
         var jump = Transaction()

@@ -17,6 +17,10 @@ enum ZoomSource {
     static let add = "zoom.add"
     static let checkList = "zoom.checkList"
     static let charts = "zoom.charts"
+    /// Today's front card: the purchase preview grows out of the number it's about.
+    static let spendingPreview = "zoom.spendingPreview"
+    /// The Weekly recap button on Today.
+    static let recap = "zoom.recap"
     /// Plan’s payday pill, paired with EditPlanSheet in the window namespace.
     static let payday = "zoom.payday"
 

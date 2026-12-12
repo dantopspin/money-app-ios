@@ -170,7 +170,7 @@ struct RecurringIncomeEditorSheet: View {
     }
 
     private var selectedCard: Card? {
-        store.activeCards.first(where: { $0.id == cardID }) ?? store.activeCards.first
+        store.activeCards.first(where: { $0.id == cardID })
     }
 
     private var parsedMoney: Money? {
@@ -178,6 +178,11 @@ struct RecurringIncomeEditorSheet: View {
               let money = Money.checked(major: amount, currencyCode: card.currencyCode),
               money.minorUnits > 0 else { return nil }
         return money
+    }
+
+    private var earliestDate: Date {
+        guard let last = editing?.lastConfirmedDate else { return .distantPast }
+        return store.calendar.date(byAdding: .day, value: 1, to: store.calendar.startOfDay(for: last)) ?? last
     }
 
     private var activeCurrency: String {
@@ -215,7 +220,7 @@ struct RecurringIncomeEditorSheet: View {
                             Text(option.title).tag(option)
                         }
                     }
-                    DatePicker("Next expected", selection: $nextExpectedDate, displayedComponents: .date)
+                    DatePicker("Next expected", selection: $nextExpectedDate, in: earliestDate..., displayedComponents: .date)
                 } footer: {
                     Text("Expected income appears in Plan and stays out of your spendable allowance until you confirm it.")
                 }
@@ -270,6 +275,11 @@ struct RecurringIncomeEditorSheet: View {
             isActive: true,
             lastConfirmedDate: editing?.lastConfirmedDate
         )
+        if let editing, !store.activeRecurringIncomes.contains(editing) {
+            isSaving = false
+            failed = true
+            return
+        }
         if store.saveRecurringIncome(item) {
             dismiss()
         } else {

@@ -51,6 +51,14 @@ struct SubscriptionsView: View {
             }
 
             Section {
+                NavigationLink {
+                    RecurringSuggestionsView(forSubscriptions: true)
+                } label: {
+                    Text("Find subscriptions in my payments")
+                }
+            }
+
+            Section {
                 if summary.active.isEmpty {
                     AppEmptyState(title: "No subscriptions yet", description: "Add a subscription to track upcoming renewals.", symbol: "repeat") {
                         EmptyStateAction(title: "Add subscription") { editor = .new }

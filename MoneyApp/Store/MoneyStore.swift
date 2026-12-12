@@ -294,7 +294,20 @@ final class MoneyStore {
         }
     }
 
+    static func clearRememberedAmounts(in defaults: UserDefaults = .standard) {
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("today.lastSeenAmount.") {
+            defaults.removeObject(forKey: key)
+        }
+        defaults.removeObject(forKey: "today.arrivesKnown")
+    }
+
+    private func clearDashboardPreferences() {
+        Self.clearRememberedAmounts()
+        UserDefaults.standard.removeObject(forKey: "today.balanceCheckDate")
+    }
+
     private func finishRecoveredErase() {
+        clearDashboardPreferences()
         isWriteBlocked = false
         loadFailure = nil
         saveError = nil
@@ -407,6 +420,7 @@ final class MoneyStore {
             }
             throw error
         }
+        if writer === SnapshotWriter.shared { clearDashboardPreferences() }
         if leavingShare { sharing.forget() }
         apply(.empty(currencyCode: currencyCode, now: now, calendar: calendar))
         loadFailure = nil

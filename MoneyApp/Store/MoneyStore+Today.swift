@@ -2,6 +2,25 @@ import Foundation
 
 /// What Today shows beyond the daily number: Log again, the stack's cards and the bills.
 extension MoneyStore {
+    /// A bounded sample keeps the dashboard independent of total history size.
+    /// Require activity since the last check, even after the weekly cooldown.
+    func balanceCheckCandidate(after lastCheck: Date?) -> Card? {
+        guard !isWriteBlocked, !sharing.isActive,
+              let start = calendar.date(byAdding: .day, value: -14, to: now),
+              let cooldown = calendar.date(byAdding: .day, value: -7, to: now) else { return nil }
+        if let lastCheck, lastCheck > cooldown, lastCheck <= now { return nil }
+        let since = lastCheck.flatMap { $0 <= now ? max(start, $0) : nil } ?? start
+        var counts: [Card.ID: Int] = [:]
+        for payment in payments.suffix(50) where payment.date > since && payment.date <= now {
+            counts[payment.cardID, default: 0] += 1
+        }
+        let eligible = quickLogCards.filter { card in
+            counts[card.id, default: 0] >= 5 &&
+            !(card.balanceAdjustments ?? []).contains { $0.date > cooldown && $0.date <= now }
+        }
+        return eligible.first { $0.id == defaultCardID } ?? eligible.first
+    }
+
     /// The cards money can be logged to from Today: the ones you live on.
     var quickLogCards: [Card] {
         activeCards.filter(\.isSpendable)

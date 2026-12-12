@@ -291,6 +291,19 @@ struct ReminderRequestTests {
         #expect(first.day == 7 && first.hour == 18)
     }
 
+    @Test func shortfallHintRespectsNotificationPrivacy() throws {
+        let bill = Bill(name: "Private rent", amount: Money(minorUnits: 150_000, currencyCode: "GBP"), dueDate: date(5, 8, 9))
+        let store = makeStore(now: date(5, 5, 9), bills: [bill])
+        let visible = try #require(Reminders.billRequests(for: store, redacted: false).first)
+        let hidden = try #require(Reminders.billRequests(for: store, redacted: true).first)
+        let locale = AppLanguage.activeEffectiveLocale()
+        let amount = bill.amount.formatted(locale: locale)
+        let warning = AppLanguage.localized("\(amount) is due tomorrow. Review your plan for a shortfall.", locale: locale)
+        #expect(visible.content.body == warning)
+        #expect(!hidden.content.title.contains(bill.name))
+        #expect(hidden.content.body == AppLanguage.localized("Open Koppi to review your upcoming bill.", locale: locale))
+    }
+
     @Test("At most 20 bills, so the rest of the app's reminders fit")
     func billCap() {
         let bills = (0..<30).map { Bill(name: "B\($0)", amount: Money(minorUnits: 100, currencyCode: "GBP"), dueDate: date(5, 8, 9)) }

@@ -35,6 +35,12 @@ extension MoneyStore {
         let priorBills = bills
         if let index = recurringIncomes.firstIndex(where: { $0.id == normalized.id }) {
             let previous = recurringIncomes[index]
+            // A sheet opened before confirmation must never rewind a paid occurrence.
+            guard previous.lastConfirmedDate == normalized.lastConfirmedDate else { return false }
+            if let confirmed = previous.lastConfirmedDate,
+               calendar.startOfDay(for: normalized.nextExpectedDate) <= calendar.startOfDay(for: confirmed) {
+                return false
+            }
             normalized.anchorDay = calendar.isDate(previous.nextExpectedDate, inSameDayAs: normalized.nextExpectedDate)
                 && previous.repeats == normalized.repeats ? previous.anchorDay : nil
             recurringIncomes[index] = normalized

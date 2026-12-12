@@ -349,7 +349,7 @@ struct SnapReceiptSheet: View {
         let code = currencyCode
         let digits = CurrencyInfo.fractionDigits(for: code)
         do {
-            let result = try await ReceiptReader.read(imageData: data, fractionDigits: digits)
+            let (result, attachment) = try await ReceiptReader.read(imageData: data, fractionDigits: digits)
             guard await PurchaseManager.hasActiveProEntitlement() else { throw ProAccessError.subscriptionRequired }
             guard !Task.isCancelled, scanGeneration == token else { return }
             guard result.total != nil || result.merchant != nil else {
@@ -357,7 +357,7 @@ struct SnapReceiptSheet: View {
                 return
             }
             withAnimation(.appSmooth) {
-                scannedImageData = data
+                scannedImageData = attachment
                 scanState.finish(token: token, result: .ready(result))
                 merchant = result.merchant ?? ""
                 total = result.currencyIsAmbiguous || result.currencyCode.map({ $0 != code }) == true || currencyCode != code

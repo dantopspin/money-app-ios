@@ -20,7 +20,7 @@ final class AddPaymentModel {
     var incomeCategory: SpendCategory
     /// Picked from the note (a past payment with the same note). Marked on its chip.
     private(set) var suggestedCategory: SpendCategory?
-    @ObservationIgnored private var foldedNoteIndexKey: (count: Int, firstID: UUID?, lastID: UUID?) = (0, nil, nil)
+    @ObservationIgnored private var foldedNoteIndexKey: (count: Int, firstID: UUID?, lastID: UUID?, revision: Int?) = (0, nil, nil, nil)
     @ObservationIgnored private var foldedNoteIndex: [(kind: Payment.Kind, foldedNote: String, category: SpendCategory)] = []
     var cardID: Card.ID? {
         didSet {
@@ -168,7 +168,7 @@ final class AddPaymentModel {
     }
 
     /// Picks "what for" from the note when it matches a past payment's note.
-    func suggestCategory(from payments: [Payment], rules: [MerchantRule] = []) {
+    func suggestCategory(from payments: [Payment], rules: [MerchantRule] = [], revision: Int? = nil) {
         let trimmed = note.trimmingCharacters(in: .whitespaces)
         suggestedCategory = nil
         // A move isn't spent on anything, so it has no category to suggest.
@@ -178,19 +178,29 @@ final class AddPaymentModel {
             suggestedCategory = category
             return
         }
-        let key = (payments.count, payments.first?.id, payments.last?.id)
+        let key = (payments.count, payments.first?.id, payments.last?.id, revision)
         if foldedNoteIndexKey != key {
             foldedNoteIndexKey = key
-            // Pre-fold and sort newest-first (preserving `.newest` tie-break: later array index wins
-            // on identical dates) so each keystroke scans folded substrings with zero locale allocations.
-            foldedNoteIndex = payments.enumerated()
-                .filter { !$0.element.note.isEmpty && $0.element.kind != .move }
-                .sorted { lhs, rhs in
-                    lhs.element.date != rhs.element.date
-                        ? lhs.element.date > rhs.element.date
-                        : lhs.offset > rhs.offset
-                }
-                .map { ($0.element.kind, $0.element.note.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current), $0.element.category) }
+            // Keep the newest entry for each exact note before sorting and folding.
+            // A repeated merchant costs one substring comparison per keystroke.
+            struct Key: Hashable {
+                let kind: Payment.Kind
+                let note: String
+            }
+            var latest: [Key: Int] = [:]
+            for (index, payment) in payments.enumerated() where !payment.note.isEmpty && payment.kind != .move {
+                let item = Key(kind: payment.kind, note: payment.note)
+                if let old = latest[item], payments[old].date > payment.date { continue }
+                latest[item] = index
+            }
+            foldedNoteIndex = latest.values.sorted { lhs, rhs in
+                let left = payments[lhs].date
+                let right = payments[rhs].date
+                return left != right ? left > right : lhs > rhs
+            }.map { index in
+                let payment = payments[index]
+                return (payment.kind, payment.note.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current), payment.category)
+            }
         }
         let foldedQuery = trimmed.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
         guard let match = foldedNoteIndex.first(where: { $0.kind == kind && $0.foldedNote.contains(foldedQuery) }) else { return }

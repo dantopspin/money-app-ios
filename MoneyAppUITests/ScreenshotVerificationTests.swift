@@ -62,7 +62,8 @@ final class ScreenshotVerificationTests: XCTestCase {
             guard waitFor(snap, "Native receipt menu action missing") else { return }
             capture("native-addmenu-\(appearance)")
             snap.tap()
-            guard waitFor(app.staticTexts["Every tap, caught."], "Receipt action must show the actual Pro paywall") else { return }
+            guard waitFor(app.staticTexts["Scan a receipt"], "Receipt action must show the actual Pro paywall") else { return }
+            guard waitFor(app.buttons["plan-option-com.dantopspin.moneyapp.pro.yearly"], "Receipt paywall has no plans") else { return }
             capture("locked-receipt-\(appearance)")
             app.terminate()
         }
@@ -116,7 +117,8 @@ final class ScreenshotVerificationTests: XCTestCase {
                     }
                     guard waitFor(captureRow, "Apple Pay locked entry is missing") else { return }
                     captureRow.tap()
-                    guard waitFor(captureApp.staticTexts["Every tap, caught."], "Apple Pay must route to Pro") else { return }
+                    guard waitFor(captureApp.staticTexts["Log Apple Pay"], "Apple Pay must route to Pro") else { return }
+                    guard waitFor(captureApp.buttons["plan-option-com.dantopspin.moneyapp.pro.yearly"], "Apple Pay paywall has no plans") else { return }
                     capture("locked-applepay-\(appearance)")
                     captureApp.terminate()
                     continue
