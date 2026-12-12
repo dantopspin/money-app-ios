@@ -44,7 +44,13 @@ enum RecurringSuggestions {
             let due: Date
             if component == .month {
                 // February must not permanently pull a month-end renewal forward.
-                let anchor = days.map { calendar.component(.day, from: $0) }.max() ?? 1
+                // Only a last payment on the month's final day can have been shortened; any
+                // other day is the real one, even if an earlier payment fell on the 31st.
+                let lastDay = calendar.startOfDay(for: last.date)
+                let wasShortened = calendar.date(byAdding: .day, value: 1, to: lastDay)
+                    .map { calendar.component(.day, from: $0) == 1 } ?? false
+                let dayNumbers = days.map { calendar.component(.day, from: $0) }
+                let anchor = (wasShortened ? dayNumbers.max() : dayNumbers.last) ?? 1
                 due = PayRhythm.monthlyBoundary(from: last.date, by: stride, anchorDay: anchor, calendar: calendar)
             } else if let next = calendar.date(byAdding: component, value: stride, to: calendar.startOfDay(for: last.date)),
                   next >= today {
