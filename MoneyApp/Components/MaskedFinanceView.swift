@@ -9,21 +9,15 @@ struct MaskedFinanceView: View {
     var body: some View {
         List {
             Section {
-                ContentUnavailableView {
-                    Label { Text("Balances hidden") } icon: { Image.app("eye.slash") }
-                } description: {
-                    Text("Reveal amounts to view this financial detail.")
-                } actions: {
-                    Button("Reveal amount") { masked = false }
-                        .koppiGlassButton()
-                        .frame(minHeight: Metrics.minTapTarget)
+                AppEmptyState(title: "Balances hidden", description: "Reveal amounts to view this financial detail.", symbol: "eye.slash") {
+                    EmptyStateAction(title: "Reveal amount") { masked = false }
                 }
             }
             TabBarPushedListClearance()
         }
+        .koppiScrollSurface(.collectionList)
         .listStyle(.insetGrouped)
         .nativeInteractivePop()
-        .softTopEdge()
         .navigationTitle(title)
     }
 }

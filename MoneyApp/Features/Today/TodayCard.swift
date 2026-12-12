@@ -121,13 +121,13 @@ struct TodayCard: View {
     }
 
     private var spentText: some View {
-        Text(isMasked ? String(localized: "•••••• spent") : String(localized: "\(format(allowance.spentToday)) spent"))
+        Text(isMasked ? AppLanguage.localized("•••••• spent", locale: locale) : AppLanguage.localized("\(format(allowance.spentToday)) spent", locale: locale))
             .lineLimit(1)
             .minimumScaleFactor(0.75)
     }
 
     private var dailyText: some View {
-        Text(isMasked ? String(localized: "•••••• a day") : String(localized: "\(format(allowance.dailyAmount)) a day"))
+        Text(isMasked ? AppLanguage.localized("•••••• a day", locale: locale) : AppLanguage.localized("\(format(allowance.dailyAmount)) a day", locale: locale))
             .lineLimit(1)
             .minimumScaleFactor(0.75)
     }
@@ -141,38 +141,38 @@ struct TodayCard: View {
 
     private var daysText: String {
         switch daysUntilPayday {
-        case ...0: String(localized: "Payday today")
-        case 1: String(localized: "Payday tomorrow")
-        default: String(localized: "\(daysUntilPayday) days to payday")
+        case ...0: AppLanguage.localized("Payday today", locale: locale)
+        case 1: AppLanguage.localized("Payday tomorrow", locale: locale)
+        default: AppLanguage.localized("\(daysUntilPayday) days to payday", locale: locale)
         }
     }
 
     private var caption: String {
-        guard allowance.isOver else { return String(localized: "left to spend today") }
-        guard let tomorrow = allowance.tomorrowAmount else { return String(localized: "Payday is next. Nothing more to share out today.") }
-        if isMasked { return String(localized: "Tomorrow you can spend ••••••.") }
-        return String(localized: "Tomorrow you can spend \(format(tomorrow)).")
+        guard allowance.isOver else { return AppLanguage.localized("left to spend today", locale: locale) }
+        guard let tomorrow = allowance.tomorrowAmount else { return AppLanguage.localized("Payday is next. Nothing more to share out today.", locale: locale) }
+        if isMasked { return AppLanguage.localized("Tomorrow you can spend ••••••.", locale: locale) }
+        return AppLanguage.localized("Tomorrow you can spend \(format(tomorrow)).", locale: locale)
     }
 
     private var spokenSummary: String {
         if isMasked {
-            var parts = [String(localized: "Today, hidden"), daysText]
+            var parts = [AppLanguage.localized("Today, hidden", locale: locale), daysText]
             if allowance.isEstimate {
-                parts.append(String(localized: "Estimate. Funds held until foreign-currency rates are available."))
+                parts.append(AppLanguage.localized("Estimate. Funds held until foreign-currency rates are available.", locale: locale))
             }
             return parts.joined(separator: ". ")
         }
         let left = format(abs(allowance.remainingToday))
         let opening = allowance.isOver
-            ? String(localized: "Over today by \(left)")
-            : String(localized: "You can spend \(left) today")
-        let details = String(localized: "\(format(allowance.spentToday)) spent, \(format(allowance.dailyAmount)) a day")
+            ? AppLanguage.localized("Over today by \(left)", locale: locale)
+            : AppLanguage.localized("You can spend \(left) today", locale: locale)
+        let details = AppLanguage.localized("\(format(allowance.spentToday)) spent, \(format(allowance.dailyAmount)) a day", locale: locale)
         var parts = [opening, details, daysText]
         if allowance.isOver {
             parts.append(caption)
         }
         if allowance.isEstimate {
-            parts.append(String(localized: "Estimate. Funds held until foreign-currency rates are available."))
+            parts.append(AppLanguage.localized("Estimate. Funds held until foreign-currency rates are available.", locale: locale))
         }
         return parts.joined(separator: ". ")
     }

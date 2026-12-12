@@ -1,0 +1,135 @@
+import Foundation
+import Testing
+@testable import MoneyApp
+
+/// Defects found while verifying the release audit.
+@MainActor
+@Suite("Release audit: defects found while verifying")
+struct AuditRegressionTests {
+    private static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        return calendar
+    }()
+
+    private let now = Date(timeIntervalSince1970: 1_736_942_400) // 2025-01-15 12:00 UTC
+
+    private func usd(_ units: Int) -> Money { Money(minorUnits: units, currencyCode: "USD") }
+
+    private func ledger() -> MoneySnapshot {
+        let start = Self.calendar.startOfDay(for: now)
+        let plan = SpendingPlan(limit: usd(100_000), start: start,
+                                end: Self.calendar.date(byAdding: .day, value: 15, to: start)!,
+                                cycleOpeningCash: 100_000)
+        return MoneySnapshot(cards: [Card(name: "Main", currencyCode: "USD", tint: .violet, openingBalance: 100_000)],
+                             payments: [], bills: [], plan: plan, checkItems: [])
+    }
+
+    @Test("A ledger with a one-sided move from an older version can be backed up and restored")
+    func legacyMoveBackup() throws {
+        var snapshot = ledger()
+        let legacy = Payment(payload: .legacyOneSidedTransfer, amount: usd(2_000), category: .other, cardID: snapshot.cards[0].id, date: now)
+        snapshot.payments = [legacy]
+        let preview = try LocalBackupService.inspect(LocalBackupService.createArchive(from: snapshot))
+        #expect(preview.snapshot.payments == [legacy])
+        let target = MoneyStore(snapshot: ledger(), now: now, calendar: Self.calendar)
+        try target.restoreFromBackup(preview, attachmentFolder: FileManager.default.temporaryDirectory.appending(path: "audit-\(UUID().uuidString)"))
+        #expect(target.balance(of: target.cards[0]) == usd(98_000))
+
+        // Money credited to no card is still damage, not history.
+        var broken = legacy
+        broken.destinationAmount = usd(2_000)
+        snapshot.payments = [broken]
+        #expect(throws: LocalBackupError.invalidSnapshot) { _ = try LocalBackupService.createArchive(from: snapshot) }
+    }
+
+    @Test("At midnight a payment dated for the new day reaches balances, flows and categories")
+    func midnightRefreshesCachedTotals() throws {
+        let store = MoneyStore(snapshot: ledger(), now: now, calendar: Self.calendar)
+        let card = store.cards[0]
+        let tomorrow = try #require(Self.calendar.date(byAdding: .day, value: 1, to: now))
+        #expect(store.save(Payment(amount: usd(3_000), category: .groceries, cardID: card.id, date: tomorrow)))
+        #expect(store.balance(of: card) == usd(100_000))
+        #expect(store.cardCycleFlows[card.id]?.expenses == 0)
+        #expect(store.spent(on: .groceries) == 0)
+        // Only the clock moves: no payment, card or plan changes to clear the caches.
+        store.now = tomorrow
+        #expect(store.balance(of: card) == usd(97_000))
+        #expect(store.cardCycleFlows[card.id]?.expenses == 3_000)
+        #expect(store.spent(on: .groceries) == 3_000)
+    }
+
+    @Test("Edit plan doesn't offer income that hasn't arrived")
+    func planDraftIgnoresFutureIncome() throws {
+        let store = MoneyStore(snapshot: ledger(), now: now, calendar: Self.calendar)
+        let payday = store.plan.end
+        let before = store.planDraftBasis(payday: payday, spendable: [:])
+        let later = try #require(Self.calendar.date(byAdding: .day, value: 5, to: now))
+        #expect(store.save(Payment(kind: .moneyIn, amount: usd(40_000), category: .income, cardID: store.cards[0].id, date: later)))
+        let after = store.planDraftBasis(payday: payday, spendable: [:])
+        #expect(after.previewCycleLimit == before.previewCycleLimit)
+        #expect(after.reserveCap == before.reserveCap)
+        // The sheet's limit and the one saving enforces must agree.
+        #expect(store.commitPlanDraftDetailed(payday: payday, rhythm: .monthly, spendable: [:], setAside: after.reserveCap) == .saved)
+    }
+
+    @Test("Statements with both a signed amount and an in/out pair still import")
+    func amountAlongsidePair() throws {
+        // Monzo's column layout.
+        let monzo = """
+        Transaction ID,Date,Time,Type,Name,Emoji,Category,Amount,Currency,Local amount,Local currency,Notes and #tags,Address,Receipt,Description,Category split,Money Out,Money In
+        tx_1,01/12/2026,09:00:00,Card payment,Cafe,,Eating out,-4.50,GBP,-4.50,GBP,,,,CAFE,,-4.50,
+        tx_2,02/12/2026,09:00:00,Faster payment,Work,,Income,100.00,GBP,100.00,GBP,,,,WORK,,,100.00
+        """
+        let result = try CSVImporter.parse(monzo, fractionDigits: 2)
+        #expect(result.skippedLines == 0)
+        #expect(result.rows.map(\.minorUnits) == [450, 10_000])
+        #expect(result.rows.map(\.isMoneyIn) == [false, true])
+    }
+
+    @Test("A currency sign in the amount heading doesn't stop an import", arguments: ["Amount ($)", "Amount(USD)", "Amount USD", "Сумма (₸)"])
+    func amountHeadings(heading: String) throws {
+        let rows = try CSVImporter.parse("Date,\(heading),Description\n2026-12-01,-15.00,Coffee", fractionDigits: 2).rows
+        #expect(rows.map(\.minorUnits) == [1_500])
+    }
+
+    /// Keys a ledger of each age didn't have yet.
+    private static let laterKeys: [Int: [String]] = [
+        0: ["version", "widgetLedgerID", "customCategories", "favoritePayments", "recurringIncomes", "merchantRules",
+            "tripBudgets", "debts", "things", "archivedCycles", "unseenCycleSummary", "defaultCardID", "savingsGoals", "checkItems"],
+        7: ["widgetLedgerID", "favoritePayments", "recurringIncomes", "merchantRules", "tripBudgets"],
+        14: ["widgetLedgerID"],
+    ]
+
+    @Test("A ledger from an older version opens, saves and reopens with the same money", arguments: [0, 7, 14])
+    func migration(version: Int) throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "audit-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var old = ledger()
+        old.payments = [
+            Payment(amount: usd(1_250), category: .groceries, cardID: old.cards[0].id, note: "Shop", date: now),
+            Payment(kind: .moneyIn, amount: usd(5_000), category: .income, cardID: old.cards[0].id, note: "Refund", date: now),
+        ]
+        var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(old)) as? [String: Any])
+        json["version"] = version
+        for key in try #require(Self.laterKeys[version]) { json[key] = nil }
+        try JSONSerialization.data(withJSONObject: json).write(to: folder.appending(path: "money.json"))
+
+        for launch in 1...2 {
+            guard case .loaded(let saved) = MoneySnapshot.load(from: folder) else {
+                Issue.record("Launch \(launch) didn't load a version \(version) ledger")
+                return
+            }
+            let store = MoneyStore(snapshot: saved, now: now, calendar: Self.calendar,
+                                   writer: SnapshotWriter(save: { try $0.save(in: folder) }, remove: {}))
+            #expect(store.payments == old.payments)
+            #expect(store.balance(of: store.cards[0]) == usd(103_750))
+            #expect(store.plan.limit == (launch == 1 ? usd(100_000) : usd(105_000)))
+            try store.commitDurably()
+            #expect(store.plan.limit == usd(105_000))
+        }
+        guard case .loaded(let final) = MoneySnapshot.load(from: folder) else { return }
+        #expect(final.version == MoneySnapshot.currentVersion)
+    }
+}

@@ -11,7 +11,10 @@ extension MoneyStore {
         refreshTransactionClock()
         saveProblem = isWriteBlocked ? .unavailable : .cardOrCurrency
         guard var payment = validatedPayment(payment) else { return false }
-        let old = payments.first(where: { $0.id == payment.id })
+        let existingIndex = payments.firstIndex { $0.id == payment.id }
+        let old = existingIndex.map { payments[$0] }
+        let attachmentChanged = old?.attachmentFilename != payment.attachmentFilename
+        let prior = attachmentChanged && writer != nil ? snapshot : nil
         if let old {
             if old.addedBy != nil { saveProblem = .addedBySomeoneElse; return false }
             if (old.kind == .move) != (payment.kind == .move) { saveProblem = .changesKind; return false }
@@ -53,12 +56,12 @@ extension MoneyStore {
             }
             }
         }
-        if let old = payments.first(where: { $0.id == payment.id }), old.amount.currencyCode == payment.amount.currencyCode, old.planAmount.currencyCode == currencyCode, old.date == payment.date {
+        if let old, old.amount.currencyCode == payment.amount.currencyCode, old.planAmount.currencyCode == currencyCode, old.date == payment.date {
             payment.planRate = old.planRate
             payment.addedBy = old.addedBy
         }
         if payment.kind == .move {
-            guard let valued = valuedTransfer(payment, previous: payments.first { $0.id == payment.id }) else {
+            guard let valued = valuedTransfer(payment, previous: old) else {
                 saveProblem = .needsRate
                 post(.paymentNeedsMatchingCard)
                 return false
@@ -67,23 +70,40 @@ extension MoneyStore {
         } else {
             payment = withPlanAmount(payment)
         }
-        if let index = payments.firstIndex(where: { $0.id == payment.id }) {
-            payments[index] = payment
-            if lastChange?.payment.id == payment.id { clearUndo() }
+        if let existingIndex {
+            payments[existingIndex] = payment
+            if !payment.isSpending { pruneTripBudgetPayments([payment.id]) }
         } else {
             payments.append(payment)
-            if isQuickLog {
-                offerUndo(.quickLogged(payment), window: Metrics.quickLogUndoWindow)
-            } else {
-                offerUndo(.saved(payment))
-            }
         }
         if payment.date < plan.start || (old.map { $0.date < plan.start } ?? false) {
             refreshOpeningCash()
             clampSetAsideToAvailable()
         }
+        if let prior {
+            do {
+                try commitPaymentChanges(restoring: prior)
+            } catch {
+                saveProblem = .unavailable
+                return false
+            }
+            if let filename = old?.attachmentFilename,
+               !payments.contains(where: { $0.attachmentFilename == filename }) {
+                AttachmentStore.delete(filename: filename, in: receiptDirectory)
+            }
+        } else {
+            persist()
+        }
+        if old == nil {
+            if isQuickLog {
+                offerUndo(.quickLogged(payment), window: Metrics.quickLogUndoWindow)
+            } else {
+                offerUndo(.saved(payment))
+            }
+        } else if lastChange?.payment.id == payment.id {
+            clearUndo()
+        }
         saveProblem = nil
-        persist()
         return true
     }
 
@@ -104,7 +124,8 @@ extension MoneyStore {
 
     var paydayIncomeSuggestion: Money? {
         guard let pending = plan.pendingPaydayIncome else { return nil }
-        guard !payments.contains(where: { plan.contains($0.date) && $0.kind == .moneyIn }) else { return nil }
+        let cutoff = effectiveDateCutoff
+        guard !payments.contains(where: { plan.contains($0.date) && $0.date < cutoff && $0.kind == .moneyIn }) else { return nil }
         return pending
     }
 
@@ -124,7 +145,7 @@ extension MoneyStore {
         refreshTransactionClock()
         guard paydayIncomeSuggestion != nil, amount.minorUnits > 0,
               let card = card(id: cardID), card.isActive, card.isSpendable, card.currencyCode == amount.currencyCode else { return false }
-        guard save(Payment(kind: .moneyIn, amount: amount, category: .income, cardID: cardID, note: String(localized: "Payday"), date: now)) else { return false }
+        guard save(Payment(kind: .moneyIn, amount: amount, category: .income, cardID: cardID, note: AppLanguage.localized("Payday"), date: now)) else { return false }
         dismissPaydayIncomeSuggestion()
         return true
     }
@@ -199,10 +220,18 @@ extension MoneyStore {
         return result
     }
 
+    /// Single source of truth for payment deletion permission across Today, History, and bulk actions.
+    func canDeletePayment(_ payment: Payment) -> Bool {
+        !isWriteBlocked && payment.addedBy == nil
+    }
+
     /// Removes a payment. Offers Undo unless the delete is itself an undo.
     func delete(_ payment: Payment, offersUndo: Bool = true) {
-        guard !isWriteBlocked, let payment = payments.first(where: { $0.id == payment.id }), payment.addedBy == nil else { return }
-        let place = UndoableChange.Place(of: payment.id, in: payments)
+        guard let payment = payments.first(where: { $0.id == payment.id }), canDeletePayment(payment) else { return }
+        let prior = payment.attachmentFilename != nil && writer != nil ? snapshot : nil
+        var place = UndoableChange.Place(of: payment.id, in: payments)
+        place.tripIDs = Set(tripBudgets.filter { $0.paymentIDs.contains(payment.id) }.map(\.id))
+        pruneTripBudgetPayments([payment.id])
         payments.removeAll { $0.id == payment.id }
         var billPaidOn: Date?
         if let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == payment.date }) {
@@ -213,10 +242,17 @@ extension MoneyStore {
             refreshOpeningCash()
             clampSetAsideToAvailable()
         }
+        if let prior {
+            do { try commitPaymentChanges(restoring: prior) } catch { return }
+        } else {
+            persist()
+        }
         if offersUndo {
             offerUndo(.deleted(payment, billPaidOn: billPaidOn, place: place))
+        } else if let filename = payment.attachmentFilename, writer != nil,
+                  !payments.contains(where: { $0.attachmentFilename == filename }) {
+            AttachmentStore.delete(filename: filename, in: receiptDirectory)
         }
-        persist()
     }
 
     /// Swipe right in History: copy a payment to now.
@@ -251,6 +287,7 @@ extension MoneyStore {
                       !payments.contains(where: { $0.billID == billID }) else { return }
             }
             payments.insert(payment, at: place.index(in: payments))
+            restoreTripMembership(payment.id, in: place.tripIDs)
             if let billPaidOn, let billID = payment.billID, let index = bills.firstIndex(where: { $0.id == billID && $0.paidOn == nil }) {
                 bills[index].paidOn = billPaidOn
             }
@@ -332,6 +369,128 @@ extension MoneyStore {
         CycleRoller.nextDueDate(after: date, repeats: repeats, calendar: calendar)
     }
 
+    /// Side-effect-free proposal for immediate Apple Pay confirmation.
+    struct ApplePayProposal: Equatable, Sendable {
+        let amount: Money
+        let merchant: String
+        let suggestedCategory: SpendCategory
+        let suggestedCardID: Card.ID
+        let suggestedCardName: String
+        let captureDate: Date
+        let isMaybeDuplicate: Bool
+        let canConfirmImmediately: Bool
+    }
+
+    enum ImmediateApplePayCommitResult: Equatable, Sendable {
+        case committed(Payment.ID)
+        case alreadyRecorded
+        case ineligible
+        case writeFailed
+    }
+
+    /// Computes a proposed Apple Pay expense without mutating store state.
+    func proposeApplePayCapture(
+        amount: Money,
+        merchant: String,
+        at captureDate: Date
+    ) -> ApplePayProposal? {
+        guard !isWriteBlocked, amount.minorUnits > 0 else { return nil }
+        let matchingCurrencyCards = activeCards.filter { $0.currencyCode == amount.currencyCode }
+        let matchingDefault = defaultCard.flatMap { $0.currencyCode == amount.currencyCode ? $0 : nil }
+        let resolvedCard = matchingDefault
+            ?? matchingCurrencyCards.first(where: \.isSpendable)
+            ?? matchingCurrencyCards.first
+            ?? defaultCard
+        guard let card = resolvedCard else { return nil }
+
+        let cleanedMerchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
+        let category = MerchantRule.match(note: cleanedMerchant, kind: .moneyOut, rules: merchantRules)
+            ?? SpokenPaymentParser.guessCategory(for: cleanedMerchant.lowercased())
+        let duplicate = checkItems.contains {
+            $0.amount == amount && ($0.merchant.caseInsensitiveCompare(cleanedMerchant) == .orderedSame || $0.source == .bankAlert)
+                && calendar.isDate($0.date, inSameDayAs: captureDate)
+        } || payments.contains {
+            $0.amount == amount && $0.note.caseInsensitiveCompare(cleanedMerchant) == .orderedSame
+                && calendar.isDate($0.date, inSameDayAs: captureDate)
+        }
+        let eligibleForImmediate = !sharing.isActive
+            && card.isActive
+            && card.currencyCode == amount.currencyCode
+            && !duplicate
+
+        return ApplePayProposal(
+            amount: amount,
+            merchant: cleanedMerchant,
+            suggestedCategory: category,
+            suggestedCardID: card.id,
+            suggestedCardName: card.name,
+            captureDate: captureDate,
+            isMaybeDuplicate: duplicate,
+            canConfirmImmediately: eligibleForImmediate
+        )
+    }
+
+    /// Revalidates everything after an async confirmation prompt and commits exactly one
+    /// expense via the existing durable `save(_:)` boundary without leaving a duplicate CheckItem.
+    @discardableResult
+    func commitImmediateApplePay(proposal: ApplePayProposal) -> ImmediateApplePayCommitResult {
+        guard !isWriteBlocked, !sharing.isActive, proposal.amount.minorUnits > 0 else {
+            return .ineligible
+        }
+        guard let account = card(id: proposal.suggestedCardID),
+              account.isActive,
+              account.currencyCode == proposal.amount.currencyCode else {
+            return .ineligible
+        }
+        let merchant = proposal.merchant.trimmingCharacters(in: .whitespacesAndNewlines)
+        let dedupWindow: TimeInterval = 5
+        if payments.contains(where: {
+            $0.kind == .moneyOut &&
+            $0.amount == proposal.amount &&
+            $0.cardID == account.id &&
+            $0.note.caseInsensitiveCompare(merchant) == .orderedSame &&
+            abs(proposal.captureDate.timeIntervalSince($0.date)) <= dedupWindow
+        }) {
+            return .alreadyRecorded
+        }
+
+        let rawPayment = Payment(
+            kind: .moneyOut,
+            amount: proposal.amount,
+            category: proposal.suggestedCategory,
+            cardID: account.id,
+            note: merchant,
+            date: proposal.captureDate
+        )
+        guard let validated = validatedPayment(rawPayment) else { return .ineligible }
+
+        let priorPayments = payments
+        let priorPlan = plan
+        let priorBills = bills
+        let priorCheckItems = checkItems
+
+        payments.append(validated)
+        refreshOpeningCash()
+        checkItems.removeAll {
+            $0.source == .applePay &&
+            $0.amount == proposal.amount &&
+            $0.merchant.caseInsensitiveCompare(merchant) == .orderedSame &&
+            abs(proposal.captureDate.timeIntervalSince($0.date)) <= dedupWindow
+        }
+
+        do {
+            try commitDurably()
+            publishWidgetSnapshot()
+            return .committed(validated.id)
+        } catch {
+            payments = priorPayments
+            plan = priorPlan
+            bills = priorBills
+            checkItems = priorCheckItems
+            return .writeFailed
+        }
+    }
+
     /// Siri / Shortcuts: a payment caught from Apple Pay or a bank alert waits in the Check list.
     @discardableResult
     func catchPayment(
@@ -339,9 +498,11 @@ extension MoneyStore {
         merchant: String,
         source: CheckItem.Source = .applePay,
         cardLastFour: String? = nil,
+        at captureDate: Date? = nil,
         persistImmediately: Bool = true
     ) -> Bool {
         refreshTransactionClock()
+        let eventDate = captureDate ?? now
         guard !isWriteBlocked, amount.minorUnits > 0 else { return false }
         let matchingCurrencyCards = activeCards.filter { $0.currencyCode == amount.currencyCode }
         let lastFourMatches = cardLastFour.map { suffix in
@@ -378,18 +539,19 @@ extension MoneyStore {
         // Wallet and Shortcuts automations can deliver the same event twice in quick succession.
         let dedupWindow: TimeInterval = source == .bankAlert ? 120 : 5
         if checkItems.contains(where: {
-            $0.source == source && $0.amount == amount &&
+            $0.source == source && $0.suggestedCardID == cardID &&
+            ($0.needsCardSelection == true) == needsCardSelection && $0.amount == amount &&
             $0.merchant.caseInsensitiveCompare(merchant) == .orderedSame &&
-            abs(now.timeIntervalSince($0.date)) <= dedupWindow
+            abs(eventDate.timeIntervalSince($0.date)) <= dedupWindow
         }) { return true }
         let category = MerchantRule.match(note: merchant, kind: .moneyOut, rules: merchantRules)
             ?? SpokenPaymentParser.guessCategory(for: merchant.lowercased())
         let duplicate = checkItems.contains {
             $0.amount == amount && ($0.merchant.caseInsensitiveCompare(merchant) == .orderedSame || source == .bankAlert || $0.source == .bankAlert)
-                && calendar.isDate($0.date, inSameDayAs: now)
+                && calendar.isDate($0.date, inSameDayAs: eventDate)
         } || payments.contains {
             $0.amount == amount && ($0.note.caseInsensitiveCompare(merchant) == .orderedSame || source == .bankAlert)
-                && calendar.isDate($0.date, inSameDayAs: now)
+                && calendar.isDate($0.date, inSameDayAs: eventDate)
         }
         checkItems.append(CheckItem(
             amount: amount,
@@ -397,7 +559,7 @@ extension MoneyStore {
             source: source,
             suggestedCategory: category,
             suggestedCardID: cardID,
-            date: now,
+            date: eventDate,
             isMaybeDuplicate: duplicate,
             needsCardSelection: needsCardSelection ? true : nil
         ))
@@ -493,29 +655,69 @@ extension MoneyStore {
 
     // MARK: Check list
 
-    func confirm(_ item: CheckItem) {
-        guard !isWriteBlocked else { return }
-        guard checkItems.contains(where: { $0.id == item.id }) else { return }
-        if !payments.contains(where: { $0.id == item.id }), !save(item.asPayment) { return }
-        checkItems.removeAll { $0.id == item.id }
-        persist()
+    @discardableResult
+    func confirm(_ item: CheckItem) -> Bool {
+        guard !isWriteBlocked,
+              let current = checkItems.first(where: { $0.id == item.id }),
+              current.needsCardSelection != true else { return false }
+        if !payments.contains(where: { $0.id == current.id }) {
+            guard current.amount.minorUnits > 0,
+                  let account = card(id: current.suggestedCardID), account.isActive,
+                  account.currencyCode == current.amount.currencyCode else { return false }
+        }
+        return commitChecklistItems([current], skipped: 0).updated == 1
     }
 
-    func reject(_ item: CheckItem) {
-        guard !isWriteBlocked else { return }
+    @discardableResult
+    func reject(_ item: CheckItem) -> Bool {
+        guard !isWriteBlocked, checkItems.contains(where: { $0.id == item.id }) else { return false }
+        let previousItems = checkItems
+        let previousBills = bills
+        let previousPlan = plan
         checkItems.removeAll { $0.id == item.id }
-        persist()
+        if writer == nil { persist(); return true }
+        do { try commitDurably(); return true }
+        catch { checkItems = previousItems; bills = previousBills; plan = previousPlan; return false }
     }
 
-    func confirmAll() {
-        guard !isWriteBlocked else { return }
-        let items = checkItems.filter { $0.source != .bankAlert && !$0.isMaybeDuplicate }
+    /// Side-effect-free eligibility shared by the button and the actual mutation.
+    var bulkConfirmableCheckItems: [CheckItem] {
+        guard !isWriteBlocked else { return [] }
+        return checkItems.filter { item in
+            guard item.source != .bankAlert, !item.isMaybeDuplicate,
+                  item.needsCardSelection != true, item.amount.minorUnits > 0,
+                  let account = card(id: item.suggestedCardID), account.isActive,
+                  account.currencyCode == item.amount.currencyCode else { return false }
+            return true
+        }
+    }
+
+    /// Confirm the eligible batch in one durable write, or leave the inbox and ledger intact.
+    @discardableResult
+    func confirmAll() -> BulkEditOutcome {
+        guard !isWriteBlocked else {
+            return BulkEditOutcome(updated: 0, skipped: checkItems.count, failed: true)
+        }
+        let items = bulkConfirmableCheckItems
+        let skipped = checkItems.count - items.count
+        guard !items.isEmpty else {
+            return BulkEditOutcome(updated: 0, skipped: skipped, failed: false)
+        }
+
+        return commitChecklistItems(items, skipped: skipped)
+    }
+
+    private func commitChecklistItems(_ items: [CheckItem], skipped: Int) -> BulkEditOutcome {
+        let priorPayments = payments
+        let priorItems = checkItems
+        let priorBills = bills
+        let priorPlan = plan
         var confirmed = Set<UUID>()
+        var existing = Set(payments.map(\.id))
         var touchedPreCycle = false
         for item in items {
-            guard let payment = validatedPayment(item.asPayment),
-                  card(id: payment.cardID)?.isActive == true else { continue }
-            if !payments.contains(where: { $0.id == payment.id }) {
+            let payment = item.asPayment
+            if existing.insert(payment.id).inserted {
                 payments.append(withPlanAmount(payment))
                 if payment.date < plan.start { touchedPreCycle = true }
             }
@@ -526,14 +728,27 @@ extension MoneyStore {
             refreshOpeningCash()
             clampSetAsideToAvailable()
         }
-        if !confirmed.isEmpty { persist() }
+        // In-memory previews and fixtures follow the same derived-state rules.
+        if writer == nil {
+            persist()
+            return BulkEditOutcome(updated: confirmed.count, skipped: skipped, failed: false)
+        }
+        do {
+            try commitDurably()
+            return BulkEditOutcome(updated: confirmed.count, skipped: skipped, failed: false)
+        } catch {
+            payments = priorPayments
+            checkItems = priorItems
+            bills = priorBills
+            plan = priorPlan
+            return BulkEditOutcome(updated: 0, skipped: skipped, failed: true)
+        }
     }
 
     /// After "Fix it", drop the item if the edited payment was saved.
-    func resolveIfSaved(_ item: CheckItem) {
-        guard !isWriteBlocked else { return }
-        guard payments.contains(where: { $0.id == item.id }) else { return }
-        checkItems.removeAll { $0.id == item.id }
-        persist()
+    @discardableResult
+    func resolveIfSaved(_ item: CheckItem) -> Bool {
+        guard payments.contains(where: { $0.id == item.id }) else { return true }
+        return reject(item)
     }
 }

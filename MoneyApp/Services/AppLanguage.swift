@@ -38,6 +38,13 @@ enum AppLanguage: String, CaseIterable, Identifiable, Codable, Sendable {
         return Locale(components: components)
     }
 
+    /// Resolve eager strings with the same locale as SwiftUI, not the launch language.
+    static func localized(_ resource: LocalizedStringResource, locale: Locale = activeEffectiveLocale()) -> String {
+        var resource = resource
+        resource.locale = locale
+        return String(localized: resource)
+    }
+
     /// Mirrors the preference into `AppleLanguages` for system-provided sheets/alerts on next launch.
     func applySystemDefaults(_ defaults: UserDefaults = .standard) {
         if let code = languageCode {
@@ -45,5 +52,25 @@ enum AppLanguage: String, CaseIterable, Identifiable, Codable, Sendable {
         } else {
             defaults.removeObject(forKey: "AppleLanguages")
         }
+    }
+
+    /// Resolves the currently active in-app language preference into a `Locale`.
+    static func activeEffectiveLocale(
+        systemLocale: Locale = .autoupdatingCurrent,
+        defaults: UserDefaults = .standard
+    ) -> Locale {
+        let raw = defaults.string(forKey: storageKey) ?? AppLanguage.system.rawValue
+        let language = AppLanguage(rawValue: raw) ?? .system
+        return language.effectiveLocale(systemLocale: systemLocale)
+    }
+
+    /// Deterministic cache key combining explicit `locale` (when provided) and persisted `AppLanguage`.
+    static func activeCacheKey(
+        locale: Locale? = nil,
+        defaults: UserDefaults = .standard
+    ) -> String {
+        let raw = defaults.string(forKey: storageKey) ?? AppLanguage.system.rawValue
+        let resolved = locale ?? activeEffectiveLocale(defaults: defaults)
+        return "\(raw)|\(resolved.identifier)"
     }
 }

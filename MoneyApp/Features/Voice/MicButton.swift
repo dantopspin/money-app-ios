@@ -15,7 +15,7 @@ struct MicButton: View {
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 96, height: 96)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.pressableAction)
         .koppiMicGlassSurface(isListening: capture.isListening)
         .background {
             Circle()

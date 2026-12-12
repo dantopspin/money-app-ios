@@ -24,6 +24,20 @@ struct ArchitectureAuditRegressionTests {
         return try #require(image.pngData())
     }
 
+    @Test func widgetPresetTitleSurvivesLanguageSwitchWithoutAcceptingEditedNotes() {
+        let store = MoneyStore.sample()
+        let preset = FavoritePayment(note: "", amount: Money(minorUnits: 500, currencyCode: store.currencyCode), category: .groceries)
+        for language in ["en", "ru", "kk"] {
+            let title = store.categoryName(.groceries, locale: Locale(identifier: language))
+            #expect(store.widgetRequestTitleMatches(title, preset: preset))
+        }
+        #expect(!store.widgetRequestTitleMatches("Unrelated stale title", preset: preset))
+        let named = FavoritePayment(note: "Coffee", amount: preset.amount, category: .groceries)
+        #expect(store.widgetRequestTitleMatches("Coffee", preset: named))
+        #expect(!store.widgetRequestTitleMatches("Old coffee", preset: named))
+        #expect(!store.widgetRequestTitleMatches(store.categoryName(.groceries, locale: Locale(identifier: "ru")), preset: named))
+    }
+
     // MARK: - C1: Archived spendable cards excluded from CycleRoller & allowance
 
     @Test("C1: Archiving a spendable card excludes its balance from cycleOpeningCash, limit, and rollover")

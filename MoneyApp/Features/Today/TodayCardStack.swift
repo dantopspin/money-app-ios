@@ -218,7 +218,7 @@ struct TodayCardStack<Hero: View>: View {
 
     private var headerTitle: some View {
         ZStack(alignment: .leading) {
-            Text(raisedName ?? String(localized: "Cards"))
+            Text(raisedName ?? AppLanguage.localized("Cards", locale: locale))
                 .font(.sectionTitle)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -229,7 +229,7 @@ struct TodayCardStack<Hero: View>: View {
         .clipped()
         .animation(reduceMotion ? nil : .appSmooth, value: raised)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(raisedName ?? String(localized: "Cards")))
+        .accessibilityLabel(Text(raisedName ?? AppLanguage.localized("Cards", locale: locale)))
         .accessibilityAddTraits(.isHeader)
     }
 
@@ -245,7 +245,7 @@ struct TodayCardStack<Hero: View>: View {
                     .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
                     .contentShape(.rect)
             }
-            .buttonStyle(.pressable)
+            .buttonStyle(.pressableAction)
             .accessibilityLabel(Text(CardStackPhysics.isBackFace(angle: flipAngle) ? "Show card front" : "Show card details"))
 
             Button { onEdit(raised) } label: {
@@ -254,7 +254,7 @@ struct TodayCardStack<Hero: View>: View {
                     .foregroundStyle(Palette.violetText)
                     .frame(minHeight: Metrics.minTapTarget)
             }
-            .buttonStyle(.pressable)
+            .buttonStyle(.pressableAction)
         }
         Button {
             if raised == nil { onNewCard() } else { select(nil) }
@@ -276,7 +276,7 @@ struct TodayCardStack<Hero: View>: View {
             .frame(minHeight: Metrics.minTapTarget)
             .contentShape(.rect)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.pressableAction)
         .matchedTransitionSource(id: ZoomSource.card("new"), in: zoom)
         .accessibilityLabel(raised == nil ? Text(canAddCard ? "New card" : "New card · Pro") : Text("Done"))
     }
@@ -456,7 +456,7 @@ struct TodayCardStack<Hero: View>: View {
     }
 
     private func accessibilityValue(for card: CardSummary) -> String {
-        guard !isMasked else { return String(localized: "Hidden") }
+        guard !isMasked else { return AppLanguage.localized("Hidden", locale: locale) }
         let amount = card.balance.formatted(locale: locale)
         guard raised == card.id, let flow = cycleFlow(for: card) else { return amount }
         return amount + ", " + flow.caption(currencyCode: card.balance.currencyCode, locale: locale, isSpendable: card.isSpendable, isMasked: false)
@@ -576,6 +576,12 @@ struct StackDeckLayout: Layout {
 /// Pure geometry shared by the stack and its regression tests. The aggregate
 /// has an uninterrupted full face; account strips remain readable below it.
 enum CardStackLayout {
+    /// Normal scrolling translates the page without changing its internal geometry.
+    /// Only pulling past the top drives the stack's existing fan-out.
+    static func overscrollOffset(_ offset: CGFloat) -> CGFloat {
+        offset.isFinite ? min(0, offset) : 0
+    }
+
     /// Signed offset; native overscroll drives fan-out, active upward drag compresses.
     /// Cap total displacement for long decks and preserve at least 90% of each strip.
     static func accordion(offset: CGFloat, interacting: Bool, peek: CGFloat, count: Int) -> CGFloat {
@@ -885,12 +891,13 @@ struct StackCardFace: View {
     private var caption: String {
         if let caption = card.caption { return caption }
         if let lastFour = card.lastFour { return "•• \(lastFour)" }
-        return String(localized: "Money you have")
+        return AppLanguage.localized("Money you have", locale: locale)
     }
 }
 
 /// Under a raised card: its three latest payments.
 private struct RaisedCardPayments: View {
+    @Environment(\.locale) private var locale
     let filter: CardFilter
     var isMasked = false
     @Environment(MoneyStore.self) private var store
@@ -925,14 +932,14 @@ private struct RaisedCardPayments: View {
 
 extension CardCycleFlow {
     func caption(currencyCode: String, locale: Locale, isSpendable: Bool, isMasked: Bool) -> String {
-        if isMasked { return String(localized: "This cycle · ••••••") }
-        if income == 0 && expenses == 0 { return String(localized: "No activity this cycle") }
+        if isMasked { return AppLanguage.localized("This cycle · ••••••", locale: locale) }
+        if income == 0 && expenses == 0 { return AppLanguage.localized("No activity this cycle", locale: locale) }
         let outgoing = Money(minorUnits: expenses, currencyCode: currencyCode).formatted(locale: locale, showsFraction: false)
         if !isSpendable && income == 0 {
-            return String(localized: "This cycle · −\(outgoing) out")
+            return AppLanguage.localized("This cycle · −\(outgoing) out", locale: locale)
         }
         let incoming = Money(minorUnits: income, currencyCode: currencyCode).formatted(locale: locale, showsFraction: false)
-        return String(localized: "This cycle · +\(incoming) in · −\(outgoing) out")
+        return AppLanguage.localized("This cycle · +\(incoming) in · −\(outgoing) out", locale: locale)
     }
 }
 

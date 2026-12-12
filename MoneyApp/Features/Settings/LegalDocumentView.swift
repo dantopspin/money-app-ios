@@ -92,6 +92,7 @@ struct LegalDocumentView: View {
             .containerHorizontalMargins()
             .padding(.vertical, 20)
         }
+        .koppiScrollSurface(.detailList)
         .navigationTitle(document.title)
         .toolbarTitleDisplayMode(.inline)
         .tint(Palette.violetText)

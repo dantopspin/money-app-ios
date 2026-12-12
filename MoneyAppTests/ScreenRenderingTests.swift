@@ -215,6 +215,27 @@ struct ScreenRenderingTests {
         }
     }
 
+    @Test("Every tab viewport extends behind the floating navigation bar",
+          arguments: [AppTab.today, .history, .plan])
+    func tabViewportClearance(tab: AppTab) async throws {
+        UserDefaults.standard.set(true, forKey: "hasSeenTour")
+        LayoutGeometryProbe.reset()
+        let router = AppRouter()
+        router.selectedTab = tab
+        try await show(MainShell(store: MoneyStore.sample(), router: router)) { _ in
+            let measured = try await until(6) {
+                LayoutGeometryProbe.appTabBarFrame.height > 0 &&
+                LayoutGeometryProbe.tabViewportFrame.height > 0
+            }
+            #expect(measured, "The actual tab viewport and bar must both be measured")
+            let viewport = LayoutGeometryProbe.tabViewportFrame
+            let bar = LayoutGeometryProbe.appTabBarFrame
+            #expect(viewport.height > 0)
+            #expect(bar.height > 0)
+            #expect(viewport.maxY >= bar.maxY - 1, "The viewport must extend behind the full bar, not clip above it")
+        }
+    }
+
     @Test("ChartsView and pushed Lists settle with bottom content strictly above AppTabBar")
     func chartsAndPushedListBottomClearance() async throws {
         UserDefaults.standard.set(true, forKey: "hasSeenTour")
@@ -307,8 +328,8 @@ struct ScreenRenderingTests {
                     }
                     .environment(store)
                     .environment(router)
-                    .environment(\.tabBarClearance, barHeight + 12)
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                    .environment(\.tabBarClearance, barHeight + Metrics.rowSpacing)
+                    .overlay(alignment: .bottom) {
                         AppTabBar(selection: .constant(.plan), onCapture: { _ in }, saves: 0, entranceSettled: true)
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                                 barHeight = frame.height
@@ -344,5 +365,31 @@ struct ScreenRenderingTests {
             let ratio = ContrastTests.ratio(tint.foreground, on: tint.background, in: trait.value)
             #expect(ratio >= 4.5, "\(tint) in \(trait.name): \(ContrastTests.rounded(ratio))")
         }
+    }
+
+    @Test("KoppiScrollSurface policy enforces coherent clearance, edge effects, and bounce contracts")
+    func scrollSurfacePolicyContract() {
+        #expect(KoppiScrollSurface.dashboard.appliesBottomSoftEdge)
+        #expect(KoppiScrollSurface.dashboard.appliesContentTabBarClearance)
+        #expect(KoppiScrollSurface.dashboard.appliesIndicatorTabBarClearance)
+        #expect(!KoppiScrollSurface.dashboard.usesContentSizedBounce)
+
+        // Collection lists behind AppTabBar rely on TabBarPushedListClearance for content
+        // across UIKit zoom/push transitions and reserve indicator clearance + soft bottom edge.
+        #expect(KoppiScrollSurface.collectionList.appliesBottomSoftEdge)
+        #expect(!KoppiScrollSurface.collectionList.appliesContentTabBarClearance)
+        #expect(KoppiScrollSurface.collectionList.appliesIndicatorTabBarClearance)
+        #expect(!KoppiScrollSurface.collectionList.usesContentSizedBounce)
+
+        // Detail lists (Settings) and modal forms do not reserve floating tab-bar clearance.
+        #expect(!KoppiScrollSurface.detailList.appliesBottomSoftEdge)
+        #expect(!KoppiScrollSurface.detailList.appliesContentTabBarClearance)
+        #expect(!KoppiScrollSurface.detailList.appliesIndicatorTabBarClearance)
+
+        #expect(!KoppiScrollSurface.modalForm().appliesBottomSoftEdge)
+        #expect(!KoppiScrollSurface.modalForm().appliesContentTabBarClearance)
+        #expect(!KoppiScrollSurface.modalForm().appliesIndicatorTabBarClearance)
+        #expect(!KoppiScrollSurface.modalForm(bounceBasedOnSize: false).usesContentSizedBounce)
+        #expect(KoppiScrollSurface.modalForm(bounceBasedOnSize: true).usesContentSizedBounce)
     }
 }

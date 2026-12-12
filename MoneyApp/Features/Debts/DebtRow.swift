@@ -61,15 +61,16 @@ struct DebtRow: View {
 
     private var subtitle: String {
         if let settled = debt.settledOn {
-            return String(localized: "Paid back \(settled.formatted(date: .abbreviated, time: .omitted))")
+            let formatted = settled.formatted(.dateTime.day().month(.abbreviated).year().locale(locale))
+            return AppLanguage.localized("Paid back \(formatted)", locale: locale)
         }
         var parts: [String] = []
         if !debt.note.isEmpty { parts.append(debt.note) }
         if let due = debt.dueDate {
             parts.append(isOverdue
-                ? String(localized: "Overdue since \(due.formatted(.dateTime.day().month()))")
-                : String(localized: "Due \(due.formatted(.relative(presentation: .named)))"))
+                ? AppLanguage.localized("Overdue since \(due.formatted(.dateTime.day().month().locale(locale)))", locale: locale)
+                : AppLanguage.localized("Due \(due.formatted(.relative(presentation: .named).locale(locale)))", locale: locale))
         }
-        return parts.isEmpty ? String(localized: "No due date") : parts.formatted(.list(type: .and, width: .narrow))
+        return parts.isEmpty ? AppLanguage.localized("No due date", locale: locale) : parts.formatted(.list(type: .and, width: .narrow).locale(locale))
     }
 }

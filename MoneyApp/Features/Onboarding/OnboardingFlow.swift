@@ -25,6 +25,8 @@ struct OnboardingFlow: View {
                     .environment(\.heroNamespace, reduceMotion ? nil : heroes)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            // The step handoff animates the content, not unrelated navigation or footer layout.
+            .animation(reduceMotion ? .appSmooth : .appStep, value: model.step)
             .background(model.step.isDark ? Palette.obsidian : Palette.bone)
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
@@ -64,7 +66,6 @@ struct OnboardingFlow: View {
         .onChange(of: store.now) { _, now in
             model.syncClock(to: now)
         }
-        .animation(reduceMotion ? .appSmooth : .appStep, value: model.step)
         // Step changes are acknowledged by the initiating control; avoid a second haptic.
     }
 

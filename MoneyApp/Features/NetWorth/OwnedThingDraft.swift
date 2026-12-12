@@ -28,7 +28,9 @@ struct OwnedThingDraft: Identifiable {
     }
 
     private var checkedValue: Money? {
-        value.flatMap { Money.checked(major: $0, currencyCode: currencyCode) }
+        guard let money = value.flatMap({ Money.checked(major: $0, currencyCode: currencyCode) }),
+              money.minorUnits >= 0 else { return nil }
+        return money
     }
 
     func makeThing() -> OwnedThing? {

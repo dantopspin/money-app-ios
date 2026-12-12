@@ -50,7 +50,7 @@ struct UndoAccessory: View {
     private var lead: String {
         guard let change = store.lastChange else { return "" }
         if case .quickLogged(let payment) = change {
-            return String(localized: "Logged \(store.displayTitle(for: payment))")
+            return AppLanguage.localized("Logged \(store.displayTitle(for: payment, locale: locale))", locale: locale)
         }
         return message
     }
@@ -64,9 +64,9 @@ struct UndoAccessory: View {
         guard let change = store.lastChange else { return "" }
         let amount = change.payment.amount.formatted(locale: locale)
         return switch change {
-        case .saved: String(localized: "Saved \(amount)")
-        case .quickLogged(let payment): String(localized: "Logged \(store.displayTitle(for: payment)) \(amount)")
-        case .deleted: String(localized: "Deleted \(amount)")
+        case .saved: AppLanguage.localized("Saved \(amount)", locale: locale)
+        case .quickLogged(let payment): AppLanguage.localized("Logged \(store.displayTitle(for: payment, locale: locale)) \(amount)", locale: locale)
+        case .deleted: AppLanguage.localized("Deleted \(amount)", locale: locale)
         }
     }
 
@@ -79,8 +79,8 @@ struct UndoAccessory: View {
         }
         let amount = Money(minorUnits: abs(store.allowance.remainingToday), currencyCode: store.currencyCode).formatted(locale: locale)
         let text = store.allowance.isOver
-            ? String(localized: "\(message). \(amount) over today.")
-            : String(localized: "\(message). \(amount) left today.")
+            ? AppLanguage.localized("\(message). \(amount) over today.", locale: locale)
+            : AppLanguage.localized("\(message). \(amount) left today.", locale: locale)
         AccessibilityNotification.Announcement(text).post()
     }
 }

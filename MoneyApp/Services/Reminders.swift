@@ -139,11 +139,12 @@ enum Reminders {
         }
         guard !crossed.isEmpty, isCurrent() else { return }
         let highest = crossed.values.max() ?? 80
+        let locale = AppLanguage.activeEffectiveLocale()
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "Spending limit update")
+        content.title = AppLanguage.localized("Spending limit update", locale: locale)
         content.body = highest == 100
-            ? String(localized: "A category has reached its spending limit. Open Koppi to review.")
-            : String(localized: "A category is approaching its spending limit. Open Koppi to review.")
+            ? AppLanguage.localized("A category has reached its spending limit. Open Koppi to review.", locale: locale)
+            : AppLanguage.localized("A category is approaching its spending limit. Open Koppi to review.", locale: locale)
         content.threadIdentifier = "category-limits"
         content.interruptionLevel = .passive
         content.targetContentIdentifier = "today"
@@ -206,14 +207,15 @@ enum Reminders {
                   fireDate > store.now
             else { return nil }
 
+            let locale = AppLanguage.activeEffectiveLocale()
             let content = UNMutableNotificationContent()
             if redacted {
-                content.title = String(localized: "Bill due tomorrow")
-                content.body = String(localized: "Open Koppi to review your upcoming bill.")
+                content.title = AppLanguage.localized("Bill due tomorrow", locale: locale)
+                content.body = AppLanguage.localized("Open Koppi to review your upcoming bill.", locale: locale)
             } else {
-                content.title = String(localized: "\(bill.name) is due tomorrow")
-                let amount = bill.amount.formatted()
-                content.body = String(localized: "\(amount) is due tomorrow.")
+                content.title = AppLanguage.localized("\(bill.name) is due tomorrow", locale: locale)
+                let amount = bill.amount.formatted(locale: locale)
+                content.body = AppLanguage.localized("\(amount) is due tomorrow.", locale: locale)
             }
             content.sound = .default
             content.threadIdentifier = "bills"
@@ -259,15 +261,16 @@ enum Reminders {
             }
         }
 
+        let locale = AppLanguage.activeEffectiveLocale()
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "Good morning")
+        content.title = AppLanguage.localized("Good morning", locale: locale)
         if redacted {
-            content.body = String(localized: "Open Koppi to check today's allowance.")
+            content.body = AppLanguage.localized("Open Koppi to check today's allowance.", locale: locale)
         } else {
-            let formatted = Money(minorUnits: amount, currencyCode: store.currencyCode).formatted()
+            let formatted = Money(minorUnits: amount, currencyCode: store.currencyCode).formatted(locale: locale)
             content.body = amount > 0
-                ? String(localized: "You can spend \(formatted) today.")
-                : String(localized: "Nothing left to spend today. Tomorrow's number is in the app.")
+                ? AppLanguage.localized("You can spend \(formatted) today.", locale: locale)
+                : AppLanguage.localized("Nothing left to spend today. Tomorrow's number is in the app.", locale: locale)
         }
         content.threadIdentifier = "daily"
         content.interruptionLevel = .passive

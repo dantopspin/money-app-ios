@@ -11,6 +11,7 @@ struct OwnedThingEditorSheet: View {
     }
 
     @FocusState private var isValueFocused: Bool
+    @State private var isSaving = false
 
     var body: some View {
         NavigationStack {
@@ -19,11 +20,18 @@ struct OwnedThingEditorSheet: View {
                     .limitLength($draft.name, to: TextLimit.name)
                     .focused($isNameFocused)
                     .textInputAutocapitalization(.sentences)
+                    .submitLabel(.done)
                 TextField("What it's worth", value: $draft.value, format: .number)
-                    .keyboardType(.decimalPad)
+                    .keyboardType(CurrencyKeyboard.type(for: draft.currencyCode))
+                    .id("thing-value-\(draft.currencyCode)")
                     .focused($isValueFocused)
                 CurrencyPicker(currencyCode: $draft.currencyCode)
+                    .onChange(of: draft.currencyCode) { old, new in
+                        guard old != new else { return }
+                        draft.value = nil
+                    }
             }
+            .koppiScrollSurface(.modalForm())
             .navigationTitle(draft.isNew ? "Something you own" : "Edit")
             .keyboardDoneButton { isNameFocused = false; isValueFocused = false }
             .toolbarTitleDisplayMode(.inline)
@@ -33,18 +41,16 @@ struct OwnedThingEditorSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmToolbarButton("Save", action: save)
-                        .disabled(!draft.canSave)
+                        .disabled(!draft.canSave || store.isWriteBlocked || isSaving)
                 }
-            }
-            .task {
-                if draft.isNew { isNameFocused = true }
             }
         }
         .presentationDetents([.medium, .large])
     }
 
     private func save() {
-        guard let thing = draft.makeThing() else { return }
+        guard !isSaving, let thing = draft.makeThing() else { return }
+        isSaving = true
         store.upsertThing(thing)
         dismiss()
     }

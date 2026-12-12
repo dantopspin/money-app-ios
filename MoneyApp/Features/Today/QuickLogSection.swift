@@ -226,7 +226,7 @@ struct QuickLogSection: View {
             .background(Palette.paper, in: .capsule)
             .contentShape(.capsule)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.pressableAction)
         .contextMenu {
             if !store.sharing.isActive, !store.isWriteBlocked {
                 if let favorite = store.favorite(for: payment) {
@@ -259,7 +259,7 @@ struct QuickLogSection: View {
                 Label { Text("Edit amount") } icon: { Image.app("pencil") }
             }
         }
-        .accessibilityLabel(Text(isMasked ? String(localized: "Log \(title) again") : String(localized: "Log \(title), \(amount), to \(target.name) again")))
+        .accessibilityLabel(Text(isMasked ? AppLanguage.localized("Log \(title) again", locale: locale) : AppLanguage.localized("Log \(title), \(amount), to \(target.name) again", locale: locale)))
         .accessibilityHint(Text("Saves it now. Touch and hold for more."))
     }
 

@@ -103,9 +103,14 @@ enum AllowanceCalculator {
         )
 
         let todays = inPlan.filter { $0.date >= today && $0.date < tomorrow }
-        let reservedIDs = Set(bills.filter { $0.dueDate < plan.end && ($0.paidOn.map { $0 >= today } ?? true) }.map(\.id))
+        var reservedBills: [Bill.ID: Bill] = [:]
+        for bill in bills where bill.dueDate < plan.end && (bill.paidOn.map { $0 >= today } ?? true) {
+            reservedBills[bill.id] = bill
+        }
         let everydayToday = todays.reduce(0) { total, payment in
-            guard let id = payment.billID, reservedIDs.contains(id), let bill = bills.first(where: { $0.id == id }) else { return total.addingClamped(units(payment)) }
+            guard let id = payment.billID, let bill = reservedBills[id] else {
+                return total.addingClamped(units(payment))
+            }
             return total.addingClamped(units(payment).subtractingClamped(reserve(bill)))
         }
 

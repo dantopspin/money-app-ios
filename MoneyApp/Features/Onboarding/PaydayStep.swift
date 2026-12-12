@@ -89,13 +89,18 @@ struct PaydayStep: View {
                 .tint(Palette.violetText)
                 .padding(8)
                 .background {
-                    RoundedRectangle(cornerRadius: Metrics.cardRadius)
-                        .fill(Palette.paper)
-                        .matchedGeometryEffect(id: "calendar", in: calendar)
+                    if reduceMotion {
+                        RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                            .fill(Palette.paper)
+                    } else {
+                        RoundedRectangle(cornerRadius: Metrics.cardRadius)
+                            .fill(Palette.paper)
+                            .matchedGeometryEffect(id: "calendar", in: calendar)
+                    }
                 }
                 .transition(.opacity)
         } else {
-            RoundedRectangle(cornerRadius: Metrics.iconTileRadius)
+            let tile = RoundedRectangle(cornerRadius: Metrics.iconTileRadius)
                 .fill(Palette.paper)
                 .overlay {
                     Image.app("calendar")
@@ -103,9 +108,15 @@ struct PaydayStep: View {
                         .foregroundStyle(Palette.violetText)
                 }
                 .frame(width: 72, height: 72)
-                .matchedGeometryEffect(id: "calendar", in: calendar)
-                .transition(.opacity)
-                .accessibilityHidden(true)
+            Group {
+                if reduceMotion {
+                    tile
+                } else {
+                    tile.matchedGeometryEffect(id: "calendar", in: calendar)
+                }
+            }
+            .transition(.opacity)
+            .accessibilityHidden(true)
         }
     }
 }

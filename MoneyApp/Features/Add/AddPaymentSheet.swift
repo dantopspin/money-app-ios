@@ -61,82 +61,85 @@ struct AddPaymentSheet: View {
         @Bindable var model = model
 
         NavigationStack {
-            VStack(spacing: 8) {
-                ScrollView {
-                    VStack(spacing: 12) {
-                        if dynamicTypeSize.isAccessibilitySize {
-                            if original?.kind == .move {
-                                Text("Move money").font(.rowTitle)
-                            } else {
-                                KindSwitch(kind: $model.kind, allowsMove: original == nil && selectableCards.count > 1)
-                                    .disabled(original?.billID != nil)
-                                    .containerHorizontalMargins()
-                            }
+            ScrollView {
+                VStack(spacing: 12) {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        if original?.kind == .move {
+                            Text("Move money").font(.rowTitle)
+                        } else {
+                            KindSwitch(kind: $model.kind, allowsMove: original == nil && selectableCards.count > 1)
+                                .disabled(original?.billID != nil)
+                                .containerHorizontalMargins()
                         }
-
-                if selectableCards.isEmpty {
-                    NewCardTile { sheet = .newCard }
-                        .containerHorizontalMargins()
-                } else {
-                    PayWithCarousel(cards: selectableCards, selection: $model.cardID) { card, isSelected in
-                        PaymentCardFace(
-                            card: card,
-                            balance: model.balanceBefore(card, in: store),
-                            input: model.input,
-                            kind: model.kind,
-                            isSelected: isSelected
-                        )
                     }
-                }
 
-                meter
-                    .frame(minHeight: 20)
-
-                VStack(spacing: 10) {
-                    detailsRow
-                        .containerHorizontalMargins()
-
-                    if original == nil, let payoff = store.creditCardPayoffPreset {
-                        Button {
-                            model.kind = .move
-                            model.cardID = payoff.source.id
-                            model.matchCurrency(payoff.source.currencyCode)
-                            model.destinationCardID = payoff.destination.id
-                        } label: {
-                            Label("Pay off credit card", systemImage: "creditcard")
-                                .font(.rowTitle)
-                                .foregroundStyle(Palette.violetText)
-                                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
-                        }
-                        .buttonStyle(.pressable)
-                        .containerHorizontalMargins()
-                    }
-                    switch model.kind {
-                    case .moneyOut:
-                        CategoryChips(selection: $model.category, options: store.categories(isIncome: false), suggested: model.suggestedCategory, onSelect: model.selectCategory)
-                    case .moneyIn:
-                        CategoryChips(selection: $model.incomeCategory, options: store.categories(isIncome: true), suggested: model.suggestedCategory, onSelect: model.selectCategory)
-                    case .move:
-                        destinationPicker
+                    if selectableCards.isEmpty {
+                        NewCardTile { sheet = .newCard }
                             .containerHorizontalMargins()
-                    }
-                    if !matchingBills.isEmpty {
-                        billMatchPicker.containerHorizontalMargins()
-                    }
-
-                    }
-                        if dynamicTypeSize.isAccessibilitySize && !isTextEntryFocused {
-                            paymentControls
+                    } else {
+                        PayWithCarousel(cards: selectableCards, selection: $model.cardID) { card, isSelected in
+                            PaymentCardFace(
+                                card: card,
+                                balance: model.balanceBefore(card, in: store),
+                                input: model.input,
+                                kind: model.kind,
+                                isSelected: isSelected
+                            )
                         }
                     }
-                    .padding(.vertical, 8)
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                .defaultScrollAnchor(.top, for: .alignment)
 
+                    meter
+                        .frame(minHeight: 20)
+
+                    VStack(spacing: 10) {
+                        detailsRow
+                            .containerHorizontalMargins()
+
+                        if original == nil, let payoff = store.creditCardPayoffPreset {
+                            Button {
+                                model.kind = .move
+                                model.cardID = payoff.source.id
+                                model.matchCurrency(payoff.source.currencyCode)
+                                model.destinationCardID = payoff.destination.id
+                            } label: {
+                                Label("Pay off credit card", systemImage: "creditcard")
+                                    .font(.rowTitle)
+                                    .foregroundStyle(Palette.violetText)
+                                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
+                            }
+                            .buttonStyle(.pressableAction)
+                            .containerHorizontalMargins()
+                        }
+                        switch model.kind {
+                        case .moneyOut:
+                            CategoryChips(selection: $model.category, options: store.categories(isIncome: false), suggested: model.suggestedCategory, onSelect: model.selectCategory)
+                        case .moneyIn:
+                            CategoryChips(selection: $model.incomeCategory, options: store.categories(isIncome: true), suggested: model.suggestedCategory, onSelect: model.selectCategory)
+                        case .move:
+                            destinationPicker
+                                .containerHorizontalMargins()
+                        }
+                        if !matchingBills.isEmpty {
+                            billMatchPicker.containerHorizontalMargins()
+                        }
+
+                    }
+                    if dynamicTypeSize.isAccessibilitySize && !isTextEntryFocused {
+                        paymentControls
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .defaultScrollAnchor(.top, for: .alignment)
+
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !dynamicTypeSize.isAccessibilitySize && !isTextEntryFocused {
                     paymentControls
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 8)
                         .padding(.bottom, 4)
+                        .background(Palette.ground)
                 }
             }
             // As on the board: grey ground, with white keys, chips and pills on it.
@@ -223,8 +226,12 @@ struct AddPaymentSheet: View {
             .onDisappear {
                 attachmentTask?.cancel()
                 attachmentTask = nil
-                if !didSave, let staged = model.attachmentFilename, staged != original?.attachmentFilename {
-                    AttachmentStore.delete(filename: staged)
+                if let staged = model.attachmentFilename, staged != original?.attachmentFilename {
+                    if didSave {
+                        AttachmentStore.releaseInFlight(staged)
+                    } else {
+                        AttachmentStore.delete(filename: staged)
+                    }
                 }
             }
         }
@@ -352,7 +359,7 @@ struct AddPaymentSheet: View {
                         .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
                         .background(Palette.lavender, in: .circle)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.pressableAction)
                 .accessibilityLabel(Text("View receipt attachment"))
             } else {
                 PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
@@ -422,7 +429,7 @@ struct AddPaymentSheet: View {
         case .goesTo(let name): MeterLine("Goes to \(name)", Palette.ok, warning: false)
         case .left(let left): MeterLine("\(planMoney(left)) left to spend today", Palette.iron, warning: false)
         case .over(let over): MeterLine("\(planMoney(over)) over today’s budget", Palette.careText, warning: true)
-        case .countsOn(let date): MeterLine("Counts on \(date.formatted(.dateTime.day().month()))", Palette.iron, warning: false)
+        case .countsOn(let date): MeterLine("Counts on \(date.formatted(.dateTime.day().month().locale(locale)))", Palette.iron, warning: false)
         case .leftAfter(let left, let converted): MeterLine("\(prefix(converted))\(planMoney(left)) left today after this", Palette.iron, warning: false)
         case .overAfter(let over, let converted): MeterLine("\(prefix(converted))\(planMoney(over)) over today’s budget", Palette.careText, warning: true)
         }
@@ -500,7 +507,7 @@ struct AddPaymentSheet: View {
                     .foregroundStyle(Palette.ink)
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.pressableAction)
                 .accessibilityAddTraits(selectedBillID == bill.id ? .isSelected : [])
             }
             Text("Select the bill to mark it paid when you save.")
@@ -592,9 +599,9 @@ struct AddPaymentSheet: View {
     /// "Today", "Yesterday" or "Sat 28 Nov".
     private var dayLabel: String {
         let calendar = store.calendar
-        if calendar.isDate(model.date, inSameDayAs: store.now) { return String(localized: "Today") }
-        if calendar.isDate(model.date, inSameDayAs: yesterday) { return String(localized: "Yesterday") }
-        return model.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        if calendar.isDate(model.date, inSameDayAs: store.now) { return AppLanguage.localized("Today", locale: locale) }
+        if calendar.isDate(model.date, inSameDayAs: yesterday) { return AppLanguage.localized("Yesterday", locale: locale) }
+        return model.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale))
     }
 
     /// This time yesterday.
@@ -621,9 +628,6 @@ struct AddPaymentSheet: View {
         }
         if saved {
             didSave = true
-            if let oldFilename = original?.attachmentFilename, oldFilename != payment.attachmentFilename {
-                AttachmentStore.delete(filename: oldFilename)
-            }
             if original == nil, payment.kind != .move { onNewPaymentSaved(payment.id) }
             dismiss()
         } else if let saveProblem = store.saveProblem { alert = .paymentFailed(saveProblem) }

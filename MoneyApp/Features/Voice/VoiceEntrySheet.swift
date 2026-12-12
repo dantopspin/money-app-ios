@@ -9,6 +9,7 @@ struct VoiceEntrySheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var capture = SpeechCapture()
     @State private var typed = ""
+    @State private var hasManualOverride = false
     @State private var items: [SpokenPayment] = []
     @State private var cardID: Card.ID?
     @State private var savedTicks = 0
@@ -53,7 +54,10 @@ struct VoiceEntrySheet: View {
                         .transition(.appRise)
                     }
 
-                    TextField("Or type it: coffee 4.50, taxi 12", text: $typed, axis: .vertical)
+                    TextField("Or type it: coffee 4.50, taxi 12", text: Binding(get: { typed }, set: { value in
+                        hasManualOverride = true
+                        typed = value
+                    }), axis: .vertical)
                         .font(.rowDetail)
                         .lineLimit(1...3)
                         .focused($isTypedFocused)
@@ -65,9 +69,8 @@ struct VoiceEntrySheet: View {
                 .padding(.horizontal)
                 .padding(.bottom, Metrics.sectionSpacing)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .koppiScrollSurface(.modalForm())
             .keyboardDoneButton { isTypedFocused = false }
-            .softTopEdge()
             .navigationTitle("Say it")
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
@@ -86,9 +89,17 @@ struct VoiceEntrySheet: View {
             .task {
                 if cardID == nil { cardID = store.defaultCard?.id }
             }
-            .onChange(of: capture.transcript) { _, transcript in
-                guard !transcript.isEmpty else { return }
-                typed = transcript
+            .onChange(of: capture.isListening) { _, listening in
+                if listening {
+                    // Starting a new mic session allows live speech to populate the draft again.
+                    hasManualOverride = false
+                }
+            }
+            .onChange(of: capture.transcriptRevision) { _, _ in
+                // Final callbacks can publish text and transition to idle together.
+                // SpeechCapture already rejects callbacks from superseded sessions.
+                guard !hasManualOverride, !capture.transcript.isEmpty else { return }
+                typed = capture.transcript
             }
             .onChange(of: typed) { _, text in
                 parse(text)
@@ -108,7 +119,7 @@ struct VoiceEntrySheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { capture.cancel() }
+            if phase != .active { capture.interrupt() }
         }
         .onDisappear { capture.cancel() }
     }

@@ -10,6 +10,7 @@ struct HistoryView: View {
     @Environment(MoneyStore.self) private var store
     @Environment(AppRouter.self) private var router
     @Environment(\.locale) private var locale
+    @Environment(\.tabBarClearance) private var tabBarClearance
     @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private enum HistorySheet: Identifiable {
@@ -56,12 +57,7 @@ struct HistoryView: View {
     private var selectedIDs: Set<Payment.ID> { selectionMode.selectedIDs }
 
     var body: some View {
-        let parsedSearch = NaturalLanguageSearchParser.parse(
-            searchText,
-            now: store.now,
-            calendar: store.calendar,
-            customCategories: store.customCategories
-        )
+        let parsedSearch = store.parsedNaturalSearch(searchText, locale: locale)
         let activeSearchConditions = parsedSearch.conditions.filter { !dismissedSearchConditionIDs.contains($0.id) }
         let naturalFilter = parsedSearch.filter(excluding: dismissedSearchConditionIDs)
         let effectiveQuery = activeSearchConditions.isEmpty ? searchText : parsedSearch.remainingText
@@ -70,7 +66,8 @@ struct HistoryView: View {
             tokens: tokens,
             filter: filter,
             range: dateRange,
-            naturalFilter: naturalFilter
+            naturalFilter: naturalFilter,
+            locale: locale
         )
 
         NavigationStack {
@@ -114,8 +111,11 @@ struct HistoryView: View {
                         }
                         .id(section.day)
                     }
+                    if !isSelecting {
+                        TabBarPushedListClearance()
+                    }
                 }
-                .tabBarScrollClearance()
+                .koppiScrollSurface(.collectionList, reservesTabBarClearance: !isSelecting)
                 .readableContentWidth(820)
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
@@ -123,7 +123,13 @@ struct HistoryView: View {
                 // A week of days pinned under the title, with the scroll-edge effect.
                 .koppiSafeAreaBar(edge: .top) {
                     VStack(spacing: 8) {
-                        filterChips
+                        HStack(spacing: 0) {
+                            filterChips
+                            if !store.payments.isEmpty {
+                                selectionButton
+                                    .padding(.trailing, Metrics.groupedHorizontal)
+                            }
+                        }
                         if !activeSearchConditions.isEmpty {
                             interpretedSearchChips(activeSearchConditions)
                         }
@@ -145,29 +151,20 @@ struct HistoryView: View {
                 .overlay {
                     if sections.isEmpty {
                         if store.payments.isEmpty && searchText.isEmpty && tokens.isEmpty && filter == .all && dateRange == nil {
-                            ContentUnavailableView {
-                                Label("No payments yet", systemImage: "list.bullet")
-                            } description: {
-                                Text("Add your first one.")
-                            } actions: {
-                                Button("Add payment", action: router.presentAdd)
-                                    .koppiGlassButton()
+                            AppEmptyState(title: "No payments yet", description: "Add your first one.", symbol: "list.bullet") {
+                                EmptyStateAction(title: "Add payment", action: router.presentAdd)
                                 Button("Import from a bank or another app") { sheet = .importFile }
+                                    .frame(minHeight: Metrics.minTapTarget)
                             }
                         } else {
-                            ContentUnavailableView {
-                                Label("No matching payments", systemImage: "magnifyingglass")
-                            } description: {
-                                Text("Try another search or change your filters.")
-                            } actions: {
-                                Button("Clear filters") {
+                            AppEmptyState(title: "No matching payments", description: "Try another search or change your filters.", symbol: "magnifyingglass") {
+                                EmptyStateAction(title: "Clear filters") {
                                     searchText = ""
                                     tokens = []
                                     filter = .all
                                     dateRange = nil
                                     jumpedDay = nil
                                 }
-                                .koppiGlassButton()
                             }
                         }
                     }
@@ -195,15 +192,6 @@ struct HistoryView: View {
                 // With dates picked, say which and what went out in them.
                 .koppiNavigationSubtitle(subtitle(for: sections))
                 .toolbar {
-                    if !store.payments.isEmpty {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button(isSelecting ? "Done" : "Select") {
-                                withAnimation(reduceMotion ? nil : .appSnappy) {
-                                    selectionMode = isSelecting ? .browsing : .selecting([])
-                                }
-                            }
-                        }
-                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         DateRangeButton(range: $dateRange, today: store.startOfToday, cycle: HistoryDateRange.currentCycle(plan: store.plan, today: store.now, calendar: store.calendar))
                     }
@@ -239,7 +227,9 @@ struct HistoryView: View {
                 }
                 .safeAreaInset(edge: .bottom) {
                     if isSelecting {
-                        bulkActionBar
+                        // The action bar sits above the floating navigation; its inset
+                        // owns the clearance in selection mode, so no trailing List spacer.
+                        bulkActionBar.padding(.bottom, tabBarClearance)
                     }
                 }
                 .confirmationDialog(
@@ -294,7 +284,7 @@ struct HistoryView: View {
                     }
                 }
                 .haptic(.impact(weight: .medium), trigger: deletedCount)
-                .haptic(.selection, trigger: jumpedDay)
+                .haptic(.selection, trigger: jumpedDay) { _, new in new != nil }
                 .onChange(of: router.tabRetapEvent) { _, event in
                     guard event?.tab == .history else { return }
                     if router.historyDestination != nil {
@@ -307,6 +297,29 @@ struct HistoryView: View {
                 }
             }
         }
+    }
+
+    /// A secondary action beside the filters, not competing with the navigation title.
+    private var selectionButton: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .appSnappy) {
+                selectionMode = isSelecting ? .browsing : .selecting([])
+            }
+        } label: {
+            Label {
+                Text(isSelecting ? "Done" : "Select")
+            } icon: {
+                Image.app(isSelecting ? "checkmark.circle.fill" : "checkmark.circle")
+                    .font(.subheadline)
+                    .foregroundStyle(isSelecting ? Palette.violetText : Palette.iron)
+            }
+            .labelStyle(.iconOnly)
+            .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressableAction)
+        .accessibilityLabel(isSelecting ? Text("Done") : Text("Select"))
+        .accessibilityAddTraits(isSelecting ? .isSelected : [])
     }
 
     /// Everything · Money out · Money in · Moves, always in view under the search field.
@@ -323,7 +336,7 @@ struct HistoryView: View {
                             .frame(minHeight: Metrics.minTapTarget)
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.pressableAction)
                     .accessibilityAddTraits(filter == option ? .isSelected : [])
                 }
             }
@@ -357,7 +370,7 @@ struct HistoryView: View {
                         .frame(minHeight: Metrics.minTapTarget)
                         .contentShape(.rect)
                     }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.pressableAction)
                     .accessibilityLabel(Text("Remove filter \(conditionLabel(condition))"))
                 }
             }
@@ -371,17 +384,17 @@ struct HistoryView: View {
     private func conditionLabel(_ condition: NaturalLanguageSearchParser.Condition) -> String {
         switch condition {
         case .category(let cat):
-            return store.categoryName(cat)
+            return store.categoryName(cat, locale: locale)
         case .kind(let kind):
-            return String(localized: kind.title)
+            return AppLanguage.localized(kind.title, locale: locale)
         case .dateRange(_, let label):
             return label
         case .currency(let code):
             return code
         case .amount(let amt):
             switch amt {
-            case .greaterThan(let v): return String(localized: "≥ \(v.description)")
-            case .lessThan(let v): return String(localized: "≤ \(v.description)")
+            case .greaterThan(let v): return AppLanguage.localized("≥ \(v.description)", locale: locale)
+            case .lessThan(let v): return AppLanguage.localized("≤ \(v.description)", locale: locale)
             case .between(let a, let b): return "\(a.description)–\(b.description)"
             }
         }
@@ -393,7 +406,7 @@ struct HistoryView: View {
         guard !maskBalances, filter == .all || filter == .moneyOut else { return rangeText }
         let out = sections.reduce(0) { $0.addingClamped($1.totalOut.minorUnits) }
         let total = Money(minorUnits: out, currencyCode: store.currencyCode).formatted(locale: locale)
-        return String(localized: "\(rangeText) · \(total) out")
+        return AppLanguage.localized("\(rangeText) · \(total) out", locale: locale)
     }
 
     private var showsWeekStrip: Bool {
@@ -408,7 +421,7 @@ struct HistoryView: View {
     private func jump(to day: Date, in sections: [DaySection], proxy: ScrollViewProxy) {
         jumpedDay = day
         guard let target = sections.first(where: { $0.day <= day }) ?? sections.last else { return }
-        withAnimation(.appSmooth) {
+        withAnimation(reduceMotion ? nil : .appSmooth) {
             proxy.scrollTo(target.day, anchor: .top)
         }
     }
@@ -433,12 +446,12 @@ struct HistoryView: View {
 
     private func reportBulkOutcome(_ outcome: BulkEditOutcome) {
         if outcome.failed {
-            bulkFeedbackMessage = String(localized: "Couldn't save changes. Your previous records were kept unchanged.")
+            bulkFeedbackMessage = AppLanguage.localized("Couldn't save changes. Your previous records were kept unchanged.", locale: locale)
         } else if outcome.skipped > 0 {
             if outcome.updated > 0 {
-                bulkFeedbackMessage = String(localized: "Updated \(outcome.updated) and skipped \(outcome.skipped) ineligible records (transfers, shared payments, or mismatched currencies).")
+                bulkFeedbackMessage = AppLanguage.localized("Updated \(outcome.updated) and skipped \(outcome.skipped) ineligible records (transfers, shared payments, or mismatched currencies).", locale: locale)
             } else {
-                bulkFeedbackMessage = String(localized: "Skipped \(outcome.skipped) ineligible records (transfers, shared payments, or mismatched currencies).")
+                bulkFeedbackMessage = AppLanguage.localized("Skipped \(outcome.skipped) ineligible records (transfers, shared payments, or mismatched currencies).", locale: locale)
             }
         }
     }
@@ -456,7 +469,7 @@ struct HistoryView: View {
                         reportBulkOutcome(outcome)
                         selectionMode = .browsing
                     } label: {
-                        Label { Text(store.categoryName(category)) } icon: { Image.app(store.categorySymbol(category)) }
+                        Label { Text(store.categoryName(category, locale: locale)) } icon: { Image.app(store.categorySymbol(category)) }
                     }
                 }
             } label: {

@@ -15,22 +15,29 @@ struct SavingsGoalsView: View {
     }
 
     private var unmaskedContent: some View {
-        List {
+        let model = store.savingsGoalsModel
+        return List {
             if store.sharing.isActive {
                 Text("Savings goals are available for personal plans only.")
                     .font(.rowDetail)
             }
-            if store.savingsGoals.isEmpty {
+            if model.rows.isEmpty {
                 Section {
-                    Text("Set a target for a savings account and track its actual balance.")
-                        .font(.rowDetail)
-                        .foregroundStyle(Palette.iron)
-                    Text("Create a non-spendable card in Settings to track savings.")
-                        .font(.rowDetail)
-                        .foregroundStyle(Palette.iron)
+                    if store.sharing.isActive {
+                        AppEmptyState(title: "Savings goals", description: "Savings goals are available for personal plans only.", symbol: "target")
+                    } else if !model.hasAvailableAccounts {
+                        AppEmptyState(title: "No eligible savings account", description: "Create a non-spendable card in Settings to track savings.", symbol: "target")
+                    } else {
+                        AppEmptyState(title: "No savings goals yet", description: "Set a target for a savings account and track its actual balance.", symbol: "target") {
+                            EmptyStateAction(title: "Add savings goal") { editor = .new }
+                                .disabled(store.isWriteBlocked)
+                        }
+                    }
                 }
+                .listRowBackground(Color.clear)
             }
-            ForEach(Array(store.savingsGoals.enumerated()), id: \.offset) { _, goal in
+            ForEach(Array(model.rows.enumerated()), id: \.offset) { _, row in
+                let goal = row.goal
                 Button {
                     editor = .edit(goal)
                 } label: {
@@ -38,9 +45,7 @@ struct SavingsGoalsView: View {
                         Text(goal.name)
                             .font(.rowTitle)
                             .foregroundStyle(Palette.ink)
-                        if let card = store.goalAccount(goal),
-                           let fraction = goal.progress(balance: store.balance(of: card)) {
-                            let balance = store.balance(of: card)
+                        if let balance = row.balance, let fraction = row.progress {
                             Text(Money(minorUnits: max(0, balance.minorUnits), currencyCode: balance.currencyCode).formatted(locale: locale))
                                 .font(.tileValue)
                                 .foregroundStyle(Palette.ink)
@@ -51,18 +56,16 @@ struct SavingsGoalsView: View {
                             Text(goal.target.formatted(locale: locale))
                                 .font(.rowDetail)
                                 .foregroundStyle(Palette.iron)
-                            if goal.isComplete(balance: balance) {
+                            if row.isComplete {
                                 Text("Goal reached")
                                     .font(.rowDetail)
                                     .foregroundStyle(Palette.ok)
-                            } else if let deadline = goal.deadline, let contribution = SavingsGoalForecast.requiredMonthlyContribution(target: goal.target, balance: balance, today: store.startOfToday, deadline: deadline, calendar: store.calendar) {
+                            } else if let contribution = row.requiredMonthly {
                                 Text("Save about \(contribution.formatted(locale: locale)) per month to reach your goal.")
                                     .font(.rowDetail)
                                     .foregroundStyle(Palette.iron)
                             }
-                            if !goal.isComplete(balance: balance),
-                               let net = SavingsGoalForecast.recentContributions(card: card, payments: store.payments, today: store.startOfToday, calendar: store.calendar),
-                               let forecast = SavingsGoalForecast.completionDate(target: goal.target, balance: balance, netContributions: net, observedDays: 90, today: store.startOfToday, calendar: store.calendar) {
+                            if !row.isComplete, let forecast = row.estimatedCompletion {
                                 Text("Estimated completion: \(forecast.formatted(.dateTime.day().month(.abbreviated).year().locale(locale)))")
                                     .font(.rowDetail)
                                     .foregroundStyle(Palette.iron)
@@ -84,20 +87,20 @@ struct SavingsGoalsView: View {
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
                     .accessibilityElement(children: .combine)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.pressableAction)
                 .disabled(store.sharing.isActive || store.isWriteBlocked)
-                if let account = store.goalAccount(goal) {
-                    let canMove = store.cards.contains { $0.isSpendable && $0.currencyCode == account.currencyCode }
+                if let balance = row.balance {
                     Button("Add to savings") { editor = .move(goal, withdrawing: false) }
                         .frame(minHeight: Metrics.minTapTarget)
-                        .disabled(!canMove || store.sharing.isActive || store.isWriteBlocked)
+                        .disabled(!row.canMove || store.sharing.isActive || store.isWriteBlocked)
                     Button("Withdraw from savings") { editor = .move(goal, withdrawing: true) }
                         .frame(minHeight: Metrics.minTapTarget)
-                        .disabled(!canMove || store.balance(of: account).minorUnits <= 0 || store.sharing.isActive || store.isWriteBlocked)
+                        .disabled(!row.canMove || balance.minorUnits <= 0 || store.sharing.isActive || store.isWriteBlocked)
                 }
             }
             TabBarPushedListClearance()
         }
+        .koppiScrollSurface(.collectionList)
         .scrollContentBackground(.hidden)
         .background(Palette.ground)
         .nativeInteractivePop()
@@ -110,7 +113,7 @@ struct SavingsGoalsView: View {
                     Image.app("plus")
                 }
                 .accessibilityLabel(Text("Add savings goal"))
-                .disabled(store.isWriteBlocked || store.sharing.isActive || store.availableGoalAccounts().isEmpty)
+                .disabled(store.isWriteBlocked || store.sharing.isActive || !model.hasAvailableAccounts)
             }
         }
         .sheet(item: $editor) { target in
@@ -157,6 +160,7 @@ private struct SavingsGoalEditor: View {
     @State private var deadline: Date
     @State private var alert: GoalAlert?
     @State private var confirmDelete = false
+    @State private var isSaving = false
     @FocusState private var nameFocused: Bool
     @FocusState private var amountFocused: Bool
     let goal: SavingsGoal?
@@ -178,6 +182,10 @@ private struct SavingsGoalEditor: View {
         return result
     }
 
+    private var selectedCurrency: String {
+        accounts.first(where: { $0.id == cardID })?.currencyCode ?? store.currencyCode
+    }
+
     private var target: Money? {
         guard let card = accounts.first(where: { $0.id == cardID }), let amount,
               let value = Money.checked(major: amount, currencyCode: card.currencyCode), value.minorUnits > 0 else { return nil }
@@ -190,6 +198,7 @@ private struct SavingsGoalEditor: View {
                 TextField("Goal name", text: $name)
                     .limitLength($name, to: TextLimit.name)
                     .focused($nameFocused)
+                    .submitLabel(.done)
                 Picker("Savings account", selection: $cardID) {
                     Text("Choose an account").tag(nil as Card.ID?)
                     ForEach(accounts) { card in
@@ -204,7 +213,8 @@ private struct SavingsGoalEditor: View {
                     }
                 }
                 TextField("Target amount", value: $amount, format: .number)
-                    .keyboardType(.decimalPad)
+                    .keyboardType(CurrencyKeyboard.type(for: selectedCurrency))
+                    .id("goal-target-\(selectedCurrency)")
                     .focused($amountFocused)
                 Toggle("Set a deadline", isOn: $hasDeadline)
                 if hasDeadline {
@@ -232,7 +242,7 @@ private struct SavingsGoalEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmToolbarButton("Save", action: save)
-                        .disabled(target == nil || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(target == nil || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.isWriteBlocked || isSaving)
                 }
             }
             .onAppear {
@@ -246,10 +256,11 @@ private struct SavingsGoalEditor: View {
     }
 
     private func save() {
-        guard let cardID, let target else { return }
+        guard !isSaving, let cardID, let target else { return }
+        isSaving = true
         let value = SavingsGoal(id: goal?.id ?? UUID(), cardID: cardID,
                                 name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                                 target: target, deadline: hasDeadline ? deadline : nil)
-        if store.saveGoal(value) { dismiss() } else { alert = .saveFailed }
+        if store.saveGoal(value) { dismiss() } else { isSaving = false; alert = .saveFailed }
     }
 }

@@ -7,6 +7,8 @@ struct FavoritePaymentEditor: View {
     @State private var amount: Decimal?
     @State private var category: SpendCategory
     @State private var failed = false
+    @State private var isSaving = false
+    @FocusState private var editingNote: Bool
     @FocusState private var editingAmount: Bool
     let favorite: FavoritePayment
 
@@ -27,8 +29,10 @@ struct FavoritePaymentEditor: View {
             Form {
                 TextField("Note", text: $note)
                     .limitLength($note, to: TextLimit.name)
+                    .focused($editingNote)
+                    .submitLabel(.done)
                 TextField(favorite.amount.currencyCode, value: $amount, format: .number)
-                    .keyboardType(.decimalPad)
+                    .keyboardType(CurrencyKeyboard.type(for: favorite.amount.currencyCode))
                     .focused($editingAmount)
                 Picker("Category", selection: $category) {
                     ForEach(store.categories(isIncome: false)) { category in
@@ -44,20 +48,22 @@ struct FavoritePaymentEditor: View {
                     .frame(minHeight: Metrics.minTapTarget)
                 }
             }
+            .koppiScrollSurface(.modalForm())
             .navigationTitle("Edit favorite")
             .toolbarTitleDisplayMode(.inline)
-            .keyboardDoneButton { editingAmount = false }
+            .keyboardDoneButton { editingNote = false; editingAmount = false }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmToolbarButton("Save") {
-                        guard let value else { return }
+                        guard !isSaving, let value else { return }
+                        isSaving = true
                         let updated = FavoritePayment(id: favorite.id, note: note.trimmingCharacters(in: .whitespacesAndNewlines), amount: value, category: category)
-                        if store.saveFavorite(updated) { dismiss() } else { failed = true }
+                        if store.saveFavorite(updated) { dismiss() } else { isSaving = false; failed = true }
                     }
-                    .disabled(value == nil || store.isWriteBlocked || store.sharing.isActive)
+                    .disabled(value == nil || store.isWriteBlocked || store.sharing.isActive || isSaving)
                 }
             }
         }

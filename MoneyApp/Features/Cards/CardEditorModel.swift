@@ -50,16 +50,16 @@ final class CardEditorModel {
     func preview(balance: Money?) -> CardSummary {
         CardSummary(
             id: .card(editingID ?? draftID),
-            name: trimmedName.isEmpty ? String(localized: "Card name") : trimmedName,
+            name: trimmedName.isEmpty ? AppLanguage.localized("Card name") : trimmedName,
             balance: balance ?? Money(minorUnits: openingMinorUnits, currencyCode: currencyCode),
             tint: tint,
             lastFour: lastFour.count == 4 ? lastFour : nil,
-            caption: isSpendable ? nil : String(localized: "Tracked, not spent from")
+            caption: isSpendable ? nil : AppLanguage.localized("Tracked, not spent from")
         )
     }
 
-    func makeCard() -> Card {
-        Card(
+    func makeCard(existing: Card? = nil) -> Card {
+        var card = Card(
             id: editingID ?? UUID(),
             name: trimmedName,
             currencyCode: currencyCode,
@@ -68,5 +68,10 @@ final class CardEditorModel {
             openingBalance: openingMinorUnits,
             isSpendable: isSpendable
         )
+        if let existing {
+            if existing.currencyCode == currencyCode { card.openingBalance = existing.openingBalance }
+            card.balanceAdjustments = existing.balanceAdjustments
+        }
+        return card
     }
 }

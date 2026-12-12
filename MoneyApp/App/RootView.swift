@@ -13,6 +13,8 @@ struct RootView: View {
     @State private var reviewSavedPaymentID: UUID?
     @State private var confirmReset = false
     @State private var resetError: String?
+    @State private var retryFeedback: LocalizedStringResource?
+    @State private var retryFailedTicks = 0
 
     var body: some View {
         @Bindable var router = router
@@ -20,29 +22,49 @@ struct RootView: View {
 
         ZStack {
             if store.isWriteBlocked {
-                VStack(spacing: 16) {
-                    Text("Your saved data is unavailable")
-                        .font(.sectionTitle)
-                    Text("Your records are protected. Try again after unlocking your iPhone, or update Koppi if your data was saved by a newer version.")
-                        .font(.rowDetail)
-                        .multilineTextAlignment(.center)
-                    if let failure = store.loadFailure {
-                        Text(failure.reason)
+                ScrollView {
+                    VStack(spacing: 16) {
+                        Text("Your saved data is unavailable")
+                            .font(.sectionTitle)
+                            .multilineTextAlignment(.center)
+                        Text("Your records are protected. Try again after unlocking your iPhone, or update Koppi if your data was saved by a newer version.")
                             .font(.rowDetail)
-                        if let keptAs = failure.keptAs {
-                            Text("Recovery copy: \(keptAs)")
+                            .multilineTextAlignment(.center)
+                        if let failure = store.loadFailure {
+                            Text(failure.reason)
                                 .font(.rowDetail)
+                                .multilineTextAlignment(.center)
+                            if let keptAs = failure.keptAs {
+                                Text("Recovery copy: \(keptAs)")
+                                    .font(.rowDetail)
+                                    .multilineTextAlignment(.center)
+                            }
+                            if failure.needsNewerApp {
+                                Text("Update Koppi to open your saved data.")
+                                    .font(.rowDetail)
+                                    .multilineTextAlignment(.center)
+                            }
                         }
-                        if failure.needsNewerApp {
-                            Text("Update Koppi to open your saved data.")
+                        if let retryFeedback {
+                            Text(retryFeedback)
                                 .font(.rowDetail)
+                                .foregroundStyle(Palette.over)
+                                .multilineTextAlignment(.center)
+                        }
+                        PrimaryActionButton("Try again") { retryBlockedLoad() }
+                        Button("Delete saved data and start again", role: .destructive) { confirmReset = true }
+                            .frame(minHeight: Metrics.minTapTarget)
+                        if let resetError {
+                            Text(resetError)
+                                .font(.rowDetail)
+                                .foregroundStyle(Palette.over)
+                                .multilineTextAlignment(.center)
                         }
                     }
-                    PrimaryActionButton("Try again") { store.retryLoad() }
-                    Button("Delete saved data and start again", role: .destructive) { confirmReset = true }
-                    if let resetError { Text(resetError).font(.rowDetail) }
+                    .frame(maxWidth: .infinity)
+                    .padding()
                 }
-                .padding()
+                .haptic(.error, trigger: retryFailedTicks)
             } else if hasFinishedOnboarding {
                 MainTabView()
                     .transition(.opacity)
@@ -57,6 +79,7 @@ struct RootView: View {
         // on dismiss, including an interactive swipe down. No source on screen: a plain sheet.
         .sheet(item: store.isWriteBlocked || !hasFinishedOnboarding ? .constant(nil) : $router.sheet, onDismiss: {
             defer { reviewSavedPaymentID = nil }
+            if router.completeManualEntryHandoff(isReady: hasFinishedOnboarding && !store.isWriteBlocked, locked: AppLock.shared.isLocked) { return }
             guard router.sheet == nil, hasFinishedOnboarding, !store.isWriteBlocked else { return }
             router.reviewSavedPaymentID = reviewSavedPaymentID
         }) { sheet in
@@ -92,9 +115,11 @@ struct RootView: View {
         }
         .onChange(of: store.isWriteBlocked, initial: true) { _, blocked in
             if blocked {
-                router.sheet = nil
-                router.todayDestination = nil
+                router.clearForWriteBlock()
                 store.sharedWelcome = nil
+            } else {
+                retryFeedback = nil
+                resetError = nil
             }
         }
         .onChange(of: hasFinishedOnboarding) { _, finished in
@@ -104,6 +129,21 @@ struct RootView: View {
         }
         .environment(\.hapticsEnabled, hapticsEnabled)
         .preferredColorScheme(appearance.colorScheme)
+    }
+
+    private func retryBlockedLoad() {
+        store.retryLoad()
+        if store.isWriteBlocked {
+            retryFailedTicks &+= 1
+            if store.loadFailure?.needsNewerApp == true {
+                retryFeedback = "This data still requires a newer version of Koppi."
+            } else {
+                retryFeedback = "Still unable to open your saved data. Your recovery copy has been preserved."
+            }
+        } else {
+            retryFeedback = nil
+            resetError = nil
+        }
     }
 
     /// A finished onboarding (first run or a re-run from Settings) is followed by the tour.

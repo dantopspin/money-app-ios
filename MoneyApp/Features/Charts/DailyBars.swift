@@ -49,13 +49,13 @@ struct DailyBars: View {
                     .foregroundStyle(barFill(isOver: isOver))
                     .opacity(isDimmed ? 0.35 : 1)
                     .cornerRadius(Metrics.chartMarkRadius)
-                    .accessibilityLabel(Text(day.day, format: .dateTime.weekday(.wide).day().month()))
+                    .accessibilityLabel(Text(day.day.formatted(.dateTime.weekday(.wide).day().month().locale(locale))))
                     .accessibilityValue(Text(isOver
-                        ? "\(money(day.total)), over \(String(localized: referenceLabel))"
+                        ? AppLanguage.localized("\(money(day.total)), over \(AppLanguage.localized(referenceLabel, locale: locale))", locale: locale)
                         : "\(money(day.total))"))
                 }
                 if dailyAllowance > 0 {
-                    RuleMark(y: .value(String(localized: referenceLabel), major(dailyAllowance)))
+                    RuleMark(y: .value(AppLanguage.localized(referenceLabel, locale: locale), major(dailyAllowance)))
                         .foregroundStyle(Palette.iron)
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                         .annotation(position: .top, alignment: .leading) {
@@ -179,11 +179,11 @@ private struct DailyBarsChartDescriptor: AXChartDescriptorRepresentable {
         let labels = days.map { $0.day.formatted(.dateTime.month(.abbreviated).day().locale(locale)) }
         let maxMajor = days.map { Double($0.total) / scale }.max() ?? 0
         let xAxis = AXCategoricalDataAxisDescriptor(
-            title: String(localized: "Day"),
+            title: AppLanguage.localized("Day", locale: locale),
             categoryOrder: labels
         )
         let yAxis = AXNumericDataAxisDescriptor(
-            title: String(localized: "Spent"),
+            title: AppLanguage.localized("Spent", locale: locale),
             range: 0...max(1, maxMajor),
             gridlinePositions: []
         ) { value in
@@ -197,12 +197,12 @@ private struct DailyBarsChartDescriptor: AXChartDescriptorRepresentable {
             )
         }
         let series = AXDataSeriesDescriptor(
-            name: String(localized: "Daily spending"),
+            name: AppLanguage.localized("Daily spending", locale: locale),
             isContinuous: false,
             dataPoints: points
         )
         return AXChartDescriptor(
-            title: String(localized: "Daily spending"),
+            title: AppLanguage.localized("Daily spending", locale: locale),
             summary: nil,
             xAxis: xAxis,
             yAxis: yAxis,

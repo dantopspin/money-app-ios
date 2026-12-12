@@ -39,8 +39,8 @@ struct TodayView: View {
             Text("Did your pay arrive?")
                 .font(.rowValue)
                 .accessibilityAddTraits(.isHeader)
-            Text(maskBalances ? "••••••" : amount.formatted())
-                .accessibilityLabel(maskBalances ? Text("Hidden") : Text(amount.formatted()))
+            Text(maskBalances ? "••••••" : amount.formatted(locale: locale))
+                .accessibilityLabel(maskBalances ? Text("Hidden") : Text(amount.formatted(locale: locale)))
                 .font(.questionTitle)
                 .layoutPriority(1)
                 .fixedSize(horizontal: false, vertical: true)
@@ -64,7 +64,7 @@ struct TodayView: View {
                         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                         .background(Palette.lavender, in: .capsule)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.pressableAction)
             } else {
                 Text("Add income manually to a card in the right currency.")
                     .font(.rowDetail)
@@ -96,14 +96,34 @@ struct TodayView: View {
                 AdaptiveTwoColumn(spacing: Metrics.sectionSpacing) {
                     // The date sits close to the card it dates.
                     VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
-                        Text(dateLine)
-                            .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
-                            .foregroundStyle(Palette.iron)
+                        HStack(spacing: 0) {
+                            Text(dateLine)
+                                .font(.medeo(15, weight: .medium, relativeTo: .subheadline))
+                                .foregroundStyle(Palette.iron)
+
+                            Button {
+                                maskBalances.toggle()
+                            } label: {
+                                Label {
+                                    Text(maskBalances ? "Show Today's amounts" : "Hide Today's amounts")
+                                } icon: {
+                                    Image.app(maskBalances ? "eye.slash" : "eye")
+                                        .font(.subheadline)
+                                        .foregroundStyle(Palette.iron)
+                                }
+                                .labelStyle(.iconOnly)
+                                .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.pressableAction)
+                            .accessibilityLabel(maskBalances ? Text("Show Today's amounts") : Text("Hide Today's amounts"))
+                            .accessibilityValue(maskBalances ? Text("Hidden") : Text("Visible"))
+                        }
 
                         // Today's card in front, the cards you have behind it (see
                         // `MoneyStore.todayStackSummaries` for when "To spend" joins them).
                         TodayCardStack(
-                            cards: store.todayStackSummaries,
+                            cards: store.todayStackSummaries(locale: locale),
                             flows: store.cardCycleFlows,
                             isMasked: maskBalances,
                             stretch: stretch,
@@ -169,7 +189,9 @@ struct TodayView: View {
                             .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
                     }
 
-                    TodayPaymentsSection(payments: store.todaysPayments(for: .all), isMasked: maskBalances)
+                    TodayPaymentsSection(payments: store.todaysPayments(for: .all), isMasked: maskBalances) { payment in
+                        sheet = .editPayment(payment)
+                    }
 
                     if !billsTipDismissed && store.bills.isEmpty {
                         TipCard { billsTipDismissed = true }
@@ -180,15 +202,13 @@ struct TodayView: View {
                 .padding(.bottom, Metrics.sectionSpacing)
             }
             .scrollPosition($scrollPosition)
-            .tabBarScrollClearance()
-            .softTopEdge()
-            .softBottomEdge()
+            .koppiScrollSurface(.dashboard)
             // Pull past the top and the stack fans out, as in Wallet. Only the overscroll
             // is stored, in an object the stack alone reads, so Today's body doesn't rerun.
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 geometry.contentOffset.y + geometry.contentInsets.top
             } action: { _, offset in
-                let effective: CGFloat = (offset < 0 || (stretch.isInteracting && offset < 400)) ? offset : 0
+                let effective = CardStackLayout.overscrollOffset(offset)
                 if abs(stretch.offset - effective) > 0.5 || (effective == 0 && stretch.offset != 0) {
                     stretch.offset = effective
                 }
@@ -236,6 +256,8 @@ struct TodayView: View {
                         AddPaymentSheet(template: template)
                     case .editBill(let bill):
                         AddBillSheet(editing: bill, nextDue: store.nextEditableDue(for: bill))
+                    case .editPayment(let payment):
+                        AddPaymentSheet(editing: payment)
                     }
                 }
             }
@@ -243,8 +265,6 @@ struct TodayView: View {
                 TodayToolbar(
                     zoom: zoom,
                     checkCount: store.checkItems.count,
-                    isMasked: maskBalances,
-                    toggleMask: { maskBalances.toggle() },
                     openSettings: router.presentSettings,
                     openCharts: { router.todayDestination = .charts },
                     openCheckList: openCheckList
@@ -425,18 +445,19 @@ struct TodayView: View {
 
     /// "Monday, 30 November". Days to payday moved onto Today's card.
     private var dateLine: String {
-        store.now.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        store.now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(locale))
     }
 
     /// Pull to refresh: say so if it didn't work, with Try again.
     private func refresh() async {
-        let ratesUpdated = await store.refreshRates(force: true)
+        let alreadyRefreshingRates = store.isRefreshingExchangeRates
+        let ratesUpdated = alreadyRefreshingRates ? true : await store.refreshRates(force: true)
         if SharedPlanService.isFeatureEnabled {
             await store.syncSharedPlan()
         }
         if SharedPlanService.isFeatureEnabled, store.sharing.isActive, store.sharing.lastError != nil {
             store.post(.syncFailed)
-        } else if !ratesUpdated, store.needsRates {
+        } else if !alreadyRefreshingRates, !ratesUpdated, store.needsRates {
             store.post(.ratesFailed)
         }
     }
@@ -457,12 +478,15 @@ enum TodaySheet: Identifiable {
     case quickLog(Payment)
     /// Editing a bill from Due before payday.
     case editBill(Bill)
+    /// Editing a payment from Today's payments.
+    case editPayment(Payment)
 
     var id: String {
         switch self {
         case .card(let target): "card.\(target.id)"
         case .quickLog(let template): "quickLog.\(template.id)"
         case .editBill(let bill): "bill.\(bill.id)"
+        case .editPayment(let payment): "payment.\(payment.id)"
         }
     }
 }

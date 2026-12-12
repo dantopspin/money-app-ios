@@ -17,9 +17,9 @@ struct AppTabBar: View {
     @Namespace private var glass
     @Environment(\.zoomNamespace) private var zoomNamespace
 
-    private let tabs: [(tab: AppTab, title: LocalizedStringResource, icon: String)] = [
-        (.today, "Today", "circle"),
-        (.history, "History", "list.bullet"),
+    static let tabs: [(tab: AppTab, title: LocalizedStringResource, icon: String)] = [
+        (.today, "Today", "house.fill"),
+        (.history, "History", "clock.arrow.circlepath"),
         (.plan, "Plan", "calendar"),
     ]
 
@@ -30,7 +30,7 @@ struct AppTabBar: View {
             layout {
                 let tabLayout = stacked ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
                 tabLayout {
-                    ForEach(tabs, id: \.tab) { item in
+                    ForEach(Self.tabs, id: \.tab) { item in
                         tabButton(item)
                     }
                 }
@@ -53,9 +53,9 @@ struct AppTabBar: View {
             if isSelected {
                 onRetap(item.tab)
             } else {
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
+                // Do not disable descendant animations here: the bar owns its selection
+                // spring, while MainTabView suppresses animation on the tab viewport.
+                withTransaction(Transaction(animation: nil)) {
                     selection = item.tab
                 }
             }
@@ -83,7 +83,7 @@ struct AppTabBar: View {
             }
             .contentShape(.capsule)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.pressableAction)
         .accessibilityShowsLargeContentViewer { Text(item.title) }
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
     }

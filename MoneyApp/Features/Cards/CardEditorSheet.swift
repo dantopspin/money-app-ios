@@ -50,6 +50,7 @@ struct CardEditorSheet: View {
     @ScaledMetric(relativeTo: .body) private var previewHeight: CGFloat = 196
     @ScaledMetric(relativeTo: .body) private var previewPeek: CGFloat = 56
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isBalanceFocused: Bool
     @FocusState private var isLastFourFocused: Bool
 
@@ -81,12 +82,16 @@ struct CardEditorSheet: View {
                     if !model.isEditing {
                         TextField("Money on it now", value: $model.openingBalance, format: .number)
                             // With a minus key: a credit card starts owing (−1 240).
-                            .keyboardType(.numbersAndPunctuation)
+                            .keyboardType(CurrencyKeyboard.type(for: model.currencyCode, allowsNegative: true))
                             .focused($isBalanceFocused)
                             .id("openingBalance")
                     }
                     CurrencyPicker(currencyCode: $model.currencyCode)
                         .disabled(hasPayments || hasAdjustments)
+                        .onChange(of: model.currencyCode) { old, new in
+                            guard !model.isEditing, old != new else { return }
+                            model.openingBalance = nil
+                        }
                     TextField("Last 4 digits (optional)", text: $model.lastFour)
                         .keyboardType(.numberPad)
                         .focused($isLastFourFocused)
@@ -148,8 +153,13 @@ struct CardEditorSheet: View {
                     }
                 }
             }
+            .koppiScrollSurface(.modalForm())
             .onChange(of: isBalanceFocused) { _, focused in
-                if focused { proxy.scrollTo("openingBalance", anchor: .center) }
+                if focused {
+                    withAnimation(reduceMotion ? nil : .appSnappy) {
+                        proxy.scrollTo("openingBalance", anchor: .center)
+                    }
+                }
             }
             }
             .navigationTitle(model.isEditing ? "Edit card" : "New card")
@@ -209,9 +219,6 @@ struct CardEditorSheet: View {
                 saveTask?.cancel()
                 saveTask = nil
             }
-            .task {
-                if !model.isEditing { isNameFocused = true }
-            }
             .sheet(item: $sheet) { current in
                 switch current {
                 case .reconcile(let editingID):
@@ -251,11 +258,7 @@ struct CardEditorSheet: View {
         guard model.canSave, !store.isWriteBlocked else { return }
         guard saveGate != .checkingEntitlement else { return }
         saveGate = .checkingEntitlement
-        var card = model.makeCard()
-        if let id = model.editingID, let existing = store.card(id: id) {
-            card.openingBalance = existing.openingBalance
-            card.balanceAdjustments = existing.balanceAdjustments
-        }
+        let card = model.makeCard(existing: model.editingID.flatMap { store.card(id: $0) })
         do {
             try await store.saveCardWithEntitlement(card)
         } catch ProAccessError.subscriptionRequired {

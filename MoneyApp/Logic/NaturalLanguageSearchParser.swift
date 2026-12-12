@@ -155,7 +155,8 @@ enum NaturalLanguageSearchParser {
         _ raw: String,
         now: Date,
         calendar: Calendar,
-        customCategories: [CustomCategory] = []
+        customCategories: [CustomCategory] = [],
+        locale: Locale = .current
     ) -> ParsedQuery {
         var working = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !working.isEmpty else { return ParsedQuery(remainingText: "", conditions: []) }
@@ -217,47 +218,47 @@ enum NaturalLanguageSearchParser {
                 case .yesterday:
                     {
                         let d = calendar.date(byAdding: .day, value: -1, to: today) ?? today
-                        return (HistoryDateRange(start: d, end: d), String(localized: "Yesterday"))
+                        return (HistoryDateRange(start: d, end: d), AppLanguage.localized("Yesterday", locale: locale))
                     }()
                 case .today:
-                    (HistoryDateRange(start: today, end: today), String(localized: "Today"))
+                    (HistoryDateRange(start: today, end: today), AppLanguage.localized("Today", locale: locale))
                 case .last7Days:
                     {
                         let s = calendar.date(byAdding: .day, value: -6, to: today) ?? today
-                        return (HistoryDateRange(start: s, end: today), String(localized: "Last 7 days"))
+                        return (HistoryDateRange(start: s, end: today), AppLanguage.localized("Last 7 days", locale: locale))
                     }()
                 case .last30Days:
                     {
                         let s = calendar.date(byAdding: .day, value: -29, to: today) ?? today
-                        return (HistoryDateRange(start: s, end: today), String(localized: "Last 30 days"))
+                        return (HistoryDateRange(start: s, end: today), AppLanguage.localized("Last 30 days", locale: locale))
                     }()
                 case .thisWeek:
                     {
                         let interval = calendar.dateInterval(of: .weekOfYear, for: today)
-                        return (HistoryDateRange(start: interval?.start ?? today, end: today), String(localized: "This week"))
+                        return (HistoryDateRange(start: interval?.start ?? today, end: today), AppLanguage.localized("This week", locale: locale))
                     }()
                 case .lastWeek:
                     {
                         let prev = calendar.date(byAdding: .weekOfYear, value: -1, to: today) ?? today
                         if let interval = calendar.dateInterval(of: .weekOfYear, for: prev) {
                             let end = calendar.date(byAdding: .day, value: -1, to: interval.end) ?? interval.start
-                            return (HistoryDateRange(start: interval.start, end: end), String(localized: "Last week"))
+                            return (HistoryDateRange(start: interval.start, end: end), AppLanguage.localized("Last week", locale: locale))
                         }
-                        return (HistoryDateRange(start: prev, end: today), String(localized: "Last week"))
+                        return (HistoryDateRange(start: prev, end: today), AppLanguage.localized("Last week", locale: locale))
                     }()
                 case .thisMonth:
                     {
                         let interval = calendar.dateInterval(of: .month, for: today)
-                        return (HistoryDateRange(start: interval?.start ?? today, end: today), String(localized: "This month"))
+                        return (HistoryDateRange(start: interval?.start ?? today, end: today), AppLanguage.localized("This month", locale: locale))
                     }()
                 case .lastMonth:
                     {
                         let prev = calendar.date(byAdding: .month, value: -1, to: today) ?? today
                         if let interval = calendar.dateInterval(of: .month, for: prev) {
                             let end = calendar.date(byAdding: .day, value: -1, to: interval.end) ?? interval.start
-                            return (HistoryDateRange(start: interval.start, end: end), String(localized: "Last month"))
+                            return (HistoryDateRange(start: interval.start, end: end), AppLanguage.localized("Last month", locale: locale))
                         }
-                        return (HistoryDateRange(start: prev, end: today), String(localized: "Last month"))
+                        return (HistoryDateRange(start: prev, end: today), AppLanguage.localized("Last month", locale: locale))
                     }()
                 }
                 conditions.append(.dateRange(range, label: label))

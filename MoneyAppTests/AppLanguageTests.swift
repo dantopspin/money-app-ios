@@ -29,6 +29,13 @@ struct AppLanguageTests {
         #expect(formattedKK.contains("123"))
     }
 
+    @Test func eagerStringsFollowSelectedLanguageImmediately() {
+        let system = Locale(identifier: "en_US")
+        for (language, expected) in [(AppLanguage.english, "Save"), (.russian, "Сохранить"), (.kazakh, "Сақтау"), (.english, "Save")] {
+            #expect(AppLanguage.localized("Save", locale: language.effectiveLocale(systemLocale: system)) == expected)
+        }
+    }
+
     @Test func applySystemDefaultsPersistsAndClearsAppleLanguages() {
         let suiteName = "AppLanguageTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

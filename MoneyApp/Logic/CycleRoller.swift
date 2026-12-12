@@ -36,6 +36,7 @@ enum CycleRoller {
         var plan = plan
         var bills = bills
         var archived: [CycleSummary] = []
+        let incomeCutoff = calendar.date(byAdding: .day, value: 1, to: today) ?? now
         var rolls = 0
 
         while today >= calendar.startOfDay(for: plan.end), rolls < maxCyclesPerRoll {
@@ -56,6 +57,9 @@ enum CycleRoller {
             var summaryPlan = closing
             if nextStart > closing.start, nextStart < closing.end {
                 summaryPlan.end = nextStart
+            }
+            if let finalLimit = limit(for: summaryPlan, payments: payments, cards: cards, incomeBefore: nextStart) {
+                summaryPlan.limit = finalLimit
             }
             archived.append(summary(of: summaryPlan, payments: payments, bills: bills))
 
@@ -78,7 +82,7 @@ enum CycleRoller {
             let previousIncome = payments.filter { closing.contains($0.date) && $0.kind == .moneyIn && !$0.isConversionPending(planCurrency: closing.currencyCode) }.sum
             plan.pendingPaydayIncome = previousIncome > 0 ? Money(minorUnits: previousIncome, currencyCode: closing.currencyCode) : nil
             // Include income in each intermediate cycle before archiving it.
-            if let derived = limit(for: plan, payments: payments, cards: cards) { plan.limit = derived }
+            if let derived = limit(for: plan, payments: payments, cards: cards, incomeBefore: incomeCutoff) { plan.limit = derived }
         }
 
         return archived.isEmpty ? nil : Result(plan: plan, bills: materialize(bills, before: plan.end, calendar: calendar), archived: archived)
@@ -177,16 +181,16 @@ enum CycleRoller {
     /// L for a cycle in progress: the cash it opened with, plus money that has
     /// arrived since. Income mid-cycle raises the daily number instead of being
     /// counted only on the card.
-    static func limit(for plan: SpendingPlan, payments: [Payment], cards: [Card]) -> Money? {
+    static func limit(for plan: SpendingPlan, payments: [Payment], cards: [Card], incomeBefore cutoff: Date = .distantFuture) -> Money? {
         guard let opening = plan.cycleOpeningCash else { return nil }
         let spendableIDs = Set(cards.filter { $0.isActive && $0.isSpendable }.map(\.id))
         let arrived = payments
-            .filter { plan.contains($0.date) && $0.kind == .moneyIn && spendableIDs.contains($0.cardID) }
+            .filter { plan.contains($0.date) && $0.date < cutoff && $0.kind == .moneyIn && spendableIDs.contains($0.cardID) }
             .map(\.planAmount.minorUnits)
             .clampedSum
         // Transfers within the same spendability class do not change the budget.
         // Across the boundary they change the available pool, not income or expenses.
-        let transfers = payments.filter { plan.contains($0.date) && $0.kind == .move }
+        let transfers = payments.filter { plan.contains($0.date) && $0.date < cutoff && $0.kind == .move }
         let adjustment = transfers.reduce(0) { total, payment in
             guard let destination = payment.destinationCardID, payment.destinationAmount != nil,
                   payment.planAmount.currencyCode == plan.currencyCode else { return total }
@@ -197,7 +201,7 @@ enum CycleRoller {
             guard receivedValue.currencyCode == plan.currencyCode else { return total }
             return sourceSpendable ? total.subtractingClamped(payment.planAmount.minorUnits) : total.addingClamped(receivedValue.minorUnits)
         }
-        let corrections = cards.filter { $0.isActive && $0.isSpendable }.flatMap { $0.balanceAdjustments ?? [] }.filter { plan.contains($0.date) }.compactMap { $0.planDelta }.filter { $0.currencyCode == plan.currencyCode }.map(\.minorUnits).clampedSum
+        let corrections = cards.filter { $0.isActive && $0.isSpendable }.flatMap { $0.balanceAdjustments ?? [] }.filter { plan.contains($0.date) && $0.date < cutoff }.compactMap { $0.planDelta }.filter { $0.currencyCode == plan.currencyCode }.map(\.minorUnits).clampedSum
         return Money(minorUnits: max(0, opening.addingClamped(arrived).addingClamped(adjustment).addingClamped(corrections)), currencyCode: plan.currencyCode)
     }
 }

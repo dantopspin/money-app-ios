@@ -39,10 +39,9 @@ struct PendingWidgetRequestsView: View {
                 .frame(minHeight: Metrics.minTapTarget)
                 .disabled(requests.isEmpty || store.isWriteBlocked || store.sharing.isActive || masked)
             }
-            TabBarPushedListClearance()
         }
         .listStyle(.insetGrouped)
-        .softTopEdge()
+        .koppiScrollSurface(.detailList)
         .navigationTitle("Pending widget requests")
         .onAppear(perform: reload)
         .refreshable { reload() }

@@ -55,16 +55,16 @@ struct PaymentCardFace: View {
     }
 
     private var spokenValue: String {
-        var parts = [String(localized: "Amount: \(amountText)")]
+        var parts = [AppLanguage.localized("Amount: \(amountText)", locale: locale)]
         if let expression = AmountDisplay.expressionText(input, currencyCode: card.currencyCode, locale: locale) {
             parts.append(expression)
         }
         if !input.isEmpty {
             let afterText = after.formatted(locale: locale)
             if isShort {
-                parts.append(String(localized: "Not enough, balance after \(afterText)"))
+                parts.append(AppLanguage.localized("Not enough, balance after \(afterText)", locale: locale))
             } else {
-                parts.append(String(localized: "After this \(afterText)"))
+                parts.append(AppLanguage.localized("After this \(afterText)", locale: locale))
             }
         }
         return parts.joined(separator: ". ")

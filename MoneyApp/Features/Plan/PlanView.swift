@@ -1,14 +1,12 @@
 import SwiftUI
 
-/// Plan, as on the design board: the day's number, the period's money split into
-/// Bills | Put aside | Free to spend, the bills before payday, then More.
-/// A scroll view of cards rather than a grouped list, so it looks like the board
-/// and the split's drag only redraws what it changes.
+/// A compact financial planning hub.
 struct PlanView: View {
     @Environment(MoneyStore.self) private var store
     @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(AppRouter.self) private var router
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.zoomNamespace) private var rootZoom
     @Namespace private var localZoom
@@ -22,48 +20,30 @@ struct PlanView: View {
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                AdaptiveTwoColumn(spacing: 18) {
-                    paydayPill
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-
+                VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
+                    paydayHeader
+                    netWorthCard
+                    hubGrid
                     if maskBalances {
                         Button("Reveal amount") { maskBalances = false }
                             .koppiGlassButton()
                             .frame(minHeight: Metrics.minTapTarget)
                     } else {
-                        PlanSplitSection()
+                        billsSection
+                            .padding(.top, Metrics.rowSpacing)
                     }
-                } trailing: {
-                    if !maskBalances {
-                    billsSection
-
-                    let limits = limitRows
-                    if !limits.isEmpty {
-                        sectionTitle("Category limits")
-                        card {
-                            ForEach(limits) { row in
-                                CategoryLimitRow(row: row)
-                                    .padding(.vertical, Metrics.groupedRowVertical)
-                                if row.id != limits.last?.id { divider }
-                            }
-                        }
-                    }
-
-                    }
-                    moreSection
                 }
+                .padding(.bottom, Metrics.sectionSpacing)
                 .containerHorizontalMargins()
             }
             .scrollPosition($scrollPosition)
-            .tabBarScrollClearance()
+            .koppiScrollSurface(.dashboard)
             // Swipe actions on the bill rows outside a List (iOS 27+).
             .koppiSwipeActionsContainer()
             .background(Palette.ground)
             .nativeInteractivePop()
-            .scrollIndicators(.hidden)
             .navigationTitle("Plan")
             .toolbarTitleDisplayMode(.inlineLarge)
-            .softTopEdge()
             .navigationDestination(for: PlanDestination.self) { destination in
                 switch destination {
                 case .savingsGoals: SavingsGoalsView()
@@ -72,6 +52,7 @@ struct PlanView: View {
                 case .recurringIncome: RecurringIncomesView()
                 case .debts: DebtsView()
                 case .netWorth: NetWorthView()
+                case .categoryLimits: PlanCategoryLimitsView()
                 }
             }
             .sheet(item: $sheet) { sheet in
@@ -101,24 +82,135 @@ struct PlanView: View {
 
     // MARK: Pieces
 
-    private var paydayPill: some View {
-        Button { sheet = .payday } label: {
-            Label {
-                Text("Payday \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale)))")
-            } icon: {
-                Image.app("calendar").foregroundStyle(Palette.violetText)
+    private var paydayHeader: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            Text("Next payday · \(store.plan.end.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(locale)))")
+                .font(.rowDetail)
+                .foregroundStyle(Palette.iron)
+            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            Button { sheet = .payday } label: {
+                Label { Text("Edit plan") } icon: { Image.app("slider.horizontal.3") }
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.violetText)
+                    .frame(minHeight: Metrics.minTapTarget)
+                    .contentShape(.rect)
             }
-            .font(.medeo(15, weight: .semibold, relativeTo: .subheadline))
-            .foregroundStyle(Palette.ink)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 36)
-            .background(Palette.paper, in: .capsule)
-            .frame(minHeight: Metrics.minTapTarget)
-            .contentShape(.rect)
+            .buttonStyle(.pressableAction)
+            .matchedTransitionSource(id: ZoomSource.payday, in: paydayZoom)
         }
-        .buttonStyle(.pressable)
-        .accessibilityHint(Text("Edit payday and pay cycle"))
-        .matchedTransitionSource(id: ZoomSource.payday, in: paydayZoom)
+    }
+
+    private var netWorthCard: some View {
+        let summary = store.planHubSummary
+        return NavigationLink(value: PlanDestination.netWorth) {
+            VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
+                HStack {
+                    Text("Your total").font(.rowTitle).foregroundStyle(Palette.iron)
+                    Spacer()
+                    Image.app("chevron.right").font(.footnote).foregroundStyle(Palette.iron)
+                        .accessibilityHidden(true)
+                }
+                Text(netWorthValue(summary))
+                    .font(.screenValue)
+                    .foregroundStyle(Palette.ink)
+                    .accessibilityLabel(maskBalances ? Text("Hidden") : Text(netWorthValue(summary)))
+                    .minimumScaleFactor(0.65)
+                    .accessibilityLabel(maskBalances ? Text("Hidden") : Text(netWorthValue(summary)))
+                Text(netWorthDetail(summary))
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.iron)
+            }
+            .padding(Metrics.groupedHorizontal)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
+            .contentShape(.rect)
+            .accessibilityElement(children: .combine)
+        }
+        .buttonStyle(.pressableAction)
+        .accessibilityIdentifier("plan.hub.netWorth")
+    }
+
+    private func netWorthValue(_ summary: PlanHubSummary) -> String {
+        if maskBalances { return "••••••" }
+        if summary.worth.skippedOtherCurrency > 0 { return AppLanguage.localized("Unavailable", locale: locale) }
+        return Money(minorUnits: summary.worth.total, currencyCode: store.currencyCode).formatted(locale: locale)
+    }
+
+    private func netWorthDetail(_ summary: PlanHubSummary) -> String {
+        if maskBalances { return AppLanguage.localized("Balances hidden", locale: locale) }
+        if summary.worth.skippedOtherCurrency > 0 { return AppLanguage.localized("Exchange rates unavailable. Foreign-currency totals may be incomplete.", locale: locale) }
+        if summary.usesForeignCurrency { return AppLanguage.localized("Estimated assets minus liabilities", locale: locale) }
+        return AppLanguage.localized("Assets minus liabilities", locale: locale)
+    }
+
+    private var hubGrid: some View {
+        let summary = store.planHubSummary
+        let columns = dynamicTypeSize.isAccessibilitySize ? 1 : 2
+        return Grid(alignment: .leading, horizontalSpacing: Metrics.rowSpacing, verticalSpacing: Metrics.rowSpacing) {
+            if columns == 1 {
+                ForEach(0..<6, id: \.self) { index in
+                    GridRow { hubTile(index, summary: summary) }
+                }
+            } else {
+                ForEach(0..<3, id: \.self) { row in
+                    GridRow {
+                        hubTile(row * 2, summary: summary)
+                        hubTile(row * 2 + 1, summary: summary)
+                    }
+                }
+            }
+        }
+    }
+
+    private func hubTile(_ index: Int, summary: PlanHubSummary) -> some View {
+        let tile: (PlanDestination, LocalizedStringResource, String, String)
+        switch index {
+        case 0:
+            tile = (.savingsGoals, "Savings goals", "target", AppLanguage.localized("Active goals: \(summary.activeGoals)", locale: locale))
+        case 1:
+            let value: String
+            if maskBalances { value = AppLanguage.localized("Hidden", locale: locale) }
+            else if let monthly = summary.subscriptions.monthly, !summary.subscriptions.active.isEmpty {
+                let amount = monthly.formatted(locale: locale)
+                value = summary.subscriptions.isEstimate ? AppLanguage.localized("Est. \(amount)/month", locale: locale) : AppLanguage.localized("\(amount)/month", locale: locale)
+            } else { value = AppLanguage.localized("Subscriptions: \(summary.subscriptions.active.count)", locale: locale) }
+            tile = (.subscriptions, "Subscriptions", "repeat", value)
+        case 2:
+            tile = (.upcomingBills, "Upcoming bills", "calendar", AppLanguage.localized("Unpaid this cycle: \(summary.unpaidBills)", locale: locale))
+        case 3:
+            tile = (.recurringIncome, "Recurring income", "arrow.down.circle", AppLanguage.localized("Income schedules: \(summary.recurringCount)", locale: locale))
+        case 4:
+            tile = (.debts, "Debts", "arrow.left.arrow.right", AppLanguage.localized("Open debts: \(summary.openDebts)", locale: locale))
+        default:
+            tile = (.categoryLimits, "Category limits", "chart.pie", AppLanguage.localized("Configured limits: \(summary.limitCount)", locale: locale))
+        }
+        return NavigationLink(value: tile.0) {
+            VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
+                HStack {
+                    Image.app(tile.2)
+                        .foregroundStyle(Palette.violetText)
+                        .frame(width: 32, height: 32)
+                        .background(Palette.lavender, in: .rect(cornerRadius: Metrics.chipRadius))
+                    Spacer(minLength: 0)
+                    Image.app("chevron.right").font(.footnote).foregroundStyle(Palette.iron)
+                }
+                .accessibilityHidden(true)
+                Text(tile.1).font(.rowTitle).foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(tile.3).font(.rowDetail).foregroundStyle(Palette.iron)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(Metrics.groupedHorizontal)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Palette.paper, in: .rect(cornerRadius: Metrics.cardRadius))
+            .contentShape(.rect)
+            .accessibilityElement(children: .combine)
+        }
+        .buttonStyle(.pressableAction)
+        .accessibilityIdentifier("plan.hub.tile.\(index)")
     }
 
     private var billsSection: some View {
@@ -139,7 +231,7 @@ struct PlanView: View {
                         .frame(minHeight: Metrics.minTapTarget)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.pressableAction)
                 .accessibilityLabel(Text("Add a bill"))
             }
 
@@ -160,79 +252,6 @@ struct PlanView: View {
         }
     }
 
-    private var subscriptionCostSummary: String {
-        guard !maskBalances else { return "••••••" }
-        let summary = SubscriptionSummary(bills: store.bills, today: store.startOfToday, currencyCode: store.currencyCode, rates: store.rates, calendar: store.calendar)
-        guard let monthly = summary.monthly, let annual = summary.annual else { return "—" }
-        let month = monthly.formatted(locale: locale)
-        let year = annual.formatted(locale: locale)
-        return summary.isEstimate ? String(localized: "Est. \(month)/month · \(year)/year") : String(localized: "\(month)/month · \(year)/year")
-    }
-
-    private var moreSection: some View {
-        card {
-            NavigationLink(value: PlanDestination.savingsGoals) {
-                moreRowLabel(icon: "target", tint: Palette.violetText, fill: Palette.lavender, title: "Savings goals", value: "")
-            }
-            .buttonStyle(.plain)
-            divider
-            NavigationLink(value: PlanDestination.subscriptions) {
-                moreRowLabel(icon: "repeat", tint: Palette.violetText, fill: Palette.lavender, title: "Subscriptions", value: subscriptionCostSummary)
-            }
-            .buttonStyle(.plain)
-            divider
-            NavigationLink(value: PlanDestination.upcomingBills) {
-                moreRowLabel(icon: "calendar", tint: Palette.violetText, fill: Palette.lavender, title: "Upcoming bills", value: "")
-            }
-            .buttonStyle(.plain)
-            divider
-            NavigationLink(value: PlanDestination.recurringIncome) {
-                moreRowLabel(icon: "arrow.down.circle", tint: Palette.ok, fill: Palette.ok.opacity(0.15), title: "Recurring income", value: store.activeRecurringIncomes.isEmpty ? "" : "\(store.activeRecurringIncomes.count)")
-            }
-            .buttonStyle(.plain)
-            divider
-            NavigationLink(value: PlanDestination.debts) {
-                moreRowLabel(icon: "arrow.left.arrow.right", tint: Palette.careText, fill: Palette.care.opacity(0.18), title: "Debts", value: debtSummary)
-            }
-            .buttonStyle(.plain)
-            divider
-            NavigationLink(value: PlanDestination.netWorth) {
-                moreRowLabel(icon: "sum", tint: Palette.ok, fill: Palette.ok.opacity(0.15), title: "Your total", value: maskBalances ? "••••••" : Money(minorUnits: store.netWorth.total, currencyCode: store.currencyCode).formatted(locale: locale, showsFraction: false))
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private func moreRowLabel(icon: String, tint: Color, fill: Color, title: LocalizedStringResource, value: String) -> some View {
-        HStack(spacing: 12) {
-            Image.app(icon)
-                .foregroundStyle(tint)
-                .frame(width: 32, height: 32)
-                .background(fill, in: .rect(cornerRadius: Metrics.chipRadius))
-                .accessibilityHidden(true)
-            Text(title)
-                .font(.rowTitle)
-                .foregroundStyle(Palette.ink)
-            Spacer(minLength: 8)
-            Text(value)
-                .font(.rowDetail)
-                .foregroundStyle(Palette.iron)
-                .lineLimit(1)
-            Image.app("chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Palette.ash)
-                .accessibilityHidden(true)
-        }
-        .frame(minHeight: 56)
-        .contentShape(.rect)
-    }
-
-    private func sectionTitle(_ title: LocalizedStringResource) -> some View {
-        Text(title)
-            .font(.sectionTitle)
-            .accessibilityAddTraits(.isHeader)
-    }
-
     /// White card, the board's 22 pt corners.
     private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(spacing: 0) { content() }
@@ -247,110 +266,6 @@ struct PlanView: View {
             .frame(height: 0.5)
     }
 
-    // MARK: Numbers
-
-    /// "+£40 · −£25", or "None" when there are no open debts.
-    private var debtSummary: String {
-        guard !maskBalances else { return "••••••" }
-        let owed = store.openDebtsTotal(.owedToMe)
-        let owe = store.openDebtsTotal(.iOwe)
-        var parts: [String] = []
-        if owed.minorUnits > 0 { parts.append(String(localized: "+\(owed.formatted(locale: locale, showsFraction: false))")) }
-        if owe.minorUnits > 0 { parts.append(String(localized: "You owe \(owe.formatted(locale: locale, showsFraction: false))")) }
-        return parts.isEmpty ? String(localized: "None") : parts.joined(separator: " · ")
-    }
-
-    private var limitRows: [CategoryLimit] {
-        store.plan.categoryLimits
-            .map { CategoryLimit(category: $0.key, limit: $0.value, spent: store.spent(on: $0.key), currencyCode: store.currencyCode) }
-            .sorted { $0.fraction > $1.fraction }
-    }
-}
-
-/// Owns `liveSetAside` so 60–120 Hz drags on `PlanSplitBar` only redraw the split
-/// controls and daily rate instead of re-evaluating `PlanView`'s bills, limits,
-/// subscriptions, and net worth sections.
-private struct PlanSplitSection: View {
-    @Environment(MoneyStore.self) private var store
-    @Environment(\.locale) private var locale
-    @State private var liveSetAside: Int?
-
-    var body: some View {
-        let maxSetAside = store.maxSetAside
-        VStack(alignment: .leading, spacing: 12) {
-            PlanSplitBar(
-                limit: store.plan.limit.minorUnits,
-                bills: store.billsTotalThisPeriod,
-                setAside: store.plan.setAside ?? 0,
-                maxSetAside: maxSetAside,
-                currencyCode: store.currencyCode,
-                billCount: store.billsThisPeriod.count,
-                live: $liveSetAside
-            ) { store.setAside($0) }
-            PlanSetAsideStepper(
-                setAside: liveSetAside ?? store.plan.setAside ?? 0,
-                maxSetAside: maxSetAside,
-                step: PlanSplit.step(limit: store.plan.limit.minorUnits, currencyCode: store.currencyCode),
-                currencyCode: store.currencyCode,
-                isDragging: liveSetAside != nil
-            ) { store.stepSetAside(by: $0) }
-            PlanDailyRate(
-                daily: previewDaily(maxSetAside: maxSetAside),
-                days: store.daysUntilPayday,
-                currencyCode: store.currencyCode,
-                isDragging: liveSetAside != nil
-            )
-            Text(splitHint)
-                .font(.rowDetail)
-                .foregroundStyle(Palette.iron)
-                .readingLineHeight(Metrics.readingLineHeight)
-        }
-    }
-
-    private func previewDaily(maxSetAside: Int) -> Int {
-        guard let liveSetAside else { return store.allowance.dailyAmount }
-        return store.previewDailyAmount(setAside: min(max(0, liveSetAside), maxSetAside))
-    }
-
-    private var splitHint: LocalizedStringResource {
-        let saved = liveSetAside ?? store.plan.setAside ?? 0
-        guard saved > 0 else { return "Drag the handle, or tap − and +. Every day’s number follows." }
-        let amount = Money(minorUnits: saved, currencyCode: store.currencyCode).formatted(locale: locale, showsFraction: false)
-        return "Payday arrives with \(amount) put aside. Drag left to spend more."
-    }
-}
-
-/// The day's number, big, with how many days it's for. Its own view so a drag
-/// on the split redraws only this and the bar.
-/// What the split above works out to per day, and the one place the two numbers
-/// are told apart.
-///
-/// This was the same size and weight as Today's figure, in the same corner of the
-/// screen, 20p away from it — two headline amounts, both unlabelled, one meaning
-/// "today after what you've spent" and the other "every day until payday". Here it
-/// reads as the result of the split rather than competing with it, and says so.
-private struct PlanDailyRate: View {
-    let daily: Int
-    let days: Int
-    let currencyCode: String
-    var isDragging = false
-    @Environment(\.locale) private var locale
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(Money(minorUnits: daily, currencyCode: currencyCode).formatted(locale: locale))
-                .font(.tileValue)
-                .monospacedDigit()
-                .rollingNumber(daily, animated: !isDragging)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-            Text("every day for the next ^[\(days) day](inflect: true)")
-                .font(.medeo(15, relativeTo: .subheadline))
-                .foregroundStyle(Palette.iron)
-                .lineLimit(2)
-        }
-        .accessibilityElement(children: .combine)
-    }
 }
 
 #Preview {

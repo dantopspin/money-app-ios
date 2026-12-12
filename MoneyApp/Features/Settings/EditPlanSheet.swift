@@ -12,14 +12,22 @@ struct EditPlanSheet: View {
 
     @State private var payday: Date
     @State private var rhythm: PayRhythm
+    @State private var reserved: Decimal?
+    @State private var saveFailed = false
+    @State private var saveResult: MoneyStore.PlanDraftResult = .saved
     @State private var stagedSpendable: [Card.ID: Bool] = [:]
+    @State private var isSaving = false
+    @FocusState private var isReserveFocused: Bool
 
     init(plan: SpendingPlan) {
         _payday = State(initialValue: plan.end)
         _rhythm = State(initialValue: plan.rhythm ?? .monthly)
+        _reserved = State(initialValue: Money(minorUnits: plan.setAside ?? 0, currencyCode: plan.currencyCode).decimalValue)
     }
 
     var body: some View {
+        let basis = store.planDraftBasis(payday: payday, spendable: stagedSpendable)
+        let validation = basis.validateReserve(reserved)
         NavigationStack {
             Form {
                 Section {
@@ -46,9 +54,10 @@ struct EditPlanSheet: View {
                                     .foregroundStyle(Palette.iron)
                             }
                         }
+                        .disabled(!card.isActive || store.hasLinkedSavingsGoal(cardID: card.id))
                     }
                     LabeledContent("You can spend") {
-                        Text(previewCash.formatted(locale: locale))
+                        Text(basis.previewCash.formatted(locale: locale))
                             .font(.medeo(17, weight: .medium, relativeTo: .body))
                             .foregroundStyle(Palette.ink)
                     }
@@ -59,67 +68,71 @@ struct EditPlanSheet: View {
                 }
 
                 Section {
+                    TextField("Put aside", value: $reserved, format: .number)
+                        .keyboardType(CurrencyKeyboard.type(for: basis.currencyCode))
+                        .focused($isReserveFocused)
+                        .frame(minHeight: Metrics.minTapTarget)
+                        .accessibilityIdentifier("plan.edit.reserve")
+                } footer: {
+                    VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
+                        Text("Maximum reserve: \(Money(minorUnits: basis.reserveCap, currencyCode: basis.currencyCode).formatted(locale: locale))")
+                        switch validation {
+                        case .invalid:
+                            Text("Enter a valid nonnegative amount.").foregroundStyle(Palette.over)
+                        case .exceedsCap:
+                            Text("The reserve exceeds available funds.").foregroundStyle(Palette.over)
+                        case .valid:
+                            EmptyView()
+                        }
+                        Text("Reserve money before payday. Changes apply only when you save.")
+                    }
+                }
+
+                Section {
                     LabeledContent("This cycle") {
-                        Text(previewCycleLimit.formatted(locale: locale))
+                        Text(basis.previewCycleLimit.formatted(locale: locale))
                             .font(.medeo(17, relativeTo: .body))
                             .foregroundStyle(Palette.iron)
                     }
                 } footer: {
-                    if !stagedCards.contains(where: \.isSpendable) {
+                    if !basis.hasAnySpendableCard {
                         Text("No cards are selected as money you live on, so your daily number will be zero.")
                     } else {
                         Text("Worked out from the cards above, so money arriving before payday raises it.")
                     }
                 }
             }
+            .alert("Couldn't save", isPresented: $saveFailed) { Button("OK", role: .cancel) {} } message: {
+                switch saveResult {
+                case .invalidAmount: Text("Enter a valid nonnegative amount.")
+                case .exceedsReserve: Text("The reserve exceeds available funds.")
+                case .unavailableAccount: Text("Your account selection is no longer valid.")
+                case .writeFailed, .saved: Text("Could not write to storage. Your previous plan was kept.")
+                }
+            }
+            .koppiScrollSurface(.modalForm())
             .navigationTitle("Your plan")
             .toolbarTitleDisplayMode(.inline)
+            .keyboardDoneButton { isReserveFocused = false }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmToolbarButton("Save") {
-                        guard !store.isWriteBlocked else { return }
-                        for index in store.cards.indices {
-                            if let staged = stagedSpendable[store.cards[index].id] {
-                                store.cards[index].isSpendable = staged
-                            }
-                        }
-                        store.updatePlan(payday: payday, rhythm: rhythm)
-                        dismiss()
+                        guard !isSaving, case .valid(let amount) = validation else { return }
+                        isSaving = true
+                        saveResult = store.commitPlanDraftDetailed(payday: payday, rhythm: rhythm, spendable: stagedSpendable, setAside: amount.minorUnits)
+                        if saveResult == .saved { dismiss() }
+                        else { isSaving = false; saveFailed = true }
                     }
-                    .disabled(store.isWriteBlocked)
+                    .disabled(store.isWriteBlocked || isSaving || {
+                        if case .valid = validation { return false }
+                        return true
+                    }())
                 }
             }
         }
-    }
-
-    private var stagedCards: [Card] {
-        store.cards.map { card in
-            var copy = card
-            copy.isSpendable = stagedSpendable[card.id] ?? card.isSpendable
-            return copy
-        }
-    }
-
-    private var previewCash: Money {
-        let value = CycleRoller.spendableCash(at: tomorrow, cards: stagedCards, payments: store.payments, currencyCode: store.currencyCode, convert: { store.rates?.convert($0, to: store.currencyCode) })
-        return Money(minorUnits: value, currencyCode: store.currencyCode)
-    }
-
-    private var previewCycleLimit: Money {
-        guard store.plan.cycleOpeningCash != nil else { return store.plan.limit }
-        var previewPlan = store.plan
-        previewPlan.end = max(store.calendar.startOfDay(for: payday), tomorrow)
-        previewPlan.cycleOpeningCash = CycleRoller.spendableCash(
-            at: previewPlan.start,
-            cards: stagedCards,
-            payments: store.payments,
-            currencyCode: store.currencyCode,
-            convert: { store.rates?.convert($0, to: store.currencyCode) }
-        )
-        return CycleRoller.limit(for: previewPlan, payments: store.payments, cards: stagedCards) ?? store.plan.limit
     }
 
     private var tomorrow: Date {

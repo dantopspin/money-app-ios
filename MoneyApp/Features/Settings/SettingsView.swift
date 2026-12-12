@@ -2,8 +2,7 @@ import AppIntents
 import StoreKit
 import SwiftUI
 
-/// Rare changes. Cards first (the thing you edit most here), then catching Apple Pay,
-/// then grouped lists as in Settings.app, each row with its icon on a tile.
+/// Account shortcuts and cards, then grouped preferences, privacy, membership and data.
 struct SettingsView: View {
     @Environment(MoneyStore.self) private var store
     @AppStorage("today.maskBalances") private var maskBalances = false
@@ -16,7 +15,7 @@ struct SettingsView: View {
     @State private var isDeleteConfirmationShown = false
     /// The one sheet Settings shows over itself, if any.
     @State private var sheet: SettingsSheet?
-    @State private var isRefreshingRates = false
+    @State private var destination: SettingsDestination?
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .auto
     @AppStorage(AppLanguage.storageKey) private var appLanguage: AppLanguage = .system
     @Environment(\.openURL) private var openURL
@@ -27,8 +26,18 @@ struct SettingsView: View {
     /// title share one row (the board's "Settings 1"), and the tab bar is hidden.
     var body: some View {
         Form {
+            if let error = store.saveError {
+                Section("Couldn't save") {
+                    Text(error)
+                        .foregroundStyle(Palette.over)
+                }
+            }
             Section {
-                SettingsPlanCard()
+                SettingsPlanCard(
+                    onToday: { dismiss() },
+                    onCurrency: { destination = .currency },
+                    onMembership: { destination = .membership }
+                )
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -62,7 +71,7 @@ struct SettingsView: View {
                                 .frame(minHeight: Metrics.minTapTarget)
                                 .contentShape(.rect)
                         }
-                        .buttonStyle(.pressable)
+                        .buttonStyle(.pressableAction)
                         .textCase(nil)
                         .accessibilityLabel(Text(ProFeature.additionalCards.allows(isPro: purchases.isPro, cardCount: store.cards.count) ? "New card" : "New card · Pro"))
                     }
@@ -106,6 +115,7 @@ struct SettingsView: View {
                                 Text(maskBalances ? "••••••" : store.balance(of: card).formatted(locale: locale))
                                     .font(.rowDetail)
                                     .foregroundStyle(Palette.iron)
+                                    .accessibilityLabel(maskBalances ? Text("Hidden") : Text(store.balance(of: card).formatted(locale: locale)))
                             }
                             Spacer()
                             Button("Restore") {
@@ -113,6 +123,7 @@ struct SettingsView: View {
                             }
                             .buttonStyle(.bordered)
                             .frame(minHeight: Metrics.minTapTarget)
+                            .accessibilityLabel(Text("Restore \(card.name)"))
                         }
                     }
                 } header: {
@@ -120,139 +131,6 @@ struct SettingsView: View {
                 } footer: {
                     Text("Archived cards keep their historical transactions and balances but are excluded from new transactions.")
                 }
-            }
-
-            Section {
-                if ProFeature.applePayCapture.allows(isPro: purchases.isPro) {
-                CatchApplePayCard()
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-
-                NavigationLink {
-                    ShortcutsSetupGuide()
-                } label: {
-                    Label { Text("Shortcuts setup guide") } icon: { Image.app("bolt") }
-                        .labelStyle(.settingsRow)
-                        .frame(minHeight: Metrics.minTapTarget)
-                }
-                } else {
-                    NavigationLink { ShortcutsSetupGuide().nativeInteractivePop() } label: {
-                        Label {
-                            let layout = dynamicTypeSize.isAccessibilitySize
-                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                                : AnyLayout(HStackLayout(spacing: 6))
-                            layout {
-                                Text("Apple Pay capture")
-                                Text("Pro")
-                                    .font(.caption)
-                                    .foregroundStyle(Palette.violetText)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .background(Palette.lavender, in: .capsule)
-                            }
-                        } icon: { Image.app("lock") }
-                        .frame(minHeight: Metrics.minTapTarget)
-                        .listRowBackground(Palette.paper)
-                    }
-                }
-            }
-            .listRowBackground(Palette.paper)
-            .listRowInsets(EdgeInsets(top: Metrics.groupedVertical, leading: Metrics.groupedHorizontal, bottom: Metrics.groupedVertical, trailing: Metrics.groupedHorizontal))
-
-            Section {
-                Button {
-                    sheet = .plan
-                } label: {
-                    SettingsValueRow(
-                        icon: "calendar",
-                        title: "Payday",
-                        value: store.plan.end.formatted(.dateTime.weekday(.wide).day().month()),
-                        showsChevron: true
-                    )
-                }
-                .buttonStyle(.pressable)
-                SettingsValueRow(icon: "banknote", title: "This cycle", value: maskBalances ? "••••••" : store.plan.limit.formatted(locale: locale))
-                SettingsValueRow(icon: "dollarsign.circle", title: "Main currency", value: locale.localizedString(forCurrencyCode: store.currencyCode) ?? store.currencyCode)
-                if let rates = store.rates {
-                    SettingsValueRow(icon: "clock", title: "Rates updated", value: rates.updatedAt.formatted(.relative(presentation: .named)))
-                }
-                if store.needsRates {
-                    if store.rates == nil {
-                        Text("Exchange rates unavailable. Foreign-currency totals may be incomplete.")
-                            .font(.rowDetail)
-                            .foregroundStyle(Palette.careText)
-                    } else if store.rates?.isStale(at: store.now) == true {
-                        Text("Using last known exchange rates. Converted totals are estimates.")
-                            .font(.rowDetail)
-                            .foregroundStyle(Palette.careText)
-                    }
-                    if store.exchangeRateRefreshFailed {
-                        Text("Could not refresh exchange rates. Your saved transactions are unchanged.")
-                            .font(.rowDetail)
-                            .foregroundStyle(Palette.careText)
-                    }
-                }
-                Button {
-                    Task {
-                        isRefreshingRates = true
-                        if !(await store.refreshRates(force: true)) { store.post(.ratesFailed) }
-                        isRefreshingRates = false
-                    }
-                } label: {
-                    Label {
-                        Text("Update rates now")
-                    } icon: {
-                        Image.app("arrow.clockwise")
-                            .symbolEffect(.rotate, isActive: isRefreshingRates)
-                    }
-                }
-                .disabled(isRefreshingRates || store.isRefreshingExchangeRates)
-                if let attribution = ExchangeRateService.attributionURL {
-                    Link("Rates by Exchange Rate API", destination: attribution)
-                        .font(.footnote)
-                }
-            } header: {
-                SettingsHeader("Your plan")
-            } footer: {
-                Text("This cycle is worked out from the cards you live on, so money arriving before payday raises it. Cards in other currencies are added at today's rate, and each payment keeps the rate from the day it was saved.")
-            }
-            .labelStyle(.settingsRow)
-
-            Section {
-                NavigationLink {
-                    CategoriesSettingsView()
-                } label: {
-                    Label { Text("Categories") } icon: { Image.app("tag") }
-                        .labelStyle(.settingsRow)
-                        .frame(minHeight: Metrics.minTapTarget)
-                }
-            }
-
-            Section {
-                NavigationLink {
-                    ProFeatureGate(feature: .applePayCapture) {
-                        BankAlertSetupGuide()
-                    }
-                } label: {
-                    Label { Text("Bank alerts") } icon: { Image.app("bell") }
-                        .labelStyle(.settingsRow)
-                        .frame(minHeight: Metrics.minTapTarget)
-                }
-                NavigationLink {
-                    MerchantRulesView().nativeInteractivePop()
-                } label: {
-                    Label { Text("Transaction rules") } icon: { Image.app("list.bullet.rectangle") }
-                        .labelStyle(.settingsRow)
-                        .frame(minHeight: Metrics.minTapTarget)
-                }
-            } header: {
-                SettingsHeader("Transaction capture")
-            }
-
-            RemindersSection()
-
-            if let appLock {
-                AppLockSettingsSection(lock: appLock)
             }
 
             Section {
@@ -270,6 +148,7 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                     .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
                     .labelsHidden()
+                    .accessibilityLabel(Text("Appearance"))
                 }
                 Toggle(isOn: $hapticsEnabled) {
                     Label { Text("Haptics") } icon: { Image.app("waveform.path") }
@@ -291,18 +170,132 @@ struct SettingsView: View {
                 Text("App language does not change your currency or regional number format. Widgets and Siri shortcuts follow the system language in iOS Settings.")
             }
 
+            RemindersSection()
+
             Section {
-                ShareLink(
-                    item: PaymentsCSVFile(payments: store.payments, cards: store.cards, customCategories: store.customCategories),
-                    preview: SharePreview("Payments.csv", image: Image.app("tablecells"))
-                ) {
-                    Label { Text("Export to a spreadsheet") } icon: { Image.app("square.and.arrow.up") }
-                }
-                .disabled(store.payments.isEmpty)
                 Button {
-                    sheet = .importFile
+                    sheet = .plan
                 } label: {
-                    Label { Text("Import from a bank or another app") } icon: { Image.app("square.and.arrow.down") }
+                    SettingsValueRow(
+                        icon: "calendar",
+                        title: "Edit plan",
+                        value: store.plan.end.formatted(.dateTime.weekday(.wide).day().month().locale(locale)),
+                        showsChevron: true
+                    )
+                }
+                .buttonStyle(.pressableAction)
+                SettingsValueRow(icon: "banknote", title: "This cycle", value: maskBalances ? "••••••" : store.plan.limit.formatted(locale: locale))
+                NavigationLink {
+                    CategoriesSettingsView()
+                } label: {
+                    Label { Text("Categories") } icon: { Image.app("tag") }
+                        .labelStyle(.settingsRow)
+                        .frame(minHeight: Metrics.minTapTarget)
+                }
+                NavigationLink {
+                    SettingsCurrencyView().nativeInteractivePop()
+                } label: {
+                    SettingsValueRow(icon: "dollarsign.circle", title: "Currency & exchange rates", value: store.currencyCode)
+                        .frame(minHeight: Metrics.minTapTarget)
+                }
+            } header: {
+                SettingsHeader("Financial settings")
+            }
+            .labelStyle(.settingsRow)
+
+            Section {
+                NavigationLink {
+                    SettingsApplePayView().nativeInteractivePop()
+                } label: {
+                    if ProFeature.applePayCapture.allows(isPro: purchases.isPro) {
+                        Label { Text("Apple Pay capture") } icon: { Image.app("bolt") }
+                            .labelStyle(.settingsRow)
+                            .frame(minHeight: Metrics.minTapTarget)
+                    } else {
+                        Label {
+                            let layout = dynamicTypeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                : AnyLayout(HStackLayout(spacing: 6))
+                            layout {
+                                Text("Apple Pay capture")
+                                Text("Pro")
+                                    .font(.caption)
+                                    .foregroundStyle(Palette.violetText)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Palette.lavender, in: .capsule)
+                            }
+                        } icon: { Image.app("lock") }
+                        .frame(minHeight: Metrics.minTapTarget)
+                    }
+                }
+                .listRowBackground(Palette.paper)
+                .listRowInsets(EdgeInsets(top: Metrics.groupedVertical, leading: Metrics.groupedHorizontal, bottom: Metrics.groupedVertical, trailing: Metrics.groupedHorizontal))
+                NavigationLink {
+                    ProFeatureGate(feature: .applePayCapture) {
+                        BankAlertSetupGuide()
+                    }
+                } label: {
+                    if ProFeature.applePayCapture.allows(isPro: purchases.isPro) {
+                        Label { Text("Bank alerts") } icon: { Image.app("bell") }
+                            .labelStyle(.settingsRow)
+                            .frame(minHeight: Metrics.minTapTarget)
+                    } else {
+                        Label {
+                            let layout = dynamicTypeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                : AnyLayout(HStackLayout(spacing: 6))
+                            layout {
+                                Text("Bank alerts")
+                                Text("Pro")
+                                    .font(.caption)
+                                    .foregroundStyle(Palette.violetText)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Palette.lavender, in: .capsule)
+                            }
+                        } icon: { Image.app("lock") }
+                        .frame(minHeight: Metrics.minTapTarget)
+                    }
+                }
+                NavigationLink {
+                    MerchantRulesView().nativeInteractivePop()
+                } label: {
+                    Label { Text("Transaction rules") } icon: { Image.app("list.bullet.rectangle") }
+                        .labelStyle(.settingsRow)
+                        .frame(minHeight: Metrics.minTapTarget)
+                }
+            } header: {
+                SettingsHeader("Transaction capture")
+            }
+
+            if let appLock {
+                AppLockSettingsSection(lock: appLock)
+            } else {
+                Section {
+                    Toggle(isOn: $maskBalances) {
+                        Label { Text("Hide balances") } icon: { Image.app("eye.slash") }
+                    }
+                } header: {
+                    SettingsHeader("Privacy & security")
+                }
+            }
+
+            SubscriptionSection()
+                .task { await purchases.refreshEntitlements() }
+
+            Section {
+                LabeledContent {
+                    Text("Coming soon").foregroundStyle(Palette.iron)
+                } label: {
+                    Label { Text("Cross-device sync") } icon: { Image.app("icloud") }
+                }
+                .frame(minHeight: Metrics.minTapTarget)
+                NavigationLink {
+                    SettingsTransferView().nativeInteractivePop()
+                } label: {
+                    Label { Text("Import & export") } icon: { Image.app("arrow.up.arrow.down") }
+                        .frame(minHeight: Metrics.minTapTarget)
                 }
                 NavigationLink {
                     LocalBackupView().nativeInteractivePop()
@@ -317,15 +310,10 @@ struct SettingsView: View {
                         .frame(minHeight: Metrics.minTapTarget)
                 }
             } header: {
-                SettingsHeader("Your data")
-            } footer: {
-                Text("Export opens in Numbers, Excel or Google Sheets. Import skips payments you already have.")
+                SettingsHeader("Data management")
             }
             .labelStyle(.settingsRow)
             .tint(Palette.ink)
-
-            SubscriptionSection()
-                .task { await purchases.refreshEntitlements() }
 
             Section {
                 Button {
@@ -342,7 +330,7 @@ struct SettingsView: View {
                 NavigationLink {
                     LegalDocumentView(document: .privacy)
                 } label: {
-                    Label { Text("Privacy") } icon: { Image.app("lock") }
+                    Label { Text("Privacy policy") } icon: { Image.app("lock") }
                 }
                 NavigationLink {
                     LegalDocumentView(document: .terms)
@@ -354,6 +342,8 @@ struct SettingsView: View {
                 } label: {
                     Label { Text("Help & Support") } icon: { Image.app("questionmark.circle") }
                 }
+            } header: {
+                SettingsHeader("Help & About")
             }
             .tint(Palette.ink)
 
@@ -388,12 +378,6 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity)
             }
 
-            if let error = store.saveError {
-                Section("Couldn't save") {
-                    Text(error)
-                        .foregroundStyle(Palette.over)
-                }
-            }
         }
         .modifier(SettingsCardsReorderModifier(store: store))
         .labelStyle(.settingsRow)
@@ -402,13 +386,23 @@ struct SettingsView: View {
         .softTopEdge()
         .navigationTitle("Settings")
         .toolbarTitleDisplayMode(.inlineLarge)
+        .navigationDestination(item: $destination) { destination in
+            switch destination {
+            case .currency:
+                SettingsCurrencyView().nativeInteractivePop()
+            case .membership:
+                if purchases.isPro {
+                    SettingsMembershipView().nativeInteractivePop()
+                } else {
+                    ProPlansView().nativeInteractivePop()
+                }
+            }
+        }
         .sheet(item: $sheet) { sheet in
             FinanceRevealGate {
                 switch sheet {
                 case .card(let target):
                     CardEditorSheet(card: target.card, defaultCurrency: store.currencyCode)
-                case .importFile:
-                    ImportSheet()
                 case .plan:
                     EditPlanSheet(plan: store.plan)
                 }
@@ -435,15 +429,163 @@ struct SettingsView: View {
     }
 }
 
+private enum SettingsDestination: Hashable {
+    case currency, membership
+}
+
+/// Keeps both existing Apple Pay components intact on their dedicated Settings page.
+private struct SettingsApplePayView: View {
+    var body: some View {
+        ProFeatureGate(feature: .applePayCapture) {
+            Form {
+                Section {
+                    CatchApplePayCard()
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                    NavigationLink {
+                        ShortcutsSetupGuide().nativeInteractivePop()
+                    } label: {
+                        Label { Text("Shortcuts setup guide") } icon: { Image.app("bolt") }
+                            .labelStyle(.settingsRow)
+                            .frame(minHeight: Metrics.minTapTarget)
+                    }
+                }
+                .listRowBackground(Palette.paper)
+                .listRowInsets(EdgeInsets(top: Metrics.groupedVertical, leading: Metrics.groupedHorizontal, bottom: Metrics.groupedVertical, trailing: Metrics.groupedHorizontal))
+            }
+            .labelStyle(.settingsRow)
+            .scrollContentBackground(.hidden)
+            .background(Palette.ground)
+            .softTopEdge()
+            .navigationTitle("Apple Pay capture")
+            .toolbarTitleDisplayMode(.inlineLarge)
+        }
+    }
+}
+
+private struct SettingsCurrencyView: View {
+    @Environment(MoneyStore.self) private var store
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        Form {
+            Section {
+                SettingsValueRow(icon: "dollarsign.circle", title: "Main currency", value: locale.localizedString(forCurrencyCode: store.currencyCode) ?? store.currencyCode)
+                if let rates = store.rates {
+                    SettingsValueRow(icon: "clock", title: "Rates updated", value: rates.updatedAt.formatted(.relative(presentation: .named).locale(locale)))
+                }
+                if store.needsRates {
+                    if store.rates == nil {
+                        Text("Exchange rates unavailable. Foreign-currency totals may be incomplete.")
+                            .font(.rowDetail)
+                            .foregroundStyle(Palette.careText)
+                    } else if store.rates?.isStale(at: store.now) == true {
+                        Text("Using last known exchange rates. Converted totals are estimates.")
+                            .font(.rowDetail)
+                            .foregroundStyle(Palette.careText)
+                    }
+                    if store.exchangeRateRefreshFailed {
+                        Text("Could not refresh exchange rates. Your saved transactions are unchanged.")
+                            .font(.rowDetail)
+                            .foregroundStyle(Palette.careText)
+                    }
+                }
+                Button {
+                    guard !store.isRefreshingExchangeRates else { return }
+                    Task {
+                        if !(await store.refreshRates(force: true)) && !store.isRefreshingExchangeRates {
+                            store.post(.ratesFailed)
+                        }
+                    }
+                } label: {
+                    Label {
+                        Text("Update rates now")
+                    } icon: {
+                        Image.app("arrow.clockwise")
+                            .symbolEffect(.rotate, isActive: store.isRefreshingExchangeRates)
+                            .respectsReduceMotionSymbolEffects()
+                    }
+                }
+                .disabled(store.isRefreshingExchangeRates)
+                if let attribution = ExchangeRateService.attributionURL {
+                    Link("Rates by Exchange Rate API", destination: attribution)
+                        .font(.footnote)
+                }
+            } header: {
+                SettingsHeader("Currency & exchange rates")
+            } footer: {
+                Text("This cycle is worked out from the cards you live on, so money arriving before payday raises it. Cards in other currencies are added at today's rate, and each payment keeps the rate from the day it was saved.")
+            }
+        }
+        .labelStyle(.settingsRow)
+        .scrollContentBackground(.hidden)
+        .background(Palette.ground)
+        .softTopEdge()
+        .navigationTitle("Currency & exchange rates")
+        .toolbarTitleDisplayMode(.inlineLarge)
+    }
+}
+
+private struct SettingsTransferView: View {
+    @Environment(MoneyStore.self) private var store
+    @State private var isImportPresented = false
+
+    var body: some View {
+        Form {
+            Section {
+                ShareLink(
+                    item: PaymentsCSVFile(payments: store.payments, cards: store.cards, customCategories: store.customCategories),
+                    preview: SharePreview("Payments.csv", image: Image.app("tablecells"))
+                ) {
+                    Label { Text("Export to a spreadsheet") } icon: { Image.app("square.and.arrow.up") }
+                }
+                .disabled(store.payments.isEmpty)
+                Button {
+                    isImportPresented = true
+                } label: {
+                    Label { Text("Import from a bank or another app") } icon: { Image.app("square.and.arrow.down") }
+                }
+            } footer: {
+                Text("Export opens in Numbers, Excel or Google Sheets. Import skips payments you already have.")
+            }
+        }
+        .labelStyle(.settingsRow)
+        .tint(Palette.ink)
+        .scrollContentBackground(.hidden)
+        .background(Palette.ground)
+        .softTopEdge()
+        .navigationTitle("Import & export")
+        .toolbarTitleDisplayMode(.inlineLarge)
+        .sheet(isPresented: $isImportPresented) {
+            FinanceRevealGate { ImportSheet() }
+        }
+    }
+}
+
+private struct SettingsMembershipView: View {
+    @Environment(PurchaseManager.self) private var purchases
+
+    var body: some View {
+        Form {
+            SubscriptionSection()
+        }
+        .labelStyle(.settingsRow)
+        .scrollContentBackground(.hidden)
+        .background(Palette.ground)
+        .softTopEdge()
+        .navigationTitle("Membership")
+        .toolbarTitleDisplayMode(.inlineLarge)
+        .task { await purchases.refreshEntitlements() }
+    }
+}
+
 private enum SettingsSheet: Identifiable {
     case card(CardEditorTarget)
-    case importFile
     case plan
 
     var id: String {
         switch self {
         case .card(let target): "card-\(target.id)"
-        case .importFile: "import"
         case .plan: "plan"
         }
     }

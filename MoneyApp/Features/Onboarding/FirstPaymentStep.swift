@@ -38,7 +38,7 @@ struct FirstPaymentStep: View {
                             .padding(8)
                             .background(Palette.lavender, in: .circle)
                     }
-                    .buttonStyle(.pressable)
+                    .buttonStyle(.pressableAction)
                     Text("Or say your own")
                         .font(.rowDetail)
                         .foregroundStyle(Palette.iron)
@@ -52,7 +52,7 @@ struct FirstPaymentStep: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .softTopEdge()
-        .haptic(.success, trigger: model.firstPayment)
+        .haptic(.success, trigger: model.firstPayment) { _, new in new != nil }
         .sheet(isPresented: $isVoiceShown) {
             VoiceEntrySheet {
                 withAnimation(.appCard) { model.recordSpokenPayments(in: store, excluding: voiceExistingIDs) }
@@ -94,7 +94,7 @@ struct FirstPaymentStep: View {
                 HStack(spacing: 12) {
                     CategoryIcon(systemImage: payment.category.systemImage)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(payment.note.isEmpty ? String(localized: payment.category.title) : payment.note)
+                        Text(payment.note.isEmpty ? AppLanguage.localized(payment.category.title, locale: locale) : payment.note)
                             .font(.rowTitle)
                         Text("\(store.card(id: payment.cardID)?.name ?? model.cardName) · now")
                             .font(.caption)
@@ -131,7 +131,7 @@ struct FirstPaymentStep: View {
                 .background(isLogged ? Palette.lavender : Palette.paper, in: .rect(cornerRadius: Metrics.tileRadius))
                 .contentShape(.rect(cornerRadius: Metrics.tileRadius))
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.pressableAction)
         .accessibilityLabel(Text("Log \(example.note), \(model.formatted(example.amount, locale: locale))"))
         .accessibilityAddTraits(isLogged ? .isSelected : [])
     }

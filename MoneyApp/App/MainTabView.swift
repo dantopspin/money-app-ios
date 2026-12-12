@@ -18,6 +18,8 @@ struct MainTabView: View {
     var body: some View {
         @Bindable var router = router
 
+        // The bar floats over the full tab viewport. Only scroll content/indicator
+        // clearance reserves its measured height; no clipping or viewport shortening.
         TabView(selection: $router.selectedTab) {
             Tab(value: AppTab.today) {
                 TodayView().toolbarVisibility(.hidden, for: .tabBar)
@@ -29,8 +31,19 @@ struct MainTabView: View {
                 PlanView().toolbarVisibility(.hidden, for: .tabBar)
             }
         }
+        // Only the viewport suppresses tab-switch animation. The floating bar is
+        // attached outside this modifier and retains its local selection spring.
+        .transaction(value: router.selectedTab) { transaction in
+            transaction.animation = nil
+            transaction.disablesAnimations = true
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+            #if DEBUG
+            LayoutGeometryProbe.tabViewportFrame = frame
+            #endif
+        }
         .environment(\.tabBarClearance, clearance)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .overlay(alignment: .bottom) {
             // Settings is a full page: no tab bar under it, and zero dead bottom space.
             if !isSettingsShown {
                 AppTabBar(
@@ -55,13 +68,14 @@ struct MainTabView: View {
                 .accessibilityHidden(router.isTouring)
                 .animation(reduceMotion ? nil : .appSmooth, value: router.isTouring)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                    barHeight = frame.height
+                    if abs(barHeight - frame.height) > 0.5 { barHeight = frame.height }
                     #if DEBUG
                     LayoutGeometryProbe.appTabBarFrame = frame
                     #endif
                 }
             }
         }
+        .background(Palette.ground)
         .overlay(alignment: .bottom) {
             // Transient Undo and status notices float independently above the tab bar
             // without shifting scroll safe-area insets when they appear or dismiss.
@@ -95,9 +109,10 @@ struct MainTabView: View {
         }
     }
 
-    /// No bar under Settings, so nothing to clear.
+    /// Overlay obstruction plus breathing room, relative to the same bottom safe-area
+    /// boundary as the scroll views. The home-indicator inset stays system-owned.
     private var clearance: CGFloat {
-        isSettingsShown ? 0 : barHeight + 12
+        isSettingsShown ? 0 : barHeight + Metrics.rowSpacing
     }
 
     private var isSettingsShown: Bool {

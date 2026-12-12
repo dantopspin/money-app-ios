@@ -13,15 +13,18 @@ struct TripBudgetsView: View {
                 ForEach(store.tripBudgets) { group in
                     Button { draft = group } label: {
                         let currency = group.limit?.currencyCode ?? store.currencyCode
-                        let summary = group.summary(payments: store.payments, currency: currency)
+                        let summary = store.tripSummary(group)
                         VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
                             Text(group.name).font(.rowTitle)
                             Text(masked ? "••••••" : Money(minorUnits: summary.spent, currencyCode: currency).formatted(locale: locale))
                                 .font(.rowValue)
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
                                 .accessibilityLabel(masked ? Text("Hidden") : Text(Money(minorUnits: summary.spent, currencyCode: currency).formatted(locale: locale)))
                             if let limit = group.limit, !masked, summary.unvalued == 0 {
                                 let left = limit.minorUnits.subtractingClamped(summary.spent)
-                                Text(left >= 0 ? String(localized: "Remaining") : String(localized: "Over budget"))
+                                Text(left >= 0 ? AppLanguage.localized("Remaining", locale: locale) : AppLanguage.localized("Over budget", locale: locale))
                                     .font(.rowDetail)
                                 Text(Money(minorUnits: left, currencyCode: currency).magnitude.formatted(locale: locale))
                                     .font(.rowDetail)
@@ -50,8 +53,8 @@ struct TripBudgetsView: View {
             }
             TabBarPushedListClearance()
         }
+        .koppiScrollSurface(.collectionList)
         .listStyle(.insetGrouped)
-        .softTopEdge()
         .nativeInteractivePop()
         .navigationTitle("Tags & trip budgets")
         .sheet(item: $draft) { group in TripBudgetEditor(group: group) }
@@ -68,10 +71,27 @@ private struct TripBudgetEditor: View {
     @State private var query = ""
     @State private var indexedExpenses: [(payment: Payment, foldedNote: String)] = []
     @State private var failed = false
+    @State private var isSaving = false
+    @FocusState private var focusedField: Field?
+
+    private enum Field: Hashable { case name, limit, search }
 
     init(group: TripBudget) {
         _group = State(initialValue: group)
         _limit = State(initialValue: group.limit?.decimalValue)
+    }
+
+    private func validatedLimit(currency: String) -> Money? {
+        guard let limit else { return nil }
+        guard let money = Money.checked(major: limit, currencyCode: currency), money.minorUnits > 0 else { return nil }
+        return money
+    }
+
+    private func canSave(currency: String) -> Bool {
+        guard !isSaving, !store.isWriteBlocked,
+              !group.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        if limit != nil { return validatedLimit(currency: currency) != nil }
+        return true
     }
 
     var body: some View {
@@ -81,12 +101,17 @@ private struct TripBudgetEditor: View {
                 Section {
                     TextField("Name", text: $group.name)
                         .limitLength($group.name, to: TextLimit.name)
+                        .focused($focusedField, equals: .name)
+                        .submitLabel(.done)
                     TextField("Optional spending limit", value: $limit, format: .number)
-                        .keyboardType(.decimalPad)
+                        .keyboardType(CurrencyKeyboard.type(for: currency))
+                        .focused($focusedField, equals: .limit)
                     Text(currency).font(.rowDetail)
                 }
                 Section {
                     TextField("Search payments", text: $query)
+                        .focused($focusedField, equals: .search)
+                        .submitLabel(.done)
                     ForEach(filteredExpenses) { payment in
                         Button {
                             if group.paymentIDs.contains(payment.id) { group.paymentIDs.remove(payment.id) }
@@ -105,17 +130,22 @@ private struct TripBudgetEditor: View {
             .onAppear(perform: rebuildExpenseIndex)
             .onChange(of: store.revision) { _, _ in rebuildExpenseIndex() }
             .navigationTitle("Tags & trip budgets")
+            .keyboardDoneButton { focusedField = nil }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    ConfirmToolbarButton("Save") {
+                        guard !isSaving else { return }
                         var value = group
-                        if let limit {
-                            guard let money = Money.checked(major: limit, currencyCode: currency), money.minorUnits > 0 else { failed = true; return }
+                        value.name = group.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if limit != nil {
+                            guard let money = validatedLimit(currency: currency) else { failed = true; return }
                             value.limit = money
                         } else { value.limit = nil }
-                        if store.saveTripBudget(value) { dismiss() } else { failed = true }
+                        isSaving = true
+                        if store.saveTripBudget(value) { dismiss() } else { isSaving = false; failed = true }
                     }
+                    .disabled(!canSave(currency: currency))
                 }
             }
             .alert("Couldn't save", isPresented: $failed) { Button("OK", role: .cancel) {} }

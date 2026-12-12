@@ -64,13 +64,16 @@ extension MoneyStore {
     /// one it would repeat that card's balance right above it: it appears from the
     /// second card you live on. Tracked cards keep their own strips either way.
     var todayStackSummaries: [CardSummary] {
+        todayStackSummaries(locale: AppLanguage.activeEffectiveLocale())
+    }
+
+    func todayStackSummaries(locale: Locale) -> [CardSummary] {
         // Read the inputs on cache hits too, so Observation keeps tracking them.
         _ = (cards, payments, plan, rates, now, calendar)
-        let locale = Locale.current
         if let cached = todaySummariesCache, cached.revision == revision, cached.locale == locale {
             return cached.value
         }
-        let summaries = cardSummaries.filter { summary in
+        let summaries = cardSummaries(locale: locale).filter { summary in
             guard case .card(let id) = summary.id else { return true }
             return card(id: id)?.isActive ?? true
         }
@@ -88,11 +91,12 @@ extension MoneyStore {
     /// matching `newestFirst()` order (including equal-date reverse store order).
     func recentPayments(for filter: CardFilter) -> [Payment] {
         let payments = self.payments
+        let cutoff = effectiveDateCutoff
         if let cached = recentPaymentsCache, cached.revision == revision,
            let value = cached.values[filter] { return value }
         var top: [(index: Int, payment: Payment)] = []
         top.reserveCapacity(4)
-        for (index, payment) in payments.enumerated() where filter.includes(payment) {
+        for (index, payment) in payments.enumerated() where payment.date < cutoff && filter.includes(payment) {
             if top.count == 3 {
                 let tail = top[2]
                 if payment.date < tail.payment.date { continue }

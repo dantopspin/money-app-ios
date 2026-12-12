@@ -30,12 +30,12 @@ struct CycleSummaryCard: View {
                         .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(.pressableAction)
                 .accessibilityLabel(Text("Hide"))
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                stableText(headline, masked: summary.isOver ? String(localized: "•••••• over") : String(localized: "•••••• left over"))
+                stableText(headline, masked: summary.isOver ? AppLanguage.localized("•••••• over", locale: locale) : AppLanguage.localized("•••••• left over", locale: locale))
                     .font(.medeo(32, weight: .semibold, relativeTo: .title))
                     .foregroundStyle(summary.isOver ? Palette.over : Palette.ink)
                     .contentTransition(.opacity)
@@ -60,29 +60,29 @@ struct CycleSummaryCard: View {
             Text(masked).hidden().accessibilityHidden(true)
             Text(isMasked ? masked : visible)
                 .contentTransition(.opacity)
-                .accessibilityLabel(Text(isMasked ? String(localized: "Hidden") : visible))
+                .accessibilityLabel(Text(isMasked ? AppLanguage.localized("Hidden", locale: locale) : visible))
         }
         .animation(.appSmooth, value: isMasked)
     }
 
     private var maskedDetail: String {
-        guard summary.billsDue > 0 else { return String(localized: "•••••• spent.") }
-        return String(localized: "•••••• spent · \(summary.billsPaid) of \(summary.billsDue) bills paid.")
+        guard summary.billsDue > 0 else { return AppLanguage.localized("•••••• spent.", locale: locale) }
+        return AppLanguage.localized("•••••• spent · \(summary.billsPaid) of \(summary.billsDue) bills paid.", locale: locale)
     }
 
     private var headline: String {
         let left = summary.leftOver
         return left.isNegative
-            ? String(localized: "\(left.magnitude.formatted(locale: locale)) over")
-            : String(localized: "\(left.formatted(locale: locale)) left over")
+            ? AppLanguage.localized("\(left.magnitude.formatted(locale: locale)) over", locale: locale)
+            : AppLanguage.localized("\(left.formatted(locale: locale)) left over", locale: locale)
     }
 
     private var detail: String {
         let spent = summary.spent.formatted(locale: locale)
         guard summary.billsDue > 0 else {
-            return String(localized: "\(spent) spent.")
+            return AppLanguage.localized("\(spent) spent.", locale: locale)
         }
-        return String(localized: "\(spent) spent · \(summary.billsPaid) of \(summary.billsDue) bills paid.")
+        return AppLanguage.localized("\(spent) spent · \(summary.billsPaid) of \(summary.billsDue) bills paid.", locale: locale)
     }
 }
 

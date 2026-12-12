@@ -70,9 +70,9 @@ struct BankSuggestion: Hashable, Identifiable {
         case "US":
             [.init(name: "Chase", tint: .ocean), .init(name: "Bank of America", tint: .berry), .init(name: "Wells Fargo", tint: .sun)]
         default:
-            [.init(name: String(localized: "Main card"), tint: .violet), .init(name: String(localized: "Savings"), tint: .mint)]
+            [.init(name: AppLanguage.localized("Main card"), tint: .violet), .init(name: AppLanguage.localized("Savings"), tint: .mint)]
         }
-        return banks + [.init(name: String(localized: "Cash"), tint: .bone)]
+        return banks + [.init(name: AppLanguage.localized("Cash"), tint: .bone)]
     }
 }
 

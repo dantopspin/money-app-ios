@@ -144,7 +144,7 @@ private struct HoldToConfirmSheet: View {
         .haptic(.selection, trigger: holdCount)
         .haptic(.error, trigger: failCount)
         .haptic(.impact(weight: .light), trigger: releaseCount)
-        .haptic(.success, trigger: phase == .done)
+        .haptic(.success, trigger: phase == .done) { _, done in done }
     }
 
     private var tint: Color { phase == .done ? Palette.ok : Palette.over }

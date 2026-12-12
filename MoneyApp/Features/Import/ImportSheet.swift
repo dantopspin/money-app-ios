@@ -1,17 +1,27 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Explicit state machine for CSV import so loading, preview, failure, and completion
-/// are mutually exclusive and errors can never be shadowed by a stale preview.
+/// Explicit state machine for CSV import separating file reading, parsing,
+/// preview, recoverable commit failure (preserving parsed rows for retry),
+/// read/parse failure, and durable completion.
 enum ImportPhase {
     case idle
-    case loading
+    case reading
+    case parsing
     case preview(CSVImporter.Result)
+    case commitFailed(CSVImporter.Result, LocalizedStringResource)
     case failed(LocalizedStringResource)
     case imported(Int)
 
     var previewResult: CSVImporter.Result? {
-        if case .preview(let result) = self { return result }
+        switch self {
+        case .preview(let result), .commitFailed(let result, _): result
+        default: nil
+        }
+    }
+
+    var commitError: LocalizedStringResource? {
+        if case .commitFailed(_, let message) = self { return message }
         return nil
     }
 
@@ -25,9 +35,28 @@ enum ImportPhase {
         return false
     }
 
+    var canCommit: Bool {
+        switch self {
+        case .preview, .commitFailed: true
+        default: false
+        }
+    }
+
     static func afterCommit(count: Int, expected: Int, hasSaveError: Bool) -> ImportPhase {
         if count == 0, expected > 0 || hasSaveError {
             return .failed("Payments not saved")
+        }
+        return .imported(count)
+    }
+
+    static func afterCommit(
+        result: CSVImporter.Result,
+        count: Int,
+        expected: Int,
+        hasSaveError: Bool
+    ) -> ImportPhase {
+        if count == 0, expected > 0 || hasSaveError {
+            return .commitFailed(result, "Payments could not be saved. Your existing data is unchanged.")
         }
         return .imported(count)
     }
@@ -48,6 +77,7 @@ struct ImportSheet: View {
     @State private var preview = PreviewSummary()
     @State private var importTask: Task<Void, Never>?
     @State private var generation = UUID()
+    @State private var statementRates: ExchangeRateService.StatementRates?
 
     private struct PreviewSummary {
         var newRows: [ImportedRow] = []
@@ -57,7 +87,12 @@ struct ImportSheet: View {
 
     /// Rows belong to the card they are going on, not to the plan.
     private var importCurrencyCode: String {
-        cardID.flatMap { store.card(id: $0)?.currencyCode } ?? store.currencyCode
+        selectedActiveCard?.currencyCode ?? store.currencyCode
+    }
+
+    private var selectedActiveCard: Card? {
+        guard let cardID else { return nil }
+        return store.activeCards.first { $0.id == cardID }
     }
 
     var body: some View {
@@ -73,11 +108,36 @@ struct ImportSheet: View {
                         Button("Done") { dismiss() }
                             .koppiGlassProminentButton()
                     }
-                case .loading:
+                case .reading:
                     ProgressView("Reading file…")
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 32)
-                case .preview(let result):
+                case .parsing:
+                    ProgressView("Preparing preview…")
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, 32)
+                case .preview(let result), .commitFailed(let result, _):
+                    if let saveError = phase.commitError {
+                        Section {
+                            VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
+                                Label {
+                                    Text("Couldn't save payments")
+                                } icon: {
+                                    Image.app("exclamationmark.triangle")
+                                }
+                                .font(.rowTitle)
+                                .foregroundStyle(Palette.over)
+                                Text(saveError)
+                                    .font(.rowDetail)
+                                    .foregroundStyle(Palette.iron)
+                                Button("Retry import") { add() }
+                                    .disabled(preview.newRows.isEmpty || selectedActiveCard == nil || store.isWriteBlocked)
+                                    .frame(minHeight: Metrics.minTapTarget)
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
+
                     Section {
                         Picker("Add to card", selection: $cardID) {
                             ForEach(store.activeCards) { card in
@@ -136,10 +196,10 @@ struct ImportSheet: View {
                         Button("Cancel", role: .cancel) { dismiss() }
                     }
                 }
-                if case .preview = phase {
+                if phase.canCommit {
                     ToolbarItem(placement: .confirmationAction) {
                         ConfirmToolbarButton("Add ^[\(preview.newRows.count) payment](inflect: true)") { add() }
-                            .disabled(preview.newRows.isEmpty || cardID == nil || store.isWriteBlocked)
+                            .disabled(preview.newRows.isEmpty || selectedActiveCard == nil || store.isWriteBlocked)
                     }
                 }
             }
@@ -147,12 +207,16 @@ struct ImportSheet: View {
                 read(picked)
             }
             .task {
-                if cardID == nil { cardID = store.defaultCard?.id }
+                if selectedActiveCard == nil { cardID = store.defaultCard?.id }
             }
             .onChange(of: cardID) { _, _ in reparse() }
             .onDisappear { importTask?.cancel(); generation = UUID() }
             .onChange(of: store.payments) { _, _ in updatePreview() }
-            .haptic(.success, trigger: phase.importedCount)
+            .onChange(of: store.cards) { _, _ in
+                if selectedActiveCard == nil { cardID = store.defaultCard?.id }
+                updatePreview()
+            }
+            .haptic(.success, trigger: phase.importedCount) { _, new in (new ?? 0) > 0 }
         }
     }
 
@@ -161,7 +225,7 @@ struct ImportSheet: View {
         if let result = phase.previewResult {
             let eligible = result.rows.filter { $0.minorUnits > 0 && store.importable($0, onto: importCurrencyCode) }
             summary.otherCurrencies = result.rows.count { $0.minorUnits > 0 && !store.importable($0, onto: importCurrencyCode) }
-            summary.newRows = store.newImportRows(eligible, currencyCode: importCurrencyCode, cardID: cardID)
+            summary.newRows = store.newImportRows(eligible, currencyCode: importCurrencyCode, cardID: selectedActiveCard?.id)
             summary.copies = max(0, eligible.count - summary.newRows.count)
         }
         preview = summary
@@ -185,7 +249,7 @@ struct ImportSheet: View {
             updatePreview()
             return
         }
-        phase = .loading
+        phase = .reading
         updatePreview()
         importTask = Task {
             let text = await Task.detached(priority: .userInitiated) {
@@ -212,13 +276,22 @@ struct ImportSheet: View {
         let token = generation
         let digits = CurrencyInfo.fractionDigits(for: importCurrencyCode)
         let categories = store.customCategories
-        phase = .loading
+        let source = importCurrencyCode
+        let target = store.currencyCode
+        let calendar = store.calendar
+        phase = .parsing
         updatePreview()
         importTask = Task {
-            let parsed = await Task.detached(priority: .userInitiated) {
-                Result { try CSVImporter.parse(fileText, fractionDigits: digits, customCategories: categories) }
+            let (parsed, cache) = await Task.detached(priority: .userInitiated) {
+                let result = Result { try CSVImporter.parse(fileText, fractionDigits: digits, customCategories: categories) }
+                var rates: ExchangeRateService.StatementRates?
+                if source != target, case .success(let data) = result {
+                    rates = ExchangeRateService.StatementRates(rows: data.rows, source: source, target: target, calendar: calendar)
+                }
+                return (result, rates)
             }.value
             guard !Task.isCancelled, generation == token else { return }
+            statementRates = cache
             switch parsed {
             case .success(let value):
                 phase = .preview(value)
@@ -226,6 +299,7 @@ struct ImportSheet: View {
                 let message: LocalizedStringResource = switch error as? CSVImporter.ImportError {
                 case .empty: "The file has no payments in it."
                 case .noDateColumn: "We couldn't find a date column. Check the first line has column names."
+                case .ambiguousAmounts: "Keep one amount column or a single pair of debit and credit columns, then try again."
                 case .noAmountColumn: "We couldn't find an amount column (or paid in and paid out)."
                 case .unreadableDates: "The dates are in a format we don't know yet."
                 case nil: "The file couldn't be opened. Save it as UTF-8 CSV and try again."
@@ -237,13 +311,27 @@ struct ImportSheet: View {
     }
 
     private func add() {
-        guard let cardID, !store.isWriteBlocked else { return }
+        guard let result = phase.previewResult, !store.isWriteBlocked else { return }
+        // Revalidate active account eligibility and duplicate detection before every commit/retry.
+        guard let card = selectedActiveCard else {
+            phase = .commitFailed(result, "The selected card is no longer available. Choose another active card and try again.")
+            updatePreview()
+            return
+        }
         updatePreview()
         let expected = preview.newRows.count
-        let rows = phase.previewResult?.rows ?? []
+        guard expected > 0 else {
+            phase = .commitFailed(result, "All payments in this file are already in History.")
+            return
+        }
         withAnimation(.appSmooth) {
-            let count = store.importPayments(rows, into: cardID)
-            phase = ImportPhase.afterCommit(count: count, expected: expected, hasSaveError: store.saveError != nil)
+            let count = store.importPayments(result.rows, into: card.id, statementRates: statementRates)
+            phase = ImportPhase.afterCommit(
+                result: result,
+                count: count,
+                expected: expected,
+                hasSaveError: store.saveError != nil
+            )
             updatePreview()
         }
     }

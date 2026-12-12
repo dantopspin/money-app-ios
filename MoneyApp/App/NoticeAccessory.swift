@@ -5,6 +5,7 @@ import SwiftUI
 struct NoticeAccessory: View {
     let notice: StatusNotice
     @Environment(MoneyStore.self) private var store
+    @Environment(\.locale) private var locale
 
     var body: some View {
         HStack {
@@ -33,13 +34,14 @@ struct NoticeAccessory: View {
             }
         }
         .task(id: notice) {
-            AccessibilityNotification.Announcement(String(localized: notice.message)).post()
+            AccessibilityNotification.Announcement(AppLanguage.localized(notice.message, locale: locale)).post()
         }
     }
 
     private func retry() async {
         switch notice {
         case .ratesFailed:
+            guard !store.isRefreshingExchangeRates else { return }
             if !(await store.refreshRates(force: true)) { store.post(.ratesFailed) }
         case .syncFailed:
             await store.syncSharedPlan()

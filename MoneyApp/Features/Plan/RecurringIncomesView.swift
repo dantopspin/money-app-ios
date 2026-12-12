@@ -6,6 +6,7 @@ struct RecurringIncomesView: View {
     @Environment(MoneyStore.self) private var store
     @AppStorage("today.maskBalances") private var maskBalances = false
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var sheet: Sheet?
     @State private var confirmedTicks = 0
     @State private var errorShown = false
@@ -33,10 +34,11 @@ struct RecurringIncomesView: View {
         List {
             if store.activeRecurringIncomes.isEmpty {
                 Section {
-                    ContentUnavailableView {
-                        Label { Text("No recurring income") } icon: { Image.app("arrow.down.circle") }
-                    } description: {
-                        Text("Add expected salary or freelance payments to track when money is due. Expected income is never counted as spendable until you confirm it arrived.")
+                    AppEmptyState(title: "No recurring income", description: "Add expected salary or freelance payments to track when money is due. Expected income is never counted as spendable until you confirm it arrived.", symbol: "arrow.down.circle") {
+                        if !store.sharing.isActive && !store.activeCards.isEmpty {
+                            EmptyStateAction(title: "Add income") { sheet = .add }
+                                .disabled(store.isWriteBlocked)
+                        }
                     }
                 }
                 .listRowBackground(Color.clear)
@@ -52,6 +54,7 @@ struct RecurringIncomesView: View {
 
             TabBarPushedListClearance()
         }
+        .koppiScrollSurface(.collectionList)
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(Palette.ground)
@@ -84,8 +87,11 @@ struct RecurringIncomesView: View {
     private func incomeRow(_ income: RecurringIncome) -> some View {
         let cardName = store.card(id: income.cardID)?.name ?? ""
         let isDue = store.calendar.startOfDay(for: income.nextExpectedDate) <= store.startOfToday
+        let headerLayout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.rowTextSpacing))
+            : AnyLayout(HStackLayout(spacing: Metrics.rowSpacing))
         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
-            HStack(spacing: Metrics.rowSpacing) {
+            headerLayout {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(income.name)
                         .font(.rowTitle)
@@ -97,11 +103,14 @@ struct RecurringIncomesView: View {
                         .font(.caption)
                         .foregroundStyle(isDue ? Palette.violetText : Palette.iron)
                 }
-                Spacer(minLength: 8)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
                 Text(income.amount.formatted(locale: locale))
                     .font(.rowValue)
                     .foregroundStyle(Palette.ok)
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .layoutPriority(1)
             }
 
             HStack(spacing: 8) {
@@ -147,6 +156,8 @@ struct RecurringIncomeEditorSheet: View {
     @State private var repeats: Bill.Repeat
     @State private var nextExpectedDate: Date
     @State private var failed = false
+    @State private var isSaving = false
+    @FocusState private var nameFocused: Bool
     @FocusState private var amountFocused: Bool
 
     init(editing: RecurringIncome?) {
@@ -169,14 +180,21 @@ struct RecurringIncomeEditorSheet: View {
         return money
     }
 
+    private var activeCurrency: String {
+        selectedCard?.currencyCode ?? store.currencyCode
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     TextField("Name (e.g. Salary)", text: $name)
                         .limitLength($name, to: TextLimit.name)
-                    TextField(selectedCard?.currencyCode ?? store.currencyCode, value: $amount, format: .number)
-                        .keyboardType(.decimalPad)
+                        .focused($nameFocused)
+                        .submitLabel(.done)
+                    TextField(activeCurrency, value: $amount, format: .number)
+                        .keyboardType(CurrencyKeyboard.type(for: activeCurrency))
+                        .id("income-amount-\(activeCurrency)")
                         .focused($amountFocused)
                 }
 
@@ -185,6 +203,12 @@ struct RecurringIncomeEditorSheet: View {
                         ForEach(store.activeCards) { card in
                             Text("\(card.name) (\(card.currencyCode))").tag(card.id)
                         }
+                    }
+                    .onChange(of: cardID) { old, new in
+                        guard old != new else { return }
+                        let oldCurrency = store.card(id: old)?.currencyCode
+                        let newCurrency = store.card(id: new)?.currencyCode
+                        if oldCurrency != newCurrency { amount = nil }
                     }
                     Picker("Repeats", selection: $repeats) {
                         ForEach(Bill.Repeat.allCases, id: \.self) { option in
@@ -211,14 +235,14 @@ struct RecurringIncomeEditorSheet: View {
             }
             .navigationTitle(editing == nil ? "New recurring income" : "Edit recurring income")
             .toolbarTitleDisplayMode(.inline)
-            .keyboardDoneButton { amountFocused = false }
+            .keyboardDoneButton { nameFocused = false; amountFocused = false }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     ConfirmToolbarButton("Save") { save() }
-                        .disabled(parsedMoney == nil || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || selectedCard == nil)
+                        .disabled(parsedMoney == nil || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || selectedCard == nil || store.isWriteBlocked || store.sharing.isActive || isSaving)
                 }
             }
             .onAppear {
@@ -233,7 +257,8 @@ struct RecurringIncomeEditorSheet: View {
     }
 
     private func save() {
-        guard let money = parsedMoney, let card = selectedCard else { return }
+        guard !isSaving, let money = parsedMoney, let card = selectedCard else { return }
+        isSaving = true
         let item = RecurringIncome(
             id: editing?.id ?? UUID(),
             name: name.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -248,6 +273,7 @@ struct RecurringIncomeEditorSheet: View {
         if store.saveRecurringIncome(item) {
             dismiss()
         } else {
+            isSaving = false
             failed = true
         }
     }

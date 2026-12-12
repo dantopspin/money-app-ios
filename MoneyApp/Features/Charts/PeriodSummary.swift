@@ -95,7 +95,7 @@ struct PeriodSummary: View {
         now: Date = .now,
         locale: Locale = .current
     ) -> String {
-        if offset == 0 { return String(localized: "This period so far") }
+        if offset == 0 { return AppLanguage.localized("This period so far", locale: locale) }
         let last = calendar.date(byAdding: .day, value: -1, to: interval.end) ?? interval.end
         let sameYear = calendar.isDate(interval.start, equalTo: now, toGranularity: .year)
             && calendar.isDate(last, equalTo: now, toGranularity: .year)
@@ -114,7 +114,7 @@ struct PeriodSummary: View {
         guard model.hasEnoughForInsights, let change = model.comparisonChange else { return nil }
         let percent = abs(change).formatted(.percent.precision(.fractionLength(0)))
         return change < 0
-            ? (String(localized: "\(percent) less over the same days"), true)
-            : (String(localized: "\(percent) more over the same days"), false)
+            ? (AppLanguage.localized("\(percent) less over the same days", locale: locale), true)
+            : (AppLanguage.localized("\(percent) more over the same days", locale: locale), false)
     }
 }

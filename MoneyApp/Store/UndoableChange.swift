@@ -17,6 +17,7 @@ enum UndoableChange: Equatable, Sendable {
     /// Neighbours, not only an index: a shared sync may add or remove payments
     /// before Undo, and an index alone would then point somewhere else.
     struct Place: Equatable, Sendable {
+        var tripIDs: Set<UUID> = []
         var previousID: UUID?
         var nextID: UUID?
         var index: Int
@@ -46,8 +47,8 @@ enum UndoableChange: Equatable, Sendable {
     /// Named in the system's Undo alert: "Undo Delete Coffee".
     var actionName: String {
         switch self {
-        case .saved(let payment), .quickLogged(let payment): String(localized: "Add \(payment.displayTitle)")
-        case .deleted(let payment, _, _): String(localized: "Delete \(payment.displayTitle)")
+        case .saved(let payment), .quickLogged(let payment): AppLanguage.localized("Add \(payment.displayTitle)")
+        case .deleted(let payment, _, _): AppLanguage.localized("Delete \(payment.displayTitle)")
         }
     }
 }

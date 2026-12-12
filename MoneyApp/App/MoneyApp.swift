@@ -16,6 +16,9 @@ struct MoneyApp: App {
     @AppStorage(AppLanguage.storageKey) private var appLanguage: AppLanguage = .system
 
     init() {
+        #if DEBUG
+        ApplePayReviewMode.persistPrototypeLaunchArgumentIfPresent()
+        #endif
         try? Tips.configure([.displayFrequency(.immediate)])
     }
 
@@ -101,6 +104,7 @@ struct MoneyApp: App {
                 }
                 .onChange(of: appLanguage) { _, newValue in
                     newValue.applySystemDefaults()
+                    Task { await Reminders.reschedule(for: store) }
                 }
                 .environment(\.locale, appLanguage.effectiveLocale(systemLocale: systemLocale))
                 .tint(Palette.violetText)

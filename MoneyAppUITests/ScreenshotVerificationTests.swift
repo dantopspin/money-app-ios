@@ -61,12 +61,47 @@ final class ScreenshotVerificationTests: XCTestCase {
                 let title = ["today":"Today", "history":"History", "plan":"Plan", "settings":"Settings", "checklist":"Check list"][screen]!
                 guard waitFor(app.navigationBars[title], "Wrong destination: \(screen)") else { return }
                 capture("verified-\(screen)-\(appearance)")
+                if screen == "plan" {
+                    guard waitFor(app.descendants(matching: .any)["plan.hub.netWorth"].firstMatch, "Net worth hero missing") else { return }
+                    guard waitFor(app.descendants(matching: .any)["plan.hub.tile.0"].firstMatch, "Savings goals tile missing") else { return }
+                    let edit = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Edit plan")).firstMatch
+                    guard waitFor(edit, "Edit plan missing") else { return }
+                    edit.tap()
+                    let reserve = app.textFields["plan.edit.reserve"]
+                    if !reserve.exists { app.swipeUp() }
+                    guard waitFor(reserve, "Draft reserve field missing") else { return }
+                    capture("verified-plan-editor-\(appearance)")
+                    app.buttons["Cancel"].tap()
+                }
                 if screen == "settings" {
-                    let captureRow = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Apple Pay capture")).firstMatch
+                    let currency = app.buttons["settings.shortcut.currency"]
+                    guard waitFor(currency, "Currency shortcut missing") else { return }
+                    currency.tap()
+                    guard waitFor(app.navigationBars["Currency & exchange rates"], "Currency shortcut did not navigate") else { return }
+                    app.navigationBars["Currency & exchange rates"].buttons.firstMatch.tap()
+                    let membership = app.buttons["settings.shortcut.membership"]
+                    guard waitFor(membership, "Membership shortcut missing") else { return }
+                    membership.tap()
+                    guard waitFor(app.staticTexts["Every tap, caught."], "Membership shortcut did not open Pro") else { return }
+                    app.terminate()
+                    let todayShortcutApp = launch("settings", appearance: appearance)
+                    let todayShortcut = todayShortcutApp.buttons["settings.shortcut.today"]
+                    guard waitFor(todayShortcut, "Today shortcut missing") else { return }
+                    todayShortcut.tap()
+                    guard waitFor(todayShortcutApp.navigationBars["Today"], "Today shortcut did not return to Today") else { return }
+                    todayShortcutApp.terminate()
+                    let captureApp = launch("settings", appearance: appearance)
+                    let captureRow = captureApp.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Apple Pay capture")).firstMatch
+                    for _ in 0..<8 {
+                        if captureRow.isHittable { break }
+                        captureApp.swipeUp()
+                    }
                     guard waitFor(captureRow, "Apple Pay locked entry is missing") else { return }
                     captureRow.tap()
-                    guard waitFor(app.staticTexts["Every tap, caught."], "Apple Pay must route to Pro") else { return }
+                    guard waitFor(captureApp.staticTexts["Every tap, caught."], "Apple Pay must route to Pro") else { return }
                     capture("locked-applepay-\(appearance)")
+                    captureApp.terminate()
+                    continue
                 }
                 app.terminate()
             }

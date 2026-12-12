@@ -1,7 +1,17 @@
 import AppIntents
 import Foundation
 
-/// "Hey Siri, how much can I spend today in Money?"
+/// External disclosures cannot rely on an unlocked in-app view: Siri and Shortcuts
+/// may run in the background or retain results outside Koppi's privacy boundary.
+@MainActor
+enum ExternalFinancePrivacy {
+    static func allowsDisclosure(defaults: UserDefaults = .standard) -> Bool {
+        !defaults.bool(forKey: AppLock.storageKey)
+            && !defaults.bool(forKey: "today.maskBalances")
+    }
+}
+
+/// "Hey Siri, how much can I spend today in Koppi?"
 struct SpendTodayIntent: AppIntent {
     static let title: LocalizedStringResource = "How much can I spend today"
     static let description = IntentDescription("Says today's bill-aware daily number.")
@@ -21,10 +31,13 @@ struct SpendTodayIntent: AppIntent {
         guard Self.isReady(in: store) else {
             return .result(value: "", dialog: "Open Koppi to finish setting up your plan first.")
         }
-        store.now = .now
-        if store.rollCyclesIfNeeded() {
-            try await store.commitInBackground(scheduleSharing: true)
+        guard ExternalFinancePrivacy.allowsDisclosure() else {
+            return .result(value: "", dialog: "Open Koppi to view your finances.")
         }
+        let oldEnd = store.plan.end
+        let oldLimit = store.plan.limit
+        store.refreshLiveClock(force: true)
+        if store.plan.end != oldEnd || store.plan.limit != oldLimit { try store.commitDurably() }
         let allowance = store.allowance
         let amount = Money(minorUnits: allowance.remainingToday, currencyCode: store.currencyCode).magnitude.formatted()
         let dialog: IntentDialog = allowance.isOver

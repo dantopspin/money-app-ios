@@ -34,6 +34,109 @@ struct MediumAuditRegressionTests {
         return MoneyStore(snapshot: snapshot, now: now, calendar: cal, writer: writer)
     }
 
+    @Test("Bulk checklist eligibility matches the actual durable confirmation")
+    func bulkChecklistEligibilityAndRollback() {
+        let counter = CountingWriter()
+        let store = makeStore(writer: counter.writer)
+        let card = store.cards[0]
+        let amount = Money(minorUnits: 500, currencyCode: card.currencyCode)
+        let eligible = CheckItem(amount: amount, merchant: "Coffee", source: .applePay, suggestedCategory: .eatingOut, suggestedCardID: card.id, date: store.now)
+        let another = CheckItem(amount: amount, merchant: "Lunch", source: .photo, suggestedCategory: .eatingOut, suggestedCardID: card.id, date: store.now)
+        let bank = CheckItem(amount: amount, merchant: "Bank", source: .bankAlert, suggestedCategory: .eatingOut, suggestedCardID: card.id, date: store.now)
+        let duplicate = CheckItem(amount: amount, merchant: "Duplicate", source: .applePay, suggestedCategory: .eatingOut, suggestedCardID: card.id, date: store.now, isMaybeDuplicate: true)
+        let missing = CheckItem(amount: amount, merchant: "Missing", source: .applePay, suggestedCategory: .eatingOut, suggestedCardID: UUID(), date: store.now)
+        let ambiguous = CheckItem(amount: amount, merchant: "Ambiguous", source: .applePay, suggestedCategory: .eatingOut, suggestedCardID: card.id, date: store.now, needsCardSelection: true)
+        store.checkItems = [eligible, another, bank, duplicate, missing, ambiguous]
+        let beforeItems = store.checkItems
+        let beforePayments = store.payments
+        let beforeBills = store.bills
+        let beforePlan = store.plan
+
+        #expect(store.bulkConfirmableCheckItems.map(\.id) == [eligible.id, another.id])
+        counter.writeCount = 0
+        counter.shouldFail = true
+        let failure = store.confirmAll()
+        #expect(failure.failed)
+        #expect(failure.updated == 0)
+        #expect(counter.writeCount == 1)
+        #expect(store.checkItems == beforeItems)
+        #expect(store.payments == beforePayments)
+        #expect(store.bills == beforeBills)
+        #expect(store.plan == beforePlan)
+
+        counter.shouldFail = false
+        counter.writeCount = 0
+        let success = store.confirmAll()
+        #expect(!success.failed)
+        #expect(success.updated == 2)
+        #expect(success.skipped == 4)
+        #expect(counter.writeCount == 1)
+        #expect(store.checkItems.map(\.id) == [bank.id, duplicate.id, missing.id, ambiguous.id])
+        #expect(store.payments.map(\.id) == [eligible.id, another.id])
+        #expect(store.bulkConfirmableCheckItems.isEmpty)
+        #expect(store.confirmAll().updated == 0)
+        #expect(counter.writeCount == 1)
+    }
+
+    @Test("Plan draft saves once, rejects excessive reserves and rolls back all changes on failure")
+    func planDraftTransaction() {
+        let counter = CountingWriter()
+        let store = makeStore(writer: counter.writer)
+        let originalPlan = store.plan
+        let originalCards = store.cards
+        let originalBills = store.bills
+        let payday = store.calendar.date(byAdding: .day, value: 3, to: store.plan.end)!
+        counter.shouldFail = true
+        #expect(!store.commitPlanDraft(payday: payday, rhythm: .monthly, spendable: [:], setAside: 500))
+        #expect(store.plan == originalPlan)
+        #expect(store.cards == originalCards)
+        #expect(store.bills == originalBills)
+        #expect(counter.writeCount == 1)
+        counter.shouldFail = false
+        #expect(!store.commitPlanDraft(payday: payday, rhythm: .monthly, spendable: [:], setAside: Int.max))
+        #expect(counter.writeCount == 1)
+        #expect(store.plan == originalPlan)
+        #expect(store.commitPlanDraft(payday: payday, rhythm: .monthly, spendable: [:], setAside: 500))
+        #expect(counter.writeCount == 2)
+        #expect(store.plan.setAside == 500)
+        #expect(store.plan.end == payday)
+    }
+
+    @Test("Hub summaries invalidate when category limits change")
+    func planHubCacheInvalidation() {
+        let store = makeStore()
+        #expect(store.planHubSummary.limitCount == 0)
+        #expect(store.saveHubCategoryLimit(.groceries, amount: 500))
+        #expect(store.planHubSummary.limitCount == 1)
+        #expect(store.saveHubCategoryLimit(.groceries, amount: 0))
+        #expect(store.planHubSummary.limitCount == 0)
+    }
+
+    @Test("Single checklist confirm and reject roll back when the writer fails")
+    func singleChecklistRollback() {
+        let counter = CountingWriter()
+        let store = makeStore(writer: counter.writer)
+        let card = store.cards[0]
+        let item = CheckItem(amount: Money(minorUnits: 500, currencyCode: card.currencyCode), merchant: "Coffee", source: .applePay, suggestedCategory: .groceries, suggestedCardID: card.id, date: store.now)
+        store.checkItems = [item]
+        let plan = store.plan
+        let bills = store.bills
+        counter.shouldFail = true
+        #expect(!store.confirm(item))
+        #expect(store.checkItems == [item])
+        #expect(store.payments.isEmpty)
+        #expect(store.plan == plan)
+        #expect(store.bills == bills)
+        #expect(!store.reject(item))
+        #expect(store.checkItems == [item])
+        #expect(counter.writeCount == 2)
+        counter.shouldFail = false
+        #expect(store.confirm(item))
+        #expect(store.checkItems.isEmpty)
+        #expect(store.payments.map(\.id) == [item.id])
+        #expect(counter.writeCount == 3)
+    }
+
     // MARK: - M1: Rollback does not enqueue redundant write
 
     @Test("M1: commitImportedPayments rollback invokes SnapshotWriter once and preserves saveError")

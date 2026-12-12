@@ -25,7 +25,7 @@ struct TipCard: View {
                     .foregroundStyle(Palette.iron)
                     .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
             }
-            .buttonStyle(.pressable)
+            .buttonStyle(.pressableAction)
             .accessibilityLabel(Text("Dismiss tip"))
         }
         .padding()
@@ -34,8 +34,8 @@ struct TipCard: View {
 
     private var detail: String {
         let names = store.upcomingBills.filter { $0.dueDate < store.plan.end && !$0.isValuationPending(planCurrency: store.currencyCode) }.map(\.name)
-        guard !names.isEmpty else { return String(localized: "Add your bills so your daily number can leave room for them first.") }
+        guard !names.isEmpty else { return AppLanguage.localized("Add your bills so your daily number can leave room for them first.", locale: locale) }
         let list = names.formatted(.list(type: .and).locale(locale))
-        return String(localized: "Your daily number leaves room for \(list).")
+        return AppLanguage.localized("Your daily number leaves room for \(list).", locale: locale)
     }
 }

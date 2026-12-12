@@ -150,4 +150,18 @@ struct EntitlementGatingTests {
             }
         }
     }
+
+    @Test func externalFinancialDisclosureRespectsBothPrivacyPreferences() throws {
+        let name = "external-finance-privacy-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        for lock in [false, true] {
+            for masked in [false, true] {
+                defaults.set(lock, forKey: AppLock.storageKey)
+                defaults.set(masked, forKey: "today.maskBalances")
+                #expect(ExternalFinancePrivacy.allowsDisclosure(defaults: defaults) == (!lock && !masked))
+            }
+        }
+    }
+
 }

@@ -57,7 +57,7 @@ struct PaymentRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(title), \(spokenAmount(formatted: formatted))"))
         // The key form is the overload that takes an optional value; nil rows are left out.
-        .accessibilityCustomContent(AccessibilityCustomContentKey("What for"), Text(store.categoryName(payment.category)), importance: .high)
+        .accessibilityCustomContent(AccessibilityCustomContentKey("What for"), Text(store.categoryName(payment.category, locale: locale)), importance: .high)
         .accessibilityCustomContent(AccessibilityCustomContentKey("Card"), cardName.map { Text($0) })
         .accessibilityCustomContent(AccessibilityCustomContentKey("To card"), destinationCardName.map { Text($0) })
         .accessibilityCustomContent(AccessibilityCustomContentKey("Time"), Text(payment.date, format: .dateTime.hour().minute()))
@@ -80,15 +80,15 @@ struct PaymentRow: View {
 
     /// Words, not a minus sign: "spent £4.50", "received £1,200".
     private func spokenAmount(formatted: String) -> String {
-        if hidesAmount { return String(localized: "Hidden") }
+        if hidesAmount { return AppLanguage.localized("Hidden", locale: locale) }
         switch payment.kind {
-        case .moneyIn: return String(localized: "received \(formatted)")
-        case .moneyOut: return String(localized: "spent \(formatted)")
+        case .moneyIn: return AppLanguage.localized("received \(formatted)", locale: locale)
+        case .moneyOut: return AppLanguage.localized("spent \(formatted)", locale: locale)
         case .move:
             if let received = payment.destinationAmount, received.currencyCode != payment.amount.currencyCode {
-                return String(localized: "moved \(formatted) to \(received.formatted(locale: locale))")
+                return AppLanguage.localized("moved \(formatted) to \(received.formatted(locale: locale))", locale: locale)
             }
-            return String(localized: "moved \(formatted)")
+            return AppLanguage.localized("moved \(formatted)", locale: locale)
         }
     }
 
@@ -110,11 +110,11 @@ struct PaymentRow: View {
     /// tapping the row shows it in full.
     private var subtitle: String {
         if payment.kind == .move {
-            let from = cardName ?? String(localized: "Unknown account")
-            let to = payment.destinationCardID.flatMap { store.card(id: $0)?.name } ?? String(localized: "Unknown destination")
+            let from = cardName ?? AppLanguage.localized("Unknown account", locale: locale)
+            let to = payment.destinationCardID.flatMap { store.card(id: $0)?.name } ?? AppLanguage.localized("Unknown destination", locale: locale)
             return "\(from) → \(to)"
         }
-        let category = store.categoryName(payment.category)
+        let category = store.categoryName(payment.category, locale: locale)
         // One card means naming it on every row says nothing.
         let source = payment.addedBy ?? (store.cards.count > 1 ? cardName : nil)
         return [category, source].compactMap(\.self).formatted(.list(type: .and, width: .narrow))

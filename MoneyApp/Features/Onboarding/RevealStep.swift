@@ -51,7 +51,7 @@ struct RevealStep: View {
         .scrollBounceBehavior(.basedOnSize)
         .task(id: reduceMotion || voiceOver) { await play() }
         .haptic(.impact(weight: .light), trigger: beat)
-        .haptic(.success, trigger: beat == .today)
+        .haptic(.success, trigger: beat == .today) { _, isToday in isToday }
     }
 
     // MARK: The sum
@@ -59,7 +59,7 @@ struct RevealStep: View {
     private var sum: some View {
         VStack(alignment: .leading, spacing: 12) {
             MoneyAllocationCard(
-                caption: String(localized: "\(model.cardName) \(model.formatted(model.balance.minorUnits, locale: locale)) − bills"),
+                caption: AppLanguage.localized("\(model.cardName) \(model.formatted(model.balance.minorUnits, locale: locale)) − bills", locale: locale),
                 balance: model.balance.minorUnits,
                 bills: model.bills,
                 days: model.daysToPayday,

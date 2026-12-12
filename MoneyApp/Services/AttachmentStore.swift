@@ -11,6 +11,81 @@ enum AttachmentStore {
     static let maxStoredBytes = 2 * 1024 * 1024 // 2 MB compressed JPEG cap
     static let maxDimension: Int = 1600
 
+    /// Thread-safe, reference-counted registry of attachment filenames currently being
+    /// staged or edited prior to ledger commit. Prevents concurrent orphan pruning
+    /// from deleting in-flight receipts without relying on arbitrary delays.
+    private final class InFlightRegistry: @unchecked Sendable {
+        static let shared = InFlightRegistry()
+        private let lock = NSLock()
+        private var counts: [String: Int] = [:]
+
+        func protect(_ filename: String) {
+            lock.lock()
+            counts[filename, default: 0] += 1
+            lock.unlock()
+        }
+
+        func release(_ filename: String) {
+            lock.lock()
+            if let current = counts[filename] {
+                if current <= 1 { counts.removeValue(forKey: filename) }
+                else { counts[filename] = current - 1 }
+            }
+            lock.unlock()
+        }
+
+        func clear(_ filename: String) {
+            lock.lock()
+            counts.removeValue(forKey: filename)
+            lock.unlock()
+        }
+
+        func isProtected(_ filename: String) -> Bool {
+            lock.lock()
+            let protected = (counts[filename] ?? 0) > 0
+            lock.unlock()
+            return protected
+        }
+
+        func snapshot() -> Set<String> {
+            lock.lock()
+            let keys = Set(counts.keys)
+            lock.unlock()
+            return keys
+        }
+
+        /// Performs a file removal only if the filename is still unprotected under the lock.
+        func removeIfUnprotected(_ url: URL) -> Bool {
+            let name = url.lastPathComponent
+            guard !name.hasPrefix(".") else { return false }
+            lock.lock()
+            defer { lock.unlock() }
+            guard (counts[name] ?? 0) == 0 else { return false }
+            do {
+                try FileManager.default.removeItem(at: url)
+                return true
+            } catch {
+                return false
+            }
+        }
+    }
+
+    nonisolated static func protectInFlight(_ filename: String) {
+        InFlightRegistry.shared.protect(filename)
+    }
+
+    nonisolated static func releaseInFlight(_ filename: String) {
+        InFlightRegistry.shared.release(filename)
+    }
+
+    nonisolated static func isProtectedInFlight(_ filename: String) -> Bool {
+        InFlightRegistry.shared.isProtected(filename)
+    }
+
+    nonisolated static func protectedInFlightFilenames() -> Set<String> {
+        InFlightRegistry.shared.snapshot()
+    }
+
     static var directory: URL {
         URL.documentsDirectory.appending(path: "Attachments", directoryHint: .isDirectory)
     }
@@ -21,30 +96,45 @@ enum AttachmentStore {
 
         var errorDescription: String? {
             switch self {
-            case .tooLarge: String(localized: "Attachment is too large (maximum 10 MB).")
-            case .invalidImage: String(localized: "Could not read image attachment.")
+            case .tooLarge: AppLanguage.localized("Attachment is too large (maximum 10 MB).")
+            case .invalidImage: AppLanguage.localized("Could not read image attachment.")
             }
         }
     }
 
-    static func saveImageData(_ data: Data, id: UUID = UUID(), in folder: URL = directory) throws -> String {
+    static func saveImageData(
+        _ data: Data,
+        id: UUID = UUID(),
+        in folder: URL = directory,
+        protectInFlight: Bool = false
+    ) throws -> String {
         guard data.count <= maxRawBytes else { throw AttachmentError.tooLarge }
         let compressed = try downsampleToJPEG(from: data)
         guard compressed.count <= maxStoredBytes else { throw AttachmentError.tooLarge }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
         let filename = "\(id.uuidString).jpg"
+        if protectInFlight {
+            Self.protectInFlight(filename)
+        }
         let tempURL = folder.appending(path: ".\(id.uuidString)-\(UUID().uuidString).tmp")
         let targetURL = folder.appending(path: filename)
         defer { try? FileManager.default.removeItem(at: tempURL) }
 
-        try compressed.write(to: tempURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        if FileManager.default.fileExists(atPath: targetURL.path(percentEncoded: false)) {
-            _ = try FileManager.default.replaceItemAt(targetURL, withItemAt: tempURL)
-        } else {
-            try FileManager.default.moveItem(at: tempURL, to: targetURL)
+        do {
+            try compressed.write(to: tempURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            if FileManager.default.fileExists(atPath: targetURL.path(percentEncoded: false)) {
+                _ = try FileManager.default.replaceItemAt(targetURL, withItemAt: tempURL)
+            } else {
+                try FileManager.default.moveItem(at: tempURL, to: targetURL)
+            }
+            return filename
+        } catch {
+            if protectInFlight {
+                Self.releaseInFlight(filename)
+            }
+            throw error
         }
-        return filename
     }
 
     static func saveRawSyncedData(_ data: Data, filename: String, in folder: URL = directory) throws {
@@ -65,9 +155,16 @@ enum AttachmentStore {
     }
 
     /// Downsamples, compresses, and writes image data off `@MainActor`.
-    nonisolated static func saveImageDataAsync(_ data: Data, id: UUID = UUID(), in folder: URL = directory) async throws -> String {
+    /// Registers the destination filename as in-flight before writing so concurrent
+    /// orphan pruning cannot delete it prior to payment commit.
+    nonisolated static func saveImageDataAsync(
+        _ data: Data,
+        id: UUID = UUID(),
+        in folder: URL = directory,
+        protectInFlight: Bool = true
+    ) async throws -> String {
         try await Task.detached(priority: .userInitiated) {
-            try saveImageData(data, id: id, in: folder)
+            try saveImageData(data, id: id, in: folder, protectInFlight: protectInFlight)
         }.value
     }
 
@@ -87,6 +184,7 @@ enum AttachmentStore {
 
     static func delete(filename: String, in folder: URL = directory) {
         guard !filename.contains("/"), !filename.contains("..") else { return }
+        InFlightRegistry.shared.clear(filename)
         try? FileManager.default.removeItem(at: folder.appending(path: filename))
     }
 
@@ -98,12 +196,29 @@ enum AttachmentStore {
         }
     }
 
-    /// Removes orphaned attachment files that are no longer referenced by any payment.
-    static func pruneOrphans(keeping referenced: Set<String>, in folder: URL = directory) {
-        guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
-        for url in files where !referenced.contains(url.lastPathComponent) {
-            try? FileManager.default.removeItem(at: url)
+    nonisolated static func listFilenames(in folder: URL = directory) -> [String] {
+        guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return [] }
+        return files.map(\.lastPathComponent).filter { !$0.hasPrefix(".") }
+    }
+
+    @discardableResult
+    nonisolated static func removeUnprotectedFiles(_ filenames: [String], in folder: URL = directory) -> Int {
+        var removed = 0
+        for name in filenames {
+            guard !name.contains("/"), !name.contains(".."), !name.hasPrefix(".") else { continue }
+            if InFlightRegistry.shared.removeIfUnprotected(folder.appending(path: name)) {
+                removed += 1
+            }
         }
+        return removed
+    }
+
+    /// Removes orphaned attachment files that are no longer referenced by any payment
+    /// or protected as in-flight. Skips hidden `.tmp` staging files.
+    static func pruneOrphans(keeping referenced: Set<String>, in folder: URL = directory) {
+        let onDisk = listFilenames(in: folder)
+        let candidates = onDisk.filter { !referenced.contains($0) }
+        removeUnprotectedFiles(candidates, in: folder)
     }
 
     /// Downsamples directly from compressed bytes using ImageIO thumbnailing without

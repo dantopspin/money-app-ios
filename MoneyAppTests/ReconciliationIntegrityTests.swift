@@ -260,8 +260,8 @@ struct CrashSafeDeletionTests {
         #expect(exists("money-backup.json", in: directory))
     }
 
-    func isEmpty(_ outcome: MoneySnapshot.LoadOutcome) -> Bool {
-        if case .empty = outcome { true } else { false }
+    func recoveredErase(_ outcome: MoneySnapshot.LoadOutcome) -> Bool {
+        if case .erased = outcome { true } else { false }
     }
 
     @Test("A delete that stopped after its marker still deletes everything at the next launch")
@@ -270,7 +270,7 @@ struct CrashSafeDeletionTests {
         try savedRecords(in: directory)
         try Data().write(to: directory.appending(path: MoneySnapshot.erasingName))
 
-        #expect(isEmpty(MoneySnapshot.load(from: directory)))
+        #expect(recoveredErase(MoneySnapshot.load(from: directory)))
         #expect(!exists("money.json", in: directory))
         #expect(!exists("money-backup.json", in: directory))
         #expect(!exists(MoneySnapshot.erasingName, in: directory))
@@ -284,7 +284,7 @@ struct CrashSafeDeletionTests {
         try FileManager.default.removeItem(at: directory.appending(path: other))
         try Data().write(to: directory.appending(path: MoneySnapshot.erasingName))
 
-        #expect(isEmpty(MoneySnapshot.load(from: directory)))
+        #expect(recoveredErase(MoneySnapshot.load(from: directory)))
         #expect(!exists(leftBehind, in: directory))
     }
 
@@ -295,24 +295,23 @@ struct CrashSafeDeletionTests {
         try Data("{}".utf8).write(to: directory.appending(path: "money-damaged-1.json"))
         try MoneySnapshot.deleteSaved(in: directory)
 
-        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)).isEmpty)
-        #expect(isEmpty(MoneySnapshot.load(from: directory)))
+        #expect(!exists("money.json", in: directory))
+        #expect(!exists("money-backup.json", in: directory))
+        #expect(recoveredErase(MoneySnapshot.load(from: directory)))
     }
 
-    @Test("A save after a delete that failed part-way keeps those records")
-    func saveClearsMarker() throws {
+    @Test("A later save cannot cancel an unfinished erase")
+    func savePreservesMarker() throws {
         let directory = try makeDirectory()
         try Data().write(to: directory.appending(path: MoneySnapshot.erasingName))
-        try MoneyStore.sampleSnapshot(now: .now, calendar: .current).save(in: directory)
-
-        #expect(!exists(MoneySnapshot.erasingName, in: directory))
-        guard case .loaded = MoneySnapshot.load(from: directory) else {
-            Issue.record("The records saved after the failed delete didn't load")
-            return
+        #expect(throws: (any Error).self) {
+            try MoneyStore.sampleSnapshot(now: .now, calendar: .current).save(in: directory)
         }
+        #expect(exists(MoneySnapshot.erasingName, in: directory))
+        #expect(recoveredErase(MoneySnapshot.load(from: directory)))
     }
 
-    @Test("If removing fails, the marker goes and the records stay")
+    @Test("A partial removal preserves the recovery marker")
     func removalFails() throws {
         let directory = try makeDirectory()
         try MoneyStore.sampleSnapshot(now: .now, calendar: .current).save(in: directory)
@@ -324,7 +323,7 @@ struct CrashSafeDeletionTests {
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path(percentEncoded: false)) }
 
         #expect(throws: (any Error).self) { try MoneySnapshot.deleteSaved(in: directory) }
-        #expect(!exists(MoneySnapshot.erasingName, in: directory))
+        #expect(exists(MoneySnapshot.erasingName, in: directory))
         #expect(exists("money.json", in: directory))
     }
 
@@ -350,8 +349,9 @@ struct CrashSafeDeletionTests {
         }
 
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path(percentEncoded: false))
-        #expect(isEmpty(MoneySnapshot.load(from: directory)))
-        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)).isEmpty)
+        #expect(recoveredErase(MoneySnapshot.load(from: directory)))
+        #expect(!exists("money.json", in: directory))
+        #expect(!exists("money-backup.json", in: directory))
     }
 
     @Test("If the marker can't be written, nothing is removed")

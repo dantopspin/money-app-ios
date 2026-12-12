@@ -29,7 +29,7 @@ struct PrimaryActionButton: View {
                 }
                 // The outline is the sign that it isn't available; fading it as well
                 // takes the label to 1.9:1.
-                .buttonStyle(.pressableUndimmed)
+                .buttonStyle(.pressableActionUndimmed)
                 .disabled(true)
             }
         }

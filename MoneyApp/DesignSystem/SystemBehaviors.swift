@@ -81,6 +81,22 @@ extension View {
             buttonStyle(.borderedProminent)
         }
     }
+}
+
+extension ButtonStyle where Self == PressableButtonStyle {
+    /// Finger-down 0.96 press feedback for custom ordinary action buttons using `.appPress`,
+    /// preserving protected `PressableButtonStyle.swift` untouched.
+    static var pressableAction: PressableButtonStyle {
+        PressableButtonStyle(pressedScale: 0.96)
+    }
+
+    /// Undimmed variant for custom controls whose disabled drawing already communicates state.
+    static var pressableActionUndimmed: PressableButtonStyle {
+        PressableButtonStyle(pressedScale: 0.96, dimsWhenDisabled: false)
+    }
+}
+
+extension View {
 
     /// Comfortable reading line height: native `.lineHeight(.multiple)` on iOS 26+,
     /// equivalent `.lineSpacing` on iOS 18.
@@ -279,7 +295,20 @@ private struct KoppiFunctionalSurface: ViewModifier {
     }
 }
 
+private struct ReduceMotionSymbolEffectsModifier: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.symbolEffectsRemoved(reduceMotion)
+    }
+}
+
 extension View {
+    /// Suppresses decorative SF Symbol animations when Reduce Motion is enabled.
+    func respectsReduceMotionSymbolEffects() -> some View {
+        modifier(ReduceMotionSymbolEffectsModifier())
+    }
+
     func koppiFunctionalSurface(interactive: Bool = false) -> some View {
         modifier(KoppiFunctionalSurface(interactive: interactive))
     }

@@ -11,32 +11,34 @@ struct CatchBankAlertIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        try await CatchApplePayIntent.authorizeCapture()
-        let store = MoneyStore.shared
-        guard CatchApplePayIntent.isReady(in: store),
+        try await Self.execute(message: message, store: MoneyStore.shared)
+        return .result()
+    }
+
+    @MainActor
+    static func execute(
+        message: String,
+        store: MoneyStore,
+        hasFinishedOnboarding: Bool = UserDefaults.standard.bool(forKey: "hasFinishedOnboarding"),
+        isPro: @MainActor () async -> Bool = { await PurchaseManager.hasActiveProEntitlement() }
+    ) async throws {
+        try await CatchApplePayIntent.authorizeCapture(lookup: isPro)
+        guard CatchApplePayIntent.isReady(in: store, hasFinishedOnboarding: hasFinishedOnboarding),
               let capture = BankAlertParser.parse(message) else {
             throw CocoaError(.validationMissingMandatoryProperty)
         }
-        let priorCheckItems = store.checkItems
-        let priorPlan = store.plan
-        let priorBills = store.bills
+        store.refreshTransactionClock()
+        let prior = store.snapshot
         guard store.catchPayment(
             amount: capture.amount,
-            merchant: capture.merchant ?? String(localized: "Bank alert"),
+            merchant: capture.merchant ?? AppLanguage.localized("Bank alert"),
             source: .bankAlert,
             cardLastFour: capture.cardLastFour,
             persistImmediately: false
         ) else {
             throw CocoaError(.validationMissingMandatoryProperty)
         }
-        do {
-            try await store.commitInBackground(scheduleSharing: true)
-        } catch {
-            store.checkItems = priorCheckItems
-            store.plan = priorPlan
-            store.bills = priorBills
-            throw error
-        }
-        return .result()
+        // Keep mutation, durable write and rollback in one actor turn.
+        try store.commitPaymentChanges(restoring: prior)
     }
 }
