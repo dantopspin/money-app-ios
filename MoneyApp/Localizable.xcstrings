@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Today's payments": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today's payments"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Платежи за сегодня"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бүгінгі төлемдер"
+          }
+        }
+      }
+    },
     "Motion Lab": {
       "extractionState": "manual",
       "localizations": {
@@ -2083,7 +2105,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Только платежи до %@. Укажите точные суммы."
+            "value": "Только платежи до %@ — укажите точные суммы."
           }
         },
         "kk": {
