@@ -306,7 +306,7 @@ final class MoneyStore {
 
     private func clearDashboardPreferences() {
         Self.clearRememberedAmounts()
-        for key in ["today.balanceCheckDate", "today.checkedAccounts", "today.setupDate", "today.noBillsUntil"] {
+        for key in ["today.balanceCheckDate", "today.checkedAccounts", "today.setupDate", "today.noBillsUntil", "recap.pauseProUntil"] {
             UserDefaults.standard.removeObject(forKey: key)
         }
     }

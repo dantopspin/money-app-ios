@@ -35,6 +35,24 @@ enum EverydayInsights {
         }
     }
 
+    enum ProTip: Equatable {
+        case receipts(Int), shortcuts(Int)
+
+        static func suggestion(for totals: Totals, forecast: PaydayForecast, now: Date,
+                               hidden: Bool, pausedUntil: Double) -> Self? {
+            guard !hidden, pausedUntil <= now.timeIntervalSince1970,
+                  totals.unvalued == 0, forecast.afterBills >= 0,
+                  forecast.isEarlyGuess || forecast.projectedLeft >= 0 else { return nil }
+            if totals.groceryEntries >= 3 { return .receipts(totals.groceryEntries) }
+            if totals.everydayEntries >= 6 { return .shortcuts(totals.everydayEntries) }
+            return nil
+        }
+
+        static func pauseEnd(from now: Date, calendar: Calendar) -> Double {
+            (calendar.date(byAdding: .day, value: 14, to: now) ?? now).timeIntervalSince1970
+        }
+    }
+
     struct Reduction: Equatable {
         let category: SpendCategory
         let difference: Int

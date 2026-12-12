@@ -1,6 +1,259 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Grocery payments without a receipt: %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grocery payments without a receipt: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Покупки продуктов без чека: %lld"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чексіз азық-түлік төлемдері: %lld"
+          }
+        }
+      }
+    },
+    "With Pro, photograph a receipt and check the amount and merchant before saving.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With Pro, photograph a receipt and check the amount and merchant before saving."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "С Pro можно сфотографировать чек и проверить сумму и продавца перед сохранением."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pro арқылы чекті суретке түсіріп, сақтамас бұрын сома мен сатушыны тексере аласыз."
+          }
+        }
+      }
+    },
+    "View Pro plans for receipt scanning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View Pro plans for receipt scanning"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сканирование чеков — тарифы Pro"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чек сканерлеуге арналған Pro тарифтері"
+          }
+        }
+      }
+    },
+    "Everyday payments without a receipt: %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyday payments without a receipt: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повседневные платежи без чека: %lld"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чексіз күнделікті төлемдер: %lld"
+          }
+        }
+      }
+    },
+    "Use Apple Pay? With Pro, set up a personal automation in Shortcuts and review supported payments in Koppi.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Apple Pay? With Pro, set up a personal automation in Shortcuts and review supported payments in Koppi."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Платите через Apple Pay? С Pro можно настроить личную автоматизацию в «Командах» и проверять поддерживаемые платежи в Koppi."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Pay қолданасыз ба? Pro арқылы «Пәрмендер» қолданбасында жеке автоматтандыруды баптап, қолдау көрсетілетін төлемдерді Koppi ішінде тексеріңіз."
+          }
+        }
+      }
+    },
+    "View Pro plans for Apple Pay capture": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View Pro plans for Apple Pay capture"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Учёт платежей Apple Pay — тарифы Pro"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Pay төлемдерін тіркеуге арналған Pro тарифтері"
+          }
+        }
+      }
+    },
+    "Suggestion preferences": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestion preferences"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки подсказок"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кеңестер баптаулары"
+          }
+        }
+      }
+    },
+    "Pause for 14 days": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause for 14 days"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скрыть на 14 дней"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "14 күнге жасыру"
+          }
+        }
+      }
+    },
+    "Show Pro tips in recaps again": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Pro tips in recaps again"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Снова показывать подсказки Pro в сводках"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Қорытындыда Pro кеңестерін қайта көрсету"
+          }
+        }
+      }
+    },
+    "You also have an active subscription. Check renewal settings with Apple.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You also have an active subscription. Check renewal settings with Apple."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У вас также есть активная подписка. Проверьте её продление в настройках Apple."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сізде белсенді жазылым да бар. Apple баптауларынан ұзарту параметрлерін тексеріңіз."
+          }
+        }
+      }
+    },
+    "Free includes manual entry and two accounts. Existing accounts remain available if Pro ends.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free includes manual entry and two accounts. Existing accounts remain available if Pro ends."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В бесплатной версии доступны ручной ввод и два счёта. После окончания Pro ранее добавленные счета останутся доступны."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тегін нұсқада қолмен енгізу және екі шот бар. Pro аяқталса да, бұрынғы шоттар қолжетімді болып қалады."
+          }
+        }
+      }
+    },
     "You spent %@ less on %@ (%lld%% lower).": {
       "extractionState": "manual",
       "localizations": {

@@ -99,4 +99,26 @@ struct PlanningInsightsTests {
         #expect(result?.weekend == 300 && result?.weekday == 100)
         #expect(EverydayInsights.pattern(daily: [:], end: end, calendar: cal) == nil)
     }
+    @Test func proTipsRespectEligibilityAndCalendarPause() throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let now = try #require(cal.date(from: DateComponents(year: 2025, month: 3, day: 1, hour: 9)))
+        var forecast = PaydayForecast(projectedLeft: 1000, everydayPace: 30, trackedDays: 9, afterBills: 2000)
+        var totals = EverydayInsights.Totals()
+        func suggest(_ date: Date, hidden: Bool = false, until: Double = 0) -> EverydayInsights.ProTip? {
+            EverydayInsights.ProTip.suggestion(for: totals, forecast: forecast, now: date, hidden: hidden, pausedUntil: until)
+        }
+        #expect(suggest(now) == nil)
+        totals.everydayEntries = 7
+        #expect(suggest(now) == .shortcuts(7))
+        totals.groceryEntries = 3
+        #expect(suggest(now) == .receipts(3))
+        #expect(suggest(now, hidden: true) == nil)
+        let until = EverydayInsights.ProTip.pauseEnd(from: now, calendar: cal)
+        let resume = try #require(cal.date(byAdding: .day, value: 14, to: now))
+        #expect(suggest(now, until: until) == nil)
+        #expect(suggest(resume, until: until) == .receipts(3))
+        forecast = PaydayForecast(projectedLeft: -100, everydayPace: 30, trackedDays: 9, afterBills: 200)
+        #expect(suggest(now) == nil)
+    }
 }

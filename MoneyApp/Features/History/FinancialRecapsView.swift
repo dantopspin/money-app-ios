@@ -8,6 +8,7 @@ struct FinancialRecapsView: View {
     @Environment(PurchaseManager.self) private var purchases
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("recap.hideProTip") private var hideProTip = false
+    @AppStorage("recap.pauseProUntil") private var pauseProUntil = 0.0
     @State private var showReceipt = false
     @State private var showAutomation = false
 
@@ -76,18 +77,13 @@ struct FinancialRecapsView: View {
                     }
                 } header: { Text("Spending insights") }
             }
-            if !purchases.isPro && !hideProTip && !store.isWriteBlocked && !store.sharing.isActive,
-               current.unvalued == 0, store.checkItems.isEmpty, !store.allowance.isEstimate, store.forecast.afterBills >= 0,
-               current.groceryEntries >= 3 || current.everydayEntries >= 6 {
-                Section {
-                    if current.groceryEntries >= 3 {
-                        Button("Scan grocery receipts with Pro") { showReceipt = true }
-                    } else {
-                        Button("Use Apple Pay? See Pro setup") { showAutomation = true }
-                    }
-                    Button("Hide Pro tips in recaps") { hideProTip = true }
-                        .foregroundStyle(Palette.iron)
-                } header: { Text("Spend less time logging") }
+            if !purchases.isPro, !hideProTip, !store.isWriteBlocked, !store.sharing.isActive,
+               store.plan.contains(store.now), store.checkItems.isEmpty, !store.allowance.isEstimate,
+               !store.allowance.isOver, let tip = EverydayInsights.ProTip.suggestion(
+                   for: current, forecast: store.forecast, now: store.now,
+                   hidden: hideProTip, pausedUntil: pauseProUntil
+               ) {
+                proSuggestion(tip)
             }
             TabBarPushedListClearance()
         }
@@ -95,10 +91,10 @@ struct FinancialRecapsView: View {
         .listStyle(.insetGrouped)
         .nativeInteractivePop()
         .navigationTitle("Financial recaps")
-        .sheet(isPresented: $showReceipt) {
+        .sheet(isPresented: $showReceipt, onDismiss: pauseTips) {
             FinanceRevealGate { SnapReceiptSheet { showReceipt = false } }
         }
-        .sheet(isPresented: $showAutomation) {
+        .sheet(isPresented: $showAutomation, onDismiss: pauseTips) {
             FinanceRevealGate {
                 NavigationStack {
                     ShortcutsSetupGuide()
@@ -110,6 +106,34 @@ struct FinancialRecapsView: View {
                 }
             }
         }
+    }
+
+    private func pauseTips() {
+        guard !purchases.isPro else { return }
+        pauseProUntil = EverydayInsights.ProTip.pauseEnd(from: store.now, calendar: store.calendar)
+    }
+
+    private func proSuggestion(_ tip: EverydayInsights.ProTip) -> some View {
+        Section {
+            switch tip {
+            case .receipts(let count):
+                Text("Grocery payments without a receipt: \(count)")
+                Text("With Pro, photograph a receipt and check the amount and merchant before saving.")
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.iron)
+                Button("View Pro plans for receipt scanning") { showReceipt = true }
+            case .shortcuts(let count):
+                Text("Everyday payments without a receipt: \(count)")
+                Text("Use Apple Pay? With Pro, set up a personal automation in Shortcuts and review supported payments in Koppi.")
+                    .font(.rowDetail)
+                    .foregroundStyle(Palette.iron)
+                Button("View Pro plans for Apple Pay capture") { showAutomation = true }
+            }
+            Menu("Suggestion preferences") {
+                Button("Pause for 14 days", action: pauseTips)
+                Button("Hide Pro tips in recaps") { hideProTip = true }
+            }
+        } header: { Text("Spend less time logging") }
     }
 
     @ViewBuilder private func personalInsights(_ recap: FinancialRecapTotalsModel) -> some View {
