@@ -137,6 +137,7 @@ final class MoneyStore {
     @ObservationIgnored var pendingConversionCountCache: (revision: Int, value: Int)?
     @ObservationIgnored var allowanceCache: (revision: Int, value: DailyAllowance)?
     @ObservationIgnored var allowancePreviewBasisCache: (revision: Int, value: AllowancePreviewBasis?)?
+    @ObservationIgnored var paySourceCache: (payments: Int, cards: Int, plan: Int, archive: Int, id: Card.ID?)?
     @ObservationIgnored var checkActivityCache: (paymentsRevision: Int, from: Date, until: Date?, dates: [Card.ID: Date])?
     @ObservationIgnored var forecastCache: (revision: Int, value: PaydayForecast)?
     @ObservationIgnored var cardCycleFlowsCache: (cardsRevision: Int, paymentsRevision: Int, planRevision: Int, cutoff: Date, value: [UUID: CardCycleFlow])?

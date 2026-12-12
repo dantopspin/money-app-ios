@@ -48,4 +48,47 @@ struct DailyFlowTests {
         value.payments[0].date = start
         #expect(value.checkActivity()[bank.id] == start)
     }
+    @Test func payExcludesGiftsRefundsAndTrackedDeposits() throws {
+        let tracked = Card(name: "Business", currencyCode: "USD", tint: .mint, openingBalance: 0, isSpendable: false)
+        func deposit(_ amount: Int, _ category: SpendCategory, _ card: Card) -> Payment {
+            Payment(kind: .moneyIn, amount: usd(amount), category: category, cardID: card.id, date: start)
+        }
+        let other = [deposit(500, .refund, bank), deposit(2000, .gift, bank), deposit(9000, .income, tracked)]
+        let none = store(other, cards: [bank, tracked])
+        none.now = end
+        try #require(none.rollCyclesIfNeeded())
+        #expect(none.paydayIncomeSuggestion == nil)
+        let value = store(other + [deposit(30000, .income, bank)], cards: [bank, tracked])
+        value.now = end
+        try #require(value.rollCyclesIfNeeded())
+        #expect(value.paydayIncomeSuggestion == usd(30000))
+        #expect(!value.logPaydayIncome(cardID: bank.id, amount: usd(30001)))
+        var refund = deposit(200, .refund, bank)
+        refund.date = end
+        try #require(value.save(refund))
+        #expect(value.paydayIncomeSuggestion == usd(30000))
+        try #require(value.logPaydayIncome(cardID: bank.id, amount: usd(30000)))
+        #expect(value.paydayIncomeSuggestion == nil)
+    }
+    @Test func paydayUsesPriorAccountAndRechecksScheduledIncome() throws {
+        let other = Card(name: "Salary", currencyCode: "USD", tint: .mint, openingBalance: 0)
+        let pay = Payment(kind: .moneyIn, amount: usd(1000), category: .income, cardID: other.id, date: start)
+        let second = Payment(kind: .moneyIn, amount: usd(2000), category: .income, cardID: bank.id, date: start)
+        let multiple = store([pay, second], cards: [bank, other])
+        multiple.now = end
+        try #require(multiple.rollCyclesIfNeeded())
+        #expect(multiple.paydayIncomeSuggestion == nil)
+        let value = store([pay], cards: [bank, other])
+        value.now = end
+        try #require(value.rollCyclesIfNeeded())
+        #expect(value.paydayIncomeCard?.id == other.id)
+        var upcoming = second
+        upcoming.date = end.addingTimeInterval(3600)
+        value.payments.append(upcoming)
+        #expect(value.paydayIncomeSuggestion == nil)
+        value.payments.removeLast()
+        #expect(value.paydayIncomeCard?.id == other.id)
+        value.payments[0].category = .refund
+        #expect(value.paydayIncomeSuggestion == nil)
+    }
 }

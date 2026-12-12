@@ -79,8 +79,8 @@ enum CycleRoller {
             plan.limit = Money(minorUnits: opening, currencyCode: closing.currencyCode)
             // Money put aside belongs to the cycle that held it.
             plan.setAside = nil
-            let previousIncome = payments.filter { closing.contains($0.date) && $0.kind == .moneyIn && !$0.isConversionPending(planCurrency: closing.currencyCode) }.sum
-            plan.pendingPaydayIncome = previousIncome > 0 ? Money(minorUnits: previousIncome, currencyCode: closing.currencyCode) : nil
+            plan.pendingPaydayIncome = singlePay(in: summaryPlan.start..<max(summaryPlan.start, summaryPlan.end),
+                currency: closing.currencyCode, cards: cards, payments: payments)?.amount
         }
 
         // Intermediate cycles get their final limit at the top of the next pass.
@@ -89,6 +89,20 @@ enum CycleRoller {
             plan.limit = derived
         }
         return archived.isEmpty ? nil : Result(plan: plan, bills: materialize(bills, before: plan.end, calendar: calendar), archived: archived)
+    }
+
+    /// Only offer to repeat an unambiguous pay deposit. Never turn several
+    /// deposits or a converted amount into one new salary transaction.
+    static func singlePay(in period: Range<Date>, currency: String, cards: [Card], payments: [Payment]) -> Payment? {
+        let eligible = Set(cards.filter { $0.isActive && $0.isSpendable }.map(\.id))
+        var pay: Payment?
+        for item in payments where item.kind == .moneyIn && item.category == .income &&
+            period.contains(item.date) && eligible.contains(item.cardID) {
+            guard pay == nil, item.amount.currencyCode == currency, item.amount.minorUnits > 0,
+                  item.addedBy == nil else { return nil }
+            pay = item
+        }
+        return pay
     }
 
     /// How the cycle that is closing went.
