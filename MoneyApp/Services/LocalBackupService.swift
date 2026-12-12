@@ -312,9 +312,12 @@ enum LocalBackupService {
                 guard let destID = payment.destinationCardID, destID != payment.cardID else {
                     throw LocalBackupError.invalidSnapshot
                 }
-                guard let destAmount = payment.destinationAmount,
-                      isValidCurrency(destAmount.currencyCode), destAmount.minorUnits > 0 else {
-                    throw LocalBackupError.invalidSnapshot
+                // The ledger reads a destination without an amount as a one-sided move.
+                // Refusing it would cost the person every backup over one old record.
+                if let destAmount = payment.destinationAmount {
+                    guard isValidCurrency(destAmount.currencyCode), destAmount.minorUnits > 0 else {
+                        throw LocalBackupError.invalidSnapshot
+                    }
                 }
             }
             if let filename = payment.attachmentFilename {

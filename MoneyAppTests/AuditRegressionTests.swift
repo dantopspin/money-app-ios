@@ -45,8 +45,14 @@ struct AuditRegressionTests {
         snapshot.cards.append(other)
         broken = legacy
         broken.destinationCardID = other.id
+        broken.destinationAmount = usd(0)
         snapshot.payments = [broken]
         #expect(throws: LocalBackupError.invalidSnapshot) { _ = try LocalBackupService.createArchive(from: snapshot) }
+        // A card with no amount recorded is incomplete, but must not stop the backup.
+        broken.destinationAmount = nil
+        snapshot.payments = [broken]
+        let incomplete = try LocalBackupService.inspect(LocalBackupService.createArchive(from: snapshot))
+        #expect(incomplete.snapshot.payments == [broken])
     }
 
     @Test("Onboarding history preserves the entered balance and skips duplicates")
