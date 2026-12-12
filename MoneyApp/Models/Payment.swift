@@ -161,6 +161,14 @@ struct Payment: Identifiable, Hashable, Codable, Sendable {
         }
     }
 
+    func movement(on account: Card.ID) -> Int {
+        if cardID == account {
+            return kind == .moneyIn ? amount.minorUnits : 0.subtractingClamped(amount.minorUnits)
+        }
+        if kind == .move, destinationCardID == account { return destinationAmount?.minorUnits ?? 0 }
+        return 0
+    }
+
     /// Another currency with no frozen rate yet. Allowance calculation holds funds until valued.
     func isConversionPending(planCurrency: String) -> Bool {
         kind != .move && amount.currencyCode != planCurrency && planRate == nil

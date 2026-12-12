@@ -145,6 +145,8 @@ struct CatchApplePayIntent: AppIntent {
         guard Self.isReady(in: store, hasFinishedOnboarding: hasFinishedOnboarding()) else {
             throw CocoaError(.featureUnsupported)
         }
+        // Refresh the calendar and derived limit, then pin the capture's own instant.
+        store.refreshTransactionClock()
         store.now = captureDate
         store.rollCyclesIfNeeded()
 

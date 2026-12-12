@@ -90,7 +90,7 @@ struct Money: Hashable, Codable, Sendable {
         return Money.fixGlyphs(decimalValue.formatted(style))
     }
 
-    private static func scale(_ digits: Int) -> Decimal {
+    static func scale(_ digits: Int) -> Decimal {
         pow(Decimal(10), digits)
     }
 

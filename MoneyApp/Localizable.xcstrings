@@ -6082,6 +6082,28 @@
         }
       }
     },
+    "Keep one amount column or a single pair of debit and credit columns, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep one amount column or a single pair of debit and credit columns, then try again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Оставьте один столбец суммы или одну пару столбцов списаний и зачислений и повторите попытку."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бір сома бағанын немесе бір жұп дебет және кредит бағанын қалдырып, қайталап көріңіз."
+          }
+        }
+      }
+    },
     "Keep every card in one place.": {
       "localizations": {
         "en": {

@@ -11,6 +11,7 @@ struct RecurringIncome: Identifiable, Hashable, Codable, Sendable {
     var repeats: Bill.Repeat
     var nextExpectedDate: Date
     var isActive: Bool
+    var anchorDay: Int?
     var lastConfirmedDate: Date?
 
     init(
@@ -35,7 +36,27 @@ struct RecurringIncome: Identifiable, Hashable, Codable, Sendable {
         self.lastConfirmedDate = lastConfirmedDate
     }
 
+    func resolvedAnchorDay(calendar: Calendar) -> Int {
+        if let anchorDay { return anchorDay }
+        let day = calendar.component(.day, from: nextExpectedDate)
+        // A legacy schedule may still have its unclamped January occurrence.
+        guard let lastConfirmedDate,
+              calendar.isDate(CycleRoller.nextDueDate(after: lastConfirmedDate, repeats: repeats, calendar: calendar),
+                              inSameDayAs: nextExpectedDate) else { return day }
+        return max(day, calendar.component(.day, from: lastConfirmedDate))
+    }
+
     func nextDate(after date: Date, calendar: Calendar) -> Date {
-        CycleRoller.nextDueDate(after: date, repeats: repeats, calendar: calendar)
+        let months: Int
+        switch repeats {
+        case .weekly, .everyTwoWeeks:
+            return CycleRoller.nextDueDate(after: date, repeats: repeats, calendar: calendar)
+        case .monthly: months = 1
+        case .everyThreeMonths: months = 3
+        case .yearly: months = 12
+        }
+        return PayRhythm.monthlyBoundary(from: date, by: months,
+                                         anchorDay: resolvedAnchorDay(calendar: calendar),
+                                         calendar: calendar)
     }
 }

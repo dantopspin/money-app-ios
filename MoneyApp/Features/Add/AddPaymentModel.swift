@@ -208,9 +208,8 @@ final class AddPaymentModel {
         let digits = CurrencyInfo.fractionDigits(for: code)
         guard digits != input.fractionDigits else { return }
         if !input.isEmpty && !input.isCalculating {
-            let oldScale = pow(10.0, Double(input.fractionDigits))
-            let whole = Decimal(Int((Double(input.minorUnits) / oldScale).rounded(.towardZero)))
-            if whole > 0, let preserved = Money.checked(major: whole, currencyCode: code) {
+            let major = Decimal(input.minorUnits) / Money.scale(input.fractionDigits)
+            if let preserved = Money.checked(major: major, currencyCode: code), preserved.minorUnits > 0 {
                 input = AmountInput(money: preserved)
                 return
             }
@@ -221,7 +220,7 @@ final class AddPaymentModel {
     /// The card's balance without the payment being edited, so "After this" is right.
     func balanceBefore(_ card: Card, in store: MoneyStore) -> Money {
         let balance = store.balance(of: card)
-        guard let original else { return balance }
+        guard let original, original.date < store.effectiveDateCutoff else { return balance }
         if original.kind == .move, original.destinationCardID == card.id, let received = original.destinationAmount {
             return received.currencyCode == card.currencyCode ? balance - received : balance
         }

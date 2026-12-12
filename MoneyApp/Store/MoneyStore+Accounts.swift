@@ -180,13 +180,13 @@ extension MoneyStore {
         if writer == nil {
             if lastChange?.payment.touchesCard(id) == true { clearUndo() }
             persist()
-            for filename in attachmentsToDelete { AttachmentStore.delete(filename: filename) }
+            for filename in attachmentsToDelete { AttachmentStore.delete(filename: filename, in: receiptDirectory) }
             return true
         }
         do {
             try commitDurably()
             if lastChange?.payment.touchesCard(id) == true { clearUndo() }
-            for filename in attachmentsToDelete { AttachmentStore.delete(filename: filename) }
+            for filename in attachmentsToDelete { AttachmentStore.delete(filename: filename, in: receiptDirectory) }
             return true
         } catch {
             cards = priorCards

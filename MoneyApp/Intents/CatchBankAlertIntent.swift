@@ -27,9 +27,8 @@ struct CatchBankAlertIntent: AppIntent {
               let capture = BankAlertParser.parse(message) else {
             throw CocoaError(.validationMissingMandatoryProperty)
         }
-        let priorCheckItems = store.checkItems
-        let priorPlan = store.plan
-        let priorBills = store.bills
+        store.refreshTransactionClock()
+        let prior = store.snapshot
         guard store.catchPayment(
             amount: capture.amount,
             merchant: capture.merchant ?? AppLanguage.localized("Bank alert"),
@@ -39,14 +38,7 @@ struct CatchBankAlertIntent: AppIntent {
         ) else {
             throw CocoaError(.validationMissingMandatoryProperty)
         }
-        do {
-            // Keep mutation, durable write and rollback in one actor turn.
-            try store.commitDurably()
-        } catch {
-            store.checkItems = priorCheckItems
-            store.plan = priorPlan
-            store.bills = priorBills
-            throw error
-        }
+        // Keep mutation, durable write and rollback in one actor turn.
+        try store.commitPaymentChanges(restoring: prior)
     }
 }

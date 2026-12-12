@@ -17,6 +17,7 @@ enum UndoableChange: Equatable, Sendable {
     /// Neighbours, not only an index: a shared sync may add or remove payments
     /// before Undo, and an index alone would then point somewhere else.
     struct Place: Equatable, Sendable {
+        var tripIDs: Set<UUID> = []
         var previousID: UUID?
         var nextID: UUID?
         var index: Int
