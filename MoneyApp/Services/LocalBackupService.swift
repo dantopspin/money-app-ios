@@ -306,7 +306,9 @@ enum LocalBackupService {
                   payment.amount.minorUnits > 0 else {
                 throw LocalBackupError.invalidSnapshot
             }
-            if payment.kind == .move {
+            // Moves saved before both legs were recorded have neither destination field.
+            let isLegacyMove = payment.destinationCardID == nil && payment.destinationAmount == nil
+            if payment.kind == .move, !isLegacyMove {
                 guard let destID = payment.destinationCardID, destID != payment.cardID else {
                     throw LocalBackupError.invalidSnapshot
                 }
