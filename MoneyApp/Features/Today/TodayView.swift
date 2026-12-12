@@ -48,7 +48,7 @@ struct TodayView: View {
                 .font(.questionTitle)
                 .layoutPriority(1)
                 .fixedSize(horizontal: false, vertical: true)
-            Text("Based on income recorded in your previous cycle.")
+            Text("Based on the pay you recorded last period.")
                 .font(.rowDetail)
                 .foregroundStyle(Palette.iron)
             if let card {
@@ -69,6 +69,15 @@ struct TodayView: View {
                         .background(Palette.lavender, in: .capsule)
                 }
                 .buttonStyle(.pressableAction)
+                if !maskBalances {
+                    Button("Edit amount or account") {
+                        guard store.paydayIncomeSuggestion == amount, store.paydayIncomeCard?.id == card.id else { return }
+                        sheet = .quickLog(Payment(kind: .moneyIn, amount: amount, category: .income,
+                                                  cardID: card.id, note: AppLanguage.localized("Payday", locale: locale),
+                                                  date: store.now))
+                    }
+                    .frame(minHeight: Metrics.minTapTarget)
+                }
             } else {
                 Text("Add income manually to a card in the right currency.")
                     .font(.rowDetail)
@@ -213,7 +222,9 @@ struct TodayView: View {
 
 
                     if let summary = store.unseenCycleSummary {
-                        CycleSummaryCard(summary: summary, isMasked: maskBalances) {
+                        CycleSummaryCard(summary: summary, isMasked: maskBalances,
+                                         previous: store.archivedCycles.last { $0.end == summary.start },
+                                         reviewPlan: { router.selectedTab = .plan }) {
                             withAnimation(.appSmooth) { store.dismissCycleSummary() }
                         }
                         .transition(.opacity)

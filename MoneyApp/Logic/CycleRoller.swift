@@ -107,9 +107,17 @@ enum CycleRoller {
 
     /// How the cycle that is closing went.
     static func summary(of plan: SpendingPlan, payments: [Payment], bills: [Bill]) -> CycleSummary {
-        let spent = payments.filter { plan.contains($0.date) && $0.isSpending }.sum
+        var spent = 0
+        var unpriced = false
+        for payment in payments where plan.contains(payment.date) && payment.kind != .move {
+            if payment.isConversionPending(planCurrency: plan.currencyCode) || payment.planAmount.currencyCode != plan.currencyCode {
+                unpriced = true
+            } else if payment.isSpending {
+                spent = spent.addingClamped(payment.planAmount.minorUnits)
+            }
+        }
         let due = bills.filter { plan.contains($0.dueDate) }
-        return CycleSummary(
+        var summary = CycleSummary(
             start: plan.start,
             end: plan.end,
             limit: plan.limit,
@@ -117,6 +125,8 @@ enum CycleRoller {
             billsPaid: due.count { $0.paidOn.map { $0 < plan.end } == true },
             billsDue: due.count
         )
+        summary.hasUnpricedPayments = unpriced
+        return summary
     }
 
     /// Materialize independent obligations, retaining paid and overdue history.

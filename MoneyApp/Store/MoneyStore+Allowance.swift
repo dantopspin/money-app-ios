@@ -69,7 +69,7 @@ extension MoneyStore {
         // spent and no bill due has nothing to report, and "£700 left over, 0 of
         // 0 bills paid" is a card asking to be dismissed.
         unseenCycleSummary = result.archived.last.flatMap { summary in
-            summary.spent.minorUnits != 0 || summary.billsDue > 0 ? summary : nil
+            summary.spent.minorUnits != 0 || summary.billsDue > 0 || summary.hasUnpricedPayments == true ? summary : nil
         }
         if persistImmediately { persist() }
         return true

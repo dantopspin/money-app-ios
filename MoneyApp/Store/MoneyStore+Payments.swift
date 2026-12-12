@@ -155,7 +155,7 @@ extension MoneyStore {
     @discardableResult
     func logPaydayIncome(cardID: Card.ID, amount: Money) -> Bool {
         refreshTransactionClock()
-        guard paydayIncomeSuggestion == amount, amount.minorUnits > 0,
+        guard paydayIncomeSuggestion == amount, paydayIncomeCard?.id == cardID, amount.minorUnits > 0,
               let card = card(id: cardID), card.isActive, card.isSpendable, card.currencyCode == amount.currencyCode else { return false }
         guard save(Payment(kind: .moneyIn, amount: amount, category: .income, cardID: cardID, note: AppLanguage.localized("Payday"), date: now)) else { return false }
         dismissPaydayIncomeSuggestion()

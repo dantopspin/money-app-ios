@@ -1,6 +1,190 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Previous period": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous period"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прошлый период"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Өткен кезең"
+          }
+        }
+      }
+    },
+    "Some exchange rates were missing when this period ended. Check History for updated amounts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some exchange rates were missing when this period ended. Check History for updated amounts."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В конце периода не хватало курсов валют. Актуальные суммы можно посмотреть в истории."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кезең соңында кейбір валюта бағамдары болмады. Жаңартылған сомаларды тарихтан қараңыз."
+          }
+        }
+      }
+    },
+    "You spent %@ less than the previous period.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You spent %@ less than the previous period."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы потратили на %@ меньше, чем в прошлом периоде."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Өткен кезеңге қарағанда %@ аз жұмсадыңыз."
+          }
+        }
+      }
+    },
+    "You spent %@ more than the previous period.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You spent %@ more than the previous period."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы потратили на %@ больше, чем в прошлом периоде."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Өткен кезеңге қарағанда %@ артық жұмсадыңыз."
+          }
+        }
+      }
+    },
+    "Your new plan starts from your account balances. Set money aside again if needed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your new plan starts from your account balances. Set money aside again if needed."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новый план рассчитан по остаткам на счетах. При необходимости снова отложите деньги."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Жаңа жоспар шоттардағы қалдықтарға негізделген. Қажет болса, ақшаны қайтадан бөлек қойыңыз."
+          }
+        }
+      }
+    },
+    "Review bills and reserve": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review bills and reserve"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить платежи и резерв"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Төлемдер мен резервті тексеру"
+          }
+        }
+      }
+    },
+    "Based on the pay you recorded last period.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Based on the pay you recorded last period."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сумма зарплаты за прошлый период."
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Өткен кезеңде енгізген жалақыңыз."
+          }
+        }
+      }
+    },
+    "Edit amount or account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit amount or account"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить сумму или счёт"
+          }
+        },
+        "kk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Соманы немесе шотты өзгерту"
+          }
+        }
+      }
+    },
     "Use %@ · %@": {
       "extractionState": "manual",
       "localizations": {

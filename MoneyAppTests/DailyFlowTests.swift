@@ -82,6 +82,7 @@ struct DailyFlowTests {
         value.now = end
         try #require(value.rollCyclesIfNeeded())
         #expect(value.paydayIncomeCard?.id == other.id)
+        #expect(!value.logPaydayIncome(cardID: bank.id, amount: usd(1000)))
         var upcoming = second
         upcoming.date = end.addingTimeInterval(3600)
         value.payments.append(upcoming)
@@ -126,5 +127,28 @@ struct DailyFlowTests {
         #expect(!MerchantRule.closeSpelling("coffee", "toffeee"))
         let item = Payment(amount: usd(123), category: .other, cardID: bank.id, note: "Кофейня", date: start)
         #expect(store([item]).suggestedSpelling(for: "Кофйеня") == "Кофейня")
+    }
+    @Test func compareOnlyAdjacentValuedPeriods() throws {
+        let plan = store([]).plan
+        let expense = Payment(amount: usd(600), category: .other, cardID: bank.id, date: start)
+        let summary = CycleRoller.summary(of: plan, payments: [expense], bills: [])
+        var prior = summary
+        prior.start = start.addingTimeInterval(-7 * 86400)
+        prior.end = start
+        prior.spent = usd(800)
+        #expect(summary.spendingChange(from: prior, calendar: calendar) == usd(-200))
+        prior.start = prior.start.addingTimeInterval(86400)
+        #expect(summary.spendingChange(from: prior, calendar: calendar) == nil)
+        prior.start = prior.start.addingTimeInterval(-86400)
+        prior.hasUnpricedPayments = nil
+        #expect(summary.spendingChange(from: prior, calendar: calendar) == nil)
+        prior.hasUnpricedPayments = false
+        let euro = Payment(amount: Money(minorUnits: 2000, currencyCode: "EUR"), category: .other, cardID: bank.id, date: start)
+        let partial = CycleRoller.summary(of: plan, payments: [expense, euro], bills: [])
+        #expect(partial.spent == usd(600))
+        #expect(partial.hasUnpricedPayments == true)
+        #expect(partial.spendingChange(from: prior, calendar: calendar) == nil)
+        let data = try JSONEncoder().encode(partial)
+        #expect(try JSONDecoder().decode(CycleSummary.self, from: data) == partial)
     }
 }
