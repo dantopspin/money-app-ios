@@ -403,6 +403,16 @@ extension MoneyStore {
         return value
     }
 
+    func suggestedSpelling(for search: String, locale: Locale? = nil) -> String? {
+        let query = MerchantRule.normalized(search)
+        guard (5...32).contains(query.count) else { return nil }
+        // Use the search index already built for the empty results page.
+        for payment in indexedPayments(locale: locale).payments.prefix(128) where payment.addedBy == nil && !payment.note.isEmpty {
+            if MerchantRule.closeSpelling(query, MerchantRule.normalized(payment.note)) { return payment.note }
+        }
+        return nil
+    }
+
     /// Shown as soon as History's search opens: the most-used categories this
     /// period, then each card when there's more than one. Often the search ends here.
     func suggestedHistoryTokens(excluding chosen: [HistoryToken]) -> [HistoryToken] {

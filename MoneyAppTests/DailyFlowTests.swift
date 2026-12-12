@@ -91,4 +91,40 @@ struct DailyFlowTests {
         value.payments[0].category = .refund
         #expect(value.paydayIncomeSuggestion == nil)
     }
+    @Test func merchantCompletionIsExplicitAndCurrencySafe() throws {
+        let other = Card(name: "Daily", currencyCode: "USD", tint: .mint, openingBalance: 0)
+        let euro = Card(name: "Euro", currencyCode: "EUR", tint: .mint, openingBalance: 0)
+        let exact = Payment(amount: usd(550), category: .eatingOut, cardID: other.id, note: "Café Moon", date: start)
+        let newer = Payment(amount: usd(1000), category: .shopping, cardID: bank.id, note: "Café Moon Gifts", date: end)
+        let value = store([exact, newer], cards: [bank, other, euro])
+        let model = AddPaymentModel(editing: nil, currencyCode: "USD")
+        model.cardID = bank.id
+        model.note = "cafe moon"
+        model.suggestCategory(from: value.payments, revision: value.paymentsRevision)
+        #expect(model.category == .eatingOut)
+        #expect(model.merchantChoice(in: value)?.account?.id == other.id)
+        #expect(model.cardID == bank.id)
+        #expect(model.input.isEmpty)
+        model.selectCategory(.health)
+        model.note = "Cafe Mion"
+        model.suggestCategory(from: value.payments, revision: value.paymentsRevision)
+        #expect(model.merchantChoice(in: value)?.name == "Café Moon")
+        #expect(model.category == .health)
+        model.cardID = euro.id
+        #expect(model.merchantChoice(in: value)?.account == nil)
+        value.payments.removeAll()
+        #expect(model.merchantChoice(in: value) == nil)
+        model.kind = .move
+        #expect(model.merchantSuggestion == nil)
+    }
+    @Test func spellingIsOptInAndSupportsCyrillic() {
+        #expect(MerchantRule.closeSpelling("кофйеня", "кофейня"))
+        #expect(MerchantRule.closeSpelling("кофеня", "кофейня"))
+        #expect(MerchantRule.closeSpelling("coffeee", "coffee"))
+        #expect(!MerchantRule.closeSpelling("12345", "12346"))
+        #expect(!MerchantRule.closeSpelling("salt", "sale"))
+        #expect(!MerchantRule.closeSpelling("coffee", "toffeee"))
+        let item = Payment(amount: usd(123), category: .other, cardID: bank.id, note: "Кофейня", date: start)
+        #expect(store([item]).suggestedSpelling(for: "Кофйеня") == "Кофейня")
+    }
 }

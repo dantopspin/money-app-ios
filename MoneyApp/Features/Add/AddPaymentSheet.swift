@@ -11,6 +11,7 @@ struct AddPaymentSheet: View {
     @Environment(\.locale) private var locale
     @Environment(PurchaseManager.self) private var purchases
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @AppStorage("today.maskBalances") private var maskBalances = false
     @State private var model: AddPaymentModel
     /// Say, Snap or New card while its sheet is up. One value, so only one can be open.
     @State private var sheet: AddSheet?
@@ -97,6 +98,11 @@ struct AddPaymentSheet: View {
                     VStack(spacing: 10) {
                         detailsRow
                             .containerHorizontalMargins()
+
+                        if isNoteFocused && !maskBalances && selectedBillID == nil {
+                            merchantCompletion
+                                .containerHorizontalMargins()
+                        }
 
                         if original == nil, let payoff = store.creditCardPayoffPreset {
                             Button {
@@ -283,6 +289,9 @@ struct AddPaymentSheet: View {
             isReceivedAmountFocused = false
             updateTransferQuote()
         }
+        .onChange(of: store.paymentsRevision) {
+            if isNoteFocused { suggestCategory() }
+        }
         .onChange(of: model.note) {
             suggestCategory()
         }
@@ -302,6 +311,29 @@ struct AddPaymentSheet: View {
         let categories = Set(store.categories(isIncome: model.kind == .moneyIn))
         let rules = store.merchantRules.filter { $0.kind == model.kind && categories.contains($0.category) }
         model.suggestCategory(from: store.payments, rules: rules, revision: store.paymentsRevision)
+    }
+
+    @ViewBuilder private var merchantCompletion: some View {
+        if let choice = model.merchantChoice(in: store) {
+            Button {
+                model.note = choice.name
+                if let account = choice.account { model.cardID = account.id }
+                isNoteFocused = false
+            } label: {
+                HStack {
+                    Image.app("clock.arrow.circlepath")
+                    if let account = choice.account {
+                        Text("Use \(choice.name) · \(account.name)")
+                    } else {
+                        Text("Use \(choice.name)")
+                    }
+                }
+                .font(.rowDetail)
+                .foregroundStyle(Palette.violetText)
+                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
+            }
+            .buttonStyle(.pressableAction)
+        }
     }
 
     // MARK: Pieces
