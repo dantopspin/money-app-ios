@@ -4,7 +4,7 @@ import SwiftUI
 /// things that persist between steps (your card, your money, today's number) fly
 /// from one step to the next (`OnboardingHero`), while each step's words and
 /// controls hand over with a short directional blend. The main button sits in a
-/// bottom safe-area bar on every screen. Welcome and Pro are dark; the setup steps
+/// bottom safe-area bar on every screen. The setup steps
 /// show four progress dots. With Reduce Motion nothing flies; steps crossfade.
 struct OnboardingFlow: View {
     let onFinish: @MainActor () -> Void
@@ -12,13 +12,30 @@ struct OnboardingFlow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage(AppLanguage.storageKey) private var appLanguage: AppLanguage = .system
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model = OnboardingModel()
+    @State private var restored = false
+
+    private var draftURL: URL {
+        MoneySnapshot.directory.appending(path: MoneySnapshot.setupDraftName)
+    }
+
+    private var shouldCheckpoint: Bool {
+        store === MoneyStore.shared && !store.isWriteBlocked &&
+            UserDefaults.standard.string(forKey: "screenshotOnboardingStep") == nil
+    }
+
+    private func finishSetup() {
+        if shouldCheckpoint { try? FileManager.default.removeItem(at: draftURL) }
+        onFinish()
+    }
+
     @Namespace private var heroes
 
     var body: some View {
         NavigationStack {
             ZStack {
-                OnboardingStepView(model: model, onFinish: onFinish)
+                OnboardingStepView(model: model, onFinish: finishSetup)
                     .id(model.step)
                     .accessibilityIdentifier("onboarding-step-\(String(describing: model.step))")
                     .transition(stepTransition) // design-lint: ignore — stepTransition returns opacity with Reduce Motion.
@@ -57,12 +74,22 @@ struct OnboardingFlow: View {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if model.step != .trial {
-                    OnboardingFooter(model: model, finish: onFinish)
+                    OnboardingFooter(model: model, finish: finishSetup)
                         .background(model.step.isDark ? Palette.obsidian : Palette.bone)
                 }
             }
         }
         .environment(\.colorScheme, model.step.isDark ? .dark : colorScheme)
+        .onAppear {
+            guard !restored, shouldCheckpoint else { return }
+            restored = true
+            model.resume(at: draftURL)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active, restored, shouldCheckpoint {
+                try? model.checkpoint(at: draftURL)
+            }
+        }
         .onChange(of: appLanguage) { _, language in
             model.refreshBanks(locale: language.effectiveLocale())
         }

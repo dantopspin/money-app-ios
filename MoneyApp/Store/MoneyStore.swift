@@ -335,9 +335,11 @@ final class MoneyStore {
     // MARK: Setup
 
     /// Replaces everything with the plan built in onboarding.
-    func start(with plan: SpendingPlan, bills: [Bill], card: Card) {
-        guard !isWriteBlocked else { return }
-        clearTransientState()
+    @discardableResult
+    func start(with plan: SpendingPlan, bills: [Bill], card: Card, additional: [Card] = []) -> Bool {
+        guard !isWriteBlocked else { return false }
+        let prior = snapshot
+        clearTransientState(pruneOrphans: false)
         var plan = plan
         // The cycle opens with the cash that is on the card, and the rhythm is
         // what makes the next cycle open by itself.
@@ -353,8 +355,8 @@ final class MoneyStore {
         self.plan = plan
         self.bills = CycleRoller.materialize(bills, before: plan.end, calendar: calendar)
         savingsGoals = []
-        cards = [card]
-        defaultCardID = card.id
+        cards = [card] + additional
+        defaultCardID = cards.first(where: \.isSpendable)?.id ?? card.id
         payments = []
         tripBudgets = []
         merchantRules = []
@@ -367,7 +369,14 @@ final class MoneyStore {
         archivedCycles = []
         unseenCycleSummary = nil
         loadFailure = nil
-        persist()
+        guard writer != nil else { persist(); return true }
+        do {
+            try commitDurably()
+            return true
+        } catch {
+            apply(prior)
+            return false
+        }
     }
 
     func loadSample() {

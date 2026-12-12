@@ -69,6 +69,20 @@ struct RootView: View {
             } else if hasFinishedOnboarding {
                 MainTabView()
                     .transition(.opacity)
+            } else if store.defaultCardID != nil && store.cards.contains(where: { $0.id == store.defaultCardID }) {
+                // Build 11 saved the setup card before showing the paywall.
+                // A crash there can leave a real ledger and an unset completion flag.
+                // Never run destructive setup over it or expose balances before unlock.
+                Button("Continue with saved plan") {
+                    AppLock.shared.updateOnboarding(true)
+                    hasFinishedOnboarding = true
+                    hasSeenTour = true
+                    importAfterOnboarding = false
+                    router.onboardingCSV = nil
+                    try? FileManager.default.removeItem(at: MoneySnapshot.directory.appending(path: MoneySnapshot.setupDraftName))
+                    store.publishWidgetSnapshot()
+                }
+                .koppiGlassProminentButton()
             } else {
                 OnboardingFlow(onFinish: finishOnboarding)
                     .transition(.opacity)
@@ -149,15 +163,16 @@ struct RootView: View {
         }
     }
 
-    /// A finished onboarding (first run or a re-run from Settings) is followed by the tour.
+    /// Land directly on Today or the requested import without another modal tour.
     private func finishOnboarding() {
         // Arrival on Today: the number is the one onboarding ended on, so it doesn't
         // roll up again; the card stack rises into place, as the Card step built it.
         TodayAmountView.markSeen(store.allowance.remainingToday, currencyCode: store.currencyCode)
         router.resetForOnboarding()
         router.isArrivingFromOnboarding = true
-        hasSeenTour = false
+        hasSeenTour = true
         hasFinishedOnboarding = true
+        Task { await Reminders.reschedule(for: store) }
         store.publishWidgetSnapshot()
         // Chose "I already use another app" on Welcome. The tour waits for this sheet.
         if importAfterOnboarding {

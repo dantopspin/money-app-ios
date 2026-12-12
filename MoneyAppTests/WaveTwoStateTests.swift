@@ -322,7 +322,7 @@ struct WaveTwoStateTests {
         #expect(store.snapshot.cards == before.cards)
         #expect(store.snapshot.payments == before.payments)
         #expect(model.finishReveal(in: store, at: start + .seconds(4)))
-        #expect(model.step == .firstPayment)
+        #expect(!model.canContinue)
         let card = try #require(store.cards.first)
         let payment = Payment(amount: model.money(100), category: .groceries, cardID: card.id, date: model.now)
         #expect(store.save(payment))

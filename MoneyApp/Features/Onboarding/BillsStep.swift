@@ -41,9 +41,9 @@ struct BillsStep: View {
 
     private var leftStrip: some View {
         MoneyAllocationCard(
-            caption: AppLanguage.localized("\(model.cardName) \(model.formatted(model.balance.minorUnits, locale: locale)) − bills", locale: locale),
-            balance: model.balance.minorUnits,
-            bills: model.bills,
+            caption: AppLanguage.localized("\(AppLanguage.localized("Available for spending", locale: locale)) \(model.formatted(model.available, locale: locale)) − bills", locale: locale),
+            balance: model.available,
+            bills: model.previewBills,
             days: model.daysToPayday,
             format: { model.formatted($0, locale: locale) },
             hero: heroes?.hero(OnboardingHero.money)
@@ -59,7 +59,7 @@ struct BillsStep: View {
                     HStack(spacing: 12) {
                         CategoryIcon(systemImage: bill.preset.systemImage)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(bill.preset.title)
+                            Text(AppLanguage.localized(bill.preset.title, locale: locale))
                                 .font(.rowTitle)
                                 .foregroundStyle(Palette.ink)
                             Text(bill.dueDate, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
@@ -94,7 +94,7 @@ struct BillsStep: View {
                         editing = model.draft(for: preset)
                     } label: {
                         Label {
-                            Text(preset.title)
+                            Text(AppLanguage.localized(preset.title, locale: locale))
                         } icon: {
                             Image.app("plus")
                         }
@@ -118,6 +118,7 @@ struct BillsStep: View {
 
 /// Amount and due date for one bill.
 struct BillEditorSheet: View {
+    @Environment(\.locale) private var locale
     let model: OnboardingModel
     @State private var draft: BillDraft
     @State private var input: AmountInput
@@ -144,7 +145,7 @@ struct BillEditorSheet: View {
                 }
             }
             .padding()
-            .navigationTitle(Text(draft.preset.title))
+            .navigationTitle(Text(AppLanguage.localized(draft.preset.title, locale: locale)))
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

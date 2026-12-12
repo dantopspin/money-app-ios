@@ -33,6 +33,22 @@ final class ScreenshotVerificationTests: XCTestCase {
     }
 
     @MainActor
+    func testProSelectorSurvivesRepeatedPresentation() {
+        for appearance in ["light", "dark"] {
+            let app = launch("today", appearance: appearance, step: "trial")
+            for id in ["com.dantopspin.moneyapp.pro.monthly", "pro.lifetime", "com.dantopspin.moneyapp.pro.yearly"] {
+                let option = app.buttons["plan-option-" + id]
+                guard waitFor(option, "Missing plan option") else { return }
+                if !option.isHittable { app.swipeUp() }
+                option.tap()
+                XCTAssertTrue(option.wait(for: \.isSelected, toEqual: true, timeout: 5))
+            }
+            XCTAssertEqual(app.state, .runningForeground)
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testNativeMenuAndLockedReceipt() {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {

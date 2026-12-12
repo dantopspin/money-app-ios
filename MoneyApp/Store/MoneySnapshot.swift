@@ -137,6 +137,7 @@ struct MoneySnapshot: Codable, Sendable {
     // MARK: Files
 
     static var directory: URL { URL.documentsDirectory }
+    static let setupDraftName = "setup-draft.json"
     static var fileURL: URL { directory.appending(path: "money.json") }
     /// The last file that opened cleanly. Written after every successful load.
     static var backupURL: URL { directory.appending(path: "money-backup.json") }
@@ -271,6 +272,7 @@ struct MoneySnapshot: Codable, Sendable {
         let damaged = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.hasPrefix("money-damaged-") && $0.pathExtension == "json" }
         // Ancillary local stores inside `directory` (or App Group when erasing the primary store).
         try removeIfPresent(directory.appending(path: "Attachments", directoryHint: .isDirectory))
+        try removeIfPresent(directory.appending(path: setupDraftName))
         try removeIfPresent(directory.appending(path: "personal-sync-state.json"))
         if directory.standardizedFileURL == MoneySnapshot.directory.standardizedFileURL {
             try PendingWidgetQuickAdd.deleteAll()

@@ -1,7 +1,7 @@
 import Foundation
 
-/// Welcome → card → payday → bills → your number → first payment → reminders → Pro.
-/// The number is real (from your own card and bills) before anything is asked of you.
+/// Setup ends on reveal. Later scenes remain available for demos and UI snapshots.
+/// The number uses the selected accounts, reserve and upcoming bills.
 enum OnboardingStep: Int, CaseIterable, Hashable, Comparable {
     case welcome
     case card

@@ -1,6 +1,6 @@
 import Foundation
 
-enum BillPreset: String, CaseIterable, Identifiable {
+enum BillPreset: String, Codable, CaseIterable, Identifiable {
     case rent, phone, internet, utilities, gym, loan, streaming
 
     var id: Self { self }
@@ -44,7 +44,7 @@ enum BillPreset: String, CaseIterable, Identifiable {
 }
 
 /// A bill added during onboarding. The amount is typed in: nothing is guessed.
-struct BillDraft: Identifiable, Hashable {
+struct BillDraft: Identifiable, Hashable, Codable {
     let id: UUID
     var preset: BillPreset
     var amount: Int

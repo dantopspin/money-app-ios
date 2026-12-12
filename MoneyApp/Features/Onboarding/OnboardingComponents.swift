@@ -96,7 +96,7 @@ struct OnboardingButton: View {
 
     private var available: some View {
         Button(action: action) {
-            Text(title)
+            Text(AppLanguage.localized(title))
                 .font(.buttonLabel)
                 .frame(maxWidth: .infinity, minHeight: Metrics.primaryButtonHeight - 20)
         }

@@ -30,7 +30,9 @@ extension MoneyStore {
         let paymentsRevision: Int
         let cardsRevision: Int
         let categoriesRevision: Int
-        let clockRevision: Int
+        // A clock tick doesn't change any indexed text or payment date.
+        // Capture the zone separately for autoupdating calendars.
+        let zoneIdentifier: String
         let calendar: Calendar
         let languageKey: String
     }
@@ -96,7 +98,7 @@ extension MoneyStore {
             paymentsRevision: paymentsRevision,
             cardsRevision: cardsRevision,
             categoriesRevision: categoriesRevision,
-            clockRevision: clockRevision,
+            zoneIdentifier: calendar.timeZone.identifier,
             calendar: calendar,
             languageKey: languageKey
         )

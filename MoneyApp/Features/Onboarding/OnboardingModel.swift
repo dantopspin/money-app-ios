@@ -18,12 +18,29 @@ final class OnboardingModel {
     var cardName: String
     var cardTint: Card.Tint
     var balance: AmountInput
+    var includePrimary = true
+    var additional: [Card] = []
+    var reserve = 0
+    var spendableCash: Int {
+        additional.filter(\.isSpendable).reduce(includePrimary ? balance.minorUnits : 0) {
+            $0.addingClamped($1.openingBalance)
+        }
+    }
+    var available: Int { spendableCash.subtractingClamped(reserve) }
+    var shortfall: Int { max(0, billsTotal.subtractingClamped(available)) }
+    var saveFailed = false
+    private var completed = false
+    private var monthlyAnchor: Int?
+    var hasEnteredBalance: Bool { balance.text.contains(where: { $0.isNumber }) }
+
     /// Starts from the phone's region. Changing it clears the amounts typed in the old one.
     var currencyCode: String {
         didSet {
             guard currencyCode != oldValue else { return }
             balance = AmountInput(fractionDigits: CurrencyInfo.fractionDigits(for: currencyCode))
             bills.removeAll()
+            additional.removeAll()
+            reserve = 0
         }
     }
     /// Kept across going back, so the first payment stays on the same card.
@@ -35,11 +52,26 @@ final class OnboardingModel {
     var rhythm: PayRhythm = .monthly {
         didSet {
             guard rhythm != oldValue else { return }
-            nextPayday = calendar.date(byAdding: .day, value: rhythm.defaultDaysToPayday, to: today) ?? nextPayday
+            monthlyAnchor = nil
+            nextPayday = rhythm == .monthly
+                ? rhythm.nextPayday(after: today, lastCycleDays: 30, calendar: calendar)
+                : calendar.date(byAdding: .day, value: rhythm.defaultDaysToPayday, to: today) ?? nextPayday
         }
     }
+    func chooseMonthlyDay(_ day: Int) {
+        guard (1...31).contains(day), let month = calendar.dateInterval(of: .month, for: today) else { return }
+        func boundary(_ start: Date) -> Date {
+            let count = calendar.range(of: .day, in: .month, for: start)?.count ?? 28
+            return calendar.date(byAdding: .day, value: min(day, count) - 1, to: start) ?? tomorrow
+        }
+        let candidate = boundary(month.start)
+        nextPayday = candidate > today ? candidate : boundary(month.end)
+        monthlyAnchor = day
+    }
+
     var nextPayday: Date {
         didSet {
+            monthlyAnchor = nil
             guard nextPayday < oldValue else { return }
             let last = lastDayBeforePayday
             for index in bills.indices where bills[index].dueDate > last {
@@ -56,7 +88,6 @@ final class OnboardingModel {
     // MARK: First payment and Pro
 
     private(set) var firstPayment: ExamplePayment?
-    private var firstPaymentID: Payment.ID?
     private(set) var spokenFirstPayments: [Payment] = []
 
     var hasFirstPayment: Bool { firstPayment != nil || !spokenFirstPayments.isEmpty }
@@ -84,7 +115,7 @@ final class OnboardingModel {
         cardTint = banks.first?.tint ?? .violet
         balance = AmountInput(fractionDigits: CurrencyInfo.fractionDigits(for: currencyCode))
         let start = calendar.startOfDay(for: now)
-        nextPayday = calendar.date(byAdding: .day, value: PayRhythm.monthly.defaultDaysToPayday, to: start) ?? start
+        nextPayday = PayRhythm.monthly.nextPayday(after: start, lastCycleDays: 30, calendar: calendar)
         #if DEBUG
         // CI screenshots: -screenshotOnboardingStep trial opens on that step.
         if let name = UserDefaults.standard.string(forKey: "screenshotOnboardingStep"),
@@ -117,6 +148,57 @@ final class OnboardingModel {
         }
     }
 
+    // Store a protected checkpoint separately from the ledger. Never persist
+    // file-picker URLs, simulated expenses, permission state or purchase state.
+    private struct Draft: Codable {
+        let step: Int
+        let primary: Card
+        let balanceText: String
+        let additional: [Card]
+        let reserve: Int
+        let rhythm: PayRhythm
+        let nextPayday: Date
+        let anchor: Int?
+        let bills: [BillDraft]
+    }
+
+    func checkpoint(at url: URL) throws {
+        guard !completed, step <= .reveal else { return }
+        let value = Draft(step: step.rawValue, primary: startingCard, balanceText: balance.text,
+                          additional: additional, reserve: reserve, rhythm: rhythm,
+                          nextPayday: nextPayday, anchor: monthlyAnchor, bills: bills)
+        let data = try JSONEncoder().encode(value)
+        try data.write(to: url, options: [.atomic, .completeFileProtection])
+    }
+
+    @discardableResult
+    func resume(at url: URL) -> Bool {
+        guard step == .welcome, let data = try? Data(contentsOf: url),
+              let draft = try? JSONDecoder().decode(Draft.self, from: data),
+              let savedStep = OnboardingStep(rawValue: draft.step), savedStep <= .reveal,
+              draft.reserve >= 0, draft.primary.openingBalance >= 0,
+              draft.balanceText.count <= AmountInput.maxWholeDigits + 10,
+              draft.balanceText.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }),
+              Set(draft.additional.map(\.id)).count == draft.additional.count,
+              draft.additional.allSatisfy({ $0.currencyCode == draft.primary.currencyCode && $0.openingBalance >= 0 }),
+              Set(draft.bills.map(\.id)).count == draft.bills.count,
+              draft.bills.allSatisfy({ $0.amount > 0 }) else { return false }
+        currencyCode = draft.primary.currencyCode
+        cardName = draft.primary.name
+        cardTint = draft.primary.tint
+        pickedBank = true
+        balance = AmountInput(fractionDigits: balance.fractionDigits, text: draft.balanceText)
+        includePrimary = draft.primary.isSpendable
+        additional = draft.additional
+        reserve = draft.reserve
+        rhythm = draft.rhythm
+        nextPayday = max(tomorrow, draft.nextPayday)
+        monthlyAnchor = draft.nextPayday < tomorrow ? nil : draft.anchor
+        for bill in draft.bills { save(bill) }
+        step = draft.nextPayday < tomorrow && savedStep > .payday ? .payday : savedStep
+        return true
+    }
+
     // MARK: Navigation
 
     var canGoBack: Bool {
@@ -128,8 +210,8 @@ final class OnboardingModel {
 
     var canContinue: Bool {
         switch step {
-        case .card: !balance.isEmpty
-        case .reveal: !billsExceedMoney
+        case .card: hasEnteredBalance && reserve <= spendableCash && !cardName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .reveal: !completed && reserve <= spendableCash
         default: true
         }
     }
@@ -156,13 +238,18 @@ final class OnboardingModel {
     @discardableResult
     func finishReveal(in store: MoneyStore, at now: ContinuousClock.Instant = .now) -> Bool {
         guard step == .reveal, !store.isWriteBlocked else { return false }
-        return next(beforeAdvance: { self.commit(to: store) }, at: now)
+        guard canContinue, settled(at: now) else { return false }
+        completed = commit(to: store)
+        saveFailed = !completed
+        return completed
     }
 
     func back() { back(at: .now) }
 
     func back(at now: ContinuousClock.Instant) {
-        guard canGoBack, let previous = step.previous, settled(at: now) else { return }
+        guard !completed, canGoBack, let previous = step.previous else { return }
+        if isMovingBack, !settled(at: now) { return }
+        lastMove = now
         isMovingBack = true
         step = previous
     }
@@ -187,11 +274,19 @@ final class OnboardingModel {
     }
 
     /// From the number screen when bills are more than the money.
+    func goToCards() {
+        lastMove = .now
+        isMovingBack = true
+        step = .card
+    }
+
     func goToBills() {
         lastMove = ContinuousClock.now
         isMovingBack = true
         step = .bills
     }
+
+    func markCardNamed() { pickedBank = true }
 
     func refreshBanks(locale: Locale) {
         banks = BankSuggestion.suggestions(for: bankRegion, locale: locale)
@@ -254,19 +349,22 @@ final class OnboardingModel {
         let end = max(calendar.startOfDay(for: nextPayday), tomorrow)
         // The rhythm is what makes the next cycle open by itself, and the opening
         // cash is what the next one is worked out from.
-        return SpendingPlan(
-            limit: money(balance.minorUnits),
+        var result = SpendingPlan(
+            limit: money(spendableCash),
             start: today,
             end: end,
             rhythm: rhythm,
-            cycleOpeningCash: max(0, balance.minorUnits),
-            monthlyAnchorDay: rhythm == .monthly ? calendar.component(.day, from: end) : nil
+            cycleOpeningCash: spendableCash,
+            monthlyAnchorDay: rhythm == .monthly ? (monthlyAnchor ?? calendar.component(.day, from: end)) : nil
         )
+        result.setAside = reserve > 0 ? reserve : nil
+        return result
     }
 
     var plannedBills: [Bill] {
         bills.map { draft in
             Bill(
+                id: draft.id,
                 name: AppLanguage.localized(draft.preset.title),
                 amount: money(draft.amount),
                 dueDate: min(max(draft.dueDate, today), lastDayBeforePayday),
@@ -275,12 +373,27 @@ final class OnboardingModel {
         }
     }
 
+    // Long periods may contain multiple occurrences. Match the ledger,
+    // which also keeps the next occurrence beyond the end for rollover.
+    var previewBills: [BillDraft] {
+        let end = plan.end
+        let occurrences = CycleRoller.materialize(plannedBills, before: end, calendar: calendar)
+        return bills.map { draft in
+            var total = draft
+            total.amount = occurrences.filter { $0.recurringID == draft.id && $0.dueDate < end }
+                .map { $0.amount.minorUnits }.clampedSum
+            return total
+        }
+    }
+
     var billsTotal: Int {
-        bills.reduce(0) { $0.addingClamped($1.amount) }
+        previewBills.reduce(0) { $0.addingClamped($1.amount) }
     }
 
     var allowance: DailyAllowance {
-        AllowanceCalculator.compute(plan: plan, payments: [], bills: plannedBills, now: now, calendar: calendar)
+        AllowanceCalculator.compute(plan: plan, payments: [],
+                                    bills: CycleRoller.materialize(plannedBills, before: plan.end, calendar: calendar),
+                                    now: now, calendar: calendar)
     }
 
     var daysToPayday: Int {
@@ -329,15 +442,8 @@ final class OnboardingModel {
         return max(minorUnitScale, Int(result))
     }
 
-    /// Saves one example as a real payment. Tapping another replaces it, so only one is ever kept.
-    func logExample(_ example: ExamplePayment, in store: MoneyStore) {
-        let payment = Payment(amount: money(example.amount), category: example.category, cardID: cardID, note: example.note, date: now)
-        guard store.save(payment) else { return }
-        if let firstPaymentID, let previous = store.payments.first(where: { $0.id == firstPaymentID }) {
-            store.delete(previous, offersUndo: false)
-        }
-        store.clearUndo()
-        firstPaymentID = payment.id
+    /// A demo selection never writes or deletes transactions.
+    func logExample(_ example: ExamplePayment) {
         firstPayment = example
     }
 
@@ -354,14 +460,14 @@ final class OnboardingModel {
     // MARK: Finish
 
     var startingCard: Card {
-        Card(id: cardID, name: cardName, currencyCode: currencyCode, tint: cardTint, openingBalance: balance.minorUnits)
+        Card(id: cardID, name: cardName, currencyCode: currencyCode, tint: cardTint, openingBalance: balance.minorUnits, isSpendable: includePrimary)
     }
 
-    /// Saves the plan for real, so the first payment lands on it. Safe to call again after going back.
-    func commit(to store: MoneyStore) {
-        store.start(with: plan, bills: plannedBills, card: startingCard)
+    @discardableResult
+    func commit(to store: MoneyStore) -> Bool {
+        guard store.start(with: plan, bills: plannedBills, card: startingCard, additional: additional) else { return false }
         firstPayment = nil
-        firstPaymentID = nil
         spokenFirstPayments = []
+        return true
     }
 }

@@ -24,5 +24,7 @@ jobs:
           git diff --exit-code "$BASE...$HEAD" -- \
             ':(glob)**/TrialStep.swift' ':(glob)**/SubscriptionTerms.swift' \
             ':(glob)**/ProPlansView.swift' ':(glob)**/PurchaseManager.swift'
+      - name: Check Russian and Kazakh localization
+        run: python3 Scripts/check_localizations.py
       - name: Check the design system
         run: python3 Scripts/design_lint.py

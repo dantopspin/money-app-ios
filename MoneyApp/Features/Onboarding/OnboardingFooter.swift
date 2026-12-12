@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 /// The bottom bar: one main button per screen, plus a quiet secondary link where needed.
 struct OnboardingFooter: View {
-    let model: OnboardingModel
+    @Bindable var model: OnboardingModel
     let finish: @MainActor () -> Void
     @Environment(MoneyStore.self) private var store
     private struct ReminderRequest: Equatable {
@@ -19,7 +19,7 @@ struct OnboardingFooter: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            if showsButtons {
+            if model.step != .trial {
                 OnboardingButton(
                     title: primaryTitle,
                     isDark: model.step.isDark,
@@ -29,12 +29,10 @@ struct OnboardingFooter: View {
 
                 if let secondaryTitle {
                     Button(action: secondaryAction) {
-                        Text(secondaryTitle)
+                        Text(AppLanguage.localized(secondaryTitle))
                             .font(.rowDetail)
                             .frame(minHeight: Metrics.minTapTarget)
                     }
-                    // Ash on the dark steps measured 1.6:1 — a control you could
-                    // not see, and on Welcome the only way past the paywall.
                     .tint(Palette.iron)
                 }
             }
@@ -62,6 +60,9 @@ struct OnboardingFooter: View {
                 pickerFailed = (error as? CocoaError)?.code != .userCancelled
             }
         }
+        .alert("Couldn’t save your plan. Try again.", isPresented: $model.saveFailed) {
+            Button("OK", role: .cancel) {}
+        }
         .alert("Couldn’t select file", isPresented: $pickerFailed) {
             Button("OK", role: .cancel) {}
         }
@@ -76,17 +77,12 @@ struct OnboardingFooter: View {
             && reminderRequest?.visit != model.visitID
     }
 
-    /// The number screen hides the buttons when bills are more than the money: its own "Change bills" leads.
-    private var showsButtons: Bool {
-        !(model.step == .reveal && model.billsExceedMoney)
-    }
-
     private var primaryTitle: LocalizedStringResource {
         switch model.step {
         case .welcome: "Set up in a minute"
         case .card, .payday: "Next"
         case .bills: model.bills.isEmpty ? "No bills before payday" : "Next"
-        case .reveal: "Log a payment"
+        case .reveal: "Go to Today"
         case .firstPayment: model.hasFirstPayment ? "Nice. Next" : "Next"
         case .reminders: "Continue"
         case .trial: "Continue"
@@ -95,7 +91,7 @@ struct OnboardingFooter: View {
 
     private var secondaryTitle: LocalizedStringResource? {
         switch model.step {
-        case .welcome: "I already use another app"
+        case .welcome: "Import from another app"
         case .firstPayment where !model.hasFirstPayment: "Skip for now"
         case .trial: "Keep the free version"
         default: nil
@@ -109,7 +105,7 @@ struct OnboardingFooter: View {
             importAfterOnboarding = false
             model.next()
         case .reveal:
-            model.finishReveal(in: store)
+            if model.finishReveal(in: store) { finish() }
         case .reminders:
             guard reminderRequest?.visit != model.visitID else { return }
             let request = ReminderRequest(visit: model.visitID)

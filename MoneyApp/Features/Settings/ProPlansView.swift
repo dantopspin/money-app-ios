@@ -32,7 +32,6 @@ struct ProPlansView: View {
     @State private var shownTiles = 0
     @Namespace private var planSwitch
 
-    private let tiers = [PurchaseManager.yearlyID, PurchaseManager.monthlyID, PurchaseManager.lifetimeID]
     private let tileCount = 3
 
     private func selected(offer: Bool) -> Product? { purchases.product(id: offer ? PurchaseManager.welcomeID : selectedID) }
@@ -412,9 +411,11 @@ struct ProPlansView: View {
             ? AnyLayout(VStackLayout(spacing: 4))
             : AnyLayout(HStackLayout(spacing: 0))
         return layout {
-            ForEach(tiers, id: \.self) { id in
-                planOption(id)
-            }
+            // Keep fixed children. iOS 18 can evaluate a dynamic ForEach
+            // closure off the main actor while resolving the adaptive layout.
+            planOption(PurchaseManager.yearlyID)
+            planOption(PurchaseManager.monthlyID)
+            planOption(PurchaseManager.lifetimeID)
         }
         .padding(3)
         .background(Palette.ink.opacity(0.07), in: .capsule)
@@ -427,7 +428,7 @@ struct ProPlansView: View {
         return Button {
             withAnimation(reduceMotion ? nil : .appSnappy) { selectedID = id }
         } label: {
-            Text(title(id: id))
+            Text(AppLanguage.localized(title(id: id), locale: locale))
                 .font(.rowValue)
                 .foregroundStyle(isSelected ? Palette.ink : Palette.iron)
                 .lineLimit(1)
@@ -446,6 +447,7 @@ struct ProPlansView: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("plan-option-" + id)
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
     }
 

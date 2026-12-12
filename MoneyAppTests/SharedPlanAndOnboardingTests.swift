@@ -191,7 +191,7 @@ struct OnboardingModelTests {
         #expect(model.step == .payday)
     }
 
-    @Test("Logging an example payment uses injected clock and leaves no Undo banner")
+    @Test("Trying an example leaves the ledger untouched")
     func examplePaymentIsDeterministic() throws {
         let fixedNow = Date(timeIntervalSince1970: 1_800_000_000)
         let model = OnboardingModel(now: fixedNow, currencyCode: "GBP")
@@ -199,9 +199,92 @@ struct OnboardingModelTests {
         let store = MoneyStore.sample(now: fixedNow)
         model.commit(to: store)
         let example = try #require(model.examples.first)
-        model.logExample(example, in: store)
-        #expect(store.payments.count == 1)
-        #expect(store.payments.first?.date == fixedNow)
+        model.logExample(example)
+        #expect(store.payments.isEmpty)
+        #expect(model.firstPayment == example)
         #expect(store.lastChange == nil)
+    }
+}
+
+@MainActor
+struct SetupSafetyTests {
+    @Test func resumeSetupWithoutWritingLedger() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let model = OnboardingModel(currencyCode: "USD")
+        model.next()
+        model.balance = AmountInput(fractionDigits: 2, text: "47.50")
+        model.reserve = 100
+        model.chooseMonthlyDay(15)
+        try model.checkpoint(at: url)
+        let restored = OnboardingModel(currencyCode: "GBP")
+        #expect(restored.resume(at: url))
+        #expect(restored.step == .card)
+        #expect(restored.balance.text == "47.50")
+        #expect(restored.available == 4650)
+        #expect(restored.currencyCode == "USD")
+        #expect(restored.plan.monthlyAnchorDay == 15)
+    }
+
+    @Test func excludedAccountsAndReserve() {
+        let model = OnboardingModel(currencyCode: "USD")
+        model.balance = AmountInput(money: model.money(50000))
+        model.includePrimary = false
+        model.additional = [
+            Card(name: "Cash", currencyCode: "USD", tint: .mint, openingBalance: 12000),
+            Card(name: "Savings", currencyCode: "USD", tint: .mint, openingBalance: 80000, isSpendable: false)
+        ]
+        model.reserve = 2000
+        #expect(model.available == 10000)
+        let store = MoneyStore.sample()
+        #expect(model.commit(to: store))
+        #expect(store.cards.count == 3)
+        #expect(store.plan.spendable == 10000)
+        #expect(store.allowance.dailyAmount == model.allowance.dailyAmount)
+        model.currencyCode = "EUR"
+        #expect(model.additional.isEmpty && model.reserve == 0)
+    }
+
+    @Test func zeroAndShortfallCanFinish() {
+        let model = OnboardingModel(currencyCode: "USD")
+        let time = ContinuousClock.now
+        #expect(model.next(at: time))
+        _ = model.balance.press(.digit(0))
+        #expect(model.next(at: time + .seconds(1)))
+        #expect(model.next(at: time + .seconds(2)))
+        #expect(model.next(at: time + .seconds(3)))
+        #expect(model.canContinue && model.shortfall == 0)
+        var rent = model.draft(for: .rent)
+        rent.amount = 500
+        model.save(rent)
+        #expect(model.shortfall == 500)
+        let store = MoneyStore.sample()
+        #expect(model.finishReveal(in: store, at: time + .seconds(4)))
+        #expect(!model.finishReveal(in: store, at: time + .seconds(5)))
+        #expect(store.bills.filter { $0.dueDate < store.plan.end }.count == 1)
+    }
+
+    @Test func failedSetupPreservesLedger() {
+        let model = OnboardingModel(currencyCode: "USD")
+        let original = MoneyStore.sample().snapshot
+        let writer = SnapshotWriter(save: { _ in throw CocoaError(.fileWriteNoPermission) }, remove: {})
+        let store = MoneyStore(snapshot: original, writer: writer)
+        #expect(!model.commit(to: store))
+        #expect(store.cards == original.cards)
+        #expect(store.payments == original.payments)
+    }
+
+    @Test func monthEndAndRapidBack() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: 0))
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 2, day: 7)))
+        let model = OnboardingModel(now: now, calendar: calendar)
+        model.chooseMonthlyDay(31)
+        #expect(calendar.component(.day, from: model.nextPayday) == 28)
+        #expect(model.plan.monthlyAnchorDay == 31)
+        let time = ContinuousClock.now
+        #expect(model.next(at: time))
+        model.back(at: time + .milliseconds(60))
+        #expect(model.step == .welcome)
     }
 }
