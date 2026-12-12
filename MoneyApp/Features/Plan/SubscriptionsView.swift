@@ -19,6 +19,7 @@ struct SubscriptionsView: View {
         let model = store.subscriptionsModel
         let summary = model.summary
         let priceChanges = model.priceChanges
+        let duplicates = SubscriptionPriceChange.possibleDuplicates(summary.active)
         List {
             Section {
                 VStack(alignment: .leading, spacing: Metrics.rowTextSpacing) {
@@ -79,10 +80,19 @@ struct SubscriptionsView: View {
                                     .font(.rowDetail).foregroundStyle(Palette.iron)
                                 Text(bill.repeats.title).font(.rowDetail).foregroundStyle(Palette.iron)
                                 Text(bill.amount.formatted(locale: locale)).font(.rowTitle).foregroundStyle(Palette.ink)
+                                if duplicates.contains(bill.id) {
+                                    Text("Possible duplicate subscription")
+                                        .font(.rowDetail)
+                                        .foregroundStyle(Palette.careText)
+                                }
                                 if let change = priceChanges[bill.subscriptionIdentity] {
                                     Text(change.increased ? LocalizedStringKey("Renewal price increased") : LocalizedStringKey("Renewal price decreased"))
                                         .font(.rowDetail)
                                         .foregroundStyle(change.increased ? Palette.careText : Palette.ok)
+                                    if let difference = change.annualDifference(interval: bill.repeats) {
+                                        Text("Estimated annual change: \(difference.formatted(locale: locale))")
+                                            .font(.rowDetail)
+                                    }
                                     Text("Previous paid bill: \(change.previous.formatted(locale: locale))")
                                         .font(.rowDetail)
                                         .foregroundStyle(Palette.iron)
